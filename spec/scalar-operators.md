@@ -1,12 +1,13 @@
 # Scalar operators and conversion
 
 Status: OPS-12 and OPS-13 are agreed; `hgl/` declares neither OPS-12's
-default candidates nor `mod_` of two durations yet. Agreed operator domains for the scalar types other than numbers, the
-rounding and range of a duration or an instant result, the comparison
-outcome type, the domains of the conversion operator, what each conversion
-yields, its options, and generic temporal identity handling. Runtime
-conformance execution and the native ABI remain pending. The sentences of
-OPS-2 and OPS-7 that begin "Proposed:" are proposed.
+default candidates nor `mod_` of two durations yet. Agreed operator
+domains for the scalar types other than numbers, the rounding and range
+of a duration or an instant result, the comparison outcome type, the
+domains of the conversion operator, what each conversion yields, its
+options, and generic temporal identity handling. Runtime conformance
+execution and the native ABI remain pending. The sentences of OPS-2 and
+OPS-7 that begin "Proposed:" are proposed.
 
 ## Contract
 
@@ -54,7 +55,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 - **OPS-3.** `CmpResult` is the enum of comparison outcomes, with the members
   `less`, `equivalent`, `greater`, and `unordered`. `<=>` returns one
   (NUM-6). Of core's own types, only a numeric comparison and a tenor's
-  (TEN-3) yield `unordered`; a candidate a program declares may. The other comparison forms return a bool.
+  (TEN-3) yield `unordered`; a candidate a program declares may. The
+  other comparison forms return a bool.
 - **OPS-4.** `convert<T>(value)` converts a value to the type T. An integer
   literal is an `f64` where one is expected; no other value changes type
   without it. It admits the conversions of the second table below and
@@ -142,7 +144,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   Accepted illustration, a fragment; conformance planned:
 
   ```hgl
-  struct Grade { label: str, rank: i64? }
+  struct Grade {
+      label: str
+      rank: i64?
+  }
 
   impl const fn compare_(lhs: Grade, rhs: Grade) -> CmpResult {
       if lhs.rank == null || rhs.rank == null { return .unordered }
@@ -186,7 +191,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `//` | `duration` by `duration` | `i64` |
 | `%` | `duration` by `duration` | `duration` |
 | `-x` | `duration` | `duration` |
-| `<`, `<=`, `>`, `>=` | Two of one ordered type (OPS-2) | `bool` |
+| `<`, `<=`, `>`, `>=` | Two of one ordered type (OPS-2), or two that `compare_` has a candidate for (OPS-12) | `bool` |
 | `<=>` | Two of one ordered type (OPS-2) | `CmpResult` |
 | `==`, `!=` | Two values of one type | `bool` |
 
