@@ -196,6 +196,18 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   value candidate of `compare_`, a `zoned_datetime` among them: unless a
   program declares one, it has OPS-2's `==` and no order. Core declares
   one for every set, and for every dictionary whose values have `==`.
+  Core declares one too for two values of one abstract struct type; it
+  asks nothing of the fields and compares at run time. Two values of
+  different concrete structs, or of one struct with different generic
+  arguments (the language's TYPE-3), are `unordered`: the structs of a
+  parent have no order among them, so `<`, `<=`, `>`, `>=`, and `==` of
+  two such values are false (OPS-12). Two values of one concrete struct
+  give what `<=>` of that struct gives where it has a candidate. Where
+  it has none, they compare field by field as the table says, and a
+  field whose type has no `compare_` counts as `equivalent` where the
+  two are `==` and makes the outcome `unordered` where they are not. So
+  a list, a tuple, or a struct with a part whose type is an abstract
+  struct has a core `compare_`.
   The other comparisons follow by OPS-12. Where its defaults are the
   candidates selected, `==` is the outcome: a position and a field count
   by their `<=>`, a dictionary's value by its `==`. A list is not ordered
@@ -280,6 +292,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | Lists of one element type | `compare_` of the element type | `less` or `greater` where `a` is the shorter or the longer. Of one length, the outcome of the first position that is not `equivalent`, `unordered` included; `equivalent` where every position is, and for two empty lists |
 | Tuples of one type | `compare_` of each position's type | As two lists of one length |
 | Values of one concrete struct | `compare_` of each field's type | As two lists of one length, the fields in the order `convert<str>` writes them (FMT-5) |
+| Values of one abstract struct type | Nothing | `unordered` where their concrete structs, or those structs' generic arguments, differ. Of one concrete struct, its `<=>` where it has one; otherwise field by field, a field with no `compare_` being `equivalent` where `==` and `unordered` where not |
 | Sets of one type | Nothing | `less` or `greater` where `a` has the fewer or the more members. Of one size, `equivalent` where they have the same members, and `unordered` otherwise |
 | Dictionaries of one type | `eq_` of the value type | `less` or `greater` where `a` has the fewer or the more entries. Of one size, `equivalent` where they have the same keys and each value is `==`, and `unordered` otherwise |
 
@@ -433,6 +446,36 @@ test collection_order {
 Deliberate source rejection, `operator.no_candidate`: `<` of two
 `list<zoned_datetime>`, whose elements have no `compare_`; `==` of the
 two is OPS-2's.
+
+Accepted illustration of two values compared as their parent (OPS-14),
+a fragment with `Shape` and `Tagged` as above; conformance planned:
+
+```hgl
+struct Stamped : Shape {
+    label: str
+    at: zoned_datetime
+}
+
+const fn order(lhs: Shape, rhs: Shape) -> CmpResult => lhs <=> rhs
+
+test parent_order {
+    assert order(Tagged(tag: 1), Tagged(tag: 2)) == .less
+    assert order(Tagged(tag: 1), Tagged(tag: 1)) == .equivalent
+    assert order(Tagged(tag: 1), Tagged(tag: 1.0)) == .unordered
+    assert order(Tagged(tag: 1), Tagged(tag: "a")) == .unordered
+
+    let noon = @2026-09-03T12:00+01:00[Europe/London]
+    let later = @2026-09-03T13:00+01:00[Europe/London]
+    assert order(Stamped(label: "a", at: noon), Stamped(label: "b", at: later)) == .less
+    assert order(Stamped(label: "a", at: noon), Stamped(label: "a", at: noon)) == .equivalent
+    assert order(Stamped(label: "a", at: noon), Stamped(label: "a", at: later)) == .unordered
+}
+```
+
+A `Tagged<i64>` and a `Tagged<f64>` are two structs, and so are a
+`Tagged<i64>` and a `Tagged<str>`. `label` decides before `at` is
+reached; an `at` that differs has no order to give. `<` of two `Stamped`
+written as such is still rejected: the struct has no `compare_`.
 
 Accepted expression fragments for OPS-8, with `price` an `f64` in scope:
 
