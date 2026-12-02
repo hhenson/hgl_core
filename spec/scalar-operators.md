@@ -35,8 +35,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   text is. `false` is below `true`. An earlier `date`, `time`, or
   `datetime` is below a later one. A `duration` is ordered by its signed
   length, so `-5m < 0s`. Proposed: an earlier `civil_datetime` is below a
-  later one. `==` and `!=` compare two values of one type, and two lists of
-  different sizes that OPS-14 orders, which are not equal. The zoned types
+  later one. `==` and `!=` compare two values of one type, and two lists of one
+  element type that OPS-14 orders, whatever the size of each. The zoned types
   have no order. Two `zoned_datetime` values are equal when their instants
   and their zone names both are; compared as UTC, they are equal when their
   instants are (the language's TYPE-2). The option is `utc`, a `bool`
