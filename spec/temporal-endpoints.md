@@ -286,8 +286,9 @@ selectors follow the language contract rather than this one-endpoint table.
   is whole-output invalidation (the language's TIME-7): a place in `out`,
   `invalidate(out.bid)` or `invalidate(out[0])`, rejects, and no rule
   gives a part of an output an invalidation of its own. A temporal input
-  rejects, being read-only (`binding.immutable`), and so does a call
-  outside a `when`, as any write of `out` does (`out.lifecycle`). Every
+  rejects in any hook, being read-only (`binding.immutable`), and a call
+  that passes `out` outside a `when` rejects as any write of `out` does
+  (`out.lifecycle`). Every
   other operation here takes a plain `endpoint<T>`. `activate` and
   `passivate` act on the node's subscription to an input and leave the
   input as it is.
