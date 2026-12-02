@@ -34,6 +34,8 @@ impl const fn iadd_<T, R>(var lhs: T, rhs: R)
 }
 
 # ASG-5: a place in `out`, by the candidate its type has for a `var`.
+# Proposed: an option given is that candidate's, though none is declared
+# here.
 native impl const fn iadd_<T, R>(var lhs: endpoint<T>, rhs: R)
     requires iadd_(var T, R)
 
@@ -52,7 +54,8 @@ export operator extend<C, T>(var values: C, items: C)
     requires C in {list<T>, set<T>}
 # Proposed: `extend`, and `iadd_` given a collection, take T from the
 # membership of C alone, which rests on a proposed clause of the
-# language's GEN-3.
+# language's GEN-3. So do `append`, and `iadd_` given an entry, where the
+# entry is a literal with no type of its own, `append(rows, [])`.
 
 # ASG-7: one candidate for each result type its symbol has, with that
 # symbol's policies and default.
@@ -77,13 +80,16 @@ impl const fn ifloordiv_<const zero: ZeroPolicy>(var lhs: result<i64, error>, rh
   result assigned, `a = a op b`, for two types whose symbol gives the
   place's type. It is selected where no more specific candidate of the
   identity is declared (the language's GEN-5). So a type that declares
-  `add_(T, R) -> T` has `+=`. Where the symbol gives another type there
-  is no candidate: `count /= 2` for an `i64` rejects
-  (`operator.no_candidate`), `/` giving an `f64`. The default carries no
-  option. Proposed: where core's candidates of a symbol declare options,
-  core declares the compound candidates that carry them, as ASG-7 does
-  for `zero`: `day += by` and `day -= by` of a `date` and a `tenor` take
-  `calendar` and `rolling_rule` (TEN-5, TEN-7).
+  `add_(T, R) -> T` has `+=`. Where the symbol gives another type the
+  default does not apply, and the statement rejects where no other
+  candidate of the identity matches: `count /= 2` for an `i64` rejects
+  (`operator.no_candidate`), `/` giving an `f64` and core declaring no
+  other. A program's own `iadd_(var Money, Money)` is selected whatever
+  its `add_` gives. The default carries no option. Proposed: where
+  core's candidates of a symbol declare options, core declares the
+  compound candidates that carry them, as ASG-7 does for `zero`:
+  `day += by` and `day -= by` of a `date` and a `tenor` take `calendar`
+  and `rolling_rule` (TEN-5, TEN-7).
 - **ASG-4.** `+=` on a list or a set has two candidates. Given an entry,
   it is `append`. Given a collection of the place's own type, it is
   `extend`. `append` and `extend` are operators, each with a candidate
@@ -97,7 +103,9 @@ impl const fn ifloordiv_<const zero: ZeroPolicy>(var lhs: result<i64, error>, rh
   given to a list of lists,
   `rows += []` for a `list<list<i64>>`, or to a set of sets, the
   statement is ambiguous (`operator.ambiguous`), and `append(rows, [])` or
-  `extend(rows, [])` says which. Core's two candidates are declared so
+  `extend(rows, [])` says which. Proposed: the entry candidate gives
+  such a literal its type from the place's, as the reference
+  declarations note. Core's two candidates are declared so
   that neither is the more specific for such an operand. Where the two
   give an inline literal a list and a set reading, `s += []` for a
   `set<list<i64>>`, the list reading is taken and warned of, as for any
@@ -105,16 +113,16 @@ impl const fn ifloordiv_<const zero: ZeroPolicy>(var lhs: result<i64, error>, rh
 - **ASG-5.** For a place in `out`, core's candidate takes a `var`
   `endpoint<T>`, an output, under the operator's name for the parameter.
   It reads what the place holds, applies the candidate that the place's
-  type has for a `var`, with the options given, and publishes the result
+  type has for a `var`, and publishes the result
   to the place as an assignment publishes it (the language's TIME-7): a
   collection as its change from what the place held. So what `+=` is of
   a `var` it is of an output: a list or a set grows, text is appended to,
   and a type that declares `iadd_` alone has it. The language says where
   such a statement stands and what it rejects (EXPR-18). Proposed: the
-  candidate declares no option of its own. An option given is one the
-  place's type declares for its `var` candidate, and is given on to it:
-  the statement is admitted where that configured call of the `var`
-  candidate is.
+  candidate declares no option of its own. Proposed: an option given is
+  one the place's type declares for its `var` candidate, and is given on
+  to it. Proposed: the statement is admitted where that configured call
+  of the `var` candidate is.
 - **ASG-6.** `text += piece` appends in place, at the cost of the piece
   (the language's TYPE-1).
 - **ASG-7.** `/=`, `//=` and `%=` take `zero` as their symbol does
