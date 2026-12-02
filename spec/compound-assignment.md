@@ -4,9 +4,9 @@ Status: ASG-1 through ASG-7 and the identities' names are agreed, but for
 each sentence that begins "Proposed:". ASG-5's forwarding of options
 stays proposed until the language states its exception to GEN-6
 ([hgl_spec#289](https://github.com/hhenson/hgl_spec/issues/289)). The
-declarations are reference
-declarations. `hgl/` declares none of the identities yet, and declares
-`append` and `extend` as native functions of a list.
+declarations are reference declarations. `hgl/` declares none of the
+identities yet, and declares `append` and `extend` as native functions of
+a list.
 
 ## Scope and API
 
