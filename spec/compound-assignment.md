@@ -87,8 +87,9 @@ impl const fn ifloordiv_<const zero: ZeroPolicy>(var lhs: result<i64, error>, rh
   other. A program's own `iadd_(var Money, Money)` is selected whatever
   its `add_` gives. The default carries no option. Proposed: where
   core's candidates of a symbol declare options, core declares the
-  compound candidates that carry them, as ASG-7 does for `zero`: `day += by` and `day -= by` of a `date` and a `tenor` take
-  `calendar` and `rolling_rule` (TEN-5, TEN-7).
+  compound candidates that carry them, as ASG-7 does for `zero`:
+  `day += by` and `day -= by` of a `date` and a `tenor` take `calendar`
+  and `rolling_rule` (TEN-5, TEN-7).
 - **ASG-4.** `+=` on a list or a set has two candidates. Given an entry,
   it is `append`. Given a collection of the place's own type, it is
   `extend`. `append` and `extend` are operators, each with a candidate
