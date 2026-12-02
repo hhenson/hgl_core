@@ -6,7 +6,7 @@ rounding and range of a duration or an instant result, the comparison
 outcome type, the domains of the conversion operator, what each conversion
 yields, its options, and generic temporal identity handling. Runtime
 conformance execution and the native ABI remain pending. The sentences of
-OPS-2, OPS-7, and OPS-12 that begin "Proposed:" are proposed.
+OPS-2 and OPS-7 that begin "Proposed:" are proposed.
 
 ## Contract
 
@@ -41,19 +41,20 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   candidates of `eq_` and `ne_` for two zoned datetimes. A `tenor`'s
   order is its own (TEN-3). Numbers
   compare as the numeric contract says, an `i64` with an `f64` included.
-  Two structs that declare no `compare_` and no `eq_` of their own
-  (OPS-12) are equal when they are of one struct with the same generic
-  arguments (the language's TYPE-3), and each field is equal as `==` of the
-  field's type has it. Two lists, and two tuples, are equal when they are
-  of one length and each position is equal; two dictionaries when they have
-  the same keys and each value is equal; two sets when they have the same
-  members. Proposed: a list, tuple, dictionary, or set type for which a
-  program declares `compare_` or `eq_` is compared by that instead, as a
-  struct is (OPS-12). NUM-5 holds inside a value wherever this structural comparison
-  reaches it: a struct, a list, a tuple, or a dictionary that holds a NaN
-  is then not equal to itself. A part whose type declares its own
-  `compare_` or `eq_` is compared by that (OPS-12), which may not examine
-  the NaN.
+  A struct, a list, a tuple, a dictionary, and a set follow OPS-12 as
+  every type does: where `compare_` or `eq_` has a candidate for the type,
+  `==` is what that gives. The equality of one that has neither is
+  structural, as follows. Two structs are equal when they are of one struct
+  with the same generic arguments (the language's TYPE-3), and each field
+  is equal. Two lists, and two tuples, are equal when they are of one
+  length and each position is equal; two dictionaries when they have the
+  same keys and each value is equal; two sets when they have the same
+  members. A field, a position, and a value is equal as `==` of its own
+  type has it, at every depth: a part whose type has a `compare_` or an
+  `eq_` is compared by that, and one that has neither structurally. NUM-5
+  holds inside a value wherever the comparison reaches it: a struct, a
+  list, a tuple, or a dictionary that holds a NaN is then not equal to
+  itself. A part's own `compare_` or `eq_` may not examine the NaN.
 - **OPS-3.** `CmpResult` is the enum of comparison outcomes, with the members
   `less`, `equivalent`, `greater`, and `unordered`. `<=>` returns one
   (NUM-6). Of core's own types, only a numeric comparison and a tenor's
@@ -127,10 +128,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   numeric contract's table has it (NUM-6): `==` is true for `equivalent`,
   `<` for `less`, `<=` for `less` or `equivalent`, `>` for `greater`, and
   `>=` for `greater` or `equivalent`. `unordered` makes all five false.
-  Proposed: the candidate read is a value candidate, as a requirement
-  asks (the language's GEN-16), of `compare_` here and of `eq_` for `ne_`.
-  A graph has the defaults lifted (FN-6); a temporal candidate alone
-  gives none.
+  Each default delegates to a value candidate, as a requirement asks
+  (the language's GEN-16): of `compare_` here, and of `eq_` for `ne_`.
+  That is the candidate this rule means throughout. A graph has the
+  defaults by lifting (FN-6), so a temporal candidate alone gives none.
   `ne_` is the complement of `eq_` wherever `eq_` has a candidate:
   `a != b` is `!(a == b)`. So a type declares `compare_` alone to have all
   seven, and `eq_` alone to have `==` and `!=` with no order. A more
