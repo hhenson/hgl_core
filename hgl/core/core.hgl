@@ -95,7 +95,7 @@ result can hold:
 | A division whose result is | Namely | Admits | Default |
 | --- | --- | --- | --- |
 | An `f64` | `/` of numbers; `//` and `%` with an `f64` operand; a `duration` by a `duration` | `.ieee`, `.nan`, `.error`, `.fail` | `.ieee` |
-| An `i64` or a `duration` | `//` and `%` of two `i64`; a `duration` by a number; `//` of two durations | `.error`, `.fail` | `.fail` |
+| An `i64` or a `duration` | `//` and `%` of two `i64`; a `duration` by a number; `//` and `%` of two durations | `.error`, `.fail` | `.fail` |
 
 A policy a division does not admit is rejected with
 `operator.no_candidate`. Under `.error` the quotient is a `result`, which
@@ -1897,18 +1897,22 @@ export operator floordiv_<L, R, O>(lhs: L, rhs: R) -> O
 /**
 The remainder of a division, with `%`.
 
-For integers and finite `f64` operands a remainder that is not zero has
-the divisor's sign, so `-7 % 3` is `2`. Where an `f64` operand is an
-infinity or NaN and the divisor is not zero, the remainder is IEEE
-`fmod`'s: a remainder by an infinity is the numerator as it is, whatever
-its sign. A zero divisor gives what the `zero` option says: with an
-`f64` operand `7.0 % 0.0` is NaN, while two `i64` raise
-`numeric.division_by_zero`. For the floored quotient, use `floordiv_`.
+For integers, durations and finite `f64` operands a remainder that is not
+zero has the divisor's sign, so `-7 % 3` is `2` and `-7m % 3m` is `2m`.
+For two durations the remainder is defined by the exact floor quotient,
+so the least duration `% -1us` is `0us` even though `//` of the two is
+out of range. Where an `f64` operand is an infinity or NaN and the
+divisor is not zero, the remainder is IEEE `fmod`'s: a remainder by an
+infinity is the numerator as it is, whatever its sign. A zero divisor
+gives what the `zero` option says: with an `f64` operand `7.0 % 0.0` is
+NaN, while two `i64` or two durations raise `numeric.division_by_zero`.
+For the floored quotient, use `floordiv_`.
 
 | Left | Right | Result |
 | --- | --- | --- |
 | `i64` | `i64` | `i64` |
 | `i64` or `f64` | `i64` or `f64`, one of them `f64` | `f64` |
+| `duration` | `duration` | `duration` |
 
 Type Args:
     L: The left operand's type.
@@ -1936,7 +1940,7 @@ Options:
       | Result | Namely | Admits | Default |
       | --- | --- | --- | --- |
       | `f64` | An `f64` operand | `.ieee`, `.nan`, `.error`, `.fail` | `.ieee` |
-      | `i64` | Two `i64` | `.error`, `.fail` | `.fail` |
+      | `i64` or `duration` | Two `i64`; two durations | `.error`, `.fail` | `.fail` |
 
       Another policy is rejected (`operator.no_candidate`):
       `7 %{zero: .nan} 2`.
@@ -1970,6 +1974,9 @@ Examples:
     let real: f64 = 7.0
     assert count % real == 3.0
     assert real % count == 1.0
+    assert 7m % 3m == 1m
+    assert -7m % 3m == 2m
+    assert 7m % -3m == -2m
     ~~~
 
     A zero divisor, under each policy, and an infinity:
@@ -1978,16 +1985,29 @@ Examples:
     let zero_count: i64 = 0
     let zero_real: f64 = 0.0
     assert raises("numeric.division_by_zero") { 7 % zero_count }
+    assert raises("numeric.division_by_zero") { 5m % 0s }
     assert convert<str>(7.0 % zero_real) == "nan"
     let divided: result<i64, error> = 7 %{zero: .error} zero_count
     assert is_err(divided)
     if is_err(divided) {
         assert divided.error.code == "numeric.division_by_zero"
     }
+    let duration_remainder: result<duration, error> = 5m %{zero: .error} 0s
+    assert is_err(duration_remainder)
+    if is_err(duration_remainder) {
+        assert duration_remainder.error.code == "numeric.division_by_zero"
+    }
     assert raises("numeric.division_by_zero") { 7.0 %{zero: .fail} zero_real }
     let infinity: f64 = 1.0 / zero_real
     assert -3.0 % infinity == -3.0
     assert convert<str>(infinity % 2.0) == "nan"
+    ~~~
+
+    The least duration modulo `-1us` is zero even though `//` overflows:
+
+    ~~~hgl
+    let least_duration: duration = 1us * (-9223372036854775807 - 1)
+    assert least_duration % -1us == 0us
     ~~~
 
     In a graph:
@@ -1999,8 +2019,8 @@ Examples:
     ~~~
 
 Rules:
-    NUM-1, NUM-2, NUM-3, NUM-8, NUM-9, NUM-10, NUM-12, END-1, END-4,
-    EXPR-10, EXPR-12, FN-3, FN-6, FN-11, GEN-5, GEN-6
+    NUM-1, NUM-2, NUM-3, NUM-8, NUM-9, NUM-10, NUM-12, OPS-1, OPS-13,
+    END-1, END-4, EXPR-10, EXPR-12, FN-3, FN-6, FN-11, GEN-5, GEN-6
 */
 export operator mod_<L, R, O>(lhs: L, rhs: R) -> O
 
