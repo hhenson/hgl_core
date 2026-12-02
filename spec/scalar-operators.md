@@ -51,9 +51,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   selected, and what it returns is structural, as follows. Two structs
   are equal when they are of one struct with the same generic arguments
   (the language's TYPE-3), and each field is equal. Two values typed as
-  one abstract struct have core's `compare_` (OPS-14), and their `==` is
-  its outcome: false for two of different structs, or of one generic
-  struct with different arguments. Two lists, and two
+  one abstract struct have core's `compare_` (OPS-14); where OPS-12's
+  default `==` is the one selected, it is that outcome: false for two of
+  different structs, or of one generic struct with different arguments.
+  Two lists, and two
   tuples, are equal when they are of one length and each position is
   equal; two dictionaries when they have the same keys and each value is
   equal; two sets when they have the same members. A field, a position,
@@ -208,10 +209,13 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   has; a field whose type has no value candidate of `compare_` counts by
   its `==`, as `equivalent` where the two are equal and `unordered` where
   they are not. Core gives the concrete structs no order among
-  themselves. So a list, a tuple, or a struct with a part whose type is
-  an abstract struct has core's `compare_`. Two values typed as one
-  concrete struct are not compared as their parent: they have that
-  struct's `compare_`, or none.
+  themselves. So a part whose type is an abstract struct meets the
+  requirement of the list, the tuple, or the concrete struct that holds
+  it; every other part still has to meet its own. Core's candidate for
+  the parent is not one for two values typed as one concrete struct: of
+  core's they have that struct's `compare_`, or none. A candidate a
+  program declares for the parent is selected for them as for any
+  arguments (the language's TYPE-3 and GEN-5).
   The other comparisons follow by OPS-12. Where its defaults are the
   candidates selected, `==` is the outcome: a position and a field count
   by their `<=>`, a dictionary's value by its `==`. A list is not ordered
