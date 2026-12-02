@@ -1974,9 +1974,6 @@ Examples:
     let real: f64 = 7.0
     assert count % real == 3.0
     assert real % count == 1.0
-    assert 7m % 3m == 1m
-    assert -7m % 3m == 2m
-    assert 7m % -3m == -2m
     ~~~
 
     A zero divisor, under each policy, and an infinity:
@@ -1985,22 +1982,30 @@ Examples:
     let zero_count: i64 = 0
     let zero_real: f64 = 0.0
     assert raises("numeric.division_by_zero") { 7 % zero_count }
-    assert raises("numeric.division_by_zero") { 5m % 0s }
     assert convert<str>(7.0 % zero_real) == "nan"
     let divided: result<i64, error> = 7 %{zero: .error} zero_count
     assert is_err(divided)
     if is_err(divided) {
         assert divided.error.code == "numeric.division_by_zero"
     }
+    assert raises("numeric.division_by_zero") { 7.0 %{zero: .fail} zero_real }
+    let infinity: f64 = 1.0 / zero_real
+    assert -3.0 % infinity == -3.0
+    assert convert<str>(infinity % 2.0) == "nan"
+    ~~~
+
+    Two durations, and a zero divisor under each policy:
+
+    ~~~hgl
+    assert 7m % 3m == 1m
+    assert -7m % 3m == 2m
+    assert 7m % -3m == -2m
+    assert raises("numeric.division_by_zero") { 5m % 0s }
     let duration_remainder: result<duration, error> = 5m %{zero: .error} 0s
     assert is_err(duration_remainder)
     if is_err(duration_remainder) {
         assert duration_remainder.error.code == "numeric.division_by_zero"
     }
-    assert raises("numeric.division_by_zero") { 7.0 %{zero: .fail} zero_real }
-    let infinity: f64 = 1.0 / zero_real
-    assert -3.0 % infinity == -3.0
-    assert convert<str>(infinity % 2.0) == "nan"
     ~~~
 
     The least duration modulo `-1us` is zero even though `//` overflows:
