@@ -1,8 +1,8 @@
 # Scalar operators and conversion
 
-Status: OPS-12, OPS-13 and OPS-14 are agreed, but for the sentence of
-OPS-14 that begins "Proposed:"; `hgl/` declares none of OPS-12's default
-candidates, `mod_` of two durations, or OPS-14's candidates yet. Agreed operator
+Status: OPS-12, OPS-13 and OPS-14 are agreed; `hgl/` declares none of
+OPS-12's default candidates, `mod_` of two durations, or OPS-14's
+candidates yet. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the
 domains of the conversion operator, what each conversion yields, its
@@ -185,26 +185,28 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   `% -1us` is `0us`, though `//` of the two is out of range (NUM-2). It
   takes `zero` as `//` of two durations does (NUM-12): `.fail`, the
   default, or `.error`.
-- **OPS-14.** Core declares `compare_` for two values of one list, tuple,
-  struct, set, or dictionary type, as the table of collection outcomes
-  below says. Each is a value candidate, and asks of the type's parts
-  only the operator the table names, as a requirement (the language's
-  GEN-16). A list, a tuple, or a struct with a part that has no value
-  candidate of `compare_`, a `zoned_datetime` among them, has none
-  itself: it keeps OPS-2's `==` and has no order. Every set has one, and
-  every dictionary whose values have `==`. The seven comparisons follow
-  by OPS-12, so `==` of a type that has one is its outcome: a position
-  and a field count by their `<=>`, a dictionary's value by its `==`. A
-  list is not ordered as text is: length decides first. Two sets, and
+- **OPS-14.** Core declares `compare_` for two lists of one element type,
+  whatever the size of each (the language's TYPE-10), and for two values
+  of one tuple type, of one concrete struct, of one set type, and of one
+  dictionary type, as the table of collection outcomes below says. Each
+  is a value candidate, and asks of the parts only the operator the
+  table names, as a requirement (the language's GEN-16). So core
+  declares none for a list, a tuple, or a struct with a part that has no
+  value candidate of `compare_`, a `zoned_datetime` among them: unless a
+  program declares one, it has OPS-2's `==` and no order. Core declares
+  one for every set, and for every dictionary whose values have `==`.
+  The other comparisons follow by OPS-12. Where its defaults are the
+  candidates selected, `==` is the outcome: a position and a field count
+  by their `<=>`, a dictionary's value by its `==`. A list is not ordered
+  as text is: length decides first, a fixed size included. Two sets, and
   two dictionaries, of one size that are not equal are `unordered`; a
   subset is not looked for. A NaN the comparison reaches makes it
   `unordered` (NUM-5), and one in a longer or shorter list is not
-  reached. A candidate a program declares for the type is the more
-  specific (the language's GEN-5). Proposed: a value whose type is an
-  abstract struct has no core `compare_`; two such values keep OPS-2's
-  `==`. In a graph the result is that of the lifted value candidate
-  (FN-6), in each cycle and for each tick, whatever temporal candidate
-  core declares for a collection's temporal form.
+  reached. A candidate a program declares is selected where it is the
+  more specific, and one as specific as core's is ambiguous with it (the
+  language's GEN-5). In a graph the result is that of the lifted value
+  candidate (FN-6), in each cycle and for each tick, whatever temporal
+  candidate core declares for a collection's temporal form.
 
 | Operator | Operands | Result |
 | --- | --- | --- |
@@ -224,8 +226,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `//` | `duration` by `duration` | `i64` |
 | `%` | `duration` by `duration` | `duration` |
 | `-x` | `duration` | `duration` |
-| `<`, `<=`, `>`, `>=` | Two of one ordered type (OPS-2, OPS-14) | `bool` |
-| `<=>` | Two of one ordered type (OPS-2, OPS-14) | `CmpResult` |
+| `<`, `<=`, `>`, `>=` | Two of one ordered type (OPS-2), or two that OPS-14 orders | `bool` |
+| `<=>` | Two of one ordered type (OPS-2), or two that OPS-14 orders | `CmpResult` |
 | `==`, `!=` | Two values of one type | `bool` |
 
 | `convert` from | To |
@@ -274,11 +276,11 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 
 | `a <=> b` of two (OPS-14) | Asks of the parts | Outcome |
 | --- | --- | --- |
-| Lists | `compare_` of the element type | `less` or `greater` where `a` is the shorter or the longer. Of one length, the outcome of the first position that is not `equivalent`, `unordered` included; `equivalent` where every position is, and for two empty lists |
-| Tuples | `compare_` of each position's type | As two lists of one length |
-| Structs | `compare_` of each field's type | As two lists of one length, the fields in the order `convert<str>` writes them (FMT-5) |
-| Sets | Nothing | `less` or `greater` where `a` has the fewer or the more members. Of one size, `equivalent` where they have the same members, and `unordered` otherwise |
-| Dictionaries | `eq_` of the value type | `less` or `greater` where `a` has the fewer or the more entries. Of one size, `equivalent` where they have the same keys and each value is `==`, and `unordered` otherwise |
+| Lists of one element type | `compare_` of the element type | `less` or `greater` where `a` is the shorter or the longer. Of one length, the outcome of the first position that is not `equivalent`, `unordered` included; `equivalent` where every position is, and for two empty lists |
+| Tuples of one type | `compare_` of each position's type | As two lists of one length |
+| Values of one concrete struct | `compare_` of each field's type | As two lists of one length, the fields in the order `convert<str>` writes them (FMT-5) |
+| Sets of one type | Nothing | `less` or `greater` where `a` has the fewer or the more members. Of one size, `equivalent` where they have the same members, and `unordered` otherwise |
+| Dictionaries of one type | `eq_` of the value type | `less` or `greater` where `a` has the fewer or the more entries. Of one size, `equivalent` where they have the same keys and each value is `==`, and `unordered` otherwise |
 
 | Valid inputs under `invalid: .identity` (OPS-9) | Addition | Subtraction |
 | --- | --- | --- |
@@ -401,6 +403,9 @@ a fragment with `Point` as above; conformance planned:
 ```hgl
 test collection_order {
     assert [2] < [1, 1]                          # length first
+    let short: list<i64, 1> = [9]
+    let long: list<i64, 2> = [1, 1]
+    assert short < long && short != long         # a fixed size too
     assert ([1, 3] <=> [2, 0]) == .less          # then the first difference
     let nan: f64 = 0.0 /{zero: .nan} 0.0
     assert ([1.0, nan] <=> [1.0, nan]) == .unordered
