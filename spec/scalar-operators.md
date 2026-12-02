@@ -6,7 +6,7 @@ rounding and range of a duration or an instant result, the comparison
 outcome type, the domains of the conversion operator, what each conversion
 yields, its options, and generic temporal identity handling. Runtime
 conformance execution and the native ABI remain pending. The sentences of
-OPS-2 and OPS-7 that begin "Proposed:" are proposed.
+OPS-2, OPS-7, and OPS-12 that begin "Proposed:" are proposed.
 
 ## Contract
 
@@ -18,8 +18,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 
 - **OPS-1.** The symbol operators admit the operand types of the first table
   below, beside those of the numeric contract and of the
-  [tenor contract](tenor-operations.md). Every other pairing is a
-  source rejection, `operator.no_candidate`. An operation that commutes admits
+  [tenor contract](tenor-operations.md), and those a candidate a program
+  declares takes, with the comparisons OPS-12 derives from it. Every other
+  pairing is a source rejection, `operator.no_candidate`. An operation that commutes admits
   its operands in either order; one that does not admits the order shown. A
   division of a duration takes `zero` as NUM-12 says. A `str` and an `i64`
   give the text repeated that many times, the empty text for a count of
@@ -46,7 +47,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   field's type has it. Two lists, and two tuples, are equal when they are
   of one length and each position is equal; two dictionaries when they have
   the same keys and each value is equal; two sets when they have the same
-  members. NUM-5 holds inside a value wherever this structural comparison
+  members. Proposed: a list, tuple, dictionary, or set type for which a
+  program declares `compare_` or `eq_` is compared by that instead, as a
+  struct is (OPS-12). NUM-5 holds inside a value wherever this structural comparison
   reaches it: a struct, a list, a tuple, or a dictionary that holds a NaN
   is then not equal to itself. A part whose type declares its own
   `compare_` or `eq_` is compared by that (OPS-12), which may not examine
@@ -124,6 +127,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   numeric contract's table has it (NUM-6): `==` is true for `equivalent`,
   `<` for `less`, `<=` for `less` or `equivalent`, `>` for `greater`, and
   `>=` for `greater` or `equivalent`. `unordered` makes all five false.
+  Proposed: the candidate read is a value candidate, as a requirement
+  asks (the language's GEN-16), of `compare_` here and of `eq_` for `ne_`.
+  A graph has the defaults lifted (FN-6); a temporal candidate alone
+  gives none.
   `ne_` is the complement of `eq_` wherever `eq_` has a candidate:
   `a != b` is `!(a == b)`. So a type declares `compare_` alone to have all
   seven, and `eq_` alone to have `==` and `!=` with no order. A more
@@ -181,7 +188,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `/` | `duration` by `duration` | `f64` |
 | `//` | `duration` by `duration` | `i64` |
 | `-x` | `duration` | `duration` |
-| `<`, `<=`, `>`, `>=` | Two of one ordered type (OPS-2), or two that `compare_` has a candidate for (OPS-12) | `bool` |
+| `<`, `<=`, `>`, `>=` | Two of one ordered type (OPS-2) | `bool` |
 | `<=>` | Two of one ordered type (OPS-2) | `CmpResult` |
 | `==`, `!=` | Two values of one type | `bool` |
 
