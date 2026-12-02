@@ -51,9 +51,11 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   selected, and what it returns is structural, as follows. Two structs
   are equal when they are of one struct with the same generic arguments
   (the language's TYPE-3), and each field is equal. Two values typed as
-  one abstract struct have core's `compare_` (OPS-14); where OPS-12's
-  default `==` is the one selected, it is that outcome: false for two of
-  different structs, or of one generic struct with different arguments.
+  one abstract struct have core's `compare_` (OPS-14). Where that
+  candidate and OPS-12's default `==` are the ones selected, `==` is its
+  outcome: false for two of different structs, or of one generic struct
+  with different arguments. A more specific `compare_` or `eq_` a program
+  declares for the parent gives its own.
   Two lists, and two
   tuples, are equal when they are of one length and each position is
   equal; two dictionaries when they have the same keys and each value is
