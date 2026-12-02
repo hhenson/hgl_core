@@ -1,12 +1,13 @@
 # Scalar operators and conversion
 
 Status: OPS-12 and OPS-13 are agreed; `hgl/` declares neither OPS-12's
-default candidates nor `mod_` of two durations yet. Agreed operator domains for the scalar types other than numbers, the
-rounding and range of a duration or an instant result, the comparison
-outcome type, the domains of the conversion operator, what each conversion
-yields, its options, and generic temporal identity handling. Runtime
-conformance execution and the native ABI remain pending. The sentences of
-OPS-2 and OPS-7 that begin "Proposed:" are proposed.
+default candidates nor `mod_` of two durations yet. Agreed operator
+domains for the scalar types other than numbers, the rounding and range
+of a duration or an instant result, the comparison outcome type, the
+domains of the conversion operator, what each conversion yields, its
+options, and generic temporal identity handling. Runtime conformance
+execution and the native ABI remain pending. The sentences of OPS-2 and
+OPS-7 that begin "Proposed:" are proposed.
 
 ## Contract
 
