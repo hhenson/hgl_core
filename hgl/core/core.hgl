@@ -2355,8 +2355,9 @@ Args:
     rhs: The right operand.
 
 Returns:
-    True where `lhs` is below `rhs`: where `compare_(lhs, rhs)` is
-    `CmpResult.less`.
+    True where `lhs` is below `rhs`: under core's default, where
+    `compare_(lhs, rhs)` is `CmpResult.less`; a direct candidate gives its
+    own result.
 
 Ticks:
     - With values, the call is evaluated directly, with no timing of its
@@ -2418,8 +2419,9 @@ Args:
     rhs: The right operand.
 
 Returns:
-    True where `lhs` is below or equal to `rhs`: where
-    `compare_(lhs, rhs)` is `CmpResult.less` or `CmpResult.equivalent`.
+    True where `lhs` is below or equal to `rhs`: under core's default,
+    where `compare_(lhs, rhs)` is `CmpResult.less` or
+    `CmpResult.equivalent`; a direct candidate gives its own result.
 
 Ticks:
     As for `lt_`: lifted where a graph gives it a connection, the result
@@ -2474,8 +2476,9 @@ Args:
     rhs: The right operand.
 
 Returns:
-    True where `lhs` is above `rhs`: where `compare_(lhs, rhs)` is
-    `CmpResult.greater`.
+    True where `lhs` is above `rhs`: under core's default, where
+    `compare_(lhs, rhs)` is `CmpResult.greater`; a direct candidate gives
+    its own result.
 
 Ticks:
     As for `lt_`: lifted where a graph gives it a connection, the result
@@ -2532,8 +2535,9 @@ Args:
     rhs: The right operand.
 
 Returns:
-    True where `lhs` is above or equal to `rhs`: where
-    `compare_(lhs, rhs)` is `CmpResult.greater` or `CmpResult.equivalent`.
+    True where `lhs` is above or equal to `rhs`: under core's default,
+    where `compare_(lhs, rhs)` is `CmpResult.greater` or
+    `CmpResult.equivalent`; a direct candidate gives its own result.
 
 Ticks:
     As for `lt_`: lifted where a graph gives it a connection, the result
@@ -2582,9 +2586,9 @@ enum, not a `bool` or a number: it is compared with a member,
 `(a <=> b) == .less`, and is no condition of an `if`. A tolerance does
 not configure it.
 
-Under OPS-12, a type declares `compare_` alone to get all six Boolean
-comparisons; core's default candidates are true for the outcomes this
-table shows:
+Under OPS-12, declaring a value candidate of `compare_` alone gives all
+six Boolean comparisons (a temporal-only candidate gives no defaults);
+core's default candidates are true for the outcomes this table shows:
 
 | Expression | True for |
 | --- | --- |
@@ -3074,82 +3078,51 @@ impl const fn eq_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: f64, rhs: i64) -> bool =>
 # comparison of two types that have `<=>` reads its outcome, unless a more
 # specific candidate is declared. The same-type candidate lets a contextual
 # literal (such as `.member` or `[]`) take its type from the other operand.
-# Each body reads the `CmpResult` member directly with `switch` (CTRL-6),
-# reaching no overloadable operator such as `eq_` or `convert<i64>` on
-# `CmpResult`.
+# Each body reads the `CmpResult` member through core's unexported native
+# `cmp_outcome_number` and compares `i64` values with core's concrete `eq_`
+# and `or_`, so no program candidate on `CmpResult` can intercept a default
+# or make `switch` labels collide under CTRL-6.
 impl const fn eq_<T>(lhs: T, rhs: T) -> bool
-    requires compare_(T, T) -> CmpResult {
-    switch compare_(lhs, rhs) {
-        case CmpResult.equivalent: return true
-        default: return false
-    }
-}
+    requires compare_(T, T) -> CmpResult =>
+    cmp_outcome_number(compare_(lhs, rhs)) == cmp_outcome_number(CmpResult.equivalent)
 impl const fn eq_<L, R>(lhs: L, rhs: R) -> bool
-    requires L != R && compare_(L, R) -> CmpResult {
-    switch compare_(lhs, rhs) {
-        case CmpResult.equivalent: return true
-        default: return false
-    }
-}
+    requires L != R && compare_(L, R) -> CmpResult =>
+    cmp_outcome_number(compare_(lhs, rhs)) == cmp_outcome_number(CmpResult.equivalent)
 impl const fn lt_<T>(lhs: T, rhs: T) -> bool
-    requires compare_(T, T) -> CmpResult {
-    switch compare_(lhs, rhs) {
-        case CmpResult.less: return true
-        default: return false
-    }
-}
+    requires compare_(T, T) -> CmpResult =>
+    cmp_outcome_number(compare_(lhs, rhs)) == cmp_outcome_number(CmpResult.less)
 impl const fn lt_<L, R>(lhs: L, rhs: R) -> bool
-    requires L != R && compare_(L, R) -> CmpResult {
-    switch compare_(lhs, rhs) {
-        case CmpResult.less: return true
-        default: return false
-    }
-}
+    requires L != R && compare_(L, R) -> CmpResult =>
+    cmp_outcome_number(compare_(lhs, rhs)) == cmp_outcome_number(CmpResult.less)
 impl const fn le_<T>(lhs: T, rhs: T) -> bool
     requires compare_(T, T) -> CmpResult {
-    switch compare_(lhs, rhs) {
-        case CmpResult.less: return true
-        case CmpResult.equivalent: return true
-        default: return false
-    }
+    let outcome = cmp_outcome_number(compare_(lhs, rhs))
+    return outcome == cmp_outcome_number(CmpResult.less)
+        || outcome == cmp_outcome_number(CmpResult.equivalent)
 }
 impl const fn le_<L, R>(lhs: L, rhs: R) -> bool
     requires L != R && compare_(L, R) -> CmpResult {
-    switch compare_(lhs, rhs) {
-        case CmpResult.less: return true
-        case CmpResult.equivalent: return true
-        default: return false
-    }
+    let outcome = cmp_outcome_number(compare_(lhs, rhs))
+    return outcome == cmp_outcome_number(CmpResult.less)
+        || outcome == cmp_outcome_number(CmpResult.equivalent)
 }
 impl const fn gt_<T>(lhs: T, rhs: T) -> bool
-    requires compare_(T, T) -> CmpResult {
-    switch compare_(lhs, rhs) {
-        case CmpResult.greater: return true
-        default: return false
-    }
-}
+    requires compare_(T, T) -> CmpResult =>
+    cmp_outcome_number(compare_(lhs, rhs)) == cmp_outcome_number(CmpResult.greater)
 impl const fn gt_<L, R>(lhs: L, rhs: R) -> bool
-    requires L != R && compare_(L, R) -> CmpResult {
-    switch compare_(lhs, rhs) {
-        case CmpResult.greater: return true
-        default: return false
-    }
-}
+    requires L != R && compare_(L, R) -> CmpResult =>
+    cmp_outcome_number(compare_(lhs, rhs)) == cmp_outcome_number(CmpResult.greater)
 impl const fn ge_<T>(lhs: T, rhs: T) -> bool
     requires compare_(T, T) -> CmpResult {
-    switch compare_(lhs, rhs) {
-        case CmpResult.greater: return true
-        case CmpResult.equivalent: return true
-        default: return false
-    }
+    let outcome = cmp_outcome_number(compare_(lhs, rhs))
+    return outcome == cmp_outcome_number(CmpResult.greater)
+        || outcome == cmp_outcome_number(CmpResult.equivalent)
 }
 impl const fn ge_<L, R>(lhs: L, rhs: R) -> bool
     requires L != R && compare_(L, R) -> CmpResult {
-    switch compare_(lhs, rhs) {
-        case CmpResult.greater: return true
-        case CmpResult.equivalent: return true
-        default: return false
-    }
+    let outcome = cmp_outcome_number(compare_(lhs, rhs))
+    return outcome == cmp_outcome_number(CmpResult.greater)
+        || outcome == cmp_outcome_number(CmpResult.equivalent)
 }
 
 # OPS-12: `!=` is the complement of `==`, with its options.

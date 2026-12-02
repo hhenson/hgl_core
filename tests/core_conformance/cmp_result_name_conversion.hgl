@@ -7,7 +7,7 @@ defaults. The candidate is declared inside this test in its own module so
 TST-1 isolates it from the rest of `core_conformance`.
 
 Rules:
-    OPS-12, OPS-3, CTRL-6, TST-1
+    OPS-12, OPS-3, TST-1
 
 Status:
     agreed
