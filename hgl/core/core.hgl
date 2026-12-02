@@ -15,13 +15,14 @@ module core
 The outcome of a full comparison, `a <=> b`: less, equivalent, greater or unordered.
 
 `compare_`, which `<=>` stands for, returns one; `<`, `<=`, `>`, `>=`,
-`==` and `!=` return a bool. Only a numeric comparison and a tenor's give
-`unordered`. An outcome has no implicit bool or numeric conversion.
-Compare it with a member, `(a <=> b) == CmpResult.less`. An explicit
-`convert<i64>` gives the member's number.
+`==` and `!=` return a bool. Of core's own candidates, only a numeric
+comparison and a tenor's give `unordered`; a candidate a program declares
+may. An outcome has no implicit bool or numeric conversion. Compare it
+with a member, `(a <=> b) == CmpResult.less`. An explicit `convert<i64>`
+gives the member's number.
 
-Of two numbers, each comparison that gives a bool is true for these
-outcomes:
+Under OPS-12, core's default candidates of the six Boolean comparisons
+read the outcome as this table shows:
 
 | Expression | True for |
 | --- | --- |
@@ -48,7 +49,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-2, OPS-3, OPS-6, NUM-6, TEN-3, TYPE-7
+    OPS-2, OPS-3, OPS-6, OPS-12, NUM-6, TEN-3, TYPE-7
 */
 export enum CmpResult {
     /**
@@ -2084,7 +2085,11 @@ order; any other pair is rejected where it is written
 is given. A NaN is equal to nothing, itself included, and so a struct, a
 list, a tuple or a dictionary that holds one is not equal to itself.
 `ne_` is the complement; `compare_` gives the full outcome, and a
-tolerance does not configure it.
+tolerance does not configure it. Of two types that have `compare_` and no
+more specific candidate of `eq_` of their own, `==` is true where that
+outcome is `equivalent` (OPS-12): a type declares `compare_` alone to
+have `==`. For a struct that declares `compare_`, `==` reads that outcome
+and not the fields.
 
 | Operands | Equal where |
 | --- | --- |
@@ -2209,7 +2214,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-1, OPS-2, NUM-2, NUM-4, NUM-5, NUM-7, NUM-8, NUM-11, EXPR-10,
+    OPS-1, OPS-2, OPS-12, NUM-2, NUM-4, NUM-5, NUM-7, NUM-8, NUM-11, EXPR-10,
     EXPR-14, TYPE-2, TYPE-3, TYPE-17, ERR-15, FN-6, FN-11, FN-12
 */
 export operator eq_<L, R>(lhs: L, rhs: R) -> bool
@@ -2221,7 +2226,9 @@ It compares two values of one type, or an `i64` and an `f64` in either
 order; any other pair is rejected where it is written
 (`operator.no_candidate`). It is the complement of `eq_`, with the same
 options, `abs`, `rel` and `utc`: true exactly where `eq_` is false. So a
-NaN is unequal to everything, itself included.
+NaN is unequal to everything, itself included. Core's candidates are
+`!(a == b)` (OPS-12): a type that has `==` has `!=`. Core's `ne_` carries
+core's own options (`abs`, `rel`, and `utc`) and no other.
 
 Type Args:
     L: The left operand's type.
@@ -2278,7 +2285,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-2, NUM-4, NUM-5, NUM-6, NUM-11, EXPR-14, TYPE-2, FN-6, FN-11
+    OPS-2, OPS-12, NUM-4, NUM-5, NUM-6, NUM-11, EXPR-14, TYPE-2, FN-6, FN-11
 */
 export operator ne_<L, R>(lhs: L, rhs: R) -> bool
 
@@ -2292,7 +2299,9 @@ have no order. Of numbers and of tenors, `<`, `<=`, `>` and `>=` each
 give `true` for the outcomes of `compare_` that its table shows, so a
 NaN, or two tenors that are not ordered, make all four false.
 `a < b < c` is no range test: it compares the `bool` of `a < b` with
-`c`.
+`c`. Core's default candidates of all four read `compare_` (OPS-12): a
+type that declares `compare_` has them, and an `unordered` outcome makes
+all four false.
 
 | Operands | Order |
 | --- | --- |
@@ -2310,8 +2319,8 @@ Args:
     rhs: The right operand.
 
 Returns:
-    True where `lhs` is below `rhs`: of numbers and of tenors, where
-    `compare_(lhs, rhs)` is `CmpResult.less`.
+    True where `lhs` is below `rhs`: where `compare_(lhs, rhs)` is
+    `CmpResult.less`.
 
 Ticks:
     - With values, the call is evaluated directly, with no timing of its
@@ -2344,7 +2353,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-1, OPS-2, NUM-2, NUM-5, NUM-6, TEN-3, EXPR-1, TYPE-1, TYPE-2, FN-6, FN-11
+    OPS-1, OPS-2, OPS-12, NUM-2, NUM-5, NUM-6, TEN-3, EXPR-1, TYPE-1, TYPE-2, FN-6, FN-11
 */
 export operator lt_<L, R>(lhs: L, rhs: R) -> bool
 
@@ -2356,10 +2365,10 @@ It compares two values of one ordered type, `i64`, `f64`, `str`, `bytes`,
 `bool`, `date`, `time`, `datetime`, `civil_datetime`, `duration` or
 `tenor`, or an `i64` and an `f64` in either order, ordered as `lt_`'s
 table says; tenors are only partly ordered. Any other
-pair is rejected where it is written (`operator.no_candidate`). Of
-numbers and of tenors it is true for the outcomes `less` and
-`equivalent` of `compare_`, so a NaN makes it false, and `a <= b` is not
-`!(a > b)` where the two are unordered.
+pair is rejected where it is written (`operator.no_candidate`). Core's
+default candidate reads `compare_` (OPS-12): it is true for the outcomes
+`less` and `equivalent`, so a NaN or any other `unordered` outcome makes
+it false, and `a <= b` is not `!(a > b)` where the two are unordered.
 
 Type Args:
     L: The left operand's type.
@@ -2370,9 +2379,8 @@ Args:
     rhs: The right operand.
 
 Returns:
-    True where `lhs` is below or equal to `rhs`: of numbers and of
-    tenors, where `compare_(lhs, rhs)` is `CmpResult.less` or
-    `CmpResult.equivalent`.
+    True where `lhs` is below or equal to `rhs`: where
+    `compare_(lhs, rhs)` is `CmpResult.less` or `CmpResult.equivalent`.
 
 Ticks:
     As for `lt_`: lifted where a graph gives it a connection, the result
@@ -2400,7 +2408,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-1, OPS-2, NUM-2, NUM-5, NUM-6, TEN-3, TYPE-1, FN-6, FN-11
+    OPS-1, OPS-2, OPS-12, NUM-2, NUM-5, NUM-6, TEN-3, TYPE-1, FN-6, FN-11
 */
 export operator le_<L, R>(lhs: L, rhs: R) -> bool
 
@@ -2411,9 +2419,9 @@ It compares two values of one ordered type, `i64`, `f64`, `str`, `bytes`,
 `bool`, `date`, `time`, `datetime`, `civil_datetime`, `duration` or
 `tenor`, or an `i64` and an `f64` in either order, ordered as `lt_`'s
 table says; tenors are only partly ordered. Any other
-pair is rejected where it is written (`operator.no_candidate`). Of
-numbers and of tenors it is true for the outcome `greater` of
-`compare_`, so a NaN makes it false.
+pair is rejected where it is written (`operator.no_candidate`). Core's
+default candidate reads `compare_` (OPS-12): it is true for the outcome
+`greater`, so a NaN or any other `unordered` outcome makes it false.
 
 Type Args:
     L: The left operand's type.
@@ -2424,8 +2432,8 @@ Args:
     rhs: The right operand.
 
 Returns:
-    True where `lhs` is above `rhs`: of numbers and of tenors, where
-    `compare_(lhs, rhs)` is `CmpResult.greater`.
+    True where `lhs` is above `rhs`: where `compare_(lhs, rhs)` is
+    `CmpResult.greater`.
 
 Ticks:
     As for `lt_`: lifted where a graph gives it a connection, the result
@@ -2452,7 +2460,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-1, OPS-2, NUM-2, NUM-5, NUM-6, TEN-3, TYPE-1, FN-6, FN-11
+    OPS-1, OPS-2, OPS-12, NUM-2, NUM-5, NUM-6, TEN-3, TYPE-1, FN-6, FN-11
 */
 export operator gt_<L, R>(lhs: L, rhs: R) -> bool
 
@@ -2464,10 +2472,11 @@ It compares two values of one ordered type, `i64`, `f64`, `str`, `bytes`,
 `bool`, `date`, `time`, `datetime`, `civil_datetime`, `duration` or
 `tenor`, or an `i64` and an `f64` in either order, ordered as `lt_`'s
 table says; tenors are only partly ordered. Any other
-pair is rejected where it is written (`operator.no_candidate`). Of
-numbers and of tenors it is true for the outcomes `greater` and
-`equivalent` of `compare_`, so a NaN makes it false, and `a >= b` is not
-`!(a < b)` where the two are unordered.
+pair is rejected where it is written (`operator.no_candidate`). Core's
+default candidate reads `compare_` (OPS-12): it is true for the outcomes
+`greater` and `equivalent`, so a NaN or any other `unordered` outcome
+makes it false, and `a >= b` is not `!(a < b)` where the two are
+unordered.
 
 Type Args:
     L: The left operand's type.
@@ -2478,9 +2487,8 @@ Args:
     rhs: The right operand.
 
 Returns:
-    True where `lhs` is above or equal to `rhs`: of numbers and of
-    tenors, where `compare_(lhs, rhs)` is `CmpResult.greater` or
-    `CmpResult.equivalent`.
+    True where `lhs` is above or equal to `rhs`: where
+    `compare_(lhs, rhs)` is `CmpResult.greater` or `CmpResult.equivalent`.
 
 Ticks:
     As for `lt_`: lifted where a graph gives it a connection, the result
@@ -2507,7 +2515,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-1, OPS-2, NUM-2, NUM-5, NUM-6, TEN-3, TYPE-1, FN-6, FN-11
+    OPS-1, OPS-2, OPS-12, NUM-2, NUM-5, NUM-6, TEN-3, TYPE-1, FN-6, FN-11
 */
 export operator ge_<L, R>(lhs: L, rhs: R) -> bool
 
@@ -2519,15 +2527,17 @@ It compares two values of one ordered type, `i64`, `f64`, `str`, `bytes`,
 `bool`, `date`, `time`, `datetime`, `civil_datetime`, `duration` or
 `tenor`, or an `i64` and an `f64` in either order, ordered as `lt_`'s
 table says; tenors are only partly ordered. Any other
-pair is rejected where it is written (`operator.no_candidate`). A NaN on
-either side gives `unordered`, and so do two tenors that are not
-ordered; nothing else does. `0.0` and `-0.0` are `equivalent`. The
-outcome is an enum, not a `bool` or a number: it is compared with a
-member, `(a <=> b) == .less`, and is no condition of an `if`. A tolerance
-does not configure it.
+pair is rejected where it is written (`operator.no_candidate`). Of core's
+own candidates, a NaN on either side gives `unordered`, and so do two
+tenors that are not ordered; a candidate a program declares may give
+`unordered` too. `0.0` and `-0.0` are `equivalent`. The outcome is an
+enum, not a `bool` or a number: it is compared with a member,
+`(a <=> b) == .less`, and is no condition of an `if`. A tolerance does
+not configure it.
 
-Of numbers and of tenors, each Boolean comparison is true for the
-outcomes this table shows:
+Under OPS-12, a type declares `compare_` alone to get all six Boolean
+comparisons; core's default candidates are true for the outcomes this
+table shows:
 
 | Expression | True for |
 | --- | --- |
@@ -2582,7 +2592,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-1, OPS-2, OPS-3, NUM-5, NUM-6, NUM-7, TEN-3, EXPR-11, TYPE-1, FN-6, FN-11
+    OPS-1, OPS-2, OPS-3, OPS-12, NUM-5, NUM-6, NUM-7, TEN-3, EXPR-11, TYPE-1, FN-6, FN-11
 */
 export operator compare_<L, R>(lhs: L, rhs: R) -> CmpResult
 
@@ -3012,8 +3022,67 @@ impl const fn mul_(lhs: i64, rhs: str) -> str => mul_(rhs, lhs)
 # NUM-2, NUM-4, NUM-5, NUM-11: preserve the integer's type and tolerances.
 impl const fn eq_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: f64, rhs: i64) -> bool =>
     eq_{abs: abs, rel: rel}(rhs, lhs)
+
+# OPS-12: `<=>` gives a type its order and its equality. Each Boolean
+# comparison of two types that have `<=>` reads its outcome, unless a more
+# specific candidate is declared. The same-type candidate lets a contextual
+# literal (such as `.member` or `[]`) take its type from the other operand.
+impl const fn eq_<T>(lhs: T, rhs: T) -> bool
+    requires compare_(T, T) -> CmpResult =>
+    compare_(lhs, rhs) == CmpResult.equivalent
+impl const fn eq_<L, R>(lhs: L, rhs: R) -> bool
+    requires L != R && compare_(L, R) -> CmpResult =>
+    compare_(lhs, rhs) == CmpResult.equivalent
+impl const fn lt_<T>(lhs: T, rhs: T) -> bool
+    requires compare_(T, T) -> CmpResult =>
+    compare_(lhs, rhs) == CmpResult.less
+impl const fn lt_<L, R>(lhs: L, rhs: R) -> bool
+    requires L != R && compare_(L, R) -> CmpResult =>
+    compare_(lhs, rhs) == CmpResult.less
+impl const fn le_<T>(lhs: T, rhs: T) -> bool
+    requires compare_(T, T) -> CmpResult {
+    let outcome = compare_(lhs, rhs)
+    return outcome == CmpResult.less || outcome == CmpResult.equivalent
+}
+impl const fn le_<L, R>(lhs: L, rhs: R) -> bool
+    requires L != R && compare_(L, R) -> CmpResult {
+    let outcome = compare_(lhs, rhs)
+    return outcome == CmpResult.less || outcome == CmpResult.equivalent
+}
+impl const fn gt_<T>(lhs: T, rhs: T) -> bool
+    requires compare_(T, T) -> CmpResult =>
+    compare_(lhs, rhs) == CmpResult.greater
+impl const fn gt_<L, R>(lhs: L, rhs: R) -> bool
+    requires L != R && compare_(L, R) -> CmpResult =>
+    compare_(lhs, rhs) == CmpResult.greater
+impl const fn ge_<T>(lhs: T, rhs: T) -> bool
+    requires compare_(T, T) -> CmpResult {
+    let outcome = compare_(lhs, rhs)
+    return outcome == CmpResult.greater || outcome == CmpResult.equivalent
+}
+impl const fn ge_<L, R>(lhs: L, rhs: R) -> bool
+    requires L != R && compare_(L, R) -> CmpResult {
+    let outcome = compare_(lhs, rhs)
+    return outcome == CmpResult.greater || outcome == CmpResult.equivalent
+}
+
+# OPS-12: `!=` is the complement of `==`, with its options.
+impl const fn ne_<T>(lhs: T, rhs: T) -> bool
+    requires eq_(T, T) -> bool =>
+    !eq_(lhs, rhs)
+impl const fn ne_<L, R>(lhs: L, rhs: R) -> bool
+    requires L != R && eq_(L, R) -> bool =>
+    !eq_(lhs, rhs)
+impl const fn ne_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: i64, rhs: i64) -> bool =>
+    !eq_{abs: abs, rel: rel}(lhs, rhs)
+impl const fn ne_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: f64, rhs: f64) -> bool =>
+    !eq_{abs: abs, rel: rel}(lhs, rhs)
+impl const fn ne_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: i64, rhs: f64) -> bool =>
+    !eq_{abs: abs, rel: rel}(lhs, rhs)
 impl const fn ne_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: f64, rhs: i64) -> bool =>
-    ne_{abs: abs, rel: rel}(rhs, lhs)
+    !eq_{abs: abs, rel: rel}(lhs, rhs)
+impl const fn ne_(lhs: zoned_datetime, rhs: zoned_datetime, utc: bool = false) -> bool =>
+    !eq_(lhs, rhs, utc: utc)
 
 # OPS-9: the required option keeps these candidates out of unconfigured calls.
 # The requirements name value operations; a runtime body calls those candidates.
