@@ -1,7 +1,7 @@
 # Scalar operators and conversion
 
-Status: OPS-12, OPS-13 and OPS-14 are agreed; `hgl/` declares neither
-OPS-12's default candidates nor OPS-14's candidates yet. Agreed operator
+Status: OPS-12, OPS-13 and OPS-14 are agreed; `hgl/` declares OPS-12's
+default candidates and does not yet declare OPS-14's candidates. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the
 domains of the conversion operator, what each conversion yields, its

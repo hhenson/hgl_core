@@ -128,47 +128,27 @@ native impl const fn mod_<const zero: ZeroPolicy = .fail>(lhs: duration, rhs: du
 native impl const fn mod_<const zero: ZeroPolicy>(lhs: duration, rhs: duration) -> result<duration, error>
     requires zero == .error
 
-# OPS-2: `==` and `!=` compare two values of one type. NUM-4 and NUM-11: numbers
-# compare exactly, an `i64` with an `f64` included, or within the tolerances
-# configured by `abs` and `rel`, each zero unless given.
+# OPS-2, OPS-12: `==` of two values of one type that has no `<=>`: a struct,
+# a collection, an enum, a zoned type, a result or a nullable. A type that
+# has `<=>` takes core's default instead, which reads the outcome.
 native impl const fn eq_<T>(lhs: T, rhs: T) -> bool
+    requires !compare_(T, T)
+
+# NUM-4 and NUM-11: numbers compare exactly, an `i64` with an `f64`
+# included, or within the tolerances configured by `abs` and `rel`, each
+# zero unless given. `!=` is core's, the complement (OPS-12).
 native impl const fn eq_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: i64, rhs: i64) -> bool
 native impl const fn eq_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: f64, rhs: f64) -> bool
 native impl const fn eq_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: i64, rhs: f64) -> bool
-native impl const fn ne_<T>(lhs: T, rhs: T) -> bool
-native impl const fn ne_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: i64, rhs: i64) -> bool
-native impl const fn ne_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: f64, rhs: f64) -> bool
-native impl const fn ne_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: i64, rhs: f64) -> bool
 
 # OPS-2: two zoned datetimes are equal by instant and zone name, or with
 # `utc` by instant alone.
 native impl const fn eq_(lhs: zoned_datetime, rhs: zoned_datetime, utc: bool = false) -> bool
-native impl const fn ne_(lhs: zoned_datetime, rhs: zoned_datetime, utc: bool = false) -> bool
 
 # OPS-2, TYPE-1: the ordered types, with unsigned octet ordering for bytes.
-# NUM-6: numbers, an `i64` with an `f64` included.
-native impl const fn lt_<T>(lhs: T, rhs: T) -> bool
-    requires T in {i64, f64, str, bool, date, time, datetime, civil_datetime, duration}
-native impl const fn lt_(lhs: bytes, rhs: bytes) -> bool
-native impl const fn lt_(lhs: i64, rhs: f64) -> bool
-native impl const fn lt_(lhs: f64, rhs: i64) -> bool
-native impl const fn le_<T>(lhs: T, rhs: T) -> bool
-    requires T in {i64, f64, str, bool, date, time, datetime, civil_datetime, duration}
-native impl const fn le_(lhs: bytes, rhs: bytes) -> bool
-native impl const fn le_(lhs: i64, rhs: f64) -> bool
-native impl const fn le_(lhs: f64, rhs: i64) -> bool
-native impl const fn gt_<T>(lhs: T, rhs: T) -> bool
-    requires T in {i64, f64, str, bool, date, time, datetime, civil_datetime, duration}
-native impl const fn gt_(lhs: bytes, rhs: bytes) -> bool
-native impl const fn gt_(lhs: i64, rhs: f64) -> bool
-native impl const fn gt_(lhs: f64, rhs: i64) -> bool
-native impl const fn ge_<T>(lhs: T, rhs: T) -> bool
-    requires T in {i64, f64, str, bool, date, time, datetime, civil_datetime, duration}
-native impl const fn ge_(lhs: bytes, rhs: bytes) -> bool
-native impl const fn ge_(lhs: i64, rhs: f64) -> bool
-native impl const fn ge_(lhs: f64, rhs: i64) -> bool
-
-# OPS-3: `<=>` returns the outcome.
+# NUM-6: numbers, an `i64` with an `f64` included. `<`, `<=`, `>`, `>=`
+# and `==` of these read this outcome (OPS-12): core declares no native
+# candidate of them.
 native impl const fn compare_<T>(lhs: T, rhs: T) -> CmpResult
     requires T in {i64, f64, str, bool, date, time, datetime, civil_datetime, duration}
 native impl const fn compare_(lhs: bytes, rhs: bytes) -> CmpResult
@@ -264,3 +244,9 @@ native impl const fn convert<E, const invalid: InvalidPolicy = .error>(value: i6
     requires E in enum && invalid == .error
 native impl const fn convert<E, const invalid: InvalidPolicy>(value: i64) -> E
     requires E in enum && invalid == .fail
+
+# The parts core's own candidates are written with. None is exported.
+
+# OPS-3, OPS-12: a `CmpResult`'s member number, read independently of any
+# operator candidate a program may declare for `CmpResult`.
+native const fn cmp_outcome_number(value: CmpResult) -> i64
