@@ -45,18 +45,19 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   every type does: a candidate of `compare_` for the type, or one of `eq_`
   more specific than core's for two values of one type (OPS-12), gives its
   `==`. Where there is neither, that candidate of core's is the one
-  selected, and what it returns is structural, as follows. Two structs are equal when they are of one struct
-  with the same generic arguments (the language's TYPE-3), and each field
-  is equal. Two lists, and two tuples, are equal when they are of one
-  length and each position is equal; two dictionaries when they have the
-  same keys and each value is equal; two sets when they have the same
-  members. A field, a position, and a value is equal as `==` of its own
-  type has it, at every depth: by the candidate selected for that type,
-  a `compare_` or a more specific `eq_` where it has one, and this
-  structural one again where it has neither. NUM-5
-  holds inside a value wherever the comparison reaches it: a struct, a
-  list, a tuple, or a dictionary that holds a NaN is then not equal to
-  itself. A part's own `compare_` or `eq_` may not examine the NaN.
+  selected, and what it returns is structural, as follows. Two structs
+  are equal when they are of one struct with the same generic arguments
+  (the language's TYPE-3), and each field is equal. Two lists, and two
+  tuples, are equal when they are of one length and each position is
+  equal; two dictionaries when they have the same keys and each value is
+  equal; two sets when they have the same members. A field, a position,
+  and a value is equal as `==` of its own type has it, at every depth: by
+  the candidate selected for that type, a `compare_` or a more specific
+  `eq_` where it has one, and this structural one again where it has
+  neither. NUM-5 holds inside a value wherever the comparison reaches it:
+  a struct, a list, a tuple, or a dictionary that holds a NaN is then not
+  equal to itself. A part's own `compare_` or `eq_` may not examine the
+  NaN.
 - **OPS-3.** `CmpResult` is the enum of comparison outcomes, with the members
   `less`, `equivalent`, `greater`, and `unordered`. `<=>` returns one
   (NUM-6). Of core's own types, only a numeric comparison and a tenor's
