@@ -1,9 +1,12 @@
 # Compound assignment
 
 Status: ASG-1 through ASG-7 and the identities' names are agreed, but for
-each sentence that begins "Proposed:". The declarations are reference
-declarations. `hgl/` declares none of the identities yet, and declares
-`append` and `extend` as native functions of a list.
+each sentence that begins "Proposed:". ASG-5's forwarding of options
+stays proposed until the language states its exception to GEN-6
+([hgl_spec#289](https://github.com/hhenson/hgl_spec/issues/289)). The
+declarations are reference declarations. `hgl/` declares none of the
+identities yet, and declares `append` and `extend` as native functions of
+a list.
 
 ## Scope and API
 
@@ -34,8 +37,8 @@ impl const fn iadd_<T, R>(var lhs: T, rhs: R)
 }
 
 # ASG-5: a place in `out`, by the candidate its type has for a `var`.
-# Proposed: an option given is that candidate's, though none is declared
-# here.
+# Proposed: the configuration given is that candidate's, a required
+# option included, though none is declared here.
 native impl const fn iadd_<T, R>(var lhs: endpoint<T>, rhs: R)
     requires iadd_(var T, R)
 
@@ -119,10 +122,13 @@ impl const fn ifloordiv_<const zero: ZeroPolicy>(var lhs: result<i64, error>, rh
   a `var` it is of an output: a list or a set grows, text is appended to,
   and a type that declares `iadd_` alone has it. The language says where
   such a statement stands and what it rejects (EXPR-18). Proposed: the
-  candidate declares no option of its own. Proposed: an option given is
-  one the place's type declares for its `var` candidate, and is given on
-  to it. Proposed: the statement is admitted where that configured call
-  of the `var` candidate is.
+  candidate declares no option of its own. Proposed: the configuration
+  given is the `var` candidate's, every option that candidate admits,
+  one it requires among them, and is given on to it. Proposed: the
+  statement is admitted where that configured call of the `var`
+  candidate is, so for a type whose `iadd_` requires `mode`,
+  `out +={mode: .fast} rhs` is admitted and `out += rhs` rejects, as
+  each does of a `var`.
 - **ASG-6.** `text += piece` appends in place, at the cost of the piece
   (the language's TYPE-1).
 - **ASG-7.** `/=`, `//=` and `%=` take `zero` as their symbol does
