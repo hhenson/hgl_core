@@ -43,16 +43,18 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   order is its own (TEN-3). Numbers
   compare as the numeric contract says, an `i64` with an `f64` included.
   A struct, a list, a tuple, a dictionary, and a set follow OPS-12 as
-  every type does: where `compare_` or `eq_` has a candidate for the type,
-  `==` is what that gives. The equality of one that has neither is
-  structural, as follows. Two structs are equal when they are of one struct
+  every type does: a candidate of `compare_` for the type, or one of `eq_`
+  more specific than core's for two values of one type (OPS-12), gives its
+  `==`. Where there is neither, that candidate of core's is the one
+  selected, and what it returns is structural, as follows. Two structs are equal when they are of one struct
   with the same generic arguments (the language's TYPE-3), and each field
   is equal. Two lists, and two tuples, are equal when they are of one
   length and each position is equal; two dictionaries when they have the
   same keys and each value is equal; two sets when they have the same
   members. A field, a position, and a value is equal as `==` of its own
-  type has it, at every depth: a part whose type has a `compare_` or an
-  `eq_` is compared by that, and one that has neither structurally. NUM-5
+  type has it, at every depth: by the candidate selected for that type,
+  a `compare_` or a more specific `eq_` where it has one, and this
+  structural one again where it has neither. NUM-5
   holds inside a value wherever the comparison reaches it: a struct, a
   list, a tuple, or a dictionary that holds a NaN is then not equal to
   itself. A part's own `compare_` or `eq_` may not examine the NaN.
