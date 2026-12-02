@@ -1,6 +1,7 @@
 # Scalar operators and conversion
 
-Status: agreed operator domains for the scalar types other than numbers, the
+Status: OPS-12 is agreed; `hgl/` does not declare its default candidates
+yet. Agreed operator domains for the scalar types other than numbers, the
 rounding and range of a duration or an instant result, the comparison
 outcome type, the domains of the conversion operator, what each conversion
 yields, its options, and generic temporal identity handling. Runtime
@@ -17,8 +18,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 
 - **OPS-1.** The symbol operators admit the operand types of the first table
   below, beside those of the numeric contract and of the
-  [tenor contract](tenor-operations.md). Every other pairing is a
-  source rejection, `operator.no_candidate`. An operation that commutes admits
+  [tenor contract](tenor-operations.md), and those a candidate a program
+  declares takes, with the comparisons OPS-12 derives from it. Every other
+  pairing is a source rejection, `operator.no_candidate`. An operation that commutes admits
   its operands in either order; one that does not admits the order shown. A
   division of a duration takes `zero` as NUM-12 says. A `str` and an `i64`
   give the text repeated that many times, the empty text for a count of
@@ -39,17 +41,28 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   candidates of `eq_` and `ne_` for two zoned datetimes. A `tenor`'s
   order is its own (TEN-3). Numbers
   compare as the numeric contract says, an `i64` with an `f64` included.
-  Two structs are equal when they are of one struct with the same generic
-  arguments (the language's TYPE-3), and each field is equal as `==` of the
-  field's type has it. Two lists, and two tuples, are equal when they are
-  of one length and each position is equal; two dictionaries when they have
-  the same keys and each value is equal; two sets when they have the same
-  members. NUM-5 holds inside a value: a struct, a list, a tuple, or a
-  dictionary that holds a NaN is not equal to itself.
+  A struct, a list, a tuple, a dictionary, and a set follow OPS-12 as
+  every type does: a candidate of `compare_` for the type, or one of `eq_`
+  more specific than core's for two values of one type (OPS-12), gives its
+  `==`. Where there is neither, that candidate of core's is the one
+  selected, and what it returns is structural, as follows. Two structs
+  are equal when they are of one struct with the same generic arguments
+  (the language's TYPE-3), and each field is equal. Two lists, and two
+  tuples, are equal when they are of one length and each position is
+  equal; two dictionaries when they have the same keys and each value is
+  equal; two sets when they have the same members. A field, a position,
+  and a value is equal as `==` of its own type has it, at every depth: by
+  the candidate selected for that type, a `compare_` or a more specific
+  `eq_` where it has one, and this structural one again where it has
+  neither. NUM-5 holds inside a value wherever the comparison reaches it:
+  a struct, a list, a tuple, or a dictionary that holds a NaN is then not
+  equal to itself. A part's own `compare_` or `eq_` may not examine the
+  NaN.
 - **OPS-3.** `CmpResult` is the enum of comparison outcomes, with the members
   `less`, `equivalent`, `greater`, and `unordered`. `<=>` returns one
-  (NUM-6). Only a numeric comparison and a tenor's (TEN-3) yield
-  `unordered`. The other comparison forms return a bool.
+  (NUM-6). Of core's own types, only a numeric comparison and a tenor's
+  (TEN-3) yield `unordered`; a candidate a program declares may. The
+  other comparison forms return a bool.
 - **OPS-4.** `convert<T>(value)` converts a value to the type T. An integer
   literal is an `f64` where one is expected; no other value changes type
   without it. It admits the conversions of the second table below and
@@ -112,6 +125,55 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   (`connection.as_constant`, EXPR-14). With zero strings, the result is
   empty text. One string gives that string. A lifted call follows FN-6,
   ticking when an input ticks and every input is valid.
+- **OPS-12.** `<=>` gives a type its order and its equality. Where
+  `compare_` has a candidate for two types, core's default candidates of
+  `eq_`, `lt_`, `le_`, `gt_`, and `ge_` for them read its outcome, as the
+  numeric contract's table has it (NUM-6): `==` is true for `equivalent`,
+  `<` for `less`, `<=` for `less` or `equivalent`, `>` for `greater`, and
+  `>=` for `greater` or `equivalent`. `unordered` makes all five false.
+  Each default delegates to a value candidate, as a requirement asks
+  (the language's GEN-16): of `compare_` here, and of `eq_` for `ne_`.
+  That is the candidate this rule means throughout. A graph has the
+  defaults by lifting (FN-6), so a temporal candidate alone gives none.
+  `ne_` is the complement of `eq_` wherever `eq_` has a candidate:
+  `a != b` is `!(a == b)`. So a type declares `compare_` alone to have all
+  seven, and `eq_` alone to have `==` and `!=` with no order. A more
+  specific candidate of any of them is selected before the default (the
+  language's GEN-5), and its own contract says what it gives. Core
+  declares three kinds of `eq_` more specific than the default: for
+  numbers, which with no tolerance given is the outcome of `<=>` and with
+  one is NUM-4's closeness; for two zoned datetimes, which have no
+  `compare_` and take `utc` (OPS-2); and for two values of one type that
+  has no candidate of `compare_`, OPS-2's `==`. Core's `ne_` carries the
+  options core's `eq_` declares, `abs`, `rel`, and `utc`, and no other: a
+  candidate of `eq_` that declares an option of its own has a configured
+  `!=` only where a matching candidate of `ne_` is declared. The defaults
+  are HGL. A provider supplies `compare_` for core's ordered types and
+  those three kinds of `eq_`, and no other comparison.
+
+  Accepted illustration, a fragment; conformance planned:
+
+  ```hgl
+  struct Grade {
+      label: str
+      rank: i64?
+  }
+
+  impl const fn compare_(lhs: Grade, rhs: Grade) -> CmpResult {
+      if lhs.rank == null || rhs.rank == null { return .unordered }
+      return lhs.rank <=> rhs.rank
+  }
+
+  test declared_order {
+      let pass = Grade(label: "pass", rank: 1)
+      let merit = Grade(label: "merit", rank: 1)
+      let absent = Grade(label: "absent", rank: null)
+      assert pass == merit && !(pass != merit)     # the outcome, not the fields
+      assert pass <= merit && !(pass < merit)
+      assert !(absent == absent) && absent != absent
+      assert !(absent < pass) && !(absent >= pass)
+  }
+  ```
 
 | Operator | Operands | Result |
 | --- | --- | --- |
