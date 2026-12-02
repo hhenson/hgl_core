@@ -283,12 +283,16 @@ selectors follow the language contract rather than this one-endpoint table.
   marked `ref`, and a window parameter marked `ref`.
 - **END-11.** `invalidate` writes the endpoint it is given, so it takes
   it as a `var` (the language's FN-15): `out`, or a place in `out` that
-  is an endpoint of its own (END-8). `invalidate(out)` is whole-output
+  is an endpoint of its own (END-8) and that the node may write.
+  `invalidate(out)` is whole-output
   invalidation (the language's TIME-7). A child of an output that is a
   collection, `invalidate(out.bid)` for a struct result, is invalidated
   alone: END-4 applies to that child, and END-7 gives the validity of
   the output from its children. A place that is no endpoint rejects: a
-  field of an `atomic<S>` output, where `out` alone is one. A temporal
+  field of an `atomic<S>` output, where `out` alone is one. A part of
+  `out` of a `ref` result rejects too, an endpoint the node does not
+  write (END-10; the language's FN-16), as its assignment does
+  (`binding.immutable`). A temporal
   input rejects in any hook, being read-only (`binding.immutable`), and
   a call that passes `out` or a place in it outside a `when` rejects as
   any write of `out` does (`out.lifecycle`). Every
@@ -312,7 +316,9 @@ selectors follow the language contract rather than this one-endpoint table.
 
   Deliberate source rejections: `invalidate(price)`
   (`binding.immutable`); `invalidate(out)` in `stop` (`out.lifecycle`);
-  `invalidate(out.bid)` for a result of `atomic<Quote>`.
+  `invalidate(out.bid)` for a result of `atomic<Quote>`;
+  `invalidate(out.bid)` for a result of `ref Quote`
+  (`binding.immutable`).
 
 ## Publication and silence
 
