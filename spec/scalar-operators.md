@@ -50,7 +50,13 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   `==`. Where there is neither, that candidate of core's is the one
   selected, and what it returns is structural, as follows. Two structs
   are equal when they are of one struct with the same generic arguments
-  (the language's TYPE-3), and each field is equal. Two lists, and two
+  (the language's TYPE-3), and each field is equal. Two values typed as
+  one abstract struct have core's `compare_` (OPS-14). Where that
+  candidate and OPS-12's default `==` are the ones selected, `==` is its
+  outcome: false for two of different structs, or of one generic struct
+  with different arguments. A more specific `compare_` or `eq_` a program
+  declares for the parent gives its own.
+  Two lists, and two
   tuples, are equal when they are of one length and each position is
   equal; two dictionaries when they have the same keys and each value is
   equal; two sets when they have the same members. A field, a position,
@@ -192,10 +198,26 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   dictionary type, as the table of collection outcomes below says. Each
   is a value candidate, and asks of the parts only the operator the
   table names, as a requirement (the language's GEN-16). So core
-  declares none for a list, a tuple, or a struct with a part that has no
-  value candidate of `compare_`, a `zoned_datetime` among them: unless a
-  program declares one, it has OPS-2's `==` and no order. Core declares
-  one for every set, and for every dictionary whose values have `==`.
+  declares none for a list, a tuple, or a concrete struct with a part
+  that has no value candidate of `compare_`, a `zoned_datetime` among
+  them: unless a program declares one, it has OPS-2's `==` and no order.
+  Core declares one for every set, and for every dictionary whose values
+  have `==`. Core declares one too for two values typed as one abstract
+  struct (the language's TYPE-3). It asks nothing of the fields and
+  compares at run time. Two values of different concrete structs, or of
+  one generic struct with different arguments, are `unordered`. Two of
+  one concrete struct compare field by field as the table has that
+  struct, whatever candidate of `compare_` or `eq_` the struct itself
+  has; a field whose type has no value candidate of `compare_` counts by
+  its `==`, as `equivalent` where the two are equal and `unordered` where
+  they are not. Core gives the concrete structs no order among
+  themselves. So a part whose type is an abstract struct meets the
+  requirement of the list, the tuple, or the concrete struct that holds
+  it; every other part still has to meet its own. Core's candidate for
+  the parent is not one for two values typed as one concrete struct: of
+  core's they have that struct's `compare_`, or none. A candidate a
+  program declares for the parent is selected for them as for any
+  arguments (the language's TYPE-3 and GEN-5).
   The other comparisons follow by OPS-12. Where its defaults are the
   candidates selected, `==` is the outcome: a position and a field count
   by their `<=>`, a dictionary's value by its `==`. A list is not ordered
@@ -280,6 +302,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | Lists of one element type | `compare_` of the element type | `less` or `greater` where `a` is the shorter or the longer. Of one length, the outcome of the first position that is not `equivalent`, `unordered` included; `equivalent` where every position is, and for two empty lists |
 | Tuples of one type | `compare_` of each position's type | As two lists of one length |
 | Values of one concrete struct | `compare_` of each field's type | As two lists of one length, the fields in the order `convert<str>` writes them (FMT-5) |
+| Values typed as one abstract struct | Nothing | `unordered` where the two are not of one concrete struct with the same generic arguments (the language's TYPE-3). Otherwise as two values of that concrete struct, save that a field whose type has no `compare_` is `equivalent` where it is `==` and `unordered` where it is not |
 | Sets of one type | Nothing | `less` or `greater` where `a` has the fewer or the more members. Of one size, `equivalent` where they have the same members, and `unordered` otherwise |
 | Dictionaries of one type | `eq_` of the value type | `less` or `greater` where `a` has the fewer or the more entries. Of one size, `equivalent` where they have the same keys and each value is `==`, and `unordered` otherwise |
 
@@ -395,8 +418,9 @@ test equality {
 ```
 
 `odd` holds a NaN, so it is not equal to itself, and neither is a list of
-that NaN. A `Tagged<i64>` is no `Tagged<f64>`, so the two are not equal where
-they meet as values of their parent. Executable conformance is planned.
+that NaN. A `Tagged<i64>` is no `Tagged<f64>`, so the two are `unordered`
+(OPS-14), and not equal, where they meet as values of their parent.
+Executable conformance is planned.
 
 Accepted illustration of the order of values that hold others (OPS-14),
 a fragment with `Point` as above; conformance planned:
@@ -433,6 +457,41 @@ test collection_order {
 Deliberate source rejection, `operator.no_candidate`: `<` of two
 `list<zoned_datetime>`, whose elements have no `compare_`; `==` of the
 two is OPS-2's.
+
+Accepted illustration of the order of two values seen through an abstract
+struct (OPS-14), a fragment; conformance planned:
+
+```hgl
+abstract struct Leg {}
+
+struct Fixed : Leg {
+    rate: f64
+}
+
+struct Timed : Leg {
+    rank: i64
+    at: zoned_datetime
+}
+
+const fn order(lhs: Leg, rhs: Leg) -> CmpResult => lhs <=> rhs
+
+const fn pair_below(lhs: Leg, rhs: Leg) -> bool => (lhs, 1) < (rhs, 2)
+
+test parent_order {
+    let low = Fixed(rate: 1.0)
+    let london = Timed(rank: 1, at: @2026-09-03T09:30+01:00[Europe/London])
+    let utc = Timed(rank: 1, at: @2026-09-03T08:30+00:00[UTC])
+    assert order(low, Fixed(rate: 2.0)) == .less         # one struct: its fields
+    assert order(low, london) == .unordered              # two structs
+    assert order(london, london) == .equivalent
+    assert order(london, utc) == .unordered              # `at` has `==` alone
+    assert order(london, Timed(rank: 2, at: utc.at)) == .less  # `rank` first
+    assert pair_below(low, low) && !pair_below(low, london)
+}
+```
+
+Deliberate source rejection, `operator.no_candidate`: `london < utc`, two
+values typed as `Timed`, whose `at` has no `compare_`.
 
 Accepted expression fragments for OPS-8, with `price` an `f64` in scope:
 
