@@ -1,7 +1,8 @@
 # Scalar operators and conversion
 
-Status: OPS-12 and OPS-13 are agreed; `hgl/` declares neither OPS-12's
-default candidates nor `mod_` of two durations yet. Agreed operator
+Status: OPS-12, OPS-13 and OPS-14 are agreed, but for the sentence of
+OPS-14 that begins "Proposed:"; `hgl/` declares none of OPS-12's default
+candidates, `mod_` of two durations, or OPS-14's candidates yet. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the
 domains of the conversion operator, what each conversion yields, its
@@ -43,8 +44,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   order is its own (TEN-3). Numbers
   compare as the numeric contract says, an `i64` with an `f64` included.
   A struct, a list, a tuple, a dictionary, and a set follow OPS-12 as
-  every type does: a candidate of `compare_` for the type, or one of `eq_`
-  more specific than core's for two values of one type (OPS-12), gives its
+  every type does: a candidate of `compare_` for the type, core's
+  (OPS-14) or a program's, or one of `eq_` more specific than core's for two values of one type (OPS-12), gives its
   `==`. Where there is neither, that candidate of core's is the one
   selected, and what it returns is structural, as follows. Two structs
   are equal when they are of one struct with the same generic arguments
@@ -61,8 +62,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   NaN.
 - **OPS-3.** `CmpResult` is the enum of comparison outcomes, with the members
   `less`, `equivalent`, `greater`, and `unordered`. `<=>` returns one
-  (NUM-6). Of core's own types, only a numeric comparison and a tenor's
-  (TEN-3) yield `unordered`; a candidate a program declares may. The
+  (NUM-6). Of core's own candidates, only a numeric comparison, a tenor's
+  (TEN-3), and one of OPS-14's yield `unordered`; a candidate a program
+  declares may. The
   other comparison forms return a bool.
 - **OPS-4.** `convert<T>(value)` converts a value to the type T. An integer
   literal is an `f64` where one is expected; no other value changes type
@@ -149,8 +151,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   options core's `eq_` declares, `abs`, `rel`, and `utc`, and no other: a
   candidate of `eq_` that declares an option of its own has a configured
   `!=` only where a matching candidate of `ne_` is declared. The defaults
-  are HGL. A provider supplies `compare_` for core's ordered types and
-  those three kinds of `eq_`, and no other comparison.
+  are HGL. A provider supplies `compare_` for the ordered types OPS-2
+  names and those three kinds of `eq_`, and none of the defaults.
 
   Accepted illustration, a fragment; conformance planned:
 
@@ -183,6 +185,26 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   `% -1us` is `0us`, though `//` of the two is out of range (NUM-2). It
   takes `zero` as `//` of two durations does (NUM-12): `.fail`, the
   default, or `.error`.
+- **OPS-14.** Core declares `compare_` for two values of one list, tuple,
+  struct, set, or dictionary type, as the table of collection outcomes
+  below says. Each is a value candidate, and asks of the type's parts
+  only the operator the table names, as a requirement (the language's
+  GEN-16). A list, a tuple, or a struct with a part that has no value
+  candidate of `compare_`, a `zoned_datetime` among them, has none
+  itself: it keeps OPS-2's `==` and has no order. Every set has one, and
+  every dictionary whose values have `==`. The seven comparisons follow
+  by OPS-12, so `==` of a type that has one is its outcome: a position
+  and a field count by their `<=>`, a dictionary's value by its `==`. A
+  list is not ordered as text is: length decides first. Two sets, and
+  two dictionaries, of one size that are not equal are `unordered`; a
+  subset is not looked for. A NaN the comparison reaches makes it
+  `unordered` (NUM-5), and one in a longer or shorter list is not
+  reached. A candidate a program declares for the type is the more
+  specific (the language's GEN-5). Proposed: a value whose type is an
+  abstract struct has no core `compare_`; two such values keep OPS-2's
+  `==`. In a graph the result is that of the lifted value candidate
+  (FN-6), in each cycle and for each tick, whatever temporal candidate
+  core declares for a collection's temporal form.
 
 | Operator | Operands | Result |
 | --- | --- | --- |
@@ -202,8 +224,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `//` | `duration` by `duration` | `i64` |
 | `%` | `duration` by `duration` | `duration` |
 | `-x` | `duration` | `duration` |
-| `<`, `<=`, `>`, `>=` | Two of one ordered type (OPS-2) | `bool` |
-| `<=>` | Two of one ordered type (OPS-2) | `CmpResult` |
+| `<`, `<=`, `>`, `>=` | Two of one ordered type (OPS-2, OPS-14) | `bool` |
+| `<=>` | Two of one ordered type (OPS-2, OPS-14) | `CmpResult` |
 | `==`, `!=` | Two values of one type | `bool` |
 
 | `convert` from | To |
@@ -249,6 +271,14 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `rounding` | `f64` to `i64` | `.truncate`, toward zero; `.floor`, toward negative infinity; `.ceiling`, toward positive infinity; `.half_even`, to the nearest, a tie to the even integer; `.half_up`, to the nearest, a tie away from zero; `.half_down`, to the nearest, a tie toward zero | `.truncate` |
 | `nan` | `f64` to `i64` | An `i64?`: the value a NaN converts to. Null leaves a NaN to `invalid` | null |
 | `invalid` | Every conversion that can fail (OPS-7) | `.error`: the conversion returns `result<T, error>`, and a failure is an Err carrying error code `convert.invalid`. `.fail`: it returns T, and a failure is an escaping HGL error with that code | `.error` |
+
+| `a <=> b` of two (OPS-14) | Asks of the parts | Outcome |
+| --- | --- | --- |
+| Lists | `compare_` of the element type | `less` or `greater` where `a` is the shorter or the longer. Of one length, the outcome of the first position that is not `equivalent`, `unordered` included; `equivalent` where every position is, and for two empty lists |
+| Tuples | `compare_` of each position's type | As two lists of one length |
+| Structs | `compare_` of each field's type | As two lists of one length, the fields in the order `convert<str>` writes them (FMT-5) |
+| Sets | Nothing | `less` or `greater` where `a` has the fewer or the more members. Of one size, `equivalent` where they have the same members, and `unordered` otherwise |
+| Dictionaries | `eq_` of the value type | `less` or `greater` where `a` has the fewer or the more entries. Of one size, `equivalent` where they have the same keys and each value is `==`, and `unordered` otherwise |
 
 | Valid inputs under `invalid: .identity` (OPS-9) | Addition | Subtraction |
 | --- | --- | --- |
@@ -364,6 +394,39 @@ test equality {
 `odd` holds a NaN, so it is not equal to itself, and neither is a list of
 that NaN. A `Tagged<i64>` is no `Tagged<f64>`, so the two are not equal where
 they meet as values of their parent. Executable conformance is planned.
+
+Accepted illustration of the order of values that hold others (OPS-14),
+a fragment with `Point` as above; conformance planned:
+
+```hgl
+test collection_order {
+    assert [2] < [1, 1]                          # length first
+    assert ([1, 3] <=> [2, 0]) == .less          # then the first difference
+    let nan: f64 = 0.0 /{zero: .nan} 0.0
+    assert ([1.0, nan] <=> [1.0, nan]) == .unordered
+    assert ([nan] <=> [nan, 1.0]) == .less
+    assert (1, "b") < (1, "c")
+    assert Point(x: 1.0, y: 5.0) < Point(x: 2.0, y: 0.0)
+
+    let one: set<i64> = [9]
+    let low: set<i64> = [1, 2]
+    let high: set<i64> = [2, 3]
+    assert one < low && one < high               # fewer members
+    assert (low <=> high) == .unordered && low != high
+    assert !(low < high) && !(low >= high)
+
+    let few: dict<str, i64> = ["a": 9]
+    let left: dict<str, i64> = ["a": 1, "b": 2]
+    let right: dict<str, i64> = ["a": 1, "b": 3]
+    assert few < left
+    assert (left <=> right) == .unordered        # one size, a value differs
+    assert (left <=> left) == .equivalent
+}
+```
+
+Deliberate source rejection, `operator.no_candidate`: `<` of two
+`list<zoned_datetime>`, whose elements have no `compare_`; `==` of the
+two is OPS-2's.
 
 Accepted expression fragments for OPS-8, with `price` an `f64` in scope:
 
