@@ -4947,6 +4947,17 @@ impl fn src_dict<T>(const x: list<T>) -> i64 { yield 0us: 10 }
 impl const fn src_dict(const x: dict<str, str>) -> i64 => 40
 export fn probe_dict() -> i64 => src_dict([CmpResult.greater]) + 1
 
+operator nullable_src<X>(const x: X) -> i64
+impl fn nullable_src(const x: list<i64>?) -> i64 { yield 0us: 10 }
+export fn sum_nullable() -> i64 => nullable_src([1]) + 1
+
+operator pref_src<X>(const x: X) -> i64
+impl const fn pref_src(const x: list<i64, 1>) -> i64 => 20
+impl fn pref_src<T>(const x: set<T>) -> i64 { yield 0us: 10 }
+export fn good_pref() -> i64 => pref_src([1]) + 1
+
+export const fn good_sequence_index() -> bool => convert<bool>([1][0])
+
 export struct WrapDict<K, V> { items: dict<K, V> }
 export const fn bad_wrap_dict() -> i64 {
     let m = WrapDict(items: ["a": CmpResult.greater])
@@ -4967,10 +4978,11 @@ export const fn bad_wrap_dict() -> i64 {
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertEqual(data["unresolved_calls"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 9, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 10, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
+                    "export fn sum_nullable() -> i64",
                     "export fn probe_set_i64() -> i64",
                     "export fn probe_set_f64() -> i64",
                     "export fn probe_dict() -> i64",
@@ -4999,6 +5011,29 @@ export const fn bad_wrap_dict() -> i64 {
                 msg=json.dumps(empty_data, indent=2),
             )
 
+            any_core = td_path / "any" / "hgl"
+            shutil.copytree(mut_core, any_core)
+            any_hgl = any_core / "core" / "core.hgl"
+            any_hgl.write_text(
+                any_hgl.read_text(encoding="utf-8")
+                + """
+operator any_src<X>(const x: X) -> i64
+impl fn any_src(const x: any) -> i64 { yield 0us: 10 }
+export fn sum_any() -> i64 => any_src([1]) + 1
+""",
+                encoding="utf-8",
+            )
+            chk_any = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(any_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk_any.returncode, 0, msg=chk_any.stdout + chk_any.stderr)
+            any_code, any_data = run_checker(self.hgl_bin, any_core, "--baseline", str(BASELINE))
+            self.assertEqual(any_code, 1, msg=json.dumps(any_data, indent=2))
+            self.assertTrue(any(f["body"] == "export fn sum_any() -> i64" for f in any_data["unexpected"]))
+
             if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
                 native_core = td_path / "native" / "hgl"
                 shutil.copytree(mut_core, native_core)
@@ -5021,6 +5056,9 @@ export const fn bad_wrap_dict() -> i64 {
                     "    assert eval probe_set_i64() == [11]\n"
                     "    assert eval probe_set_f64() == [11]\n"
                     "    assert eval probe_dict() == [11]\n"
+                    "    assert eval sum_nullable() == [11]\n"
+                    "    assert eval good_pref() == [21]\n"
+                    "    assert good_sequence_index()\n"
                     "    assert good_fixed_seq() == 1\n"
                     "    assert good_let_list() == 1\n"
                     "    assert bad_wrap_dict() == 2\n"
@@ -5052,6 +5090,9 @@ export const fn bad_wrap_dict() -> i64 {
                     "    assert eval probe_set_i64() == [0]\n"
                     "    assert eval probe_set_f64() == [0]\n"
                     "    assert eval probe_dict() == [0]\n"
+                    "    assert eval sum_nullable() == [0]\n"
+                    "    assert eval good_pref() == [21]\n"
+                    "    assert good_sequence_index()\n"
                     "    assert good_fixed_seq() == 1\n"
                     "    assert good_let_list() == 1\n"
                     "    assert bad_wrap_dict() == 81\n"

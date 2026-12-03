@@ -2302,6 +2302,17 @@ def concrete_type_may_widen_to(
     given = given.strip()
     exp = exp.strip()
     sequence = _sequence_literal_parts(given)
+    if sequence is not None and exp == "any":
+        return True
+    if sequence is not None and exp.endswith("?"):
+        return concrete_type_may_widen_to(
+            given,
+            exp[:-1],
+            struct_bases,
+            non_composite_named,
+            struct_types,
+            struct_generic_params,
+        )
     if sequence is not None:
         elem_ty, count = sequence
         expected_gen = split_generic_type(exp)
@@ -4221,6 +4232,19 @@ class BodyAuditor:
         """True if exact eligible value candidate `v` strictly outranks temporal `t` on an all-scalar call."""
         if t.requires_expr is not None and t.requires_expr != v.requires_expr:
             return False
+        if any(_sequence_literal_parts(ty) is not None for ty in (*arg_types, *named_arg_types.values())):
+            v_heads = {
+                gen[0]
+                for p in v.value_params
+                if (gen := split_generic_type(p.type_str)) is not None
+            }
+            t_heads = {
+                gen[0]
+                for p in t.value_params
+                if (gen := split_generic_type(p.type_str)) is not None
+            }
+            if v_heads == {"list"} and t_heads == {"set"}:
+                return True
         v_shape = self._canonical_param_shape(v)
         t_shape = self._canonical_param_shape(t)
         # GEN-5: exact inputs outrank widened inputs before concrete-vs-generic specificity
@@ -4761,6 +4785,9 @@ class BodyAuditor:
             inner = base_ty[3:].strip()
             inner = re.sub(r"\{\d+\}$", "", inner).strip()
             return ExprInfo(inner, is_temp)
+        sequence_args = unwrap_generic(base_ty, "sequence")
+        if sequence_args:
+            return ExprInfo(sequence_args[0], is_temp)
         dict_args = unwrap_generic(base_ty, "dict")
         if dict_args and len(dict_args) == 2:
             return ExprInfo(dict_args[1], is_temp)
