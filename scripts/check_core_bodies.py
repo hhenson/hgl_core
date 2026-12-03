@@ -2533,6 +2533,20 @@ def unify_type_pattern(
         return True
     if allow_widening and pattern == "any":
         return True
+    if sequence is not None and pattern.endswith("?"):
+        return unify_type_pattern(
+            pattern[:-1],
+            concrete,
+            generic_params,
+            subst,
+            allow_widening=allow_widening,
+            allow_unknown_const=unk_const,
+            struct_bases=sb,
+            deferred_const_checks=deferred_const_checks,
+            non_composite_named=non_composite_named,
+            struct_types=struct_types,
+            struct_generic_params=struct_generic_params,
+        )
     if pattern.endswith("?") and concrete.endswith("?"):
         return unify_type_pattern(
             pattern[:-1],
@@ -4167,24 +4181,6 @@ class BodyAuditor:
     ) -> str | None:
         return next(iter(self._candidate_collection_sites(cand, arg_types, named_arg_types).values()), None)
 
-    def _candidate_sequence_nullable_sites(
-        self,
-        cand: CandidateSpec,
-        arg_types: tuple[str, ...],
-        named_arg_types: dict[str, str],
-    ) -> set[str]:
-        nullable: set[str] = set()
-        for idx, given in enumerate(arg_types):
-            if _sequence_literal_parts(given) is not None and idx < len(cand.value_params):
-                if cand.value_params[idx].type_str.endswith("?"):
-                    nullable.add(str(idx))
-        for name, given in named_arg_types.items():
-            if _sequence_literal_parts(given) is not None:
-                param = next((p for p in cand.value_params if p.name == name), None)
-                if param is not None and param.type_str.endswith("?"):
-                    nullable.add(name)
-        return nullable
-
     def _sequence_list_is_certainly_admitted(
         self,
         op: str,
@@ -4409,6 +4405,32 @@ class BodyAuditor:
                     return gen is not None and gen[0] == "list" and len(gen[1]) == 2
         return False
 
+    def _temporal_prefers_widened(
+        self,
+        t: CandidateSpec,
+        v: CandidateSpec,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+    ) -> bool:
+        if t.phase != "temporal" or v.phase != "const":
+            return False
+        if self._candidate_has_sized_list(t, arg_types, named_arg_types):
+            return False
+        if self._candidate_has_sized_list(v, arg_types, named_arg_types):
+            return False
+        for idx, given in enumerate(arg_types):
+            if idx >= len(t.value_params) or idx >= len(v.value_params):
+                continue
+            if given == "i64" and t.value_params[idx].type_str == "f64" and v.value_params[idx].type_str == "i64":
+                return True
+        for name, given in named_arg_types.items():
+            t_param = next((p for p in t.value_params if p.name == name), None)
+            v_param = next((p for p in v.value_params if p.name == name), None)
+            if given == "i64" and t_param is not None and v_param is not None:
+                if t_param.type_str == "f64" and v_param.type_str == "i64":
+                    return True
+        return False
+
     def _value_candidate_outranks_temporal(
         self,
         v: CandidateSpec,
@@ -4423,6 +4445,8 @@ class BodyAuditor:
         if any(_sequence_literal_parts(ty) is not None for ty in (*arg_types, *named_arg_types.values())):
             if self._candidate_collection_head(v, arg_types, named_arg_types) == "list" and self._candidate_collection_head(t, arg_types, named_arg_types) == "set":
                 return True
+        if self._temporal_prefers_widened(t, v, arg_types, named_arg_types):
+            return False
         v_shape = self._canonical_param_shape(v)
         t_shape = self._canonical_param_shape(t)
         # GEN-5: exact inputs outrank widened inputs before concrete-vs-generic specificity
@@ -4438,11 +4462,12 @@ class BodyAuditor:
             )
             if t_exact != v_exact:
                 return v_exact
-            if not t_exact and not v_exact:
-                v_sized = self._candidate_has_sized_list(v, arg_types, named_arg_types)
-                t_sized = self._candidate_has_sized_list(t, arg_types, named_arg_types)
-                if v_sized != t_sized:
-                    return v_sized
+            v_sized = self._candidate_has_sized_list(v, arg_types, named_arg_types)
+            t_sized = self._candidate_has_sized_list(t, arg_types, named_arg_types)
+            if v_sized != t_sized:
+                return v_sized
+        if v.is_concrete != t.is_concrete:
+            return v.is_concrete
         if v.is_concrete:
             # Same parameter list (GEN-5 value preference) or extra defaulted parameter(s) on the
             # value candidate only (never on the temporal candidate).
@@ -5229,46 +5254,23 @@ class BodyAuditor:
         list_is_admitted = has_sequence_args and self._sequence_list_is_certainly_admitted(
             op, arg_types, named_arg_types, config_names, option_values, expected_type, in_composition
         )
-        admitted_nonnullable: set[str] = set()
-        if has_sequence_args:
-            for c in self.index.candidates.get(op, []):
-                if not in_composition and c.phase != "const":
-                    continue
-                if self._candidate_sequence_nullable_sites(c, arg_types, named_arg_types):
-                    continue
-                subst: dict[str, str] | None = {}
-                if c.is_concrete:
-                    if not self._concrete_candidate_may_match(
-                        c,
-                        arg_types,
-                        named_arg_types,
-                        config_names,
-                        option_values,
-                        expected_type,
-                        allow_widening=True,
-                    ):
-                        continue
-                else:
-                    subst = self._unify_candidate_params(
-                        c,
-                        arg_types,
-                        named_arg_types,
-                        option_values=option_values,
-                        allow_widening=True,
-                        allow_trailing_pack=True,
-                    )
-                    if subst is None:
-                        continue
-                if self._candidate_option_guard(
-                    c,
-                    arg_types,
-                    named_arg_types,
-                    config_names,
-                    option_values,
-                    inferred_subst=subst,
-                ) is True:
-                    admitted_nonnullable.update(self._candidate_collection_sites(c, arg_types, named_arg_types))
-        for c in self.index.candidates.get(op, []):
+        eligible_candidates = [
+            c
+            for c in self.index.candidates.get(op, [])
+            if c.return_type is not None and (in_composition or c.phase == "const")
+        ]
+        winning_candidates = [
+            c
+            for c in eligible_candidates
+            if all(
+                c is other or self._value_candidate_outranks_temporal(
+                    c, other, arg_types, named_arg_types, option_values
+                )
+                for other in eligible_candidates
+            )
+        ] if has_sequence_args else []
+        candidate_pool = winning_candidates or eligible_candidates
+        for c in candidate_pool:
             if c.return_type is None:
                 continue
             if not in_composition and c.phase != "const":
@@ -5276,11 +5278,6 @@ class BodyAuditor:
             if has_sequence_args and any(
                 site in list_is_admitted and head == "set"
                 for site, head in self._candidate_collection_sites(c, arg_types, named_arg_types).items()
-            ):
-                continue
-            if (
-                has_sequence_args
-                and admitted_nonnullable.intersection(self._candidate_sequence_nullable_sites(c, arg_types, named_arg_types))
             ):
                 continue
             if c.is_concrete:

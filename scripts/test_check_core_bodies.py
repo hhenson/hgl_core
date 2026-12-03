@@ -5158,9 +5158,52 @@ export fn bad_widened_const_second_arg() -> i64 => src_wide2([1], 2) + 1
 
 operator mode_src<X, R>(x: X) -> R
 impl fn mode_src(const x: list<i64>) -> i64 { yield 0us: 1 }
-impl const fn mode_src(x: set<i64>) -> CmpResult => CmpResult.greater
-impl const fn mode_src(x: set<i64>?) -> i64 => 2
+impl const fn mode_src(x: set<i64>?) -> CmpResult => CmpResult.greater
 export const fn bad_const_set_return() -> i64 => convert<i64>(mode_src([1]))
+
+operator two<R, X, Y>(const first: X, const second: Y) -> R
+impl const fn two(const first: list<i64>?, const second: list<i64>?) -> CmpResult => CmpResult.greater
+impl const fn two(const first: list<i64>, const second: set<i64>) -> i64 => 1
+export const fn bad_two() -> i64 {
+    let r: CmpResult = two([1], [2])
+    return convert<i64>(r)
+}
+
+operator ret_fixed_nullable<R, X>(const x: X) -> R
+impl const fn ret_fixed_nullable(const x: list<i64>) -> i64 => 1
+impl const fn ret_fixed_nullable(const x: list<i64, 1>?) -> CmpResult => CmpResult.greater
+export const fn bad_fixed_nullable() -> i64 => convert<i64>(ret_fixed_nullable([1]))
+
+operator ret_f64_vs_nullable<R, X>(const x: X) -> R
+impl const fn ret_f64_vs_nullable(const x: list<f64>) -> i64 => 1
+impl const fn ret_f64_vs_nullable(const x: list<i64>?) -> CmpResult => CmpResult.greater
+export const fn bad_f64_vs_nullable() -> i64 => convert<i64>(ret_f64_vs_nullable([1]))
+
+operator ret_gen_vs_nullable<R, X>(const x: X) -> R
+impl const fn ret_gen_vs_nullable<T>(const x: list<T>) -> i64 => 1
+impl const fn ret_gen_vs_nullable(const x: list<CmpResult>?) -> CmpResult => CmpResult.greater
+export const fn bad_gen_vs_nullable() -> i64 => convert<i64>(ret_gen_vs_nullable([CmpResult.greater]))
+
+operator src_pass1_vs_pass2<X, Y>(x: X, const y: Y) -> i64
+impl fn src_pass1_vs_pass2(x: list<i64>, const y: i64?) -> i64 { when valid(x) { return 10 } }
+impl const fn src_pass1_vs_pass2(x: list<i64>, const y: f64) -> i64 => 40
+export fn bad_pass1_vs_pass2() -> i64 => src_pass1_vs_pass2([1], 2) + 1
+
+operator src_gen_nullable_temp<X>(x: X) -> i64
+impl fn src_gen_nullable_temp<T>(x: list<T>?) -> i64 { when valid(x) { return 10 } }
+impl const fn src_gen_nullable_temp(x: list<f64>) -> i64 => 40
+export fn bad_gen_nullable_temp() -> i64 => src_gen_nullable_temp([1]) + 1
+
+operator src_pref_wide<X, Y>(x: X, const y: Y) -> i64
+impl fn src_pref_wide(x: list<f64>, const y: f64) -> i64 { when valid(x) { return 10 } }
+impl const fn src_pref_wide(x: list<f64>, const y: i64) -> i64 => 40
+export fn bad_pref_wide() -> i64 => src_pref_wide([1], 2) + 1
+
+operator exact_fixed<X>(const x: X) -> i64
+impl const fn exact_fixed(const x: list<i64, 1>) -> i64 => 20
+impl const fn exact_fixed<T>(const x: list<T, 1>) -> i64 => 20
+impl fn exact_fixed(const x: list<i64>) -> i64 { yield 0us: 10 }
+export fn good_exact_fixed() -> i64 => exact_fixed([1]) + 1
 
 operator second_arg_src<X>(trigger: i64, y: X) -> i64
 impl const fn second_arg_src(trigger: i64, y: set<i64>) -> i64 => 40
@@ -5176,6 +5219,17 @@ export fn bad_second_arg_seq(trigger: i64) -> i64 => second_arg_src(trigger, [1]
             self.assertIn("export fn bad_widened_const_second_arg() -> i64", f64_bodies)
             self.assertIn("export fn bad_second_arg_seq(trigger: i64) -> i64", f64_bodies)
             self.assertIn("export const fn bad_const_set_return() -> i64", f64_bodies)
+            for body in (
+                "export const fn bad_two() -> i64",
+                "export const fn bad_fixed_nullable() -> i64",
+                "export const fn bad_f64_vs_nullable() -> i64",
+                "export const fn bad_gen_vs_nullable() -> i64",
+                "export fn bad_pass1_vs_pass2() -> i64",
+                "export fn bad_gen_nullable_temp() -> i64",
+                "export fn bad_pref_wide() -> i64",
+            ):
+                self.assertIn(body, f64_bodies)
+            self.assertNotIn("export fn good_exact_fixed() -> i64", f64_bodies)
 
             empty_core = td_path / "empty" / "hgl"
             shutil.copytree(mut_core, empty_core)
@@ -5367,6 +5421,47 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     check=False,
                 )
                 self.assertEqual(run_read.returncode, 0, msg=run_read.stdout + run_read.stderr)
+
+                ret_core = td_path / "ret" / "hgl"
+                shutil.copytree(native_core, ret_core)
+                ret_hgl = ret_core / "core" / "core.hgl"
+                ret_source = f64_hgl.read_text(encoding="utf-8")
+                ret_hgl.write_text(
+                    ret_hgl.read_text(encoding="utf-8")
+                    + ret_source[
+                        ret_source.index("operator two") : ret_source.index("operator src_pass1_vs_pass2")
+                    ],
+                    encoding="utf-8",
+                )
+                for label, expected, overrides in (
+                    ("base", "2", ""),
+                    (
+                        "redir",
+                        "99",
+                        "impl const fn convert(x: CmpResult) -> i64 => 99\n"
+                        "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n",
+                    ),
+                ):
+                    add_result = "0" if label == "redir" else "11"
+                    prog = td_path / f"ret_{label}.hgl"
+                    prog.write_text(
+                        f"module probe_ret_{label}\n"
+                        + overrides
+                        + "test t {\n"
+                        + f"    assert bad_two() == {expected}\n"
+                        + f"    assert bad_fixed_nullable() == {expected}\n"
+                        + f"    assert bad_f64_vs_nullable() == {expected}\n"
+                        + f"    assert bad_gen_vs_nullable() == {expected}\n"
+                        + "}\n",
+                        encoding="utf-8",
+                    )
+                    run_ret = subprocess.run(
+                        [self.hgl_bin, "test", "--target", "cpp", "--test", f"probe_ret_{label}::t", str(ret_core), str(prog)],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(run_ret.returncode, 0, msg=run_ret.stdout + run_ret.stderr)
 
 
 if __name__ == "__main__":
