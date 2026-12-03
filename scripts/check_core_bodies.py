@@ -39,8 +39,10 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import ast
 import dataclasses
 import json
+import math
 import os
 import re
 import shutil
@@ -532,29 +534,84 @@ def parse_requires_expr(decl: Node, source_bytes: bytes) -> ReqExpr | None:
     return build(sig[0])
 
 
-def normalize_const_value(val: str, enum_types: set[str]) -> str:
-    val = val.strip()
-    if "." in val and not val.startswith("."):
-        head, tail = val.split(".", 1)
-        if head in enum_types:
-            return f".{tail}"
-    return val
+def parse_const_value(
+    val: str, enum_types: set[str]
+) -> tuple[str, object] | None:
+    """Parse an HGL constant literal into a typed canonical value for guard evaluation.
+
+    Returns None when the constant cannot be parsed unambiguously (fail closed).
+    """
+    raw = val.strip()
+    if raw == "true":
+        return ("bool", True)
+    if raw == "false":
+        return ("bool", False)
+    if raw == "null":
+        return ("null", None)
+    if raw.startswith("."):
+        return ("enum", raw)
+    if "." in raw:
+        head, tail = raw.split(".", 1)
+        if head in enum_types and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", tail):
+            return ("enum", f".{tail}")
+    # Signed integer literals: decimal, 0x hex, 0b binary (with optional `_` separators).
+    m_int = re.fullmatch(r"([+-]?)(0[xX][0-9A-Fa-f_]+|0[bB][01_]+|\d[\d_]*)", raw)
+    if m_int:
+        sign, body = m_int.group(1), m_int.group(2).replace("_", "")
+        try:
+            n = int(body, 0)
+            if sign == "-":
+                n = -n
+            return ("int", n)
+        except ValueError:
+            return None
+    # Signed float literals (decimal point and/or exponent, optional `_` separators).
+    m_flt = re.fullmatch(
+        r"[+-]?(?:\d[\d_]*\.\d[\d_]*(?:[eE][+-]?\d[\d_]*)?|\d[\d_]*[eE][+-]?\d[\d_]*)",
+        raw,
+    )
+    if m_flt:
+        try:
+            return ("float", float(raw.replace("_", "")))
+        except ValueError:
+            return None
+    # String literal (basic single-line HGL strings with standard escapes or \u{...}).
+    if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"' and not raw.startswith('"""'):
+        # Convert HGL `\u{HEX}` escapes to Python `\U00000000` before literal_eval.
+        def _uni(match: re.Match[str]) -> str:
+            code = int(match.group(1), 16)
+            return f"\\U{code:08x}"
+
+        converted = re.sub(r"\\u\{([0-9A-Fa-f]+)\}", _uni, raw)
+        try:
+            decoded = ast.literal_eval(converted)
+            if isinstance(decoded, str):
+                return ("str", decoded)
+        except (SyntaxError, ValueError):
+            return None
+    return None
+
+
+def const_values_equal(
+    left: tuple[str, object], right: tuple[str, object]
+) -> bool | None:
+    ltag, lval = left
+    rtag, rval = right
+    if ltag in ("int", "float") and rtag in ("int", "float"):
+        lf = float(lval) if ltag == "float" else lval
+        rf = float(rval) if rtag == "float" else rval
+        if (isinstance(lf, float) and math.isnan(lf)) or (
+            isinstance(rf, float) and math.isnan(rf)
+        ):
+            return False
+        return lf == rf
+    if ltag != rtag:
+        return None
+    return lval == rval
 
 
 def is_const_literal(val: str, enum_types: set[str]) -> bool:
-    if val in ("true", "false", "null"):
-        return True
-    if val.startswith("."):
-        return True
-    if "." in val:
-        head, _ = val.split(".", 1)
-        if head in enum_types:
-            return True
-    if re.fullmatch(r"-?(?:\d+(?:\.\d+)?|0x[0-9A-Fa-f_]+|0b[01_]+)", val):
-        return True
-    if (val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'")):
-        return True
-    return False
+    return parse_const_value(val, enum_types) is not None
 
 
 def eval_requires(
@@ -585,34 +642,38 @@ def eval_requires(
             return None
         return None
 
-    def resolve(atom: str) -> str | None:
+    def resolve(atom: str) -> tuple[str, object] | None:
         if atom in bindings:
             bound = bindings[atom]
             if bound is None:
                 return None
-            return normalize_const_value(bound, enum_types)
-        if is_const_literal(atom, enum_types):
-            return normalize_const_value(atom, enum_types)
-        return None
+            return parse_const_value(bound, enum_types)
+        return parse_const_value(atom, enum_types)
 
     if isinstance(expr, ReqCompare):
         lv = resolve(expr.lhs)
         rv = resolve(expr.rhs)
         if lv is None or rv is None:
             return None
-        eq = lv == rv
+        eq = const_values_equal(lv, rv)
+        if eq is None:
+            return None
         return eq if expr.op == "==" else (not eq)
     if isinstance(expr, ReqIn):
         lv = resolve(expr.lhs)
         if lv is None:
             return None
-        resolved_members: list[str] = []
+        saw_unknown = False
         for m in expr.members:
             mv = resolve(m)
             if mv is None:
                 return None
-            resolved_members.append(mv)
-        return lv in resolved_members
+            eq = const_values_equal(lv, mv)
+            if eq is True:
+                return True
+            if eq is None:
+                saw_unknown = True
+        return None if saw_unknown else False
     return None
 
 
@@ -825,8 +886,10 @@ class CoreIndex:
     core_types: set[str]
     enum_types: set[str]
     struct_types: set[str]
+    struct_bases: dict[str, str]
     struct_fields: dict[str, dict[str, str]]
     plain_fns: dict[str, PlainFnSpec]
+    operator_params: dict[str, tuple[ParamSpec, ...]]
     operator_returns: dict[str, str]
     operator_generic_params: dict[str, frozenset[str]]
     candidates: dict[str, list[CandidateSpec]]
@@ -848,8 +911,10 @@ def build_core_index(core_dir: Path, hgl_bin: str) -> CoreIndex:
     core_types: set[str] = set(BUILTIN_SCALAR_TYPES)
     enum_types: set[str] = set()
     struct_types: set[str] = set()
+    struct_bases: dict[str, str] = {}
     struct_fields: dict[str, dict[str, str]] = {}
     plain_fns: dict[str, PlainFnSpec] = {}
+    operator_params: dict[str, tuple[ParamSpec, ...]] = {}
     operator_returns: dict[str, str] = {}
     operator_generic_params: dict[str, frozenset[str]] = {}
     candidates: dict[str, list[CandidateSpec]] = {}
@@ -875,6 +940,7 @@ def build_core_index(core_dir: Path, hgl_bin: str) -> CoreIndex:
                         private_ops.add(op_name)
                     op_gens, _ = parse_generic_params(child, src)
                     operator_generic_params[op_name] = op_gens
+                    operator_params[op_name] = parse_value_params(child, src)
                     ret = parse_return_type(child, src)
                     if ret is not None:
                         operator_returns[op_name] = ret
@@ -900,6 +966,12 @@ def build_core_index(core_dir: Path, hgl_bin: str) -> CoreIndex:
                         struct_types.add(sname)
                         break
                 if sname:
+                    bases_node = child.first_child("StructBases")
+                    if bases_node is not None:
+                        for bc in bases_node.significant_children():
+                            if bc.kind in TYPE_NODE_KINDS:
+                                struct_bases[sname] = normalize_type(bc.text(src))
+                                break
                     fields: dict[str, str] = {}
                     for mem in child.children_of("StructMember"):
                         msig = mem.significant_children()
@@ -964,8 +1036,10 @@ def build_core_index(core_dir: Path, hgl_bin: str) -> CoreIndex:
         core_types=core_types,
         enum_types=enum_types,
         struct_types=struct_types,
+        struct_bases=struct_bases,
         struct_fields=struct_fields,
         plain_fns=plain_fns,
+        operator_params=operator_params,
         operator_returns=operator_returns,
         operator_generic_params=operator_generic_params,
         candidates=candidates,
@@ -984,19 +1058,87 @@ def exact_param_match(given: str, expected: str) -> bool:
     return False
 
 
-def return_type_matches(cand_return: str | None, requested: str | None) -> bool:
+def operator_declares_result(index: CoreIndex, op: str) -> bool:
+    op_ret = index.operator_returns.get(op)
+    return op_ret is not None and unwrap_generic(op_ret, "result") is not None
+
+
+def return_type_matches(
+    cand_return: str | None,
+    requested: str | None,
+    op_declares_result: bool = False,
+) -> bool:
     if requested is None or requested == "unknown":
         return True
     if cand_return is None:
         return False
     if cand_return == requested:
         return True
-    # GEN-5: `result<T, error>` meets a requested T (and guaranteed T meets `result<T, error>`).
+    # GEN-5 / ERR-15: a candidate giving `result<T, error>` meets a requested `T` or `T?` equally.
     if cand_return == f"result<{requested}, error>":
         return True
-    if requested == f"result<{cand_return}, error>":
+    if requested.endswith("?") and cand_return == f"result<{requested[:-1]}, error>":
+        return True
+    # GEN-5 / ERR-12: a candidate giving `T?` meets a requested `T` equally (result read there).
+    if not requested.endswith("?") and cand_return == f"{requested}?":
+        return True
+    # GEN-5 / GEN-6: a guaranteed `T` meets `result<T, error>` only when the operator declares `result<..., error>`.
+    if op_declares_result and requested == f"result<{cand_return}, error>":
         return True
     return False
+
+
+def join_branch_types(
+    types: list[str | None], struct_bases: dict[str, str]
+) -> str | None:
+    """Join branch types of an `if` expression (CTRL-10, TYPE-14); fail closed on mismatch."""
+    if not types:
+        return None
+    if any(t is None or t == "unknown" for t in types):
+        return None
+
+    def ancestors(name: str) -> list[str]:
+        chain = [name]
+        cur = name
+        seen = {cur}
+        while cur in struct_bases and struct_bases[cur] not in seen:
+            cur = struct_bases[cur]
+            seen.add(cur)
+            chain.append(cur)
+        return chain
+
+    acc = types[0]
+    assert acc is not None
+    for nxt in types[1:]:
+        assert nxt is not None
+        if acc == nxt:
+            continue
+        if nxt == "null":
+            acc = acc if acc.endswith("?") else f"{acc}?"
+            continue
+        if acc == "null":
+            acc = nxt if nxt.endswith("?") else f"{nxt}?"
+            continue
+        if nxt == f"{acc}?":
+            acc = nxt
+            continue
+        if acc == f"{nxt}?":
+            continue
+        # Handle nullable + parent struct inheritance if both are struct types.
+        nullable = acc.endswith("?") or nxt.endswith("?")
+        a_base = strip_nullable(acc)
+        b_base = strip_nullable(nxt)
+        if a_base == b_base:
+            acc = f"{a_base}?" if nullable else a_base
+            continue
+        a_chain = ancestors(a_base)
+        b_set = set(ancestors(b_base))
+        common = next((c for c in a_chain if c in b_set), None)
+        if common is not None:
+            acc = f"{common}?" if nullable else common
+            continue
+        return None
+    return acc
 
 
 def substitute_type(ty: str, subst: dict[str, str]) -> str:
@@ -1065,7 +1207,11 @@ def candidate_matches_concrete(
     requested_ret = target_type if cand.op == "convert" else expected_type
     if cand.op == "convert" and requested_ret is None:
         return False
-    if not return_type_matches(cand.return_type, requested_ret):
+    if not return_type_matches(
+        cand.return_type,
+        requested_ret,
+        op_declares_result=operator_declares_result(index, cand.op),
+    ):
         return False
 
     # Check options / config arguments.
@@ -1143,6 +1289,7 @@ def candidate_matches_concrete(
 
 
 def is_authorized_by_requires(
+    index: CoreIndex,
     op: str,
     arg_types: tuple[str, ...],
     target_type: str | None,
@@ -1151,6 +1298,7 @@ def is_authorized_by_requires(
     body_generic_params: frozenset[str],
 ) -> bool:
     requested_ret = target_type if op == "convert" else expected_type
+    op_decl_res = operator_declares_result(index, op)
     for req in required_ops:
         if req.op != op:
             continue
@@ -1161,7 +1309,7 @@ def is_authorized_by_requires(
             continue
         if all(a == r for a, r in zip(arg_types, req.arg_types)):
             if req.return_type is not None and requested_ret is not None:
-                if not return_type_matches(req.return_type, requested_ret):
+                if not return_type_matches(req.return_type, requested_ret, op_declares_result=op_decl_res):
                     continue
             return True
     return False
@@ -1944,6 +2092,88 @@ class BodyAuditor:
             return None
         return result
 
+    def _unify_candidate_params(
+        self,
+        cand: CandidateSpec,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+    ) -> dict[str, str] | None:
+        """Unify positional and named value arguments against `cand.value_params`."""
+        params_by_name = {p.name: p for p in cand.value_params}
+        opt_names = {o.name for o in (*cand.config_params, *cand.const_generic_params)}
+        subst: dict[str, str] = {}
+        for nname, nty in named_arg_types.items():
+            if nname in opt_names:
+                continue
+            param = params_by_name.get(nname)
+            if param is None or nty in ("unknown", "...unknown"):
+                return None
+            if not unify_type_pattern(param.type_str, nty, cand.generic_type_params, subst):
+                return None
+        positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
+        if any(p.is_pack for p in positional_params):
+            return None
+        req_count = sum(1 for p in positional_params if not p.has_default)
+        if len(arg_types) < req_count or len(arg_types) > len(positional_params):
+            return None
+        for given, param in zip(arg_types, positional_params):
+            if given in ("unknown", "...unknown"):
+                return None
+            if not unify_type_pattern(param.type_str, given, cand.generic_type_params, subst):
+                return None
+        return subst
+
+    def _operator_call_is_temporal(
+        self,
+        op: str,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+        config_names: set[str],
+        option_values: dict[str, str | None],
+        expected_type: str | None,
+        has_temp: bool,
+    ) -> bool:
+        """Determine whether an operator call in composition produces a temporal connection."""
+        if has_temp:
+            return True
+        if self.phase != "temporal" or self.in_runtime_hook:
+            return False
+        # In composition with all-scalar arguments, a matching value (`const`) candidate wins
+        # over a temporal candidate (GEN-5); if only temporal candidate(s) match (e.g., a
+        # zero-argument source `impl fn source() -> i64`), the call produces a connection.
+        cands = self.index.candidates.get(op, [])
+        if not any(c.phase == "temporal" for c in cands):
+            return False
+        has_matching_const = False
+        has_matching_temporal = False
+        for c in cands:
+            matched = False
+            if c.is_concrete:
+                matched = candidate_matches_concrete(
+                    self.index,
+                    c,
+                    c.phase,
+                    arg_types,
+                    named_arg_types,
+                    config_names,
+                    option_values,
+                    None,
+                    expected_type,
+                )
+            else:
+                if any(p.is_pack for p in c.value_params if p.name not in named_arg_types):
+                    matched = True
+                else:
+                    subst = self._unify_candidate_params(c, arg_types, named_arg_types)
+                    if subst is not None:
+                        matched = True
+            if matched:
+                if c.phase == "const":
+                    has_matching_const = True
+                else:
+                    has_matching_temporal = True
+        return has_matching_temporal and not has_matching_const
+
     def _visit_call(self, node: Node, expected_type: str | None) -> ExprInfo:
         sig = node.significant_children()
         if not sig:
@@ -1988,9 +2218,38 @@ class BodyAuditor:
                 expected_type,
                 has_temp,
             )
-            return ExprInfo(ret_ty, has_temp)
+            res_temp = self._operator_call_is_temporal(
+                callee_name,
+                tuple(pos_types),
+                named_arg_types,
+                config_names,
+                option_values,
+                expected_type,
+                has_temp,
+            )
+            return ExprInfo(ret_ty, res_temp)
         if callee_name in self.index.private_operators:
-            return ExprInfo(self.index.operator_returns.get(callee_name), has_temp)
+            ret_ty = self._infer_operator_return(
+                callee_name,
+                tuple(pos_types),
+                named_arg_types,
+                config_names,
+                option_values,
+                expected_type,
+                has_temp,
+            )
+            if ret_ty is None:
+                ret_ty = self.index.operator_returns.get(callee_name)
+            res_temp = self._operator_call_is_temporal(
+                callee_name,
+                tuple(pos_types),
+                named_arg_types,
+                config_names,
+                option_values,
+                expected_type,
+                has_temp,
+            )
+            return ExprInfo(ret_ty, res_temp)
         if callee_name == "is_ok":
             return ExprInfo("bool", has_temp)
         if callee_name == "delta_value" and pos_types:
@@ -2044,10 +2303,19 @@ class BodyAuditor:
                 expected_type=expected_type,
                 has_temporal_arg=has_temp,
             )
+            res_temp = self._operator_call_is_temporal(
+                name,
+                tuple(pos_types),
+                named_arg_types,
+                config_names,
+                option_values,
+                expected_type,
+                has_temp,
+            )
             if name == "convert" and target_ty is not None:
-                return ExprInfo(target_ty, has_temp)
+                return ExprInfo(target_ty, res_temp)
             if name == "get" and target_ty is not None:
-                return ExprInfo(f"result<{target_ty}, error>", has_temp)
+                return ExprInfo(f"result<{target_ty}, error>", res_temp)
             ret_ty = self._infer_operator_return(
                 name,
                 tuple(pos_types),
@@ -2057,11 +2325,20 @@ class BodyAuditor:
                 expected_type,
                 has_temp,
             )
-            return ExprInfo(ret_ty, has_temp)
+            return ExprInfo(ret_ty, res_temp)
         if name in self.index.private_operators:
+            res_temp = self._operator_call_is_temporal(
+                name,
+                tuple(pos_types),
+                named_arg_types,
+                config_names,
+                option_values,
+                expected_type,
+                has_temp,
+            )
             if name == "at_position" and gen_args:
-                return ExprInfo(gen_args[0], has_temp)
-            return ExprInfo(self.index.operator_returns.get(name), has_temp)
+                return ExprInfo(gen_args[0], res_temp)
+            return ExprInfo(self.index.operator_returns.get(name), res_temp)
         if name in self.index.plain_fns:
             spec = self.index.plain_fns[name]
             ret_ty = self._infer_plain_fn_return(spec, pos_types)
@@ -2171,9 +2448,14 @@ class BodyAuditor:
                         return [sig[2].text(self.src).strip()]
         return []
 
+    def _block_ends_with_return(self, block: Node) -> bool:
+        stmts = [s for s in block.significant_children() if s.kind not in ("LBrace", "RBrace")]
+        return bool(stmts) and stmts[-1].kind == "ReturnStmt"
+
     def _visit_if_expr(self, node: Node, expected_type: str | None) -> ExprInfo:
         sig = node.significant_children()
-        branch_ty: str | None = None
+        branch_types: list[str | None] = []
+        has_else = False
         any_temp = False
         narrow_vars: list[str] = []
         i = 0
@@ -2188,6 +2470,7 @@ class BodyAuditor:
                 i += 2
                 continue
             if c.kind == "KwElse":
+                has_else = True
                 narrow_vars = []
                 i += 1
                 continue
@@ -2199,22 +2482,23 @@ class BodyAuditor:
                 if c.kind == "Block":
                     info = self.visit_block(c, expected_type=expected_type)
                     any_temp = any_temp or info.is_temporal
-                    if branch_ty is None:
-                        branch_ty = info.ty or expected_type
+                    if not self._block_ends_with_return(c):
+                        branch_types.append(info.ty)
                 elif c.kind == "IfExpr":
                     info = self._visit_if_expr(c, expected_type)
                     any_temp = any_temp or info.is_temporal
-                    if branch_ty is None:
-                        branch_ty = info.ty
+                    branch_types.append(info.ty)
                 else:
                     info = self.visit_expr(c, expected_type=expected_type)
                     any_temp = any_temp or info.is_temporal
-                    if branch_ty is None:
-                        branch_ty = info.ty
+                    branch_types.append(info.ty)
             finally:
                 self.env = saved_env
             i += 1
-        return ExprInfo(branch_ty, any_temp)
+        if not has_else:
+            return ExprInfo(None, any_temp)
+        joined = join_branch_types(branch_types, self.index.struct_bases)
+        return ExprInfo(joined, any_temp)
 
     def _visit_comprehension(self, node: Node, expected_type: str | None) -> ExprInfo:
         sig = node.significant_children()
@@ -2325,33 +2609,21 @@ class BodyAuditor:
         if len(concrete_returns) > 1:
             return None
 
-        # 3. Try matching generic candidates by unifying their value parameters with `arg_types`.
+        # 3. Try matching generic candidates by unifying both positional and named value parameters.
+        op_decl_res = operator_declares_result(self.index, op)
         generic_returns: set[str] = set()
         for c in self.index.candidates.get(op, []):
             if c.is_concrete or c.return_type is None:
                 continue
             if required_phase == "const" and c.phase != "const":
                 continue
-            positional_params = [p for p in c.value_params if p.name not in named_arg_types]
-            if any(p.is_pack for p in positional_params):
-                continue
-            req_count = sum(1 for p in positional_params if not p.has_default)
-            if len(arg_types) < req_count or len(arg_types) > len(positional_params):
-                continue
-            subst: dict[str, str] = {}
-            ok = True
-            for given, param in zip(arg_types, positional_params):
-                if given in ("unknown", "...unknown") or not unify_type_pattern(
-                    param.type_str, given, c.generic_type_params, subst
-                ):
-                    ok = False
-                    break
-            if not ok:
+            subst = self._unify_candidate_params(c, arg_types, named_arg_types)
+            if subst is None:
                 continue
             ret = substitute_type(c.return_type, subst)
             if type_identifiers(ret) & c.generic_type_params:
                 continue
-            if not return_type_matches(ret, expected_type):
+            if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
                 continue
             generic_returns.add(ret)
         if len(generic_returns) == 1:
@@ -2372,8 +2644,22 @@ class BodyAuditor:
         arg_types: tuple[str, ...],
         named_arg_types: dict[str, str],
     ) -> tuple[str, ...]:
+        """Bind positional and named value arguments in the operator's declared parameter order."""
         if not named_arg_types:
             return arg_types
+        op_params = self.index.operator_params.get(op)
+        if op_params and not any(p.is_pack for p in op_params):
+            bound: list[str] = []
+            pos_idx = 0
+            for p in op_params:
+                if p.name in named_arg_types:
+                    bound.append(named_arg_types[p.name])
+                elif pos_idx < len(arg_types):
+                    bound.append(arg_types[pos_idx])
+                    pos_idx += 1
+            if pos_idx < len(arg_types):
+                bound.extend(arg_types[pos_idx:])
+            return tuple(bound)
         value_param_names = {
             p.name
             for cand in self.index.candidates.get(op, [])
@@ -2424,17 +2710,10 @@ class BodyAuditor:
                 ):
                     return True
             else:
-                positional_params = [p for p in other.value_params if p.name not in named_arg_types]
-                if any(p.is_pack for p in positional_params):
+                if any(p.is_pack for p in other.value_params if p.name not in named_arg_types):
                     return True
-                req_count = sum(1 for p in positional_params if not p.has_default)
-                if len(arg_types) < req_count or len(arg_types) > len(positional_params):
-                    continue
-                subst: dict[str, str] = {}
-                if all(
-                    unify_type_pattern(p.type_str, a, other.generic_type_params, subst)
-                    for a, p in zip(arg_types, positional_params)
-                ):
+                subst = self._unify_candidate_params(other, arg_types, named_arg_types)
+                if subst is not None:
                     ret = substitute_type(other.return_type, subst)
                     if ret != cand.return_type:
                         return True
@@ -2460,6 +2739,7 @@ class BodyAuditor:
 
         # 1. Intentional polymorphic dispatch authorized by the body's positive `requires` clause.
         if is_authorized_by_requires(
+            self.index,
             op,
             effective_arg_types,
             target_type,
