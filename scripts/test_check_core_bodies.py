@@ -5071,6 +5071,11 @@ impl const fn src_default_extents(const x: list<i64, 1>, const y: i64 = 0) -> i6
 impl fn src_default_extents(const x: list<i64>, const y: i64 = 0) -> i64 { yield 0us: 10 }
 export fn good_default_extents() -> i64 => src_default_extents([1]) + 1
 
+operator src_fixed_const_extra<X>(const x: X) -> i64
+impl const fn src_fixed_const_extra(const x: list<i64, 1>, const extra: i64 = 0) -> i64 => 20
+impl fn src_fixed_const_extra(const x: list<i64>) -> i64 { yield 0us: 10 }
+export fn good_fixed_const_extra() -> i64 => src_fixed_const_extra([1]) + 1
+
 operator src_second_fixed<X, Y, Z>(const x: X, const y: Y, const z: Z) -> i64
 impl fn src_second_fixed<T>(const x: list<i64>, const y: list<i64, 1>, const z: T) -> i64 { yield 0us: 10 }
 impl const fn src_second_fixed(const x: list<i64>, const y: list<i64>, const z: i64, const extra: i64 = 0) -> i64 => 20
@@ -5493,6 +5498,7 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval good_exact_gen_fixed() == [21]\n"
                     "    assert eval good_second_const_fixed() == [21]\n"
                     "    assert eval good_default_extents() == [21]\n"
+                    "    assert eval good_fixed_const_extra() == [21]\n"
                     "    assert eval bad_second_fixed() == [11]\n"
                     "    assert eval bad_scalar_pass2() == [11]\n"
                     "    assert eval good_ret_phase() == [2]\n"
@@ -5569,6 +5575,7 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval good_exact_gen_fixed() == [21]\n"
                     "    assert eval good_second_const_fixed() == [21]\n"
                     "    assert eval good_default_extents() == [21]\n"
+                    "    assert eval good_fixed_const_extra() == [21]\n"
                     "    assert eval bad_second_fixed() == [0]\n"
                     "    assert eval bad_scalar_pass2() == [0]\n"
                     "    assert eval good_ret_phase() == [2]\n"
