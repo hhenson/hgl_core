@@ -2010,10 +2010,14 @@ operator ap_n15<T>(const x: T, const y: T?) -> i64
 impl fn ap_n15<T>(const x: T, const y: T?) -> i64 { yield 0us: 10 }
 export fn ap_p_n15() -> i64 => ap_n15(1, 2) + 1
 
-# 4. Generic widening to parent struct (Sub -> Base)
+# 4. Generic widening to parent struct and optional parent struct (Sub -> Base / Base?)
 operator ap_n17<T>(const x: T, const y: ApNBase) -> i64
 impl fn ap_n17<T>(const x: T, const y: ApNBase) -> i64 { yield 0us: 10 }
 export fn ap_p_n17() -> i64 => ap_n17(1, ApNSub(a: 1, b: 2)) + 1
+
+operator ap_n20<T>(const x: T, const y: ApNBase?) -> i64
+impl fn ap_n20<T>(const x: T, const y: ApNBase?) -> i64 { yield 0us: 10 }
+export fn ap_p_n20() -> i64 => ap_n20(1, ApNSub(a: 1, b: 2)) + 1
 
 # Accepting control: temporal candidate provably excluded by mismatched concrete type
 operator ap_n_ctrl<T>(const x: T) -> i64
@@ -2037,13 +2041,14 @@ export fn ap_p_n_ctrl() -> i64 => ap_n_ctrl(1) + 1
             self.assertEqual(code, 1)
             self.assertEqual(data["unresolved_calls"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 4, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 5, msg=json.dumps(unexpected, indent=2))
             hit_bodies = {f["body"] for f in unexpected}
             for expected_body in (
                 "export fn ap_p_n1() -> i64",
                 "export fn ap_p_n2() -> i64",
                 "export fn ap_p_n15() -> i64",
                 "export fn ap_p_n17() -> i64",
+                "export fn ap_p_n20() -> i64",
             ):
                 self.assertIn(expected_body, hit_bodies)
             self.assertNotIn("export fn ap_p_n_ctrl() -> i64", hit_bodies)
@@ -2057,6 +2062,7 @@ export fn ap_p_n_ctrl() -> i64 => ap_n_ctrl(1) + 1
                     "    assert eval ap_p_n2() == [11]\n"
                     "    assert eval ap_p_n15() == [11]\n"
                     "    assert eval ap_p_n17() == [11]\n"
+                    "    assert eval ap_p_n20() == [11]\n"
                     "    assert eval ap_p_n_ctrl() == [6]\n"
                     "}\n",
                     encoding="utf-8",
@@ -2078,6 +2084,7 @@ export fn ap_p_n_ctrl() -> i64 => ap_n_ctrl(1) + 1
                     "    assert eval ap_p_n2() == [0]\n"
                     "    assert eval ap_p_n15() == [0]\n"
                     "    assert eval ap_p_n17() == [0]\n"
+                    "    assert eval ap_p_n20() == [0]\n"
                     "    assert eval ap_p_n_ctrl() == [6]\n"
                     "}\n",
                     encoding="utf-8",
@@ -2132,7 +2139,13 @@ impl const fn ap_n4b(const x: i64) -> i64 => 5
 impl fn ap_n4b(const x: i64, const y: i64 = 0) -> i64 { yield 0us: 10 }
 export fn ap_p_n4b() -> i64 => ap_n4b(1) + 1
 
-# Accepting control: same parameter list (both declare the defaulted parameter) -> value wins
+# Accepting control 1: defaulted parameter on the value candidate only -> value wins
+operator ap_n4c(const x: i64, const y: i64 = 0) -> i64
+impl const fn ap_n4c(const x: i64, const y: i64 = 0) -> i64 => 5
+impl fn ap_n4c(const x: i64) -> i64 { yield 0us: 10 }
+export fn ap_p_n4c() -> i64 => ap_n4c(1) + 1
+
+# Accepting control 2: same parameter list (both declare the defaulted parameter) -> value wins
 operator ap_n4_same(const x: i64, const y: i64 = 0) -> i64
 impl const fn ap_n4_same(const x: i64, const y: i64 = 0) -> i64 => 5
 impl fn ap_n4_same(const x: i64, const y: i64 = 0) -> i64 { yield 0us: 10 }
@@ -2163,6 +2176,7 @@ export fn ap_p_n4_same() -> i64 => ap_n4_same(1) + 1
                     "module probe_ap_defparam_base\n"
                     "test t {\n"
                     "    assert eval ap_p_n4b() == [11]\n"
+                    "    assert eval ap_p_n4c() == [6]\n"
                     "    assert eval ap_p_n4_same() == [6]\n"
                     "}\n",
                     encoding="utf-8",
@@ -2181,12 +2195,95 @@ export fn ap_p_n4_same() -> i64 => ap_n4_same(1) + 1
                     "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"
                     "test t {\n"
                     "    assert eval ap_p_n4b() == [0]\n"
+                    "    assert eval ap_p_n4c() == [6]\n"
                     "    assert eval ap_p_n4_same() == [6]\n"
                     "}\n",
                     encoding="utf-8",
                 )
                 run_redir = subprocess.run(
                     [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_ap_defparam_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
+    def test_r6_generic_widened_temporal_and_exact_generic_value_precedence(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_rr_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+# P1: generic temporal candidate binds one param exactly and widens another
+operator rr_gwide<T>(const y: T, const x: i64?) -> i64
+impl fn rr_gwide<T>(const y: T, const x: i64?) -> i64 { yield 0us: 10 }
+export fn rr_generic_widened() -> i64 => rr_gwide(true, 1) + 1
+
+# P2: exact generic value candidate beats widened concrete temporal candidate (GEN-5)
+operator rr_rank<T>(const x: T) -> i64
+impl const fn rr_rank<T>(const x: T) -> i64 => 5
+impl fn rr_rank(const x: i64?) -> i64 { yield 0us: 10 }
+export fn rr_exact_generic() -> i64 => rr_rank(1) + 1
+
+# Control: exact generic value candidate beats widened generic temporal candidate
+operator rr_rank_gen<T>(const x: T) -> i64
+impl const fn rr_rank_gen<T>(const x: T) -> i64 => 5
+impl fn rr_rank_gen<T>(const x: T?) -> i64 { yield 0us: 10 }
+export fn rr_exact_generic_vs_gen_wide() -> i64 => rr_rank_gen(1) + 1
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 1, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(unexpected[0]["body"], "export fn rr_generic_widened() -> i64")
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_r6_rr_base\n"
+                    "test t {\n"
+                    "    assert eval rr_generic_widened() == [11]\n"
+                    "    assert eval rr_exact_generic() == [6]\n"
+                    "    assert eval rr_exact_generic_vs_gen_wide() == [6]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_rr_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_r6_rr_redir\n"
+                    "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"
+                    "test t {\n"
+                    "    assert eval rr_generic_widened() == [0]\n"
+                    "    assert eval rr_exact_generic() == [6]\n"
+                    "    assert eval rr_exact_generic_vs_gen_wide() == [6]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_rr_redir::t", str(mut_core), str(redir_prog)],
                     capture_output=True,
                     text=True,
                     check=False,

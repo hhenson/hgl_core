@@ -2459,6 +2459,78 @@ class BodyAuditor:
                     return False
         return True
 
+    def _temporal_candidate_matches_exact(
+        self,
+        cand: CandidateSpec,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+    ) -> bool:
+        """Fail-closed check: True if temporal candidate `cand` may match without widening."""
+        if any(a in ("unknown", "...unknown") for a in arg_types) or any(
+            v in ("unknown", "...unknown") for v in named_arg_types.values()
+        ):
+            return True
+        if any(p.is_pack for p in cand.value_params):
+            return True
+        if cand.is_concrete:
+            positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
+            req_count = sum(1 for p in positional_params if not p.has_default)
+            if len(arg_types) < req_count or len(arg_types) > len(positional_params):
+                return False
+            params_by_name = {p.name: p.type_str for p in cand.value_params}
+            opt_names = {o.name for o in (*cand.config_params, *cand.const_generic_params)}
+            for given, param in zip(arg_types, positional_params):
+                if not exact_param_match(given, param.type_str):
+                    return False
+            for nname, nty in named_arg_types.items():
+                if nname not in opt_names and nname in params_by_name:
+                    if not exact_param_match(nty, params_by_name[nname]):
+                        return False
+            return True
+        return (
+            self._unify_candidate_params(
+                cand, arg_types, named_arg_types, allow_widening=False
+            )
+            is not None
+        )
+
+    def _value_candidate_outranks_temporal(
+        self,
+        v: CandidateSpec,
+        t: CandidateSpec,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+    ) -> bool:
+        """True if exact eligible value candidate `v` strictly outranks temporal `t` on an all-scalar call."""
+        if t.requires_expr is not None and t.requires_expr != v.requires_expr:
+            return False
+        v_shape = self._canonical_param_shape(v)
+        t_shape = self._canonical_param_shape(t)
+        # GEN-5: exact inputs outrank widened inputs before concrete-vs-generic specificity
+        # (when parameter counts match and neither candidate introduces packs/defaults).
+        if (
+            len(t.value_params) == len(v.value_params)
+            and not any(p.is_pack or p.has_default for p in t.value_params)
+            and not any(p.is_pack or p.has_default for p in v.value_params)
+            and not self._temporal_candidate_matches_exact(t, arg_types, named_arg_types)
+        ):
+            return True
+        if v.is_concrete:
+            # Same parameter list (GEN-5 value preference) or extra defaulted parameter(s) on the
+            # value candidate only (never on the temporal candidate).
+            if t_shape == v_shape:
+                return True
+            if (
+                len(t_shape) < len(v_shape)
+                and t_shape == v_shape[: len(t_shape)]
+                and all((not is_pk) and has_def for _, is_pk, has_def in v_shape[len(t_shape) :])
+            ):
+                return True
+            return False
+        # Generic value candidate: beats only generic temporal candidates with the same shape
+        # (exact concrete temporal outranks exact generic value under GEN-5).
+        return (not t.is_concrete) and (t_shape == v_shape)
+
     def _operator_call_is_temporal(
         self,
         op: str,
@@ -2472,8 +2544,8 @@ class BodyAuditor:
         """Determine whether an operator call in composition produces a temporal connection.
 
         Fail-closed under GEN-5: read an all-scalar call as scalar only when a value
-        candidate that certainly applies (guards evaluated True, exact match) is not
-        outranked by any potentially matching temporal candidate; otherwise treat as temporal.
+        candidate that certainly applies (guards evaluated True, exact match) outranks
+        every potentially matching temporal candidate; otherwise treat as temporal.
         """
         if has_temp:
             return True
@@ -2492,11 +2564,7 @@ class BodyAuditor:
             return False
 
         # 1. A concrete value candidate that certainly applies (exact params, matching result,
-        #    guard strictly True) beats matching temporal candidates on an all-scalar call ONLY
-        #    when every matching temporal candidate has the same parameter list (GEN-5 limits the
-        #    value preference to the same parameter types; extra defaulted parameters or packs
-        #    remain fail-closed temporal).
-        temporal_shapes = {self._canonical_param_shape(t) for t in matching_temporals}
+        #    guard strictly True) beats every matching temporal candidate it outranks under GEN-5.
         for v in cands:
             if v.phase != "const" or not v.is_concrete:
                 continue
@@ -2511,44 +2579,37 @@ class BodyAuditor:
                 None,
                 expected_type,
             ):
-                if temporal_shapes == {self._canonical_param_shape(v)} and all(
-                    t.requires_expr is None or t.requires_expr == v.requires_expr
+                if all(
+                    self._value_candidate_outranks_temporal(v, t, arg_types, named_arg_types)
                     for t in matching_temporals
                 ):
                     return False
 
-        # 2. A generic value candidate beats matching temporal candidates on an all-scalar call
-        #    ONLY when:
-        #      - its options and `requires` guard evaluate strictly to True,
-        #      - it unifies with the exact argument types and matches the requested result, and
-        #      - every matching temporal candidate is also generic with the exact same parameter shape
-        #        (GEN-5: a concrete temporal candidate outranks a generic value candidate!).
+        # 2. A generic value candidate that certainly applies (guard strictly True, exact
+        #    unification, matching result) beats every matching temporal candidate it outranks
+        #    under GEN-5 (exact beats widened; otherwise requires same generic parameter shape).
         op_decl_res = operator_declares_result(self.index, op)
-        if all(not t.is_concrete for t in matching_temporals):
-            for v in cands:
-                if v.phase != "const" or v.is_concrete:
-                    continue
-                if (
-                    self._candidate_option_guard(v, named_arg_types, config_names, option_values)
-                    is not True
-                ):
-                    continue
-                subst = self._unify_candidate_params(v, arg_types, named_arg_types)
-                if subst is None:
-                    continue
-                if v.return_type is not None:
-                    ret = substitute_type(v.return_type, subst)
-                    if not (type_identifiers(ret) & v.generic_type_params):
-                        if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
-                            continue
-                if (
-                    temporal_shapes == {self._canonical_param_shape(v)}
-                    and all(
-                        t.requires_expr is None or t.requires_expr == v.requires_expr
-                        for t in matching_temporals
-                    )
-                ):
-                    return False
+        for v in cands:
+            if v.phase != "const" or v.is_concrete:
+                continue
+            if (
+                self._candidate_option_guard(v, named_arg_types, config_names, option_values)
+                is not True
+            ):
+                continue
+            subst = self._unify_candidate_params(v, arg_types, named_arg_types)
+            if subst is None:
+                continue
+            if v.return_type is not None:
+                ret = substitute_type(v.return_type, subst)
+                if not (type_identifiers(ret) & v.generic_type_params):
+                    if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
+                        continue
+            if all(
+                self._value_candidate_outranks_temporal(v, t, arg_types, named_arg_types)
+                for t in matching_temporals
+            ):
+                return False
 
         return True
 
