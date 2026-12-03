@@ -3094,10 +3094,11 @@ Ticks:
       connection through the temporal candidate, or lifts the value
       candidate where the type declares none. Core's structural
       candidate selects the child connection without creating a node for
-      an in-bounds constant `list<V, N>` or tuple index, and follows the
-      selected child for a connection index or key, or a negative
-      constant index on a growing `list<V>`. An atomic projection lifts
-      the value candidate and ticks when an input ticks and is admitted.
+      an in-bounds constant `list<V, N>`, non-negative constant
+      `list<V>`, or tuple index, and follows the selected child for a
+      connection index or key, or a negative constant index on a growing
+      `list<V>`. An atomic projection lifts the value candidate and ticks
+      when an input ticks and is admitted.
 
 Validity:
     - A structural child connection is not valid where the key is not
@@ -3108,7 +3109,7 @@ Validity:
       defaulted or nullable parameter binds its default or `null` on an
       admitted notification; a silent valid input supplies its retained
       value.
-    - A struct, tuple, or fixed-size list read whole requires
+    - A struct, tuple, fixed-size list, or window read whole requires
       `all_valid` (and invokes nothing with no fallback when valid but
       incomplete); an unsized list or dictionary requires ordinary
       `valid`.
@@ -3172,7 +3173,7 @@ Validity:
       gives `value` a default or nullable parameter contract (in which
       case an invalid input binds the default or `null` on an admitted
       notification); a silent valid input supplies its retained value.
-    - A struct, tuple, or fixed-size list read whole requires
+    - A struct, tuple, fixed-size list, or window read whole requires
       `all_valid` (and invokes nothing with no fallback when valid but
       incomplete); an unsized list or dictionary requires ordinary
       `valid`.

@@ -67,9 +67,9 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   input with a declared default or a nullable parameter contract binds its
   default or `null` when invalid on an admitted notification, every other
   input must satisfy ordinary `valid`, silent valid inputs retain their
-  values, and a struct, tuple, or fixed-size list read whole requires
-  `all_valid` (an incomplete one binds no fallback and invokes no call),
-  while an unsized list or dictionary requires ordinary `valid`. Core's
+  values, and a struct, tuple, fixed-size list, or window read whole
+  requires `all_valid` (an incomplete one binds no fallback and invokes no
+  call), while an unsized list or dictionary requires ordinary `valid`. Core's
   structural candidates select a child connection without creating a node
   for a constant struct field, tuple index, in-bounds `list<V, N>` index,
   or non-negative constant `list<V>` index (EXPR-7, GEN-19, GEN-21). Core's
