@@ -74,7 +74,9 @@ BUILTIN_SCALAR_TYPES = frozenset(
         "time",
         "datetime",
         "civil_datetime",
+        "timezone",
         "zoned_datetime",
+        "zoned_time",
         "duration",
         "tenor",
         "Type",
@@ -249,12 +251,16 @@ class ReqCompare(ReqExpr):
     op: str  # "==" | "!="
     lhs: str
     rhs: str
+    lhs_is_literal: bool = False
+    rhs_is_literal: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
 class ReqIn(ReqExpr):
     lhs: str
     members: tuple[str, ...]
+    lhs_is_literal: bool = False
+    members_is_literal: tuple[bool, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -589,8 +595,6 @@ def _eval_type_const_expr(raw: str) -> tuple[str, int] | None:
                     return None
                 if ltag == "int" and rtag == "int":
                     val = ("int", lval // rval)
-                elif ltag == "duration" and rtag == "int":
-                    val = ("duration", lval // rval)
                 elif ltag == "duration" and rtag == "duration":
                     val = ("int", lval // rval)
                 else:
@@ -726,16 +730,41 @@ def split_generic_type(ty: str) -> tuple[str, list[str]] | None:
     return head, split_top_level(ty[lt_idx + 1 : -1])
 
 
-def normalize_type(text: str) -> str:
-    """Normalize type spelling and canonicalize TYPE-10/TYPE-11 equivalent forms recursively."""
+def _is_non_composite_type(
+    ty: str, non_composite_named: frozenset[str] | set[str] = frozenset()
+) -> bool:
+    """True if `ty` is a non-composite (whole) type under TYPE-9, so `atomic<ty>` normalizes to `ty`."""
+    t = ty.strip()
+    if not t:
+        return False
+    if t in BUILTIN_SCALAR_TYPES or t in non_composite_named:
+        return True
+    if t.endswith("?"):
+        return _is_non_composite_type(t[:-1], non_composite_named)
+    gen = split_generic_type(t)
+    if gen is not None:
+        head, args = gen
+        if head in ("result", "atomic"):
+            return True
+        if head == "delta" and len(args) == 1:
+            inner = args[0].strip()
+            if inner in BUILTIN_SCALAR_TYPES or inner in non_composite_named or split_generic_type(inner) is not None:
+                return True
+    return False
+
+
+def normalize_type(
+    text: str, non_composite_named: frozenset[str] | set[str] = frozenset()
+) -> str:
+    """Normalize type spelling and canonicalize TYPE-9/TYPE-10/TYPE-11 equivalent forms recursively."""
     ty = normalize_signature_text(text)
     if not ty:
         return ty
     if ty.startswith("..."):
         card = re.fullmatch(r"\.\.\.(.+)\{(\d+)\}", ty)
         if card:
-            return f"...{normalize_type(card.group(1))}{{{card.group(2)}}}"
-        return f"...{normalize_type(ty[3:])}"
+            return f"...{normalize_type(card.group(1), non_composite_named)}{{{card.group(2)}}}"
+        return f"...{normalize_type(ty[3:], non_composite_named)}"
     if ty.startswith("fn("):
         close_idx = _find_matching_bracket(ty, 2, "(", ")")
         if close_idx != -1:
@@ -747,30 +776,38 @@ def normalize_type(text: str) -> str:
                     p,
                 )
                 if m_named:
-                    norm_params.append(f"{m_named.group(1)}: {normalize_type(m_named.group(2))}")
+                    norm_params.append(
+                        f"{m_named.group(1)}: {normalize_type(m_named.group(2), non_composite_named)}"
+                    )
                 else:
-                    norm_params.append(normalize_type(p))
+                    norm_params.append(normalize_type(p, non_composite_named))
             rest = ty[close_idx + 1 :].strip()
             if not rest:
                 return f"fn({', '.join(norm_params)})"
             if rest.startswith("->"):
                 ret_part = rest[2:].strip()
-                return f"fn({', '.join(norm_params)}) -> {normalize_type(ret_part)}"
+                return f"fn({', '.join(norm_params)}) -> {normalize_type(ret_part, non_composite_named)}"
             if rest == "?":
                 return f"fn({', '.join(norm_params)})?"
     if ty.endswith("?"):
-        return f"{normalize_type(ty[:-1])}?"
+        return f"{normalize_type(ty[:-1], non_composite_named)}?"
     if ty.startswith("(") and ty.endswith(")") and _find_matching_bracket(ty, 0, "(", ")") == len(ty) - 1:
-        return f"({normalize_type(ty[1:-1])})"
+        return f"({normalize_type(ty[1:-1], non_composite_named)})"
     gen = split_generic_type(ty)
     if gen is not None:
         head, args = gen
+        # TYPE-9: for non-composite S, `atomic<S>` normalizes to `S` recursively.
+        if head == "atomic" and len(args) == 1:
+            inner = normalize_type(args[0], non_composite_named)
+            if _is_non_composite_type(inner, non_composite_named):
+                return inner
+            return f"atomic<{inner}>"
         # TYPE-10: `list<T>` and `list<T, unbounded>` are one type.
         if head == "list":
             if len(args) == 1:
-                return f"list<{normalize_type(args[0])}>"
+                return f"list<{normalize_type(args[0], non_composite_named)}>"
             if len(args) == 2:
-                elem = normalize_type(args[0])
+                elem = normalize_type(args[0], non_composite_named)
                 size = normalize_type_const_arg(args[1])
                 if size == "unbounded":
                     return f"list<{elem}>"
@@ -778,11 +815,11 @@ def normalize_type(text: str) -> str:
         # TYPE-11: `rolling_window<V, Max>` and `rolling_window<V, Max, Max>` are one type.
         if head == "rolling_window":
             if len(args) == 2:
-                val = normalize_type(args[0])
+                val = normalize_type(args[0], non_composite_named)
                 max_s = normalize_type_const_arg(args[1])
                 return f"rolling_window<{val}, {max_s}>"
             if len(args) == 3:
-                val = normalize_type(args[0])
+                val = normalize_type(args[0], non_composite_named)
                 max_s = normalize_type_const_arg(args[1])
                 min_s = normalize_type_const_arg(args[2])
                 if min_s == max_s:
@@ -791,7 +828,7 @@ def normalize_type(text: str) -> str:
         norm_args = [
             normalize_type_const_arg(a)
             if _eval_type_const_expr(a) is not None
-            else normalize_type(a)
+            else normalize_type(a, non_composite_named)
             for a in args
         ]
         return f"{head}<{', '.join(norm_args)}>"
@@ -850,12 +887,26 @@ def extract_const_token(node: Node | None, source_bytes: bytes) -> str | None:
     return None
 
 
-def _extract_requires_atom(node: Node | None, source_bytes: bytes) -> str | None:
+def _is_non_type_requires_node(node: Node) -> bool:
+    """True when an AST node inside `ConstraintRelation` is a value/literal token, never a type."""
+    k = node.kind
+    if k in ("Literal", "ImpliedMember", "ConstraintValue", "MemberExpr", "UnaryExpr", "BinaryExpr"):
+        return True
+    if k == "ParenExpr":
+        inner = [c for c in node.significant_children() if c.kind not in ("LParen", "RParen")]
+        return len(inner) == 1 and _is_non_type_requires_node(inner[0])
+    return False
+
+
+def _extract_requires_atom(node: Node | None, source_bytes: bytes) -> tuple[str, bool] | None:
+    if node is None:
+        return None
+    is_lit = _is_non_type_requires_node(node)
     tok = extract_const_token(node, source_bytes)
     if tok is not None:
-        return tok
-    if node is not None and node.kind == "BinaryExpr":
-        return normalize_signature_text(node.text(source_bytes))
+        return tok, is_lit
+    if node.kind == "BinaryExpr":
+        return normalize_signature_text(node.text(source_bytes)), True
     return None
 
 
@@ -885,22 +936,24 @@ def parse_requires_expr(decl: Node, source_bytes: bytes) -> ReqExpr | None:
         if k == "ConstraintRelation":
             parts = node.significant_children()
             if len(parts) == 3:
-                lhs = _extract_requires_atom(parts[0], source_bytes)
+                lhs_atom = _extract_requires_atom(parts[0], source_bytes)
                 op = parts[1].text(source_bytes).strip()
-                if lhs is not None and op in ("==", "!="):
-                    rhs = _extract_requires_atom(parts[2], source_bytes)
-                    if rhs is not None:
-                        return ReqCompare(op, lhs, rhs)
-                if lhs is not None and op == "in" and parts[2].kind == "ConstraintSet":
+                if lhs_atom is not None and op in ("==", "!="):
+                    rhs_atom = _extract_requires_atom(parts[2], source_bytes)
+                    if rhs_atom is not None:
+                        return ReqCompare(op, lhs_atom[0], rhs_atom[0], lhs_atom[1], rhs_atom[1])
+                if lhs_atom is not None and op == "in" and parts[2].kind == "ConstraintSet":
                     members: list[str] = []
+                    members_lit: list[bool] = []
                     for item in parts[2].significant_children():
                         if item.kind in ("LBrace", "RBrace", "Comma"):
                             continue
-                        val = _extract_requires_atom(item, source_bytes)
-                        if val is None:
+                        val_atom = _extract_requires_atom(item, source_bytes)
+                        if val_atom is None:
                             return ReqUnknown(node.text(source_bytes))
-                        members.append(val)
-                    return ReqIn(lhs, tuple(members))
+                        members.append(val_atom[0])
+                        members_lit.append(val_atom[1])
+                    return ReqIn(lhs_atom[0], tuple(members), lhs_atom[1], tuple(members_lit))
             return ReqUnknown(node.text(source_bytes))
         return ReqUnknown(node.text(source_bytes))
 
@@ -1039,17 +1092,116 @@ def is_const_literal(val: str, enum_types: set[str]) -> bool:
     return parse_const_value(val, enum_types) is not None
 
 
+def extract_caller_constraints(
+    req_expr: ReqExpr | None,
+    generic_type_params: frozenset[str],
+    const_generic_names: frozenset[str],
+    enum_types: set[str],
+    non_composite_named: frozenset[str] | set[str],
+) -> tuple[dict[str, str], dict[str, set[str]], dict[str, set[str]], dict[str, str]]:
+    """Extract top-level positive `&&`-conjunct constraints on a caller's generic parameters.
+
+    Returns `(type_eqs, type_neqs, type_in, const_eqs)`:
+      - `type_eqs`: `X == ConcreteType` (canonicalized under TYPE-9/10/11)
+      - `type_neqs`: `X != ConcreteType`
+      - `type_in`: `X in {T1, T2, ...}`
+      - `const_eqs`: `M == ConstLiteral`
+    """
+    type_eqs: dict[str, str] = {}
+    type_neqs: dict[str, set[str]] = {}
+    type_in: dict[str, set[str]] = {}
+    const_eqs: dict[str, str] = {}
+    if req_expr is None:
+        return type_eqs, type_neqs, type_in, const_eqs
+
+    def collect(expr: ReqExpr) -> None:
+        if isinstance(expr, ReqBinary) and expr.op == "&&":
+            collect(expr.left)
+            collect(expr.right)
+            return
+        if isinstance(expr, ReqCompare):
+            lhs, rhs = expr.lhs.strip(), expr.rhs.strip()
+            if expr.op == "==":
+                if (
+                    not expr.lhs_is_literal
+                    and not expr.rhs_is_literal
+                    and lhs in generic_type_params
+                    and rhs not in generic_type_params
+                    and parse_const_value(rhs, enum_types) is None
+                ):
+                    type_eqs[lhs] = normalize_type(rhs, non_composite_named)
+                elif (
+                    not expr.lhs_is_literal
+                    and not expr.rhs_is_literal
+                    and rhs in generic_type_params
+                    and lhs not in generic_type_params
+                    and parse_const_value(lhs, enum_types) is None
+                ):
+                    type_eqs[rhs] = normalize_type(lhs, non_composite_named)
+                elif lhs in const_generic_names and parse_const_value(rhs, enum_types) is not None:
+                    const_eqs[lhs] = rhs
+                elif rhs in const_generic_names and parse_const_value(lhs, enum_types) is not None:
+                    const_eqs[rhs] = lhs
+            elif expr.op == "!=":
+                if (
+                    not expr.lhs_is_literal
+                    and not expr.rhs_is_literal
+                    and lhs in generic_type_params
+                    and rhs not in generic_type_params
+                    and parse_const_value(rhs, enum_types) is None
+                ):
+                    type_neqs.setdefault(lhs, set()).add(normalize_type(rhs, non_composite_named))
+                elif (
+                    not expr.lhs_is_literal
+                    and not expr.rhs_is_literal
+                    and rhs in generic_type_params
+                    and lhs not in generic_type_params
+                    and parse_const_value(lhs, enum_types) is None
+                ):
+                    type_neqs.setdefault(rhs, set()).add(normalize_type(lhs, non_composite_named))
+        elif isinstance(expr, ReqIn):
+            lhs = expr.lhs.strip()
+            if not expr.lhs_is_literal and lhs in generic_type_params:
+                mems: set[str] = set()
+                for idx, m in enumerate(expr.members):
+                    is_lit = idx < len(expr.members_is_literal) and expr.members_is_literal[idx]
+                    if is_lit or parse_const_value(m, enum_types) is not None:
+                        return
+                    mems.add(normalize_type(m, non_composite_named))
+                if lhs in type_in:
+                    type_in[lhs] &= mems
+                else:
+                    type_in[lhs] = mems
+
+    collect(req_expr)
+    return type_eqs, type_neqs, type_in, const_eqs
+
+
 def _resolve_requires_type(
     atom: str,
     type_bindings: dict[str, str | None],
     const_bindings: dict[str, str | None],
+    *,
+    caller_type_eqs: dict[str, str] | None = None,
+    caller_const_eqs: dict[str, str] | None = None,
+    non_composite_named: frozenset[str] | set[str] = frozenset(),
 ) -> str | None:
     s = atom.strip()
+    c_teqs = caller_type_eqs or {}
+    c_ceqs = caller_const_eqs or {}
+
+    def apply_caller(ty: str) -> str:
+        norm = normalize_type(ty, non_composite_named)
+        if c_teqs or c_ceqs:
+            merged = {**c_ceqs, **c_teqs}
+            norm = substitute_type(norm, merged, non_composite_named=non_composite_named)
+        return norm
+
     if s in type_bindings:
         bound = type_bindings[s]
         if bound is None or bound in ("unknown", "...unknown"):
             return None
-        return normalize_type(bound)
+        return apply_caller(bound)
     idents = type_identifiers(s)
     for ident in idents:
         if ident in type_bindings:
@@ -1059,13 +1211,48 @@ def _resolve_requires_type(
         if ident in const_bindings and const_bindings[ident] is None:
             return None
     combined = {k: v for k, v in {**const_bindings, **type_bindings}.items() if v is not None}
-    return normalize_type(substitute_type(s, combined))
+    return apply_caller(substitute_type(s, combined, non_composite_named=non_composite_named))
 
 
-def _requires_types_equal(lt: str, rt: str) -> bool | None:
-    if lt == rt:
+def _requires_types_equal(
+    lt: str,
+    rt: str,
+    *,
+    symbolic_type_params: frozenset[str] = frozenset(),
+    caller_type_neqs: dict[str, set[str]] | None = None,
+    caller_type_in: dict[str, set[str]] | None = None,
+    non_composite_named: frozenset[str] | set[str] = frozenset(),
+) -> bool | None:
+    lt_n = normalize_type(lt, non_composite_named)
+    rt_n = normalize_type(rt, non_composite_named)
+    if lt_n == rt_n:
         return True
-    if exact_param_may_match(lt, rt) or exact_param_may_match(rt, lt):
+    if symbolic_type_params:
+        l_sym = type_identifiers(lt_n) & symbolic_type_params
+        r_sym = type_identifiers(rt_n) & symbolic_type_params
+        if l_sym or r_sym:
+            neqs = caller_type_neqs or {}
+            ins = caller_type_in or {}
+            sym_name: str | None = None
+            other: str | None = None
+            if lt_n in symbolic_type_params and not r_sym:
+                sym_name, other = lt_n, rt_n
+            elif rt_n in symbolic_type_params and not l_sym:
+                sym_name, other = rt_n, lt_n
+            if sym_name is not None and other is not None:
+                if other in neqs.get(sym_name, ()):
+                    return False
+                if sym_name in ins:
+                    if all(
+                        _requires_types_equal(
+                            cand_t, other, non_composite_named=non_composite_named
+                        )
+                        is False
+                        for cand_t in ins[sym_name]
+                    ):
+                        return False
+            return None
+    if exact_param_may_match(lt_n, rt_n) or exact_param_may_match(rt_n, lt_n):
         return None
     return False
 
@@ -1075,16 +1262,56 @@ def eval_requires(
     bindings: dict[str, str | None],
     enum_types: set[str],
     type_bindings: dict[str, str | None] | None = None,
+    *,
+    symbolic_type_params: frozenset[str] = frozenset(),
+    caller_type_eqs: dict[str, str] | None = None,
+    caller_type_neqs: dict[str, set[str]] | None = None,
+    caller_type_in: dict[str, set[str]] | None = None,
+    caller_const_eqs: dict[str, str] | None = None,
+    non_composite_named: frozenset[str] | set[str] = frozenset(),
 ) -> bool | None:
     """Three-valued evaluator (True / False / None=unknown) for candidate `requires` guards."""
     if isinstance(expr, ReqUnknown):
         return None
     if isinstance(expr, ReqNot):
-        inner = eval_requires(expr.inner, bindings, enum_types, type_bindings=type_bindings)
+        inner = eval_requires(
+            expr.inner,
+            bindings,
+            enum_types,
+            type_bindings=type_bindings,
+            symbolic_type_params=symbolic_type_params,
+            caller_type_eqs=caller_type_eqs,
+            caller_type_neqs=caller_type_neqs,
+            caller_type_in=caller_type_in,
+            caller_const_eqs=caller_const_eqs,
+            non_composite_named=non_composite_named,
+        )
         return None if inner is None else (not inner)
     if isinstance(expr, ReqBinary):
-        left = eval_requires(expr.left, bindings, enum_types, type_bindings=type_bindings)
-        right = eval_requires(expr.right, bindings, enum_types, type_bindings=type_bindings)
+        left = eval_requires(
+            expr.left,
+            bindings,
+            enum_types,
+            type_bindings=type_bindings,
+            symbolic_type_params=symbolic_type_params,
+            caller_type_eqs=caller_type_eqs,
+            caller_type_neqs=caller_type_neqs,
+            caller_type_in=caller_type_in,
+            caller_const_eqs=caller_const_eqs,
+            non_composite_named=non_composite_named,
+        )
+        right = eval_requires(
+            expr.right,
+            bindings,
+            enum_types,
+            type_bindings=type_bindings,
+            symbolic_type_params=symbolic_type_params,
+            caller_type_eqs=caller_type_eqs,
+            caller_type_neqs=caller_type_neqs,
+            caller_type_in=caller_type_in,
+            caller_const_eqs=caller_const_eqs,
+            non_composite_named=non_composite_named,
+        )
         if expr.op == "&&":
             if left is False or right is False:
                 return False
@@ -1100,12 +1327,22 @@ def eval_requires(
         return None
 
     tb = type_bindings or {}
+    c_ceqs = caller_const_eqs or {}
+
+    def atom_refers_to_type_param(atom: str, is_literal: bool) -> bool:
+        if is_literal or not tb:
+            return False
+        if parse_const_value(atom, enum_types) is not None:
+            return False
+        return bool(type_identifiers(atom) & tb.keys())
 
     def resolve_const(atom: str) -> tuple[str, object] | None:
         if atom in bindings:
             bound = bindings[atom]
             if bound is None:
                 return None
+            if bound in c_ceqs:
+                bound = c_ceqs[bound]
             return parse_const_value(bound, enum_types)
         parsed = parse_const_value(atom, enum_types)
         if parsed is not None:
@@ -1113,7 +1350,12 @@ def eval_requires(
         idents = type_identifiers(atom)
         if any(ident in bindings and bindings[ident] is None for ident in idents):
             return None
-        known_consts = {k: v for k, v in bindings.items() if v is not None}
+        known_consts = {
+            k: c_ceqs.get(v, v) for k, v in bindings.items() if v is not None
+        }
+        if c_ceqs:
+            for ck, cv in c_ceqs.items():
+                known_consts.setdefault(ck, cv)
         sub = _substitute_const_expr(atom, known_consts) if known_consts else atom
         ev = _eval_type_const_expr(sub)
         if ev is not None:
@@ -1121,15 +1363,35 @@ def eval_requires(
         return None
 
     if isinstance(expr, ReqCompare):
-        if tb and (
-            (type_identifiers(expr.lhs) & tb.keys())
-            or (type_identifiers(expr.rhs) & tb.keys())
+        if atom_refers_to_type_param(expr.lhs, expr.lhs_is_literal) or atom_refers_to_type_param(
+            expr.rhs, expr.rhs_is_literal
         ):
-            lt = _resolve_requires_type(expr.lhs, tb, bindings)
-            rt = _resolve_requires_type(expr.rhs, tb, bindings)
+            lt = _resolve_requires_type(
+                expr.lhs,
+                tb,
+                bindings,
+                caller_type_eqs=caller_type_eqs,
+                caller_const_eqs=caller_const_eqs,
+                non_composite_named=non_composite_named,
+            )
+            rt = _resolve_requires_type(
+                expr.rhs,
+                tb,
+                bindings,
+                caller_type_eqs=caller_type_eqs,
+                caller_const_eqs=caller_const_eqs,
+                non_composite_named=non_composite_named,
+            )
             if lt is None or rt is None:
                 return None
-            eq = _requires_types_equal(lt, rt)
+            eq = _requires_types_equal(
+                lt,
+                rt,
+                symbolic_type_params=symbolic_type_params,
+                caller_type_neqs=caller_type_neqs,
+                caller_type_in=caller_type_in,
+                non_composite_named=non_composite_named,
+            )
             if eq is None:
                 return None
             return eq if expr.op == "==" else (not eq)
@@ -1142,20 +1404,43 @@ def eval_requires(
             return None
         return eq if expr.op == "==" else (not eq)
     if isinstance(expr, ReqIn):
-        if tb and (
-            (type_identifiers(expr.lhs) & tb.keys())
-            or any(type_identifiers(m) & tb.keys() for m in expr.members)
+        if atom_refers_to_type_param(expr.lhs, expr.lhs_is_literal) or any(
+            atom_refers_to_type_param(
+                m, idx < len(expr.members_is_literal) and expr.members_is_literal[idx]
+            )
+            for idx, m in enumerate(expr.members)
         ):
-            lt = _resolve_requires_type(expr.lhs, tb, bindings)
+            lt = _resolve_requires_type(
+                expr.lhs,
+                tb,
+                bindings,
+                caller_type_eqs=caller_type_eqs,
+                caller_const_eqs=caller_const_eqs,
+                non_composite_named=non_composite_named,
+            )
             if lt is None:
                 return None
             saw_unknown = False
             for m in expr.members:
-                mt = _resolve_requires_type(m, tb, bindings)
+                mt = _resolve_requires_type(
+                    m,
+                    tb,
+                    bindings,
+                    caller_type_eqs=caller_type_eqs,
+                    caller_const_eqs=caller_const_eqs,
+                    non_composite_named=non_composite_named,
+                )
                 if mt is None:
                     saw_unknown = True
                     continue
-                eq = _requires_types_equal(lt, mt)
+                eq = _requires_types_equal(
+                    lt,
+                    mt,
+                    symbolic_type_params=symbolic_type_params,
+                    caller_type_neqs=caller_type_neqs,
+                    caller_type_in=caller_type_in,
+                    non_composite_named=non_composite_named,
+                )
                 if eq is True:
                     return True
                 if eq is None:
@@ -1176,6 +1461,29 @@ def eval_requires(
                 saw_unknown = True
         return None if saw_unknown else False
     return None
+
+
+def parse_generic_param_order(decl: Node, source_bytes: bytes) -> tuple[str, ...]:
+    """Return all generic parameter names (type and const) in declaration order."""
+    gp = decl.first_child("GenericParams")
+    if gp is None:
+        return ()
+    order: list[str] = []
+    for p in gp.children_of("GenericParam"):
+        sig = p.significant_children()
+        if not sig:
+            continue
+        if sig[0].kind == "Ident" and sig[0].text(source_bytes) == "const":
+            for c in sig[1:]:
+                if c.kind == "Ident":
+                    order.append(c.text(source_bytes))
+                    break
+        else:
+            for c in sig:
+                if c.kind == "Ident":
+                    order.append(c.text(source_bytes))
+                    break
+    return tuple(order)
 
 
 def parse_generic_params(
@@ -1386,6 +1694,7 @@ class CoreIndex:
     private_operators: set[str]
     core_types: set[str]
     enum_types: set[str]
+    native_types: set[str]
     struct_types: set[str]
     struct_bases: dict[str, str]
     struct_fields: dict[str, dict[str, str]]
@@ -1393,6 +1702,7 @@ class CoreIndex:
     operator_params: dict[str, tuple[ParamSpec, ...]]
     operator_returns: dict[str, str]
     operator_generic_params: dict[str, frozenset[str]]
+    operator_generic_param_order: dict[str, tuple[str, ...]]
     candidates: dict[str, list[CandidateSpec]]
 
 
@@ -1411,6 +1721,7 @@ def build_core_index(core_dir: Path, hgl_bin: str) -> CoreIndex:
     private_ops: set[str] = set()
     core_types: set[str] = set(BUILTIN_SCALAR_TYPES)
     enum_types: set[str] = set()
+    native_types: set[str] = set()
     struct_types: set[str] = set()
     struct_bases: dict[str, str] = {}
     struct_fields: dict[str, dict[str, str]] = {}
@@ -1418,6 +1729,7 @@ def build_core_index(core_dir: Path, hgl_bin: str) -> CoreIndex:
     operator_params: dict[str, tuple[ParamSpec, ...]] = {}
     operator_returns: dict[str, str] = {}
     operator_generic_params: dict[str, frozenset[str]] = {}
+    operator_generic_param_order: dict[str, tuple[str, ...]] = {}
     candidates: dict[str, list[CandidateSpec]] = {}
 
     for sf in parsed:
@@ -1441,6 +1753,7 @@ def build_core_index(core_dir: Path, hgl_bin: str) -> CoreIndex:
                         private_ops.add(op_name)
                     op_gens, _ = parse_generic_params(child, src)
                     operator_generic_params[op_name] = op_gens
+                    operator_generic_param_order[op_name] = parse_generic_param_order(child, src)
                     operator_params[op_name] = parse_value_params(child, src)
                     ret = parse_return_type(child, src)
                     if ret is not None:
@@ -1487,6 +1800,7 @@ def build_core_index(core_dir: Path, hgl_bin: str) -> CoreIndex:
                         if sig[idx + 1].kind == "Ident":
                             tname = sig[idx + 1].text(src)
                             core_types.add(tname)
+                            native_types.add(tname)
                             break
                 if tname:
                     fields = {}
@@ -1530,12 +1844,61 @@ def build_core_index(core_dir: Path, hgl_bin: str) -> CoreIndex:
                     )
                     candidates.setdefault(name, []).append(cand)
 
+    # Second pass: apply TYPE-9 `atomic<Enum/Native>` canonicalization once all enum & native types are indexed.
+    non_comp = frozenset(enum_types | native_types)
+    if non_comp:
+        def norm_param(p: ParamSpec) -> ParamSpec:
+            return dataclasses.replace(
+                p,
+                type_str=normalize_type(p.type_str, non_comp),
+                pack_element_type=(
+                    normalize_type(p.pack_element_type, non_comp)
+                    if p.pack_element_type is not None
+                    else None
+                ),
+            )
+
+        operator_params = {
+            k: tuple(norm_param(p) for p in ps) for k, ps in operator_params.items()
+        }
+        operator_returns = {
+            k: normalize_type(v, non_comp) for k, v in operator_returns.items()
+        }
+        plain_fns = {
+            k: dataclasses.replace(
+                spec,
+                value_params=tuple(norm_param(p) for p in spec.value_params),
+                return_type=(
+                    normalize_type(spec.return_type, non_comp)
+                    if spec.return_type is not None
+                    else None
+                ),
+            )
+            for k, spec in plain_fns.items()
+        }
+        candidates = {
+            k: [
+                dataclasses.replace(
+                    c,
+                    value_params=tuple(norm_param(p) for p in c.value_params),
+                    return_type=(
+                        normalize_type(c.return_type, non_comp)
+                        if c.return_type is not None
+                        else None
+                    ),
+                )
+                for c in cs
+            ]
+            for k, cs in candidates.items()
+        }
+
     return CoreIndex(
         files=parsed,
         exported_operators=exported_ops,
         private_operators=private_ops,
         core_types=core_types,
         enum_types=enum_types,
+        native_types=native_types,
         struct_types=struct_types,
         struct_bases=struct_bases,
         struct_fields=struct_fields,
@@ -1543,6 +1906,7 @@ def build_core_index(core_dir: Path, hgl_bin: str) -> CoreIndex:
         operator_params=operator_params,
         operator_returns=operator_returns,
         operator_generic_params=operator_generic_params,
+        operator_generic_param_order=operator_generic_param_order,
         candidates=candidates,
     )
 
@@ -1645,15 +2009,20 @@ def join_branch_types(
     return acc
 
 
-def substitute_type(ty: str, subst: dict[str, str]) -> str:
+def substitute_type(
+    ty: str,
+    subst: dict[str, str],
+    non_composite_named: frozenset[str] | set[str] = frozenset(),
+) -> str:
     if not subst:
-        return ty
+        return normalize_type(ty, non_composite_named) if non_composite_named else ty
     return normalize_type(
         re.sub(
             r"\b([A-Za-z_][A-Za-z0-9_]*)\b",
             lambda m: subst.get(m.group(1), m.group(1)),
             ty,
-        )
+        ),
+        non_composite_named,
     )
 
 
@@ -2100,9 +2469,27 @@ class BodyAuditor:
         self.phase = phase  # "const" | "temporal"
         self.in_runtime_hook = False
         self.body_sig = decl_signature_header(fn_decl, self.src)
+        self.non_composite_named = frozenset(index.enum_types | index.native_types)
         self.generic_params, const_gens = parse_generic_params(fn_decl, self.src)
+        self.const_generic_names = frozenset(o.name for o in const_gens)
         self.required_ops = parse_positive_required_ops(fn_decl, self.src)
-        self.return_type = parse_return_type(fn_decl, self.src)
+        self.caller_requires = parse_requires_expr(fn_decl, self.src)
+        (
+            self.caller_type_eqs,
+            self.caller_type_neqs,
+            self.caller_type_in,
+            self.caller_const_eqs,
+        ) = extract_caller_constraints(
+            self.caller_requires,
+            self.generic_params,
+            self.const_generic_names,
+            index.enum_types,
+            self.non_composite_named,
+        )
+        raw_ret = parse_return_type(fn_decl, self.src)
+        self.return_type = (
+            normalize_type(raw_ret, self.non_composite_named) if raw_ret is not None else None
+        )
 
         self.env: dict[str, str] = {}
         self.const_values: dict[str, str] = {}
@@ -2111,12 +2498,13 @@ class BodyAuditor:
         self.fn_param_names: set[str] = set()
 
         for opt in const_gens:
-            self.env[opt.name] = opt.type_str
+            self.env[opt.name] = normalize_type(opt.type_str, self.non_composite_named)
         for opt in parse_config_params(fn_decl, self.src):
-            self.env[opt.name] = opt.type_str
+            self.env[opt.name] = normalize_type(opt.type_str, self.non_composite_named)
         for p in parse_value_params(fn_decl, self.src):
-            self.env[p.name] = p.type_str
-            if p.type_str.startswith("fn("):
+            pt = normalize_type(p.type_str, self.non_composite_named)
+            self.env[p.name] = pt
+            if pt.startswith("fn("):
                 self.fn_param_names.add(p.name)
             elif self.phase == "temporal" and not p.is_const:
                 self.temporal_vars.add(p.name)
@@ -2124,6 +2512,33 @@ class BodyAuditor:
         self.findings: list[Finding] = []
         self.checked_calls: int = 0
         self.unresolved_calls: list[str] = []
+
+    def _canon_type(self, ty: str) -> str:
+        return normalize_type(ty, self.non_composite_named)
+
+    def _resolve_caller_type(self, ty: str) -> str:
+        norm = self._canon_type(ty)
+        if self.caller_type_eqs or self.caller_const_eqs:
+            merged = {**self.caller_const_eqs, **self.caller_type_eqs}
+            norm = substitute_type(norm, merged, non_composite_named=self.non_composite_named)
+        return norm
+
+    def _resolve_explicit_operator_return(self, op: str, gen_args: list[str]) -> str | None:
+        """Bind written `<...>` generic arguments against `OperatorDecl` to obtain an explicit return type."""
+        if not gen_args:
+            return None
+        op_ret = self.index.operator_returns.get(op)
+        param_order = self.index.operator_generic_param_order.get(op, ())
+        op_gens = self.index.operator_generic_params.get(op, frozenset())
+        if op_ret is None or not param_order:
+            return None
+        gen_subst = {
+            pname: self._canon_type(arg) for pname, arg in zip(param_order, gen_args)
+        }
+        inst = substitute_type(op_ret, gen_subst, non_composite_named=self.non_composite_named)
+        if type_identifiers(inst) & op_gens:
+            return None
+        return inst
 
     def audit(self) -> None:
         body = self.fn_decl.first_child("Block") or self.fn_decl.first_child("ArrowBody")
@@ -2233,7 +2648,7 @@ class BodyAuditor:
             if c.kind == "Colon":
                 continue
             if c.kind in TYPE_NODE_KINDS and not after_eq and explicit_ty is None:
-                explicit_ty = normalize_type(c.text(self.src))
+                explicit_ty = self._canon_type(c.text(self.src))
                 continue
             if c.kind == "Eq":
                 after_eq = True
@@ -3042,6 +3457,12 @@ class BodyAuditor:
             bound_const_values,
             self.index.enum_types,
             type_bindings=bound_type_values,
+            symbolic_type_params=self.generic_params,
+            caller_type_eqs=self.caller_type_eqs,
+            caller_type_neqs=self.caller_type_neqs,
+            caller_type_in=self.caller_type_in,
+            caller_const_eqs=self.caller_const_eqs,
+            non_composite_named=self.non_composite_named,
         )
 
     def _concrete_candidate_may_match(
@@ -3071,9 +3492,24 @@ class BodyAuditor:
             return False
 
         def param_ok(given: str, exp: str) -> bool:
+            g = self._resolve_caller_type(given)
+            if self.generic_params and (type_identifiers(g) & self.generic_params):
+                if (
+                    _requires_types_equal(
+                        g,
+                        exp,
+                        symbolic_type_params=self.generic_params,
+                        caller_type_neqs=self.caller_type_neqs,
+                        caller_type_in=self.caller_type_in,
+                        non_composite_named=self.non_composite_named,
+                    )
+                    is False
+                ):
+                    return False
+                return True
             if allow_widening:
-                return concrete_type_may_widen_to(given, exp, self.index.struct_bases)
-            return exact_param_may_match(given, exp)
+                return concrete_type_may_widen_to(g, exp, self.index.struct_bases)
+            return exact_param_may_match(g, exp)
 
         params_by_name = {p.name: p.type_str for p in cand.value_params}
         opt_names = {o.name for o in (*cand.config_params, *cand.const_generic_params)}
@@ -3298,6 +3734,14 @@ class BodyAuditor:
             return True
         if self.phase != "temporal" or self.in_runtime_hook:
             return False
+        if self.generic_params and any(
+            type_identifiers(a) & self.generic_params
+            for a in (*arg_types, *named_arg_types.values())
+        ):
+            # In composition inside a generic graph body, an operator call whose operand
+            # depends on a caller generic type parameter is deferred (`ValueCategory::Unsettled`
+            # in hgl), so enclosing operators can select a program's temporal candidate.
+            return True
         cands = self.index.candidates.get(op, [])
         matching_temporals = [
             c
@@ -3471,7 +3915,7 @@ class BodyAuditor:
         if gen_args_node is not None:
             for c in gen_args_node.significant_children():
                 if c.kind not in ("Lt", "Gt", "Comma"):
-                    gen_args.append(normalize_type(c.text(self.src)))
+                    gen_args.append(self._canon_type(c.text(self.src)))
 
         config_names, config_values, cfg_temp = self._visit_operator_config(cfg_node)
         expected_pos = self._expected_positional_param_types(name) if name else None
@@ -3483,10 +3927,12 @@ class BodyAuditor:
         has_temp = cfg_temp or arg_temp
 
         if name in self.index.struct_types:
-            ty = normalize_type(f"{name}<{', '.join(gen_args)}>") if gen_args else name
+            ty = self._canon_type(f"{name}<{', '.join(gen_args)}>") if gen_args else name
             return ExprInfo(ty, has_temp)
         if name in self.index.exported_operators:
             target_ty = gen_args[0] if gen_args else None
+            explicit_ret = self._resolve_explicit_operator_return(name, gen_args)
+            eff_expected = explicit_ret or expected_type
             self.check_operator_call(
                 node=node,
                 op=name,
@@ -3495,7 +3941,7 @@ class BodyAuditor:
                 config_names=config_names,
                 option_values=option_values,
                 target_type=target_ty,
-                expected_type=expected_type,
+                expected_type=eff_expected,
                 has_temporal_arg=has_temp,
             )
             res_temp = self._operator_call_is_temporal(
@@ -3504,7 +3950,7 @@ class BodyAuditor:
                 named_arg_types,
                 config_names,
                 option_values,
-                expected_type,
+                eff_expected,
                 has_temp,
             )
             if name == "convert" and target_ty is not None:
@@ -3517,18 +3963,20 @@ class BodyAuditor:
                 named_arg_types,
                 config_names,
                 option_values,
-                expected_type,
+                eff_expected,
                 has_temp,
             )
             return ExprInfo(ret_ty, res_temp)
         if name in self.index.private_operators:
+            explicit_ret = self._resolve_explicit_operator_return(name, gen_args)
+            eff_expected = explicit_ret or expected_type
             res_temp = self._operator_call_is_temporal(
                 name,
                 tuple(pos_types),
                 named_arg_types,
                 config_names,
                 option_values,
-                expected_type,
+                eff_expected,
                 has_temp,
             )
             if name == "at_position" and gen_args:
@@ -3539,7 +3987,7 @@ class BodyAuditor:
                 named_arg_types,
                 config_names,
                 option_values,
-                expected_type,
+                eff_expected,
                 has_temp,
             )
             return ExprInfo(ret_ty, res_temp)
@@ -3854,6 +4302,19 @@ class BodyAuditor:
                 allow_unknown_const=False,
             )
             if subst is not None:
+                if (
+                    expected_type is not None
+                    and expected_type != "unknown"
+                    and (type_identifiers(c.return_type) & c.generic_type_params)
+                ):
+                    unify_type_pattern(
+                        c.return_type,
+                        expected_type,
+                        c.all_generic_params,
+                        subst,
+                        allow_widening=False,
+                        struct_bases=self.index.struct_bases,
+                    )
                 guard = self._candidate_option_guard(
                     c,
                     arg_types,
@@ -3864,7 +4325,9 @@ class BodyAuditor:
                 )
                 if guard is False:
                     continue
-                ret = substitute_type(c.return_type, subst)
+                ret = substitute_type(
+                    c.return_type, subst, non_composite_named=self.non_composite_named
+                )
                 if type_identifiers(ret) & c.all_generic_params:
                     continue
                 if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):

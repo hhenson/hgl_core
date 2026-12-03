@@ -2981,9 +2981,9 @@ export fn r6_p_pair_rev42() -> i64 {
         self.assertEqual(ccb.normalize_type("rolling_window<i64, 3us, 1us + 2us>"), "rolling_window<i64, 3us>")
         self.assertEqual(ccb.normalize_type("rolling_window<i64, 1us + 2us, 3us>"), "rolling_window<i64, 3us>")
         self.assertEqual(ccb.normalize_type("rolling_window<i64, 1m, 30s * 2>"), "rolling_window<i64, 60000000us>")
-        self.assertEqual(ccb.normalize_type("rolling_window<i64, 1m, 2m // 2>"), "rolling_window<i64, 60000000us>")
         self.assertEqual(ccb.normalize_type("rolling_window<i64, 1m, 90s - 30s>"), "rolling_window<i64, 60000000us>")
         self.assertEqual(ccb.normalize_type("rolling_window<i64, 3us, 1us + 1us>"), "rolling_window<i64, 3us, 2us>")
+        self.assertIsNone(ccb._eval_type_const_expr("6us // 2"))
         self.assertTrue(ccb.const_type_args_may_equal("3us", "1us + 2us"))
         self.assertFalse(ccb.const_type_args_may_equal("3us", "1us + 1us"))
         self.assertFalse(ccb.const_type_args_may_equal("3us", "0us"))
@@ -3252,6 +3252,217 @@ export const fn r6_p_inapp_unk_bad() -> i64 => convert<i64>(r6_inapp_unk("hi"))
                 )
                 run_redir = subprocess.run(
                     [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_p2_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
+    def test_r6_5781_explicit_result_caller_constraint_type9_and_quoted_guard(self) -> None:
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        import check_core_bodies as ccb
+
+        # Direct unit checks on TYPE-9 scalar/enum atomic canonicalization.
+        self.assertEqual(ccb.normalize_type("atomic<i64>"), "i64")
+        self.assertEqual(ccb.normalize_type("atomic<atomic<i64>>"), "i64")
+        self.assertEqual(ccb.normalize_type("atomic<i64?>"), "i64?")
+        self.assertEqual(ccb.normalize_type("list<atomic<i64>, unbounded>"), "list<i64>")
+        self.assertEqual(ccb.normalize_type("atomic<list<i64>>"), "atomic<list<i64>>")
+        self.assertEqual(ccb.normalize_type("atomic<CmpResult>", {"CmpResult"}), "CmpResult")
+
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_5781_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+# R6 5781 P1 #1: explicit result generic argument on a private operator
+operator ra_out<O, T>(x: T) -> O
+impl const fn ra_out(x: i64) -> bool => false
+impl const fn ra_out<T>(x: T) -> CmpResult => CmpResult.greater
+
+export const fn ra_p_out_cmp() -> i64 => convert<i64>(ra_out<CmpResult>(1))
+export const fn ra_p_out_bool() -> i64 => convert<i64>(ra_out<bool>(1))
+
+# R6 5781 P1 #2: caller's constrained or symbolic type parameter
+operator ra_plain<T>(const x: T) -> i64
+impl const fn ra_plain<T>(const x: T) -> i64 requires T != i64 => 5
+impl fn ra_plain<T>(const x: T) -> i64 requires T == i64 { yield 0us: 10 }
+
+export fn ra_p_forward<X>(const x: X) -> i64 requires X == i64 => ra_plain(x) + 1
+export fn ra_p_direct() -> i64 => ra_plain(1) + 1
+export fn ra_p_forward_in<X>(const x: X) -> i64 requires X in {i64, str} => ra_plain(x) + 1
+export fn ra_p_direct_str() -> i64 => ra_plain("a") + 1
+
+# Value-phase caller constraint propagation controls (`X == i64` vs `X == str` / `X in {str, bool}`)
+operator ra_cguard<T, O>(x: T) -> O
+impl const fn ra_cguard<T>(x: T) -> CmpResult requires T == i64 => CmpResult.greater
+impl const fn ra_cguard<T>(x: T) -> bool requires T != i64 => true
+
+export const fn ra_p_cguard_i64<X>(x: X) -> i64 requires X == i64 => convert<i64>(ra_cguard(x))
+export const fn ra_p_cguard_str<X>(x: X) -> i64 requires X == str => convert<i64>(ra_cguard(x))
+export const fn ra_p_cguard_disj<X>(x: X) -> i64 requires X in {str, bool} => convert<i64>(ra_cguard(x))
+
+# R6 5781 P1 #3: TYPE-9 scalar atomic type identity in guard
+operator ra_atom<T>(const x: T) -> i64
+impl const fn ra_atom<T>(const x: T) -> i64 requires T != atomic<i64> => 5
+impl fn ra_atom<T>(const x: T) -> i64 requires T == atomic<i64> { yield 0us: 10 }
+
+export fn ra_p_atom() -> i64 => ra_atom(1) + 1
+export fn ra_p_atom_str() -> i64 => ra_atom("hi") + 1
+
+# Composite atomic control: atomic<list<i64>> != list<i64> under TYPE-9
+operator ra_atom_list<T>(const x: T) -> i64
+impl const fn ra_atom_list<T>(const x: T) -> i64 requires T != atomic<list<i64>> => 5
+impl fn ra_atom_list<T>(const x: T) -> i64 requires T == atomic<list<i64>> { yield 0us: 10 }
+
+export fn ra_p_atom_list() -> i64 {
+    let xs: list<i64> = [1, 2]
+    return ra_atom_list(xs) + 1
+}
+
+# R6 5781 P1 #4: quoted string literal colliding with generic type parameter name
+operator ra_quote<T>(const x: T) -> i64
+impl fn ra_quote<T, const k: str = "T">(const x: T) -> i64 requires k == "T" { yield 0us: 10 }
+
+export fn ra_p_quote() -> i64 => ra_quote(1) + 1
+
+operator ra_quote_miss<T>(const x: T) -> i64
+impl const fn ra_quote_miss<T>(const x: T) -> i64 => 5
+impl fn ra_quote_miss<T, const k: str = "U">(const x: T) -> i64 requires k == "T" { yield 0us: 10 }
+
+export fn ra_p_quote_miss() -> i64 => ra_quote_miss(1) + 1
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 7, msg=json.dumps(unexpected, indent=2))
+            by_body = {f["body"]: f for f in unexpected}
+            self.assertIn("export const fn ra_p_out_cmp() -> i64", by_body)
+            self.assertEqual(
+                by_body["export const fn ra_p_out_cmp() -> i64"]["operand_types"],
+                ["CmpResult"],
+            )
+            self.assertIn("export const fn ra_p_cguard_i64<X>(x: X) -> i64", by_body)
+            self.assertEqual(
+                by_body["export const fn ra_p_cguard_i64<X>(x: X) -> i64"]["operand_types"],
+                ["CmpResult"],
+            )
+            for expected_body in (
+                "export fn ra_p_forward<X>(const x: X) -> i64",
+                "export fn ra_p_direct() -> i64",
+                "export fn ra_p_forward_in<X>(const x: X) -> i64",
+                "export fn ra_p_atom() -> i64",
+                "export fn ra_p_quote() -> i64",
+            ):
+                self.assertIn(expected_body, by_body, msg=f"missing {expected_body} in {list(by_body)}")
+            for control_body in (
+                "export const fn ra_p_out_bool() -> i64",
+                "export fn ra_p_direct_str() -> i64",
+                "export const fn ra_p_cguard_str<X>(x: X) -> i64",
+                "export const fn ra_p_cguard_disj<X>(x: X) -> i64",
+                "export fn ra_p_atom_str() -> i64",
+                "export fn ra_p_atom_list() -> i64",
+                "export fn ra_p_quote_miss() -> i64",
+            ):
+                self.assertNotIn(control_body, by_body)
+
+            # Competing program `convert(bool) -> i64` gives `operator.ambiguous` on the protected bool controls.
+            for tag, call_expr in (
+                ("out_bool", "ra_p_out_bool() == 0"),
+                ("cguard_str", "ra_p_cguard_str(\"a\") == 1"),
+                ("cguard_disj", "ra_p_cguard_disj(true) == 1"),
+            ):
+                amb_prog = td_path / f"amb_{tag}.hgl"
+                amb_prog.write_text(
+                    f"module probe_ra_amb_{tag}\n"
+                    "impl const fn convert(x: bool) -> i64 => 99\n"
+                    f"test t {{ assert {call_expr} }}\n",
+                    encoding="utf-8",
+                )
+                chk_amb = subprocess.run(
+                    [self.hgl_bin, "check", "--json", str(mut_core), str(amb_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(chk_amb.returncode, 0, msg=f"{tag}: expected operator.ambiguous")
+                codes = {d["code"] for d in json.loads(chk_amb.stdout)["diagnostics"]}
+                self.assertIn("operator.ambiguous", codes, msg=f"{tag}: {codes}")
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_ra_5781_base\n"
+                    "fn run_fwd() -> i64 => ra_p_forward(1)\n"
+                    "fn run_fwd_in() -> i64 => ra_p_forward_in(1)\n"
+                    "test t {\n"
+                    "    assert ra_p_out_cmp() == 2\n"
+                    "    assert ra_p_out_bool() == 0\n"
+                    "    assert ra_p_cguard_i64(1) == 2\n"
+                    "    assert ra_p_cguard_str(\"a\") == 1\n"
+                    "    assert ra_p_cguard_disj(true) == 1\n"
+                    "    assert eval run_fwd() == [11]\n"
+                    "    assert eval ra_p_direct() == [11]\n"
+                    "    assert eval run_fwd_in() == [11]\n"
+                    "    assert eval ra_p_direct_str() == [6]\n"
+                    "    assert eval ra_p_atom() == [11]\n"
+                    "    assert eval ra_p_atom_str() == [6]\n"
+                    "    assert eval ra_p_atom_list() == [6]\n"
+                    "    assert eval ra_p_quote() == [11]\n"
+                    "    assert eval ra_p_quote_miss() == [6]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_ra_5781_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_ra_5781_redir\n"
+                    "impl const fn convert(x: CmpResult) -> i64 => 81\n"
+                    "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"
+                    "fn run_fwd() -> i64 => ra_p_forward(1)\n"
+                    "fn run_fwd_in() -> i64 => ra_p_forward_in(1)\n"
+                    "test t {\n"
+                    "    assert ra_p_out_cmp() == 81\n"
+                    "    assert ra_p_out_bool() == 0\n"
+                    "    assert ra_p_cguard_i64(1) == 81\n"
+                    "    assert ra_p_cguard_str(\"a\") == 1\n"
+                    "    assert ra_p_cguard_disj(true) == 1\n"
+                    "    assert eval run_fwd() == [0]\n"
+                    "    assert eval ra_p_direct() == [0]\n"
+                    "    assert eval run_fwd_in() == [0]\n"
+                    "    assert eval ra_p_direct_str() == [6]\n"
+                    "    assert eval ra_p_atom() == [0]\n"
+                    "    assert eval ra_p_atom_str() == [6]\n"
+                    "    assert eval ra_p_atom_list() == [6]\n"
+                    "    assert eval ra_p_quote() == [0]\n"
+                    "    assert eval ra_p_quote_miss() == [6]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_ra_5781_redir::t", str(mut_core), str(redir_prog)],
                     capture_output=True,
                     text=True,
                     check=False,
