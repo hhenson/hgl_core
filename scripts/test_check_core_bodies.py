@@ -4932,6 +4932,21 @@ impl const fn my_fixed_op(x: list<i64, 2>) -> i64 => 1
 impl const fn my_fixed_op(x: str) -> i64 => 40
 export const fn good_fixed_seq() -> i64 => my_fixed_op([1, 2])
 
+operator src_i64<X>(const x: X) -> i64
+impl fn src_i64<T>(const x: list<T>) -> i64 { yield 0us: 10 }
+impl const fn src_i64(const x: set<i64>) -> i64 => 40
+export fn probe_set_i64() -> i64 => src_i64([1]) + 1
+
+operator src_f64<X>(const x: X) -> i64
+impl fn src_f64<T>(const x: list<T>) -> i64 { yield 0us: 10 }
+impl const fn src_f64(const x: set<f64>) -> i64 => 40
+export fn probe_set_f64() -> i64 => src_f64([1]) + 1
+
+operator src_dict<X>(const x: X) -> i64
+impl fn src_dict<T>(const x: list<T>) -> i64 { yield 0us: 10 }
+impl const fn src_dict(const x: dict<str, str>) -> i64 => 40
+export fn probe_dict() -> i64 => src_dict([CmpResult.greater]) + 1
+
 export struct WrapDict<K, V> { items: dict<K, V> }
 export const fn bad_wrap_dict() -> i64 {
     let m = WrapDict(items: ["a": CmpResult.greater])
@@ -4952,10 +4967,13 @@ export const fn bad_wrap_dict() -> i64 {
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertEqual(data["unresolved_calls"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 6, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 9, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
+                    "export fn probe_set_i64() -> i64",
+                    "export fn probe_set_f64() -> i64",
+                    "export fn probe_dict() -> i64",
                     "export const fn bad_set_seq_lit() -> i64",
                     "export const fn bad_set_seq_named() -> i64",
                     "export const fn bad_unsized_list_seq_lit() -> i64",
@@ -4963,6 +4981,22 @@ export const fn bad_wrap_dict() -> i64 {
                     "export fn sum_gen_fixed() -> i64",
                     "export const fn bad_wrap_dict() -> i64",
                 },
+            )
+
+            empty_core = td_path / "empty" / "hgl"
+            shutil.copytree(mut_core, empty_core)
+            empty_hgl = empty_core / "core" / "core.hgl"
+            empty_hgl.write_text(
+                empty_hgl.read_text(encoding="utf-8")
+                + "\nexport fn probe_empty() -> i64 => src_i64([]) + 1\n",
+                encoding="utf-8",
+            )
+            empty_code, empty_data = run_checker(self.hgl_bin, empty_core, "--baseline", str(BASELINE))
+            self.assertEqual(empty_code, 1, msg=json.dumps(empty_data, indent=2))
+            self.assertTrue(
+                any("probe_empty" in f["body"] for f in empty_data["unexpected"])
+                or any("probe_empty" in item for item in empty_data["unresolved_calls"]),
+                msg=json.dumps(empty_data, indent=2),
             )
 
             if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
@@ -4984,6 +5018,9 @@ export const fn bad_wrap_dict() -> i64 {
                     "    assert bad_unsized_list_seq_lit() == 1\n"
                     "    assert bad_f64_seq_lit() == 1\n"
                     "    assert eval sum_gen_fixed() == [11]\n"
+                    "    assert eval probe_set_i64() == [11]\n"
+                    "    assert eval probe_set_f64() == [11]\n"
+                    "    assert eval probe_dict() == [11]\n"
                     "    assert good_fixed_seq() == 1\n"
                     "    assert good_let_list() == 1\n"
                     "    assert bad_wrap_dict() == 2\n"
@@ -5012,6 +5049,9 @@ export const fn bad_wrap_dict() -> i64 {
                     "    assert bad_unsized_list_seq_lit() == 99\n"
                     "    assert bad_f64_seq_lit() == 99\n"
                     "    assert eval sum_gen_fixed() == [0]\n"
+                    "    assert eval probe_set_i64() == [0]\n"
+                    "    assert eval probe_set_f64() == [0]\n"
+                    "    assert eval probe_dict() == [0]\n"
                     "    assert good_fixed_seq() == 1\n"
                     "    assert good_let_list() == 1\n"
                     "    assert bad_wrap_dict() == 81\n"
