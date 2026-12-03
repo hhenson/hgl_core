@@ -63,17 +63,26 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   composition, a structural projection selects the child connection through
   the temporal candidate, or lifts the value candidate (FN-6) where the type
   declares no temporal one; an atomic projection lifts the value candidate
-  (GEN-19, GEN-21). Core's structural candidates select a child connection
-  without creating a node for a constant struct field, tuple index, or
-  in-bounds `list<V, N>` index (EXPR-7, GEN-21). Core's temporal candidate for
-  a `dict<K, V>` or growing `list<V>` with a connection key or index (or a
-  negative constant index on a growing `list<V>`) follows the selected child
-  connection (TIME-10): a read at a key a dictionary has not, or a constant
-  index a growing list has not, or where the key is not valid, is not valid
-  until that child exists and is then that child's; on `list<V, N>` a
-  connection index outside bounds fails the reading node with
-  `value.index_out_of_range` (ERR-7), and a constant index outside
-  `list<V, N>` or `atomic<list<V, N>>` rejects where compiled (GEN-21).
+  (GEN-19, GEN-21). A lifted value candidate follows FN-11 and FN-12: an
+  input with a declared default or a nullable parameter contract binds its
+  default or `null` when invalid on an admitted notification, every other
+  input must satisfy ordinary `valid`, silent valid inputs retain their
+  values, and a struct, tuple, or fixed-size list read whole requires
+  `all_valid` (an incomplete one binds no fallback and invokes no call),
+  while an unsized list or dictionary requires ordinary `valid`. Core's
+  structural candidates select a child connection without creating a node
+  for a constant struct field, tuple index, in-bounds `list<V, N>` index,
+  or non-negative constant `list<V>` index (EXPR-7, GEN-19, GEN-21). Core's
+  temporal candidate for a `dict<K, V>` or growing `list<V>` with a
+  connection key or index (or a negative constant index on a growing
+  `list<V>`) follows the selected child connection (TIME-10): a read at a
+  key a dictionary has not, or a constant index a growing list has not, or
+  where the key is not valid, is not valid until that child exists and is
+  then that child's; on `list<V, N>` a connection index outside bounds fails
+  the reading node with `value.index_out_of_range` (ERR-7), and a constant
+  index outside `list<V, N>` or `atomic<list<V, N>>` rejects where compiled
+  (GEN-21). A lifted value candidate fails its node in a cycle where the
+  value read fails (GEN-21).
 
 ## Examples
 
