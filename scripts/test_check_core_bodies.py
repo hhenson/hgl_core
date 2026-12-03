@@ -5036,6 +5036,11 @@ impl fn src_parent_vs_set(const x: list<SeqParent>) -> i64 { yield 0us: 10 }
 impl const fn src_parent_vs_set<T>(const x: set<T>) -> i64 => 40
 export fn bad_list_parent_beats_set() -> i64 => src_parent_vs_set([SeqChild(value: 1, extra: 2)]) + 1
 
+operator src_two_seq_f64<X, Y>(x: X, y: Y) -> i64
+impl fn src_two_seq_f64(x: list<i64>, y: list<f64>) -> i64 { when valid(x, y) { return 10 } }
+impl const fn src_two_seq_f64(x: list<i64, 1>, y: set<i64>) -> i64 => 40
+export fn bad_two_seq_f64() -> i64 => src_two_seq_f64([1], [2]) + 1
+
 export operator my_unsized_op<X>(x: X) -> i64
 impl const fn my_unsized_op(x: list<i64, 2>) -> i64 => 1
 impl const fn my_unsized_op<T>(x: list<T>) -> i64 => 2
@@ -5066,9 +5071,10 @@ operator read<R, X, Y>(const first: X, const second: Y) -> R
 impl const fn read(const first: list<i64>, const second: i64) -> i64 => 1
 impl const fn read(const first: set<i64>, const second: list<CmpResult>) -> CmpResult => CmpResult.greater
 export const fn bad_read() -> i64 {
-    let r: CmpResult = read([1], [CmpResult.greater])
+    let r = read([1], [CmpResult.greater])
     return convert<i64>(r)
 }
+export const fn bad_inferred_read() -> i64 => convert<i64>(read([1], [CmpResult.greater]))
 
 operator fixed<X, Y>(x: X, const y: Y) -> i64
 impl fn fixed(x: list<f64, 1>, const y: i64) -> i64 { when valid(x) { return 10 } }
@@ -5100,10 +5106,12 @@ export const fn bad_wrap_dict() -> i64 {
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertEqual(data["unresolved_calls"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 25, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 27, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
+                    "export const fn bad_inferred_read() -> i64",
+                    "export fn bad_two_seq_f64() -> i64",
                     "export const fn bad_read() -> i64",
                     "export fn bad_fixed() -> i64",
                     "export fn bad_list_t_vs_parent() -> i64",
@@ -5165,7 +5173,7 @@ operator two<R, X, Y>(const first: X, const second: Y) -> R
 impl const fn two(const first: list<i64>?, const second: list<i64>?) -> CmpResult => CmpResult.greater
 impl const fn two(const first: list<i64>, const second: set<i64>) -> i64 => 1
 export const fn bad_two() -> i64 {
-    let r: CmpResult = two([1], [2])
+    let r = two([1], [2])
     return convert<i64>(r)
 }
 
@@ -5186,7 +5194,7 @@ export const fn bad_gen_vs_nullable() -> i64 => convert<i64>(ret_gen_vs_nullable
 
 operator src_pass1_vs_pass2<X, Y>(x: X, const y: Y) -> i64
 impl fn src_pass1_vs_pass2(x: list<i64>, const y: i64?) -> i64 { when valid(x) { return 10 } }
-impl const fn src_pass1_vs_pass2(x: list<i64>, const y: f64) -> i64 => 40
+impl const fn src_pass1_vs_pass2(x: list<f64, 1>, const y: f64) -> i64 => 40
 export fn bad_pass1_vs_pass2() -> i64 => src_pass1_vs_pass2([1], 2) + 1
 
 operator src_gen_nullable_temp<X>(x: X) -> i64
@@ -5274,10 +5282,13 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                 native_core = td_path / "native" / "hgl"
                 shutil.copytree(mut_core, native_core)
                 native_hgl = native_core / "core" / "core.hgl"
+                native_source = native_hgl.read_text(encoding="utf-8")
+                native_source = native_source.replace(
+                    "WrapDict(items:", "WrapDict<str, CmpResult>(items:"
+                )
                 native_hgl.write_text(
-                    native_hgl.read_text(encoding="utf-8").replace(
-                        "WrapDict(items:", "WrapDict<str, CmpResult>(items:"
-                    ),
+                    native_source[: native_source.index("operator src_two_seq_f64")]
+                    + native_source[native_source.index("export operator my_unsized_op") :],
                     encoding="utf-8",
                 )
                 base_prog = td_path / "base.hgl"
@@ -5305,6 +5316,7 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert bad_ret_set() == 2\n"
                     "    assert bad_ret_list() == 2\n"
                     "    assert bad_read() == 2\n"
+                    "    assert bad_inferred_read() == 2\n"
                     "    assert eval bad_fixed() == [11]\n"
                     "    assert eval good_exact() == [21]\n"
                     "    assert eval good_pref_shared() == [21]\n"
@@ -5371,6 +5383,7 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert bad_ret_set() == 81\n"
                     "    assert bad_ret_list() == 81\n"
                     "    assert eval bad_fixed() == [0]\n"
+                    "    assert bad_inferred_read() == 81\n"
                     "    assert eval good_exact() == [21]\n"
                     "    assert eval good_pref_shared() == [21]\n"
                     "    assert eval good_pref_unsized() == [21]\n"

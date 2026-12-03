@@ -4173,6 +4173,25 @@ class BodyAuditor:
                     sites[name] = gen[0]
         return sites
 
+    def _candidate_sequence_exact_sites(
+        self,
+        cand: CandidateSpec,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+    ) -> dict[str, bool]:
+        sites: dict[str, bool] = {}
+        params_by_name = {p.name: p for p in cand.value_params}
+        for idx, given in enumerate(arg_types):
+            if _sequence_literal_parts(given) is not None and idx < len(cand.value_params):
+                sites[str(idx)] = self._sequence_param_may_be_exact(
+                    given, cand.value_params[idx].type_str
+                )
+        for name, given in named_arg_types.items():
+            param = params_by_name.get(name)
+            if param is not None and _sequence_literal_parts(given) is not None:
+                sites[name] = self._sequence_param_may_be_exact(given, param.type_str)
+        return sites
+
     def _candidate_collection_head(
         self,
         cand: CandidateSpec,
@@ -4443,8 +4462,30 @@ class BodyAuditor:
         if t.requires_expr is not None and t.requires_expr != v.requires_expr:
             return False
         if any(_sequence_literal_parts(ty) is not None for ty in (*arg_types, *named_arg_types.values())):
-            if self._candidate_collection_head(v, arg_types, named_arg_types) == "list" and self._candidate_collection_head(t, arg_types, named_arg_types) == "set":
+            v_sites = self._candidate_collection_sites(v, arg_types, named_arg_types)
+            t_sites = self._candidate_collection_sites(t, arg_types, named_arg_types)
+            advantages: set[bool] = set()
+            for site, v_head in v_sites.items():
+                t_head = t_sites.get(site)
+                if v_head == "list" and t_head == "set":
+                    advantages.add(True)
+                elif v_head == "set" and t_head == "list":
+                    advantages.add(False)
+            if advantages == {True}:
                 return True
+            if advantages:
+                return False
+            v_exact_sites = self._candidate_sequence_exact_sites(v, arg_types, named_arg_types)
+            t_exact_sites = self._candidate_sequence_exact_sites(t, arg_types, named_arg_types)
+            exact_advantages: set[bool] = set()
+            for site, v_exact in v_exact_sites.items():
+                t_exact = t_exact_sites.get(site)
+                if t_exact is not None and v_exact != t_exact:
+                    exact_advantages.add(v_exact)
+            if exact_advantages == {True}:
+                return True
+            if exact_advantages:
+                return False
         if self._temporal_prefers_widened(t, v, arg_types, named_arg_types):
             return False
         v_shape = self._canonical_param_shape(v)
@@ -5254,11 +5295,42 @@ class BodyAuditor:
         list_is_admitted = has_sequence_args and self._sequence_list_is_certainly_admitted(
             op, arg_types, named_arg_types, config_names, option_values, expected_type, in_composition
         )
-        eligible_candidates = [
-            c
-            for c in self.index.candidates.get(op, [])
-            if c.return_type is not None and (in_composition or c.phase == "const")
-        ]
+        eligible_candidates = []
+        for c in self.index.candidates.get(op, []):
+            if c.return_type is None or (not in_composition and c.phase != "const"):
+                continue
+            if c.is_concrete:
+                if not self._concrete_candidate_may_match(
+                    c,
+                    arg_types,
+                    named_arg_types,
+                    config_names,
+                    option_values,
+                    expected_type,
+                    allow_widening=has_sequence_args,
+                ):
+                    continue
+            else:
+                subst = self._unify_candidate_params(
+                    c,
+                    arg_types,
+                    named_arg_types,
+                    option_values=option_values,
+                    allow_widening=has_sequence_args,
+                    allow_trailing_pack=True,
+                )
+                if subst is None:
+                    continue
+            if self._candidate_option_guard(
+                c,
+                arg_types,
+                named_arg_types,
+                config_names,
+                option_values,
+                inferred_subst=subst if not c.is_concrete else {},
+            ) is False:
+                continue
+            eligible_candidates.append(c)
         winning_candidates = [
             c
             for c in eligible_candidates
@@ -5269,6 +5341,10 @@ class BodyAuditor:
                 for other in eligible_candidates
             )
         ] if has_sequence_args else []
+        if has_sequence_args and not winning_candidates and len(
+            {c.return_type for c in eligible_candidates}
+        ) > 1:
+            return None
         candidate_pool = winning_candidates or eligible_candidates
         for c in candidate_pool:
             if c.return_type is None:
