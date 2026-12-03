@@ -2290,6 +2290,173 @@ export fn rr_exact_generic_vs_gen_wide() -> i64 => rr_rank_gen(1) + 1
                 )
                 self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
 
+    def test_r6_excluded_generic_pack_guard_does_not_supply_return_type(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_rvpack_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path / "excluded")
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+operator rv_pack<T, O>(x: T, rest: ...i64) -> O
+impl const fn rv_pack<T, const on: bool = false>(x: T, rest: ...i64) -> bool
+    requires on == true => false
+impl const fn rv_pack(x: i64?, rest: ...i64) -> CmpResult => CmpResult.greater
+export const fn rv_p_pack() -> i64 => convert<i64>(rv_pack(1, 2))
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
+            # Must NOT accept rv_p_pack as `convert<i64>(bool)` from the excluded generic guard.
+            self.assertTrue(
+                any("rv_p_pack" in f["body"] for f in data["unexpected"])
+                or any("rv_p_pack" in u for u in data["unresolved_calls"]),
+                msg=json.dumps(data, indent=2),
+            )
+
+            # Positive control: when `on: true` satisfies the guard, `bool` return is admitted.
+            ctrl_core = copy_core_tree(td_path / "admitted")
+            ctrl_hgl = ctrl_core / "core" / "core.hgl"
+            ctrl_hgl.write_text(
+                ctrl_hgl.read_text(encoding="utf-8")
+                + """
+operator rv_pack<T, O>(x: T, rest: ...i64) -> O
+impl const fn rv_pack<T, const on: bool = false>(x: T, rest: ...i64) -> bool
+    requires on == true => false
+impl const fn rv_pack(x: i64?, rest: ...i64) -> CmpResult => CmpResult.greater
+export const fn rv_p_pack_on() -> i64 => convert<i64>(rv_pack(1, 2, on: true))
+""",
+                encoding="utf-8",
+            )
+            chk_ctrl = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(ctrl_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk_ctrl.returncode, 0, msg=chk_ctrl.stdout + chk_ctrl.stderr)
+            code_ctrl, data_ctrl = run_checker(
+                self.hgl_bin, ctrl_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code_ctrl, 0, msg=json.dumps(data_ctrl, indent=2))
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_r6_rvpack_base\n"
+                    "test t { assert rv_p_pack() == 2 }\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_rvpack_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_r6_rvpack_redir\n"
+                    "impl const fn convert(value: CmpResult) -> i64 => 81\n"
+                    "test t { assert rv_p_pack() == 81 }\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_rvpack_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
+                ctrl_prog = td_path / "ctrl.hgl"
+                ctrl_prog.write_text(
+                    "module probe_r6_rvpack_ctrl\n"
+                    "impl const fn convert(value: CmpResult) -> i64 => 81\n"
+                    "test t { assert rv_p_pack_on() == 0 }\n",
+                    encoding="utf-8",
+                )
+                run_ctrl = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_rvpack_ctrl::t", str(ctrl_core), str(ctrl_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_ctrl.returncode, 0, msg=run_ctrl.stdout + run_ctrl.stderr)
+
+    def test_r6_unknown_list_literal_does_not_drop_generic_temporal_candidate(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_rvlit_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+operator rv_lit<T>(const x: T, const y: list<i64>) -> i64
+impl fn rv_lit<T>(const x: T, const y: list<i64>) -> i64 { yield 0us: 10 }
+export fn rv_p_lit() -> i64 => rv_lit(true, [8, 13]) + 1
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 1, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(unexpected[0]["body"], "export fn rv_p_lit() -> i64")
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_r6_rvlit_base\n"
+                    "test t { assert eval rv_p_lit() == [11] }\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_rvlit_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_r6_rvlit_redir\n"
+                    "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"
+                    "test t { assert eval rv_p_lit() == [0] }\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_rvlit_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

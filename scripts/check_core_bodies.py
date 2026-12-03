@@ -3056,12 +3056,25 @@ class BodyAuditor:
             return None
 
         # 3. Try matching generic candidates by unifying both positional and named value parameters.
+        #    Require option/guard eligibility to evaluate strictly to True; fail closed if any
+        #    potentially matching candidate has an unknown guard (`None`) that could supply a
+        #    different return type.
         op_decl_res = operator_declares_result(self.index, op)
         generic_returns: set[str] = set()
+        uncertain_guard_returns: set[str] = set()
         for c in self.index.candidates.get(op, []):
-            if c.is_concrete or c.return_type is None:
+            if c.return_type is None:
                 continue
             if required_phase == "const" and c.phase != "const":
+                continue
+            guard = self._candidate_option_guard(
+                c, named_arg_types, config_names, option_values
+            )
+            if guard is False:
+                continue
+            if c.is_concrete:
+                if guard is None:
+                    uncertain_guard_returns.add(c.return_type)
                 continue
             subst = self._unify_candidate_params(
                 c, arg_types, named_arg_types, allow_trailing_pack=True
@@ -3073,9 +3086,14 @@ class BodyAuditor:
                 continue
             if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
                 continue
-            generic_returns.add(ret)
+            if guard is True:
+                generic_returns.add(ret)
+            else:
+                uncertain_guard_returns.add(ret)
         if len(generic_returns) == 1:
-            return next(iter(generic_returns))
+            inferred = next(iter(generic_returns))
+            if not (uncertain_guard_returns - {inferred}):
+                return inferred
 
         # 4. Fixed concrete return type on the OperatorDecl itself (no generic params of OperatorDecl).
         op_ret = self.index.operator_returns.get(op)
