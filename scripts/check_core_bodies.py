@@ -2195,11 +2195,8 @@ def join_branch_types(
         return None
     if any(t is None or t == "unknown" for t in types):
         return None
-    if len(set(types)) > 1:
-        types = [
-            _decay_unsized_sequences(t) if _sequence_literal_parts(t) is not None else t
-            for t in types
-        ]
+    if len({t for t in types if t != "null"}) > 1:
+        types = [_decay_unsized_sequences(t) for t in types]
 
     def ancestors(name: str) -> list[str]:
         chain = [name]
@@ -2507,8 +2504,9 @@ def unify_type_pattern(
     if allow_widening and concrete in ("unknown", "...unknown"):
         return True
     sequence = _sequence_literal_parts(concrete)
-    if sequence is not None and pattern in generic_params:
+    if pattern in generic_params:
         concrete = _decay_unsized_sequences(concrete)
+        sequence = None
     if pattern in generic_params:
         prev = subst.get(pattern)
         if prev is not None:
@@ -3347,7 +3345,7 @@ class BodyAuditor:
             element_types: list[str | None] = []
             key_types: list[str | None] = []
             value_types: list[str | None] = []
-            expected_gen = split_generic_type(expected_type) if expected_type is not None else None
+            expected_gen = split_generic_type(strip_nullable(expected_type)) if expected_type is not None else None
             expected_element = (
                 expected_gen[1][0]
                 if expected_gen is not None and expected_gen[0] in ("list", "set")
@@ -4140,12 +4138,39 @@ class BodyAuditor:
                 return False
         return True
 
-    @staticmethod
-    def _candidate_collection_head(cand: CandidateSpec) -> str | None:
-        if not cand.value_params:
-            return None
-        gen = split_generic_type(cand.value_params[0].type_str)
-        return gen[0] if gen is not None and gen[0] in ("list", "set") else None
+    def _candidate_collection_head(
+        self,
+        cand: CandidateSpec,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+    ) -> str | None:
+        params_by_name = {p.name: p for p in cand.value_params}
+        for idx, given in enumerate(arg_types):
+            if _sequence_literal_parts(given) is not None and idx < len(cand.value_params):
+                gen = split_generic_type(strip_nullable(cand.value_params[idx].type_str))
+                return gen[0] if gen is not None and gen[0] in ("list", "set") else None
+        for name, given in named_arg_types.items():
+            param = params_by_name.get(name)
+            if param is not None and _sequence_literal_parts(given) is not None:
+                gen = split_generic_type(strip_nullable(param.type_str))
+                return gen[0] if gen is not None and gen[0] in ("list", "set") else None
+        return None
+
+    def _candidate_sequence_param_is_nullable(
+        self,
+        cand: CandidateSpec,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+    ) -> bool:
+        for idx, given in enumerate(arg_types):
+            if _sequence_literal_parts(given) is not None and idx < len(cand.value_params):
+                return cand.value_params[idx].type_str.endswith("?")
+        for name, given in named_arg_types.items():
+            if _sequence_literal_parts(given) is not None:
+                param = next((p for p in cand.value_params if p.name == name), None)
+                if param is not None:
+                    return param.type_str.endswith("?")
+        return False
 
     def _sequence_list_is_certainly_admitted(
         self,
@@ -4155,9 +4180,13 @@ class BodyAuditor:
         config_names: set[str],
         option_values: dict[str, str | None],
         expected_type: str | None,
+        in_composition: bool,
     ) -> bool:
+        op_decl_res = operator_declares_result(self.index, op)
         for cand in self.index.candidates.get(op, []):
-            if self._candidate_collection_head(cand) != "list":
+            if not in_composition and cand.phase != "const":
+                continue
+            if self._candidate_collection_head(cand, arg_types, named_arg_types) != "list":
                 continue
             subst: dict[str, str] | None = {}
             if cand.is_concrete:
@@ -4181,6 +4210,11 @@ class BodyAuditor:
                     allow_trailing_pack=True,
                 )
                 if subst is None:
+                    continue
+                ret = substitute_type(
+                    cand.return_type, subst, self.non_composite_named, self.index.struct_types
+                )
+                if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
                     continue
             if self._candidate_option_guard(
                 cand,
@@ -4272,6 +4306,30 @@ class BodyAuditor:
                     return False
         return True
 
+    def _sequence_param_may_be_exact(self, given: str, expected: str) -> bool:
+        sequence = _sequence_literal_parts(given)
+        if sequence is None:
+            return exact_param_match(given, expected)
+        if expected == "any":
+            return True
+        if expected.endswith("?"):
+            return self._sequence_param_may_be_exact(given, expected[:-1])
+        expected_gen = split_generic_type(expected)
+        if expected_gen is None or expected_gen[0] != "list":
+            return False
+        if len(expected_gen[1]) == 2 and not const_type_args_may_equal(
+            str(sequence[1]), expected_gen[1][1]
+        ):
+            return False
+        return concrete_type_may_widen_to(
+            sequence[0],
+            expected_gen[1][0],
+            self.index.struct_bases,
+            self.non_composite_named,
+            self.index.struct_types,
+            self.index.struct_generic_params,
+        )
+
     def _temporal_candidate_matches_exact(
         self,
         cand: CandidateSpec,
@@ -4294,11 +4352,11 @@ class BodyAuditor:
             params_by_name = {p.name: p.type_str for p in cand.value_params}
             opt_names = {o.name for o in (*cand.config_params, *cand.const_generic_params)}
             for given, param in zip(arg_types, positional_params):
-                if not exact_param_may_match(given, param.type_str):
+                if not self._sequence_param_may_be_exact(given, param.type_str):
                     return False
             for nname, nty in named_arg_types.items():
                 if nname not in opt_names and nname in params_by_name:
-                    if not exact_param_may_match(nty, params_by_name[nname]):
+                    if not self._sequence_param_may_be_exact(nty, params_by_name[nname]):
                         return False
             return True
         return (
@@ -4325,7 +4383,7 @@ class BodyAuditor:
         if t.requires_expr is not None and t.requires_expr != v.requires_expr:
             return False
         if any(_sequence_literal_parts(ty) is not None for ty in (*arg_types, *named_arg_types.values())):
-            if self._candidate_collection_head(v) == "list" and self._candidate_collection_head(t) == "set":
+            if self._candidate_collection_head(v, arg_types, named_arg_types) == "list" and self._candidate_collection_head(t, arg_types, named_arg_types) == "set":
                 return True
         v_shape = self._canonical_param_shape(v)
         t_shape = self._canonical_param_shape(t)
@@ -4414,7 +4472,7 @@ class BodyAuditor:
                 _sequence_literal_parts(ty) is not None
                 for ty in (*arg_types, *named_arg_types.values())
             )
-            if has_sequence_args and self._candidate_collection_head(v) == "list":
+            if has_sequence_args and self._candidate_collection_head(v, arg_types, named_arg_types) == "list":
                 admitted = self._concrete_candidate_may_match(
                     v,
                     arg_types,
@@ -4886,6 +4944,7 @@ class BodyAuditor:
         base_ty = base_info.ty
         if base_ty is None:
             return ExprInfo(None, is_temp)
+        base_ty = strip_nullable(base_ty)
         if base_ty.startswith("..."):
             inner = base_ty[3:].strip()
             inner = re.sub(r"\{\d+\}$", "", inner).strip()
@@ -5123,14 +5182,59 @@ class BodyAuditor:
             for ty in (*arg_types, *named_arg_types.values())
         )
         list_is_admitted = has_sequence_args and self._sequence_list_is_certainly_admitted(
-            op, arg_types, named_arg_types, config_names, option_values, expected_type
+            op, arg_types, named_arg_types, config_names, option_values, expected_type, in_composition
         )
+        admitted_nonnullable: set[str] = set()
+        if has_sequence_args:
+            for c in self.index.candidates.get(op, []):
+                if not in_composition and c.phase != "const":
+                    continue
+                if self._candidate_sequence_param_is_nullable(c, arg_types, named_arg_types):
+                    continue
+                subst: dict[str, str] | None = {}
+                if c.is_concrete:
+                    if not self._concrete_candidate_may_match(
+                        c,
+                        arg_types,
+                        named_arg_types,
+                        config_names,
+                        option_values,
+                        expected_type,
+                        allow_widening=True,
+                    ):
+                        continue
+                else:
+                    subst = self._unify_candidate_params(
+                        c,
+                        arg_types,
+                        named_arg_types,
+                        option_values=option_values,
+                        allow_widening=True,
+                        allow_trailing_pack=True,
+                    )
+                    if subst is None:
+                        continue
+                if self._candidate_option_guard(
+                    c,
+                    arg_types,
+                    named_arg_types,
+                    config_names,
+                    option_values,
+                    inferred_subst=subst,
+                ) is True:
+                    admitted_nonnullable.add(self._candidate_collection_head(c, arg_types, named_arg_types))
         for c in self.index.candidates.get(op, []):
             if c.return_type is None:
                 continue
             if not in_composition and c.phase != "const":
                 continue
-            if has_sequence_args and list_is_admitted and self._candidate_collection_head(c) == "set":
+            if has_sequence_args and list_is_admitted and self._candidate_collection_head(c, arg_types, named_arg_types) == "set":
+                continue
+            if (
+                has_sequence_args
+                and self._candidate_collection_head(c, arg_types, named_arg_types) in admitted_nonnullable
+                and self._candidate_sequence_param_is_nullable(c, arg_types, named_arg_types)
+            ):
                 continue
             if c.is_concrete:
                 if self._concrete_candidate_may_match(

@@ -4961,6 +4961,35 @@ impl const fn pref_plain(const x: list<i64>) -> i64 => 20
 impl fn pref_plain<T>(const x: set<T>) -> i64 { yield 0us: 10 }
 export fn good_pref_plain() -> i64 => pref_plain([1]) + 1
 
+operator pref_first_dict<X>(const ctx: dict<str, i64>, const x: X) -> i64
+impl const fn pref_first_dict(const ctx: dict<str, i64>, const x: list<i64>) -> i64 => 20
+impl fn pref_first_dict<T>(const ctx: dict<str, i64>, const x: set<T>) -> i64 { yield 0us: 10 }
+export fn good_pref_first_dict() -> i64 => pref_first_dict(["k": 1], [1]) + 1
+
+operator src_list_t_vs_parent<X>(const x: X) -> i64
+impl fn src_list_t_vs_parent(const x: list<SeqParent>) -> i64 { yield 0us: 10 }
+impl const fn src_list_t_vs_parent<T>(const x: list<T>) -> i64 => 40
+export fn bad_list_t_vs_parent() -> i64 => src_list_t_vs_parent([SeqChild(value: 1, extra: 2)]) + 1
+
+operator src_nullable_vs_bare<X>(const x: X) -> i64
+impl fn src_nullable_vs_bare(const x: list<i64>?) -> i64 { yield 0us: 10 }
+impl const fn src_nullable_vs_bare<T>(const x: T) -> i64 => 40
+export fn bad_nullable_vs_bare() -> i64 => src_nullable_vs_bare([1]) + 1
+
+export const fn bad_tuple_id() -> i64 => my_unsized_op(id_plain(([1, 2], 3))[0])
+export const fn bad_dict_box() -> i64 {
+    let b = BoxAny<dict<str, list<i64>>>(val: ["a": [1, 2]])
+    return my_unsized_op(b.val["a"])
+}
+export const fn good_nullable_sequence() -> bool {
+    let xs: list<f64>? = [1, 2.5]
+    return convert<bool>(xs[0])
+}
+export const fn good_null_join(flag: bool) -> bool {
+    let xs = if flag { [1, 2] } else { null }
+    return if flag { convert<bool>(xs[0]) } else { true }
+}
+
 export const fn good_sequence_index() -> bool => convert<bool>([1][0])
 
 operator src_f64_vs_set<X>(const x: X) -> i64
@@ -5053,10 +5082,14 @@ export const fn bad_wrap_dict() -> i64 {
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertEqual(data["unresolved_calls"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 19, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 23, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
+                    "export fn bad_list_t_vs_parent() -> i64",
+                    "export fn bad_nullable_vs_bare() -> i64",
+                    "export const fn bad_tuple_id() -> i64",
+                    "export const fn bad_dict_box() -> i64",
                     "export const fn bad_nested_id_seq() -> i64",
                     "export fn bad_flip() -> i64",
                     "export fn bad_unsized_list_beats_set() -> i64",
@@ -5086,6 +5119,43 @@ export const fn bad_wrap_dict() -> i64 {
                 ),
                 msg=json.dumps(unexpected, indent=2),
             )
+
+            f64_core = td_path / "f64" / "hgl"
+            shutil.copytree(mut_core, f64_core)
+            f64_hgl = f64_core / "core" / "core.hgl"
+            f64_hgl.write_text(
+                f64_hgl.read_text(encoding="utf-8")
+                + """
+operator src_fixed_f64_vs_unsized_f64<X>(x: X) -> i64
+impl fn src_fixed_f64_vs_unsized_f64(x: list<f64, 1>) -> i64 { when valid(x) { return 10 } }
+impl const fn src_fixed_f64_vs_unsized_f64(x: list<f64>) -> i64 => 40
+export fn bad_fixed_f64_temp() -> i64 => src_fixed_f64_vs_unsized_f64([1]) + 1
+
+operator src_wide2<X, Y>(x: X, const y: Y) -> i64
+impl fn src_wide2(x: list<f64>, const y: i64) -> i64 { when valid(x) { return 10 } }
+impl const fn src_wide2(x: list<f64>, const y: f64) -> i64 => 40
+export fn bad_widened_const_second_arg() -> i64 => src_wide2([1], 2) + 1
+
+operator mode_src<X, R>(x: X) -> R
+impl fn mode_src(const x: list<i64>) -> i64 { yield 0us: 1 }
+impl const fn mode_src(x: set<i64>) -> CmpResult => CmpResult.greater
+impl const fn mode_src(x: set<i64>?) -> i64 => 2
+export const fn bad_const_set_return() -> i64 => convert<i64>(mode_src([1]))
+
+operator second_arg_src<X>(trigger: i64, y: X) -> i64
+impl const fn second_arg_src(trigger: i64, y: set<i64>) -> i64 => 40
+impl fn second_arg_src(trigger: i64, y: list<f64>) -> i64 { when valid(trigger, y) { return 10 } }
+export fn bad_second_arg_seq(trigger: i64) -> i64 => second_arg_src(trigger, [1]) + 1
+""",
+                encoding="utf-8",
+            )
+            f64_code, f64_data = run_checker(self.hgl_bin, f64_core, "--baseline", str(BASELINE))
+            self.assertEqual(f64_code, 1, msg=json.dumps(f64_data, indent=2))
+            f64_bodies = {f["body"] for f in f64_data["unexpected"]}
+            self.assertIn("export fn bad_fixed_f64_temp() -> i64", f64_bodies)
+            self.assertIn("export fn bad_widened_const_second_arg() -> i64", f64_bodies)
+            self.assertIn("export fn bad_second_arg_seq(trigger: i64) -> i64", f64_bodies)
+            self.assertIn("export const fn bad_const_set_return() -> i64", f64_bodies)
 
             empty_core = td_path / "empty" / "hgl"
             shutil.copytree(mut_core, empty_core)
@@ -5167,6 +5237,17 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert bad_id_seq() == 2\n"
                     "    assert bad_nested_id_seq() == 2\n"
                     "    assert bad_box_any() == 2\n"
+
+
+                    "    assert eval bad_list_t_vs_parent() == [11]\n"
+                    "    assert eval bad_nullable_vs_bare() == [11]\n"
+
+                    "    assert bad_tuple_id() == 2\n"
+                    "    assert bad_dict_box() == 2\n"
+                    "    assert eval good_pref_first_dict() == [21]\n"
+                    "    assert good_nullable_sequence()\n"
+                    "    assert good_null_join(true)\n"
+                    "    assert good_null_join(false)\n"
                     "    assert good_branch_join(true)\n"
                     "    assert good_branch_join(false)\n"
                     "    assert good_loop()\n"
@@ -5219,6 +5300,17 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert bad_id_seq() == 99\n"
                     "    assert bad_nested_id_seq() == 99\n"
                     "    assert bad_box_any() == 99\n"
+
+
+                    "    assert eval bad_list_t_vs_parent() == [0]\n"
+                    "    assert eval bad_nullable_vs_bare() == [0]\n"
+
+                    "    assert bad_tuple_id() == 99\n"
+                    "    assert bad_dict_box() == 99\n"
+                    "    assert eval good_pref_first_dict() == [21]\n"
+                    "    assert good_nullable_sequence()\n"
+                    "    assert good_null_join(true)\n"
+                    "    assert good_null_join(false)\n"
                     "    assert good_branch_join(true)\n"
                     "    assert good_branch_join(false)\n"
                     "    assert good_loop()\n"
