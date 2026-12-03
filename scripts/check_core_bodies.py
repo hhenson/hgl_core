@@ -4279,76 +4279,6 @@ class BodyAuditor:
             if _sequence_literal_parts(given) is None
         }
 
-    def _sequence_list_is_certainly_admitted(
-        self,
-        op: str,
-        arg_types: tuple[str, ...],
-        named_arg_types: dict[str, str],
-        config_names: set[str],
-        option_values: dict[str, str | None],
-        expected_type: str | None,
-        in_composition: bool,
-    ) -> set[str]:
-        op_decl_res = operator_declares_result(self.index, op)
-        admitted: set[str] = set()
-        if any(
-            ty in ("unknown", "...unknown")
-            for ty in (*arg_types, *named_arg_types.values())
-        ):
-            return admitted
-        for cand in self.index.candidates.get(op, []):
-            if not in_composition and cand.phase != "const":
-                continue
-            if "list" not in self._candidate_collection_sites(
-                cand, arg_types, named_arg_types, option_values
-            ).values():
-                continue
-            subst: dict[str, str] | None = {}
-            if cand.is_concrete:
-                if not self._concrete_candidate_may_match(
-                    cand,
-                    arg_types,
-                    named_arg_types,
-                    config_names,
-                    option_values,
-                    expected_type,
-                    allow_widening=True,
-                ):
-                    continue
-            else:
-                subst = self._unify_candidate_params(
-                    cand,
-                    arg_types,
-                    named_arg_types,
-                    option_values=option_values,
-                    allow_widening=True,
-                    allow_trailing_pack=True,
-                    allow_unknown_const=False,
-                )
-                if subst is None:
-                    continue
-                ret = substitute_type(
-                    cand.return_type, subst, self.non_composite_named, self.index.struct_types
-                )
-                if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
-                    continue
-            if self._candidate_option_guard(
-                cand,
-                arg_types,
-                named_arg_types,
-                config_names,
-                option_values,
-                inferred_subst=subst,
-            ) is True:
-                admitted.update(
-                    site
-                    for site, head in self._candidate_collection_sites(
-                        cand, arg_types, named_arg_types, option_values
-                    ).items()
-                    if head == "list"
-                )
-        return admitted
-
     def _canonical_param_shape(
         self, cand: CandidateSpec
     ) -> tuple[tuple[str, bool, bool], ...]:
@@ -4566,8 +4496,6 @@ class BodyAuditor:
                 return True
             if exact_advantages:
                 return False
-        if self._temporal_prefers_widened(t, v, arg_types, named_arg_types, option_values):
-            return False
         v_scalar_sites = self._candidate_scalar_exact_sites(
             v, arg_types, named_arg_types, option_values
         )
@@ -4591,9 +4519,7 @@ class BodyAuditor:
             return False
         v_shape = self._canonical_param_shape(v)
         t_shape = self._canonical_param_shape(t)
-        if len(t.value_params) == len(v.value_params) and not any(
-            p.is_pack for p in (*t.value_params, *v.value_params)
-        ):
+        if not any(p.is_pack for p in (*t.value_params, *v.value_params)):
             v_sized_sites = self._candidate_sequence_sized_sites(
                 v, arg_types, named_arg_types, option_values
             )
@@ -4627,17 +4553,25 @@ class BodyAuditor:
                 )
                 for v_param, t_param in zip(v.value_params, t.value_params)
             )
-        if v.is_concrete:
-            if t_shape == v_shape:
-                return v.phase == preferred_phase
-            if (
-                len(t_shape) < len(v_shape)
-                and t_shape == v_shape[: len(t_shape)]
-                and all((not is_pk) and has_def for _, is_pk, has_def in v_shape[len(t_shape) :])
-            ):
-                return v.phase == preferred_phase
+        if self._temporal_prefers_widened(t, v, arg_types, named_arg_types, option_values):
             return False
-        return (not t.is_concrete) and (t_shape == v_shape) and v.phase == preferred_phase
+        preferred = v.phase == preferred_phase and t.phase != v.phase
+        if t_shape == v_shape:
+            return preferred and (v.is_concrete or not t.is_concrete)
+        if (
+            len(t_shape) < len(v_shape)
+            and t_shape == v_shape[: len(t_shape)]
+            and all((not is_pk) and has_def for _, is_pk, has_def in v_shape[len(t_shape) :])
+        ):
+            return preferred and (v.is_concrete or not t.is_concrete)
+        if (
+            t.phase == "const"
+            and len(v_shape) < len(t_shape)
+            and v_shape == t_shape[: len(v_shape)]
+            and all((not is_pk) and has_def for _, is_pk, has_def in t_shape[len(v_shape) :])
+        ):
+            return preferred and (v.is_concrete or not t.is_concrete)
+        return False
 
     def _operator_call_is_temporal(
         self,
@@ -4697,9 +4631,7 @@ class BodyAuditor:
                 _sequence_literal_parts(ty) is not None
                 for ty in (*arg_types, *named_arg_types.values())
             )
-            if has_sequence_args and "list" in self._candidate_collection_sites(
-                v, arg_types, named_arg_types, option_values
-            ).values():
+            if has_sequence_args and op not in self.index.exported_operators:
                 admitted = self._concrete_candidate_may_match(
                     v,
                     arg_types,
@@ -5408,13 +5340,17 @@ class BodyAuditor:
             _sequence_literal_parts(ty) is not None
             for ty in (*arg_types, *named_arg_types.values())
         )
-        list_is_admitted = has_sequence_args and self._sequence_list_is_certainly_admitted(
-            op, arg_types, named_arg_types, config_names, option_values, expected_type, in_composition
-        )
         eligible_candidates = []
+        eligible_returns: dict[int, str] = {}
+        certain_candidates: set[int] = set()
+        unknown_operands = any(
+            ty in ("unknown", "...unknown")
+            for ty in (*arg_types, *named_arg_types.values())
+        )
         for c in self.index.candidates.get(op, []):
             if c.return_type is None or (not in_composition and c.phase != "const"):
                 continue
+            ret = c.return_type
             if c.is_concrete:
                 if not self._concrete_candidate_may_match(
                     c,
@@ -5459,42 +5395,62 @@ class BodyAuditor:
                         continue
                 elif not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
                     continue
-            if self._candidate_option_guard(
+                ret = substitute_type(
+                    c.return_type, subst, self.non_composite_named, self.index.struct_types
+                )
+            guard = self._candidate_option_guard(
                 c,
                 arg_types,
                 named_arg_types,
                 config_names,
                 option_values,
                 inferred_subst=subst if not c.is_concrete else {},
-            ) is False:
+            )
+            if guard is False:
                 continue
             eligible_candidates.append(c)
+            eligible_returns[id(c)] = ret
+            if guard is True and not unknown_operands:
+                if c.is_concrete:
+                    certain_candidates.add(id(c))
+                else:
+                    certain_subst = self._unify_candidate_params(
+                        c,
+                        arg_types,
+                        named_arg_types,
+                        option_values=option_values,
+                        allow_widening=has_sequence_args,
+                        allow_trailing_pack=True,
+                        allow_unknown_const=False,
+                    )
+                    if certain_subst is not None and self._candidate_option_guard(
+                        c,
+                        arg_types,
+                        named_arg_types,
+                        config_names,
+                        option_values,
+                        inferred_subst=certain_subst,
+                    ) is True:
+                        certain_candidates.add(id(c))
         winning_candidates = [
             c
             for c in eligible_candidates
-            if all(
-                c is other or self._value_candidate_outranks_temporal(
-                    c, other, arg_types, named_arg_types, option_values, required_phase
+            if not any(
+                other is not c
+                and id(other) in certain_candidates
+                and self._value_candidate_outranks_temporal(
+                    other, c, arg_types, named_arg_types, option_values, required_phase
                 )
                 for other in eligible_candidates
             )
         ] if has_sequence_args else []
-        if has_sequence_args and not winning_candidates and len(
-            {c.return_type for c in eligible_candidates}
-        ) > 1:
+        if has_sequence_args and not winning_candidates and len(set(eligible_returns.values())) > 1:
             return None
         candidate_pool = winning_candidates or eligible_candidates
         for c in candidate_pool:
             if c.return_type is None:
                 continue
             if not in_composition and c.phase != "const":
-                continue
-            if has_sequence_args and any(
-                site in list_is_admitted and head == "set"
-                for site, head in self._candidate_collection_sites(
-                    c, arg_types, named_arg_types, option_values
-                ).items()
-            ):
                 continue
             if c.is_concrete:
                 if self._concrete_candidate_may_match(

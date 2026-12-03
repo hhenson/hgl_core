@@ -5066,6 +5066,11 @@ impl const fn src_second_const_fixed(const x: list<i64>, const y: list<i64, 1>) 
 impl fn src_second_const_fixed(const x: list<i64>, const y: list<i64>) -> i64 { yield 0us: 10 }
 export fn good_second_const_fixed() -> i64 => src_second_const_fixed([1], [2]) + 1
 
+operator src_default_extents<X>(const x: X) -> i64
+impl const fn src_default_extents(const x: list<i64, 1>, const y: i64 = 0) -> i64 => 20
+impl fn src_default_extents(const x: list<i64>, const y: i64 = 0) -> i64 { yield 0us: 10 }
+export fn good_default_extents() -> i64 => src_default_extents([1]) + 1
+
 operator src_second_fixed<X, Y, Z>(const x: X, const y: Y, const z: Z) -> i64
 impl fn src_second_fixed<T>(const x: list<i64>, const y: list<i64, 1>, const z: T) -> i64 { yield 0us: 10 }
 impl const fn src_second_fixed(const x: list<i64>, const y: list<i64>, const z: i64, const extra: i64 = 0) -> i64 => 20
@@ -5082,7 +5087,7 @@ impl fn ret_phase(const x: list<i64>) -> CmpResult { yield 0us: CmpResult.greate
 export fn good_ret_phase() -> i64 => ret_phase([1]) + 1
 
 operator ret_phase_temporal<R, X, Y>(const x: X, y: Y) -> R
-impl const fn ret_phase_temporal(const x: list<i64>, y: i64) -> i64 => 1
+impl const fn ret_phase_temporal(const x: list<i64>, y: i64, const extra: i64 = 0) -> i64 => 1
 impl fn ret_phase_temporal(const x: list<i64>, y: i64) -> CmpResult { when valid(y) { return CmpResult.greater } }
 export fn bad_ret_phase_temporal(trigger: i64) -> i64 => convert<i64>(ret_phase_temporal([1], trigger))
 
@@ -5313,6 +5318,11 @@ impl const fn ret_nested_pass2(const x: list<list<i64>>) -> CmpResult => CmpResu
 impl const fn ret_nested_pass2(const x: list<list<f64>, 1>) -> i64 => 1
 export const fn bad_ret_nested_pass2() -> i64 => convert<i64>(ret_nested_pass2([[1]]))
 
+operator ret_default_extents<R, X>(const x: X) -> R
+impl const fn ret_default_extents(const x: list<i64>, const y: i64 = 0) -> i64 => 1
+impl const fn ret_default_extents(const x: list<i64, 1>, const y: i64 = 0) -> CmpResult => CmpResult.greater
+export const fn bad_ret_default_extents() -> i64 => convert<i64>(ret_default_extents([1]))
+
 operator src_pass1_vs_pass2<X, Y>(x: X, const y: Y) -> i64
 impl fn src_pass1_vs_pass2(x: list<i64>, const y: i64?) -> i64 { when valid(x) { return 10 } }
 impl const fn src_pass1_vs_pass2(x: list<f64, 1>, const y: f64) -> i64 => 40
@@ -5379,6 +5389,7 @@ export fn bad_second_arg_seq(trigger: i64) -> i64 => second_arg_src(trigger, [1]
                 "export const fn bad_ret_expected_filter() -> i64",
                 "export const fn bad_ret_scalar_pass2() -> i64",
                 "export const fn bad_ret_nested_pass2() -> i64",
+                "export const fn bad_ret_default_extents() -> i64",
                 "export const fn bad_ret_inapplicable() -> i64",
                 "export const fn bad_ret_wrong_extent() -> i64",
                 "export const fn bad_ret_arity() -> i64",
@@ -5481,6 +5492,7 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval bad_gen_sized() == [11]\n"
                     "    assert eval good_exact_gen_fixed() == [21]\n"
                     "    assert eval good_second_const_fixed() == [21]\n"
+                    "    assert eval good_default_extents() == [21]\n"
                     "    assert eval bad_second_fixed() == [11]\n"
                     "    assert eval bad_scalar_pass2() == [11]\n"
                     "    assert eval good_ret_phase() == [2]\n"
@@ -5556,6 +5568,7 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval bad_gen_sized() == [0]\n"
                     "    assert eval good_exact_gen_fixed() == [21]\n"
                     "    assert eval good_second_const_fixed() == [21]\n"
+                    "    assert eval good_default_extents() == [21]\n"
                     "    assert eval bad_second_fixed() == [0]\n"
                     "    assert eval bad_scalar_pass2() == [0]\n"
                     "    assert eval good_ret_phase() == [2]\n"
@@ -5652,6 +5665,7 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                         + f"    assert bad_ret_expected_filter() == {expected}\n"
                         + f"    assert bad_ret_scalar_pass2() == {expected}\n"
                         + f"    assert bad_ret_nested_pass2() == {expected}\n"
+                        + f"    assert bad_ret_default_extents() == {expected}\n"
                         + "}\n",
                         encoding="utf-8",
                     )
