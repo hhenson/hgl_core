@@ -2044,6 +2044,17 @@ def build_core_index(core_dir: Path, hgl_bin: str) -> CoreIndex:
             ]
             for k, cs in candidates.items()
         }
+        struct_bases = {
+            name: normalize_type(base, non_comp, struct_types)
+            for name, base in struct_bases.items()
+        }
+        struct_fields = {
+            name: {
+                field: normalize_type(ty, non_comp, struct_types)
+                for field, ty in fields.items()
+            }
+            for name, fields in struct_fields.items()
+        }
 
     return CoreIndex(
         files=parsed,
@@ -4119,6 +4130,47 @@ class BodyAuditor:
 
         return True
 
+    def _infer_struct_constructor(
+        self,
+        name: str,
+        pos_types: list[str],
+        named_arg_types: dict[str, str],
+    ) -> str | None:
+        generic_params = self.index.struct_generic_params.get(name, ())
+        if not generic_params:
+            return name
+        fields = self.index.struct_fields.get(name, {})
+        if any(field_name not in fields for field_name in named_arg_types):
+            return None
+        subst: dict[str, str] = {}
+        pos_idx = 0
+        for field_name, field_ty in fields.items():
+            if field_name in named_arg_types:
+                given = named_arg_types[field_name]
+            elif pos_idx < len(pos_types):
+                given = pos_types[pos_idx]
+                pos_idx += 1
+            else:
+                continue
+            if not unify_type_pattern(
+                field_ty,
+                given,
+                frozenset(generic_params),
+                subst,
+                allow_widening=True,
+                allow_unknown_const=False,
+                struct_bases=self.index.struct_bases,
+                non_composite_named=self.non_composite_named,
+                struct_types=self.index.struct_types,
+            ):
+                return None
+        if pos_idx < len(pos_types) or any(param not in subst for param in generic_params):
+            return None
+        args = ", ".join(subst[param] for param in generic_params)
+        return normalize_type(
+            f"{name}<{args}>", self.non_composite_named, self.index.struct_types
+        )
+
     def _visit_call(self, node: Node, expected_type: str | None) -> ExprInfo:
         sig = node.significant_children()
         if not sig:
@@ -4138,7 +4190,10 @@ class BodyAuditor:
         has_temp = cfg_temp or arg_temp
 
         if callee_name in self.index.struct_types:
-            return ExprInfo(callee_name, has_temp)
+            return ExprInfo(
+                self._infer_struct_constructor(callee_name, pos_types, named_arg_types),
+                has_temp,
+            )
         if callee_name in self.fn_param_names:
             is_temp = has_temp or (self.phase == "temporal" and not self.in_runtime_hook)
             return ExprInfo(self._fn_param_return_type(callee_name), is_temp)
@@ -4349,19 +4404,38 @@ class BodyAuditor:
         atomic_args = unwrap_generic(base_ty, "atomic")
         if atomic_args and len(atomic_args) == 1:
             base_ty = atomic_args[0]
-        base_gen = split_generic_type(base_ty)
-        base_head = base_gen[0] if base_gen is not None else base_ty
-        if base_head in self.index.struct_fields:
-            field_ty = self.index.struct_fields[base_head].get(field_name)
-            if field_ty is not None and base_gen is not None:
-                generic_params = self.index.struct_generic_params.get(base_head, ())
-                field_ty = substitute_type(
-                    field_ty,
-                    dict(zip(generic_params, base_gen[1])),
-                    self.non_composite_named,
-                    self.index.struct_types,
+        seen_structs: set[str] = set()
+        current_ty = base_ty
+        while current_ty not in seen_structs:
+            seen_structs.add(current_ty)
+            base_gen = split_generic_type(current_ty)
+            base_head = base_gen[0] if base_gen is not None else current_ty
+            generic_params = self.index.struct_generic_params.get(base_head, ())
+            if generic_params and (base_gen is None or len(base_gen[1]) != len(generic_params)):
+                return ExprInfo(None, base_info.is_temporal)
+            subst = dict(zip(generic_params, base_gen[1])) if base_gen is not None else {}
+            field_ty = self.index.struct_fields.get(base_head, {}).get(field_name)
+            if field_ty is not None:
+                if type_identifiers(field_ty) & (set(generic_params) - subst.keys()):
+                    return ExprInfo(None, base_info.is_temporal)
+                return ExprInfo(
+                    substitute_type(
+                        field_ty,
+                        subst,
+                        self.non_composite_named,
+                        self.index.struct_types,
+                    ),
+                    base_info.is_temporal,
                 )
-            return ExprInfo(field_ty, base_info.is_temporal)
+            parent_ty = self.index.struct_bases.get(base_head)
+            if parent_ty is None:
+                break
+            current_ty = substitute_type(
+                parent_ty,
+                subst,
+                self.non_composite_named,
+                self.index.struct_types,
+            )
         return ExprInfo(None, base_info.is_temporal)
 
     def _visit_index(self, node: Node) -> ExprInfo:
@@ -4646,6 +4720,7 @@ class BodyAuditor:
                     struct_types=self.index.struct_types,
                 )
                 if type_identifiers(ret) & c.all_generic_params:
+                    uncertain_guard_returns.add("unknown")
                     continue
                 if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
                     continue
@@ -4744,13 +4819,17 @@ class BodyAuditor:
                 if p.name in named_arg_types and p.name not in consumed_named:
                     bound.append(named_arg_types[p.name])
                     consumed_named.add(p.name)
+            has_named_pack = any(p.is_named_pack for p in rest_params)
             for nname in named_arg_types:
                 if nname in consumed_named:
                     continue
                 if nname not in op_param_names and nname in known_opt_names:
                     continue
-                # Unknown named operand or named-pack entry: fail closed.
-                bound.append("unknown")
+                if has_named_pack:
+                    bound.append(named_arg_types[nname])
+                else:
+                    # Unknown named operand: fail closed.
+                    bound.append("unknown")
             return tuple(bound)
 
         # No operator declaration available: fail closed for non-option named args rather than
@@ -4974,6 +5053,21 @@ def audit_core(
     return index, all_findings, bodies_checked, calls_checked, unresolved
 
 
+def _named_call_arg_keys(call: str) -> list[str]:
+    open_idx = call.find("(")
+    if open_idx < 0:
+        return []
+    close_idx = _find_matching_bracket(call, open_idx, "(", ")")
+    if close_idx < 0:
+        return []
+    keys: list[str] = []
+    for arg in split_top_level(call[open_idx + 1 : close_idx]):
+        match = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*:(?!:)", arg)
+        if match:
+            keys.append(match.group(1))
+    return keys
+
+
 def synthesize_probe_for_finding(index: CoreIndex, finding: Finding) -> str | None:
     """Build a minimal program declaring a concrete candidate that outranks core's candidate."""
     if finding.kind != "operator_call":
@@ -5038,8 +5132,24 @@ def synthesize_probe_for_finding(index: CoreIndex, finding: Finding) -> str | No
             f"{impl_kw} put(store: GlobalState, const key: str, value: {val_ty}) {{}}\n"
         )
 
-    if op == "format" and len(finding.operand_types) == 2:
+    if op == "format" and len(finding.operand_types) >= 2:
         arg_ty = finding.operand_types[1]
+        if finding.call_phase == "temporal":
+            named_keys = _named_call_arg_keys(finding.call)
+            positional_count = max(0, len(finding.operand_types) - 1 - len(named_keys))
+            key_guard = " && ".join(
+                f"{json.dumps(key)} in arg_keys(Ks)" for key in named_keys
+            )
+            requires = f"\n    requires {key_guard}" if key_guard else ""
+            return (
+                "module probe_redirect_check\n"
+                "impl fn format<...Ks>{\n"
+                "    const require_valid: bool = true,\n"
+                '    const not_valid: str = "<not valid>",\n'
+                '    const ticked: str = "*",\n'
+                f'}}(const fmt_str: str, args: ...{arg_ty}{{{positional_count}}}, kwargs: ...{{Ks}}) -> str'
+                f'{requires} {{ when {{ return "" }} }}\n'
+            )
         return (
             "module probe_redirect_check\n"
             "impl const fn format<...Ks>{\n"

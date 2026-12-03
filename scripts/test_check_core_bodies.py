@@ -60,10 +60,11 @@ Covers:
     tuple parameters in either order, non-generic and instantiated struct-delta
     atomic identity, intersecting symbolic memberships, and source-located
     ambiguity diagnostics including the `convert` token column.
-  - Architect review-5882 / R6 review-5895 regressions: fixed-point deferral,
-    TYPE-14/16 normalization and widening, composition return inference, symbolic
-    structural candidates, fixed-list admission, positive requirements, and
-    generic receiver substitution, with native overrides and safe controls.
+  - Architect review-5882/5946 and R6 review-5895 regressions: fixed-point
+    deferral, TYPE-14/16 normalization and widening, composition return inference,
+    symbolic structural candidates and returns, fixed-list admission, positive
+    requirements, inferred/inherited generic member access, and named-pack graph
+    format probes, with native overrides and safe controls.
   - Stale baseline entries fail validation.
   - `--verify-probes` confirms with `hgl check` that concrete program
     candidates for pre-existing generic-backed sites are accepted alongside core.
@@ -4383,6 +4384,106 @@ export fn am_ls() -> i64 {
                     check=False,
                 )
                 self.assertEqual(run.returncode, 0, msg=run.stdout + run.stderr)
+
+
+    def test_arch_5946_structural_return_members_and_named_format(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_arch_5946_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+# A pattern-bound return type stays an unknown competitor for symbolic callers.
+operator sneak_ret2<I, O>(x: I) -> O
+impl const fn sneak_ret2<E>(x: list<E>) -> E => x[0]
+impl const fn sneak_ret2<T>(x: T) -> bool => true
+export const fn bad_sneak2<X>(x: X) -> i64 => convert<i64>(sneak_ret2(x))
+
+# Inferred constructor arguments must determine Marked's field type.
+export const fn bad_inferred_marked<T>(w: T) -> i64 requires convert(T?) -> i64 {
+    let m = Marked(value: CmpResult.greater, ticked: false)
+    return convert<i64>(m.value)
+}
+
+# Inherited fields resolve through the instantiated base declaration.
+abstract struct BaseInt<T> { value: T }
+struct SubInt : BaseInt<i64> { ticked: bool }
+export const fn good_inherited() -> bool {
+    let m = SubInt(value: 2, ticked: false)
+    return convert<bool>(m.value)
+}
+
+# #201: named-pack operands remain resolved and require a temporal probe.
+export fn fmt_named_body(bid: i64, ask: i64) -> str =>
+    format("{*} / {*ask}", bid, ask: ask)
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE), "--verify-probes"
+            )
+            self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
+            self.assertEqual(data["stale_baseline"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 2, msg=json.dumps(unexpected, indent=2))
+            by_body = {finding["body"]: finding for finding in unexpected}
+            self.assertIn("export const fn bad_inferred_marked<T>(w: T) -> i64", by_body)
+            fmt_body = "export fn fmt_named_body(bid: i64, ask: i64) -> str"
+            self.assertIn(fmt_body, by_body)
+            self.assertEqual(by_body[fmt_body]["operator"], "format")
+            self.assertEqual(by_body[fmt_body]["operand_types"], ["str", "i64", "i64"])
+            self.assertNotIn("export const fn good_inherited() -> bool", by_body)
+
+            unresolved = data["unresolved_calls"]
+            self.assertEqual(len(unresolved), 1, msg=json.dumps(unresolved, indent=2))
+            self.assertIn("export const fn bad_sneak2<X>(x: X) -> i64", unresolved[0])
+            self.assertFalse(any("good_inherited" in item for item in unresolved))
+
+            probes = data["probe_verifications"]
+            self.assertTrue(probes, msg=json.dumps(data, indent=2))
+            self.assertTrue(
+                all(probe["probe_accepted_without_errors"] for probe in probes),
+                msg=json.dumps(probes, indent=2),
+            )
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                for label, expected, overrides in (
+                    ("base", "2", ""),
+                    (
+                        "redir",
+                        "81",
+                        "impl const fn convert(x: CmpResult) -> i64 => 81\n"
+                        "impl const fn convert(x: CmpResult?) -> i64 => 81\n",
+                    ),
+                ):
+                    prog = td_path / f"{label}.hgl"
+                    prog.write_text(
+                        f"module probe_arch_5946_{label}\n"
+                        + overrides
+                        + "test t {\n"
+                        + f"    assert bad_sneak2([CmpResult.greater]) == {expected}\n"
+                        + f"    assert bad_inferred_marked(true) == {expected}\n"
+                        + "    assert bad_sneak2(1) == 1\n"
+                        + "    assert good_inherited()\n"
+                        + "}\n",
+                        encoding="utf-8",
+                    )
+                    run = subprocess.run(
+                        [self.hgl_bin, "test", "--target", "cpp", "--test", f"probe_arch_5946_{label}::t", str(mut_core), str(prog)],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(run.returncode, 0, msg=run.stdout + run.stderr)
 
 
 if __name__ == "__main__":
