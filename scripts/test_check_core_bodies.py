@@ -46,6 +46,16 @@ Covers:
     * Concrete nullable candidate results (`i64?`) satisfy a requested `i64`
       under GEN-5 / ERR-12 (preserving `operator.ambiguous` controls for both
       `-> i64` and `-> i64?` program candidates).
+  - Architect round-2 regressions (P1 phase precedence + P3 nullable return):
+    * Concrete temporal overload outranks generic value overload on all-scalar
+      call (`ap_mix(1) + 1`, live C++ `[11]` -> `[0]`).
+    * Generic value overload excluded by its own `requires` guard does not make
+      an all-scalar call scalar (`ap_g2(1) + 1` and generic-temporal `ap_g2_gen`).
+    * Positive controls: eligible concrete or generic value overload of the
+      same parameter types keeps the all-scalar call scalar (`ap_both`,
+      `ap_gen_both`, live C++ `[6]` preserved).
+    * Concrete `T` return satisfies a requested `T?` under GEN-5 (`ap_r(1)` in
+      `-> i64?`, rejecting `-> i64?` program override with `operator.ambiguous`).
   - Stale baseline entries fail validation.
   - `--verify-probes` confirms with `hgl check` that concrete program
     candidates for pre-existing generic-backed sites are accepted alongside core.
@@ -1421,6 +1431,174 @@ export const fn r6_opt_read() -> i64 => r6_opt_ret(1)
                     check=False,
                 )
                 self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+    def test_architect_temporal_precedence_over_generic_and_guarded_value_candidates(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_ap_phase_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+# Concrete temporal outranks generic value on all-scalar call
+operator ap_mix<T>(const x: T) -> i64
+impl const fn ap_mix<T>(const x: T) -> i64 => 5
+impl fn ap_mix(const x: i64) -> i64 { yield 0us: 10 }
+export fn ap_p_mix() -> i64 => ap_mix(1) + 1
+
+# Generic value excluded by guard beside concrete temporal
+operator ap_g2<T>(const x: T) -> i64
+impl const fn ap_g2<T, const on: bool = false>(const x: T) -> i64
+    requires on == true => 5
+impl fn ap_g2(const x: i64) -> i64 { yield 0us: 10 }
+export fn ap_p_g2() -> i64 => ap_g2(1) + 1
+
+# Generic value excluded by guard beside generic temporal of same parameter shape
+operator ap_g2_gen<T>(const x: T) -> i64
+impl const fn ap_g2_gen<T, const on: bool = false>(const x: T) -> i64
+    requires on == true => 5
+impl fn ap_g2_gen<T>(const x: T) -> i64 { yield 0us: 10 }
+export fn ap_p_g2_gen() -> i64 => ap_g2_gen(1) + 1
+
+# Negative control: concrete value excluded by guard beside concrete temporal
+operator ap_g1(const x: i64) -> i64
+impl const fn ap_g1<const on: bool = false>(const x: i64) -> i64
+    requires on == true => 5
+impl fn ap_g1(const x: i64) -> i64 { yield 0us: 10 }
+export fn ap_p_g1() -> i64 => ap_g1(1) + 1
+
+# Positive controls: eligible value overload of the same parameter types wins on all-scalar call
+operator ap_both(const x: i64) -> i64
+impl const fn ap_both(const x: i64) -> i64 => 5
+impl fn ap_both(const x: i64) -> i64 { yield 0us: 10 }
+export fn ap_p_both() -> i64 => ap_both(1) + 1
+
+operator ap_gen_both<T>(const x: T) -> i64
+impl const fn ap_gen_both<T>(const x: T) -> i64 => 5
+impl fn ap_gen_both<T>(const x: T) -> i64 { yield 0us: 10 }
+export fn ap_p_gen_both() -> i64 => ap_gen_both(1) + 1
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 4, msg=json.dumps(unexpected, indent=2))
+            hit_bodies = {f["body"] for f in unexpected}
+            for expected_body in (
+                "export fn ap_p_mix() -> i64",
+                "export fn ap_p_g2() -> i64",
+                "export fn ap_p_g2_gen() -> i64",
+                "export fn ap_p_g1() -> i64",
+            ):
+                self.assertIn(expected_body, hit_bodies)
+            for control_body in (
+                "export fn ap_p_both() -> i64",
+                "export fn ap_p_gen_both() -> i64",
+            ):
+                self.assertNotIn(control_body, hit_bodies)
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_ap_phase_base\n"
+                    "test t {\n"
+                    "    assert eval ap_p_mix() == [11]\n"
+                    "    assert eval ap_p_g2() == [11]\n"
+                    "    assert eval ap_p_g2_gen() == [11]\n"
+                    "    assert eval ap_p_g1() == [11]\n"
+                    "    assert eval ap_p_both() == [6]\n"
+                    "    assert eval ap_p_gen_both() == [6]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_ap_phase_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_ap_phase_redir\n"
+                    "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"
+                    "test t {\n"
+                    "    assert eval ap_p_mix() == [0]\n"
+                    "    assert eval ap_p_g2() == [0]\n"
+                    "    assert eval ap_p_g2_gen() == [0]\n"
+                    "    assert eval ap_p_g1() == [0]\n"
+                    "    assert eval ap_p_both() == [6]\n"
+                    "    assert eval ap_p_gen_both() == [6]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_ap_phase_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
+    def test_architect_concrete_value_return_satisfies_nullable_request(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_ap_ret_opt_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+export operator ap_r<T, O>(x: T) -> O
+impl const fn ap_r<T>(x: T) -> i64? => 2
+impl const fn ap_r(x: i64) -> i64 => 17
+export const fn ap_r_opt() -> i64? => ap_r(1)
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 0, msg=json.dumps(data, indent=2))
+            self.assertEqual(data["unexpected"], [])
+
+            # Program `-> i64?` candidate ties with core's concrete `-> i64` candidate (GEN-5).
+            amb_prog = td_path / "amb.hgl"
+            amb_prog.write_text(
+                "module probe_ap_ret_opt_amb\n"
+                "impl const fn ap_r(x: i64) -> i64? => 81\n"
+                "test t { assert ap_r_opt() == 17 }\n",
+                encoding="utf-8",
+            )
+            chk_amb = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core), str(amb_prog)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(chk_amb.returncode, 0)
+            codes = {d["code"] for d in json.loads(chk_amb.stdout)["diagnostics"]}
+            self.assertIn("operator.ambiguous", codes)
 
 
 if __name__ == "__main__":

@@ -1082,6 +1082,9 @@ def return_type_matches(
     # GEN-5 / ERR-12: a candidate giving `T?` meets a requested `T` equally (result read there).
     if not requested.endswith("?") and cand_return == f"{requested}?":
         return True
+    # GEN-5 / TYPE-14: a candidate giving `T` meets a requested `T?` equally.
+    if requested.endswith("?") and cand_return == requested[:-1]:
+        return True
     # GEN-5 / GEN-6: a guaranteed `T` meets `result<T, error>` only when the operator declares `result<..., error>`.
     if op_declares_result and requested == f"result<{cand_return}, error>":
         return True
@@ -2123,6 +2126,126 @@ class BodyAuditor:
                 return None
         return subst
 
+    def _candidate_option_guard(
+        self,
+        cand: CandidateSpec,
+        named_arg_types: dict[str, str],
+        config_names: set[str],
+        option_values: dict[str, str | None],
+    ) -> bool | None:
+        """Evaluate option admissibility and `requires` guard: True, False, or None (unknown)."""
+        allowed_opts = (
+            {o.name for o in cand.config_params}
+            | {o.name for o in cand.const_generic_params}
+            | {p.name for p in cand.value_params}
+        )
+        named_args = set(named_arg_types.keys())
+        if not config_names.issubset(allowed_opts) or not named_args.issubset(allowed_opts):
+            return False
+
+        bound_const_values: dict[str, str | None] = {}
+        supplied_opts = config_names | named_args
+        for opt in (*cand.config_params, *cand.const_generic_params):
+            if opt.name in supplied_opts:
+                bound_const_values[opt.name] = option_values.get(opt.name)
+            elif opt.has_default:
+                bound_const_values[opt.name] = opt.default_value
+            else:
+                return False
+
+        if cand.requires_expr is None:
+            return True
+        return eval_requires(cand.requires_expr, bound_const_values, self.index.enum_types)
+
+    def _canonical_param_shape(self, cand: CandidateSpec) -> tuple[tuple[str, bool], ...]:
+        """Alpha-normalized parameter type shape for comparing generic candidate parameter types."""
+        rename: dict[str, str] = {}
+        counter = 0
+
+        def canon_ty(ty: str) -> str:
+            nonlocal counter
+
+            def repl(m: re.Match[str]) -> str:
+                nonlocal counter
+                tok = m.group(1)
+                if tok in cand.generic_type_params:
+                    if tok not in rename:
+                        rename[tok] = f"${counter}"
+                        counter += 1
+                    return rename[tok]
+                return tok
+
+            return re.sub(r"\b([A-Za-z_][A-Za-z0-9_]*)\b", repl, ty)
+
+        return tuple((canon_ty(p.type_str), p.is_pack) for p in cand.value_params)
+
+    def _temporal_candidate_may_match(
+        self,
+        cand: CandidateSpec,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+        config_names: set[str],
+        option_values: dict[str, str | None],
+        expected_type: str | None,
+    ) -> bool:
+        """Fail-closed check: True unless temporal candidate `cand` is provably excluded."""
+        guard = self._candidate_option_guard(cand, named_arg_types, config_names, option_values)
+        if guard is False:
+            return False
+        op_decl_res = operator_declares_result(self.index, cand.op)
+        if cand.is_concrete:
+            if not return_type_matches(cand.return_type, expected_type, op_declares_result=op_decl_res):
+                return False
+            positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
+            if any(p.is_pack for p in positional_params):
+                return True
+            req_count = sum(1 for p in positional_params if not p.has_default)
+            if len(arg_types) < req_count or len(arg_types) > len(positional_params):
+                return False
+            # Allow exact OR widened match (T -> T?, T -> any, Sub -> Base, i64 -> f64) for temporal applicability.
+            params_by_name = {p.name: p.type_str for p in cand.value_params}
+            opt_names = {o.name for o in (*cand.config_params, *cand.const_generic_params)}
+            pairs = list(zip(arg_types, (p.type_str for p in positional_params)))
+            for nname, nty in named_arg_types.items():
+                if nname not in opt_names and nname in params_by_name:
+                    pairs.append((nty, params_by_name[nname]))
+            for given, exp in pairs:
+                if given in ("unknown", "...unknown"):
+                    return True
+                if exact_param_match(given, exp):
+                    continue
+                if exp == "any" or exp == f"{given}?" or (given == "i64" and exp == "f64"):
+                    continue
+                if strip_nullable(given) == exp:
+                    continue
+                # Check struct inheritance (Sub -> Base).
+                cur = strip_nullable(given)
+                base_target = strip_nullable(exp)
+                seen = {cur}
+                inherited = False
+                while cur in self.index.struct_bases and self.index.struct_bases[cur] not in seen:
+                    cur = self.index.struct_bases[cur]
+                    seen.add(cur)
+                    if cur == base_target:
+                        inherited = True
+                        break
+                if not inherited:
+                    return False
+            return True
+
+        # Generic temporal candidate.
+        if any(p.is_pack for p in cand.value_params if p.name not in named_arg_types):
+            return True
+        subst = self._unify_candidate_params(cand, arg_types, named_arg_types)
+        if subst is None:
+            return False
+        if cand.return_type is not None:
+            ret = substitute_type(cand.return_type, subst)
+            if not (type_identifiers(ret) & cand.generic_type_params):
+                if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
+                    return False
+        return True
+
     def _operator_call_is_temporal(
         self,
         op: str,
@@ -2133,46 +2256,81 @@ class BodyAuditor:
         expected_type: str | None,
         has_temp: bool,
     ) -> bool:
-        """Determine whether an operator call in composition produces a temporal connection."""
+        """Determine whether an operator call in composition produces a temporal connection.
+
+        Fail-closed under GEN-5: read an all-scalar call as scalar only when a value
+        candidate that certainly applies (guards evaluated True, exact match) is not
+        outranked by any potentially matching temporal candidate; otherwise treat as temporal.
+        """
         if has_temp:
             return True
         if self.phase != "temporal" or self.in_runtime_hook:
             return False
-        # In composition with all-scalar arguments, a matching value (`const`) candidate wins
-        # over a temporal candidate (GEN-5); if only temporal candidate(s) match (e.g., a
-        # zero-argument source `impl fn source() -> i64`), the call produces a connection.
         cands = self.index.candidates.get(op, [])
-        if not any(c.phase == "temporal" for c in cands):
+        matching_temporals = [
+            c
+            for c in cands
+            if c.phase == "temporal"
+            and self._temporal_candidate_may_match(
+                c, arg_types, named_arg_types, config_names, option_values, expected_type
+            )
+        ]
+        if not matching_temporals:
             return False
-        has_matching_const = False
-        has_matching_temporal = False
-        for c in cands:
-            matched = False
-            if c.is_concrete:
-                matched = candidate_matches_concrete(
-                    self.index,
-                    c,
-                    c.phase,
-                    arg_types,
-                    named_arg_types,
-                    config_names,
-                    option_values,
-                    None,
-                    expected_type,
-                )
-            else:
-                if any(p.is_pack for p in c.value_params if p.name not in named_arg_types):
-                    matched = True
-                else:
-                    subst = self._unify_candidate_params(c, arg_types, named_arg_types)
-                    if subst is not None:
-                        matched = True
-            if matched:
-                if c.phase == "const":
-                    has_matching_const = True
-                else:
-                    has_matching_temporal = True
-        return has_matching_temporal and not has_matching_const
+
+        # 1. A concrete value candidate that certainly applies (exact params, matching result,
+        #    guard strictly True) beats any temporal candidate on an all-scalar call (GEN-5).
+        for v in cands:
+            if v.phase != "const" or not v.is_concrete:
+                continue
+            if candidate_matches_concrete(
+                self.index,
+                v,
+                "const",
+                arg_types,
+                named_arg_types,
+                config_names,
+                option_values,
+                None,
+                expected_type,
+            ):
+                return False
+
+        # 2. A generic value candidate beats matching temporal candidates on an all-scalar call
+        #    ONLY when:
+        #      - its options and `requires` guard evaluate strictly to True,
+        #      - it unifies with the exact argument types and matches the requested result, and
+        #      - every matching temporal candidate is also generic with the exact same parameter shape
+        #        (GEN-5: a concrete temporal candidate outranks a generic value candidate!).
+        op_decl_res = operator_declares_result(self.index, op)
+        if all(not t.is_concrete for t in matching_temporals):
+            temporal_shapes = {self._canonical_param_shape(t) for t in matching_temporals}
+            for v in cands:
+                if v.phase != "const" or v.is_concrete:
+                    continue
+                if (
+                    self._candidate_option_guard(v, named_arg_types, config_names, option_values)
+                    is not True
+                ):
+                    continue
+                subst = self._unify_candidate_params(v, arg_types, named_arg_types)
+                if subst is None:
+                    continue
+                if v.return_type is not None:
+                    ret = substitute_type(v.return_type, subst)
+                    if not (type_identifiers(ret) & v.generic_type_params):
+                        if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
+                            continue
+                if (
+                    temporal_shapes == {self._canonical_param_shape(v)}
+                    and all(
+                        t.requires_expr is None or t.requires_expr == v.requires_expr
+                        for t in matching_temporals
+                    )
+                ):
+                    return False
+
+        return True
 
     def _visit_call(self, node: Node, expected_type: str | None) -> ExprInfo:
         sig = node.significant_children()
