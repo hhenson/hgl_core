@@ -4963,6 +4963,38 @@ impl fn src_f64_vs_set(const x: list<f64>) -> i64 { yield 0us: 10 }
 impl const fn src_f64_vs_set<T>(const x: set<T>) -> i64 => 40
 export fn bad_list_f64_beats_set() -> i64 => src_f64_vs_set([1]) + 1
 
+operator flip<X>(const x: X) -> i64
+impl fn flip(const x: list<f64>) -> i64 { yield 0us: 10 }
+impl const fn flip<T>(const x: set<T>) -> i64 => 40
+export fn bad_flip() -> i64 => flip([1]) + 1
+
+operator src_unsized_vs_set<X>(const x: X) -> i64
+impl fn src_unsized_vs_set(const x: list<i64>) -> i64 { yield 0us: 10 }
+impl const fn src_unsized_vs_set<T>(const x: set<T>) -> i64 => 40
+export fn bad_unsized_list_beats_set() -> i64 => src_unsized_vs_set([1]) + 1
+
+operator pref_shared<X>(const x: X, const ctx: dict<str, i64>) -> i64
+impl const fn pref_shared(const x: list<i64, 1>, const ctx: dict<str, i64>) -> i64 => 20
+impl fn pref_shared<T>(const x: set<T>, const ctx: dict<str, i64>) -> i64 { yield 0us: 10 }
+export fn good_pref_shared() -> i64 => pref_shared([1], ["k": 1]) + 1
+
+operator pref_unsized<X>(const x: X, const ctx: dict<str, i64>) -> i64
+impl const fn pref_unsized(const x: list<i64>, const ctx: dict<str, i64>) -> i64 => 20
+impl fn pref_unsized<T>(const x: set<T>, const ctx: dict<str, i64>) -> i64 { yield 0us: 10 }
+export fn good_pref_unsized() -> i64 => pref_unsized([1], ["k": 1]) + 1
+
+operator pref_gen<X>(const x: X, const ctx: dict<str, i64>) -> i64
+impl const fn pref_gen<T>(const x: list<T>, const ctx: dict<str, i64>) -> i64 => 20
+impl fn pref_gen<T>(const x: set<T>, const ctx: dict<str, i64>) -> i64 { yield 0us: 10 }
+export fn good_pref_gen() -> i64 => pref_gen([1], ["k": 1]) + 1
+
+operator ret_set<R, X>(x: X) -> R
+impl const fn ret_set(const x: set<CmpResult>) -> CmpResult => CmpResult.greater
+export const fn bad_ret_set() -> i64 => convert<i64>(ret_set([CmpResult.greater]))
+operator ret_list<R, X>(x: X) -> R
+impl const fn ret_list(const x: list<CmpResult>) -> CmpResult => CmpResult.greater
+export const fn bad_ret_list() -> i64 => convert<i64>(ret_list([CmpResult.greater]))
+
 abstract struct SeqParent { value: i64 }
 struct SeqChild : SeqParent { extra: i64 }
 operator src_parent_vs_set<X>(const x: X) -> i64
@@ -5015,10 +5047,14 @@ export const fn bad_wrap_dict() -> i64 {
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertEqual(data["unresolved_calls"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 14, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 18, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
+                    "export fn bad_flip() -> i64",
+                    "export fn bad_unsized_list_beats_set() -> i64",
+                    "export const fn bad_ret_set() -> i64",
+                    "export const fn bad_ret_list() -> i64",
                     "export fn bad_list_f64_beats_set() -> i64",
                     "export fn bad_list_parent_beats_set() -> i64",
                     "export const fn bad_id_seq() -> i64",
@@ -5113,6 +5149,13 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert bad_wrap_dict() == 2\n"
                     "    assert eval bad_list_f64_beats_set() == [11]\n"
                     "    assert eval bad_list_parent_beats_set() == [11]\n"
+                    "    assert eval bad_flip() == [11]\n"
+                    "    assert eval bad_unsized_list_beats_set() == [11]\n"
+                    "    assert bad_ret_set() == 2\n"
+                    "    assert bad_ret_list() == 2\n"
+                    "    assert eval good_pref_shared() == [21]\n"
+                    "    assert eval good_pref_unsized() == [21]\n"
+                    "    assert eval good_pref_gen() == [21]\n"
                     "    assert bad_id_seq() == 2\n"
                     "    assert bad_box_any() == 2\n"
                     "    assert good_branch_join(true)\n"
@@ -5156,6 +5199,13 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert bad_wrap_dict() == 81\n"
                     "    assert eval bad_list_f64_beats_set() == [0]\n"
                     "    assert eval bad_list_parent_beats_set() == [0]\n"
+                    "    assert eval bad_flip() == [0]\n"
+                    "    assert eval bad_unsized_list_beats_set() == [0]\n"
+                    "    assert bad_ret_set() == 81\n"
+                    "    assert bad_ret_list() == 81\n"
+                    "    assert eval good_pref_shared() == [21]\n"
+                    "    assert eval good_pref_unsized() == [21]\n"
+                    "    assert eval good_pref_gen() == [21]\n"
                     "    assert bad_id_seq() == 99\n"
                     "    assert bad_box_any() == 99\n"
                     "    assert good_branch_join(true)\n"

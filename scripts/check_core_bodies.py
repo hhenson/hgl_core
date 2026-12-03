@@ -4142,7 +4142,7 @@ class BodyAuditor:
 
     @staticmethod
     def _candidate_collection_head(cand: CandidateSpec) -> str | None:
-        if len(cand.value_params) != 1:
+        if not cand.value_params:
             return None
         gen = split_generic_type(cand.value_params[0].type_str)
         return gen[0] if gen is not None and gen[0] in ("list", "set") else None
@@ -4325,17 +4325,7 @@ class BodyAuditor:
         if t.requires_expr is not None and t.requires_expr != v.requires_expr:
             return False
         if any(_sequence_literal_parts(ty) is not None for ty in (*arg_types, *named_arg_types.values())):
-            v_heads = {
-                gen[0]
-                for p in v.value_params
-                if (gen := split_generic_type(p.type_str)) is not None
-            }
-            t_heads = {
-                gen[0]
-                for p in t.value_params
-                if (gen := split_generic_type(p.type_str)) is not None
-            }
-            if v_heads == {"list"} and t_heads == {"set"}:
+            if self._candidate_collection_head(v) == "list" and self._candidate_collection_head(t) == "set":
                 return True
         v_shape = self._canonical_param_shape(v)
         t_shape = self._canonical_param_shape(t)
@@ -4420,17 +4410,40 @@ class BodyAuditor:
         for v in cands:
             if v.phase != "const" or not v.is_concrete:
                 continue
-            if candidate_matches_concrete(
-                self.index,
-                v,
-                "const",
-                arg_types,
-                named_arg_types,
-                config_names,
-                option_values,
-                None,
-                expected_type,
-            ):
+            has_sequence_args = any(
+                _sequence_literal_parts(ty) is not None
+                for ty in (*arg_types, *named_arg_types.values())
+            )
+            if has_sequence_args and self._candidate_collection_head(v) == "list":
+                admitted = self._concrete_candidate_may_match(
+                    v,
+                    arg_types,
+                    named_arg_types,
+                    config_names,
+                    option_values,
+                    expected_type,
+                    allow_widening=True,
+                ) and self._candidate_option_guard(
+                    v,
+                    arg_types,
+                    named_arg_types,
+                    config_names,
+                    option_values,
+                    inferred_subst={},
+                ) is True
+            else:
+                admitted = candidate_matches_concrete(
+                    self.index,
+                    v,
+                    "const",
+                    arg_types,
+                    named_arg_types,
+                    config_names,
+                    option_values,
+                    None,
+                    expected_type,
+                )
+            if admitted:
                 if all(
                     self._value_candidate_outranks_temporal(
                         v, t, arg_types, named_arg_types, option_values
