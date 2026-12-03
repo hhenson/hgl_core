@@ -56,9 +56,10 @@ Covers:
       `ap_gen_both`, live C++ `[6]` preserved).
     * Concrete `T` return satisfies a requested `T?` under GEN-5 (`ap_r(1)` in
       `-> i64?`, rejecting `-> i64?` program override with `operator.ambiguous`).
-  - R6 review-5844 regressions: dependent `delta<T>` parameters in either order,
-    struct-delta atomic identity in guards, intersecting symbolic memberships, and
-    source-located ambiguity diagnostics.
+  - R6 review-5844/5857 regressions: dependent `delta<T>` and partially bound
+    tuple parameters in either order, non-generic and instantiated struct-delta
+    atomic identity, intersecting symbolic memberships, and source-located
+    ambiguity diagnostics including the `convert` token column.
   - Stale baseline entries fail validation.
   - `--verify-probes` confirms with `hgl check` that concrete program
     candidates for pre-existing generic-backed sites are accepted alongside core.
@@ -289,6 +290,7 @@ def assert_ambiguous_at(
     body_end = len(source_text) if next_body == -1 else next_body
     call_start = source_text.index(call_text, body_start, body_end)
     target_line = source_text[:call_start].count("\n")
+    target_column = call_start - (source_text.rfind("\n", 0, call_start) + 1)
     for diagnostic in ambiguous:
         locations = [diagnostic.get("primary") or diagnostic.get("location") or {}]
         locations.extend(entry.get("location") or {} for entry in diagnostic.get("related", []))
@@ -296,15 +298,17 @@ def assert_ambiguous_at(
             file_name = location.get("file") or location.get("path")
             start = location.get("start") or {}
             line = start.get("line") if start else location.get("line")
+            column = start.get("character") if start else location.get("character")
             if (
                 file_name
                 and Path(file_name).as_posix().endswith("hgl/core/core.hgl")
                 and line == target_line
+                and column == target_column
             ):
                 return
     test_case.fail(
         f"operator.ambiguous did not name {call_text} in {body_header} at "
-        f"{source_path}:{target_line + 1}: " + json.dumps(ambiguous, indent=2)
+        f"{source_path}:{target_line + 1}:{target_column + 1}: " + json.dumps(ambiguous, indent=2)
     )
 
 
@@ -3621,7 +3625,7 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                 self.assertFalse(any(safe_body in u for u in unresolved), msg=unresolved)
 
             # Competing program `convert(bool) -> i64` gives `operator.ambiguous` at each protected bool site.
-            for tag, call_expr, body_header, protected_call in (
+            ambiguity_cases = (
                 (
                     "same_bool",
                     "rb_p_same_bool<bool>() == 0",
@@ -3640,7 +3644,8 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                     "export const fn rb_p_sym_disj<X, Y>(x: X, witness: Y) -> i64",
                     "convert<i64>(rb_members(x))",
                 ),
-            ):
+            )
+            for tag, call_expr, body_header, protected_call in ambiguity_cases:
                 amb_prog = td_path / f"amb_{tag}.hgl"
                 amb_prog.write_text(
                     f"module probe_rb_amb_{tag}\n"
@@ -3655,6 +3660,36 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                     check=False,
                 )
                 assert_ambiguous_at(self, chk_amb, core_hgl, body_header, protected_call)
+
+            inner_core = td_path / "inner_ambiguity" / "hgl"
+            shutil.copytree(mut_core, inner_core)
+            inner_core_hgl = inner_core / "core" / "core.hgl"
+            inner_core_hgl.write_text(
+                inner_core_hgl.read_text(encoding="utf-8")
+                + "\nimpl const fn rb_out(x: i64) -> bool => true\n"
+                + "impl const fn rb_members<T>(x: T) -> bool => false\n",
+                encoding="utf-8",
+            )
+            for tag, call_expr, body_header, protected_call in ambiguity_cases:
+                inner_prog = td_path / f"inner_amb_{tag}.hgl"
+                inner_prog.write_text(
+                    f"module probe_rb_inner_amb_{tag}\n"
+                    f"test t {{ assert {call_expr} }}\n",
+                    encoding="utf-8",
+                )
+                chk_inner = subprocess.run(
+                    [self.hgl_bin, "check", "--json", str(inner_core), str(inner_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(chk_inner.returncode, 0, msg=chk_inner.stdout + chk_inner.stderr)
+                self.assertIn(
+                    "operator.ambiguous",
+                    {d["code"] for d in json.loads(chk_inner.stdout)["diagnostics"]},
+                )
+                with self.assertRaises(AssertionError, msg=f"{tag}: accepted an inner-operator ambiguity"):
+                    assert_ambiguous_at(self, chk_inner, inner_core_hgl, body_header, protected_call)
 
             if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
                 helpers = (
@@ -3849,6 +3884,186 @@ export const fn rc_p_inter_bool<X, Y>(x: X, witness: Y) -> i64
                 )
                 run_redir = subprocess.run(
                     [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_rc_5844_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
+
+    def test_r6_5857_partially_bound_tuple_and_instantiated_struct_delta(self) -> None:
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        import check_core_bodies as ccb
+
+        struct_types = {"SyQuote"}
+        self.assertEqual(
+            ccb.normalize_type("atomic<delta<SyQuote<i64>>>", struct_types=struct_types),
+            "delta<SyQuote<i64>>",
+        )
+        self.assertEqual(
+            ccb.normalize_type("delta<delta<SyQuote<i64>>>", struct_types=struct_types),
+            "delta<SyQuote<i64>>",
+        )
+        self.assertIs(
+            ccb._requires_types_equal(
+                "delta<SyQuote<str>>",
+                "delta<SyQuote<i64>>",
+                struct_types=struct_types,
+            ),
+            False,
+        )
+
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_5857_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+# A partially resolved tuple must bind its remaining independent type parameters.
+operator sx_dep<T, U>(const a: T, const b: tuple<delta<T>, U>) -> i64
+impl fn sx_dep<T, U>(const a: T, const b: tuple<delta<T>, U>) -> i64 { yield 0us: 10 }
+
+operator sx_rev<T, U>(const b: tuple<delta<T>, U>, const a: T) -> i64
+impl fn sx_rev<T, U>(const b: tuple<delta<T>, U>, const a: T) -> i64 { yield 0us: 10 }
+
+operator sx_flip<T, U>(const a: T, const b: tuple<U, delta<T>>) -> i64
+impl fn sx_flip<T, U>(const a: T, const b: tuple<U, delta<T>>) -> i64 { yield 0us: 10 }
+
+export fn sx_p_dep() -> i64 {
+    let p: tuple<i64, str> = (2, "s")
+    return sx_dep(1, p) + 1
+}
+export fn sx_p_rev() -> i64 {
+    let p: tuple<i64, str> = (2, "s")
+    return sx_rev(p, 1) + 1
+}
+export fn sx_p_flip() -> i64 {
+    let p: tuple<str, i64> = ("s", 2)
+    return sx_flip(1, p) + 1
+}
+
+# An instantiated generic struct is recognized by declaration name without losing its arguments.
+struct SyQuote<T> { price: T }
+operator sy_source<T>(const x: T) -> i64
+impl fn sy_source<T>(const x: T) -> i64
+    requires T == atomic<delta<SyQuote<i64>>> { yield 0us: 10 }
+
+export fn sy_p_struct() -> i64 {
+    let x: delta<SyQuote<i64>> = delta<SyQuote<i64>>(price: 1)
+    return sy_source(x) + 1
+}
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
+            self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
+            self.assertEqual(data["stale_baseline"], [])
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 4, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(
+                {finding["body"] for finding in unexpected},
+                {
+                    "export fn sx_p_dep() -> i64",
+                    "export fn sx_p_rev() -> i64",
+                    "export fn sx_p_flip() -> i64",
+                    "export fn sy_p_struct() -> i64",
+                },
+            )
+
+            bad_tuple_core = td_path / "bad_tuple" / "hgl"
+            shutil.copytree(mut_core, bad_tuple_core)
+            bad_tuple_hgl = bad_tuple_core / "core" / "core.hgl"
+            bad_tuple_hgl.write_text(
+                bad_tuple_hgl.read_text(encoding="utf-8")
+                + """
+export fn sx_p_bad_tuple() -> i64 {
+    let p: tuple<str, str> = ("s", "s")
+    return sx_dep(1, p) + 1
+}
+""",
+                encoding="utf-8",
+            )
+            chk_bad_tuple = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(bad_tuple_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(chk_bad_tuple.returncode, 0)
+            self.assertIn(
+                "operator.no_candidate",
+                {d["code"] for d in json.loads(chk_bad_tuple.stdout)["diagnostics"]},
+            )
+
+            bad_struct_core = td_path / "bad_struct" / "hgl"
+            shutil.copytree(mut_core, bad_struct_core)
+            bad_struct_hgl = bad_struct_core / "core" / "core.hgl"
+            bad_struct_hgl.write_text(
+                bad_struct_hgl.read_text(encoding="utf-8")
+                + """
+export fn sy_p_bad_struct() -> i64 {
+    let x: delta<SyQuote<str>> = delta<SyQuote<str>>(price: "s")
+    return sy_source(x) + 1
+}
+""",
+                encoding="utf-8",
+            )
+            chk_bad_struct = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(bad_struct_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(chk_bad_struct.returncode, 0)
+            self.assertIn(
+                "operator.no_candidate",
+                {d["code"] for d in json.loads(chk_bad_struct.stdout)["diagnostics"]},
+            )
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_sx_5857_base\n"
+                    "test t {\n"
+                    "    assert eval sx_p_dep() == [11]\n"
+                    "    assert eval sx_p_rev() == [11]\n"
+                    "    assert eval sx_p_flip() == [11]\n"
+                    "    assert eval sy_p_struct() == [11]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_sx_5857_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_sx_5857_redir\n"
+                    "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"
+                    "test t {\n"
+                    "    assert eval sx_p_dep() == [0]\n"
+                    "    assert eval sx_p_rev() == [0]\n"
+                    "    assert eval sx_p_flip() == [0]\n"
+                    "    assert eval sy_p_struct() == [0]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_sx_5857_redir::t", str(mut_core), str(redir_prog)],
                     capture_output=True,
                     text=True,
                     check=False,

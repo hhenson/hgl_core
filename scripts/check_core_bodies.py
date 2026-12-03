@@ -758,7 +758,7 @@ def _is_non_composite_type(
             if inner in struct_types:
                 return True
             igen = split_generic_type(inner)
-            if igen is not None and igen[0] in ("list", "set", "dict"):
+            if igen is not None and (igen[0] in ("list", "set", "dict") or igen[0] in struct_types):
                 return True
             return False
     return False
@@ -828,7 +828,10 @@ def normalize_type(
                     if (
                         d_inner.endswith("?")
                         or d_inner in struct_types
-                        or (d_gen is not None and d_gen[0] in ("list", "set", "dict"))
+                        or (
+                            d_gen is not None
+                            and (d_gen[0] in ("list", "set", "dict") or d_gen[0] in struct_types)
+                        )
                     ):
                         return inner
                 if ihead == "rolling_window" and len(iargs) >= 2:
@@ -3421,8 +3424,6 @@ class BodyAuditor:
                     non_composite_named=self.non_composite_named,
                     struct_types=self.index.struct_types,
                 )
-                if type_identifiers(resolved) & all_gen_params:
-                    return False
                 if not unify_type_pattern(
                     resolved,
                     d_con,
