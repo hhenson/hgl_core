@@ -60,7 +60,7 @@ Covers:
     tuple parameters in either order, non-generic and instantiated struct-delta
     atomic identity, intersecting symbolic memberships, and source-located
     ambiguity diagnostics including the `convert` token column.
-  - Architect review-5882/5946 and R6 review-5895 regressions: fixed-point
+  - Architect review-5882/5946 and R6 review-5895/5951 regressions: fixed-point
     deferral, TYPE-14/16 normalization and widening, composition return inference,
     symbolic structural candidates and returns, fixed-list admission, positive
     requirements, inferred/inherited generic member access, and named-pack graph
@@ -4479,6 +4479,111 @@ export fn fmt_named_body(bid: i64, ask: i64) -> str =>
                     )
                     run = subprocess.run(
                         [self.hgl_bin, "test", "--target", "cpp", "--test", f"probe_arch_5946_{label}::t", str(mut_core), str(prog)],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(run.returncode, 0, msg=run.stdout + run.stderr)
+
+
+    def test_r6_5951_nullable_tuple_delta_widening(self) -> None:
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        import check_core_bodies as ccb
+
+        self.assertTrue(
+            ccb.unify_type_pattern(
+                "delta<tuple<CmpResult, i64>?>",
+                "tuple<CmpResult?, i64?>",
+                frozenset({"U"}),
+                {},
+                allow_widening=True,
+                non_composite_named={"CmpResult"},
+            )
+        )
+        self.assertFalse(
+            ccb.unify_type_pattern(
+                "delta<tuple<CmpResult, i64>?>",
+                "tuple<str, str>",
+                frozenset({"U"}),
+                {},
+                allow_widening=True,
+                non_composite_named={"CmpResult"},
+            )
+        )
+
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_5951_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            fixture = """
+operator r6_tuple_wid<I, U>(const x: I, const y: U) -> i64
+impl fn r6_tuple_wid<U>(const x: delta<tuple<CmpResult, i64>?>, const y: U) -> i64 { yield 0us: 10 }
+"""
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + fixture
+                + """
+export fn r6_tuple_sum() -> i64 {
+    let x: delta<tuple<CmpResult, i64>> = (CmpResult.greater, 1)
+    return r6_tuple_wid(x, true) + 1
+}
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
+            self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
+            self.assertEqual(data["unresolved_calls"], [])
+            self.assertEqual(len(data["unexpected"]), 1, msg=json.dumps(data["unexpected"], indent=2))
+            self.assertEqual(data["unexpected"][0]["body"], "export fn r6_tuple_sum() -> i64")
+            self.assertEqual(data["unexpected"][0]["operator"], "add_")
+
+            bad_core = td_path / "bad" / "hgl"
+            shutil.copytree(mut_core, bad_core)
+            bad_hgl = bad_core / "core" / "core.hgl"
+            bad_hgl.write_text(
+                bad_hgl.read_text(encoding="utf-8")
+                + """
+export fn r6_tuple_bad() -> i64 {
+    let x: tuple<str, str> = ("s", "s")
+    return r6_tuple_wid(x, true) + 1
+}
+""",
+                encoding="utf-8",
+            )
+            chk_bad = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(bad_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(chk_bad.returncode, 0)
+            self.assertIn(
+                "operator.no_candidate",
+                {d["code"] for d in json.loads(chk_bad.stdout)["diagnostics"]},
+            )
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                for label, expected, override in (
+                    ("base", "11", ""),
+                    ("redir", "0", "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"),
+                ):
+                    prog = td_path / f"{label}.hgl"
+                    prog.write_text(
+                        f"module probe_r6_5951_{label}\n"
+                        + override
+                        + f"test t {{ assert eval r6_tuple_sum() == [{expected}] }}\n",
+                        encoding="utf-8",
+                    )
+                    run = subprocess.run(
+                        [self.hgl_bin, "test", "--target", "cpp", "--test", f"probe_r6_5951_{label}::t", str(mut_core), str(prog)],
                         capture_output=True,
                         text=True,
                         check=False,

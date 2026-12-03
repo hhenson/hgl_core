@@ -2442,6 +2442,10 @@ def unify_type_pattern(
         p_head, p_args = p_gen
         c_head, c_args = c_gen
         if p_head != c_head:
+            if allow_widening and not (type_identifiers(pattern) & generic_params):
+                return concrete_type_may_widen_to(
+                    concrete, pattern, sb, non_composite_named, struct_types
+                )
             return False
         # TYPE-10: a fixed-size list is admitted at an unsized list parameter.
         if p_head == "list" and len(p_args) == 1 and len(c_args) == 2:
@@ -3465,7 +3469,15 @@ class BodyAuditor:
         for given, param in zip(pos_types, spec.value_params):
             if given in ("unknown", "...unknown"):
                 continue
-            unify_type_pattern(param.type_str, given, spec.generic_type_params, subst)
+            unify_type_pattern(
+                param.type_str,
+                given,
+                spec.generic_type_params,
+                subst,
+                struct_bases=self.index.struct_bases,
+                non_composite_named=self.non_composite_named,
+                struct_types=self.index.struct_types,
+            )
         result = substitute_type(
             spec.return_type, subst, self.non_composite_named, self.index.struct_types
         )
@@ -4112,6 +4124,8 @@ class BodyAuditor:
                         subst,
                         allow_widening=False,
                         struct_bases=self.index.struct_bases,
+                        non_composite_named=self.non_composite_named,
+                        struct_types=self.index.struct_types,
                     )
                 ):
                     continue
@@ -4700,6 +4714,8 @@ class BodyAuditor:
                         subst,
                         allow_widening=False,
                         struct_bases=self.index.struct_bases,
+                        non_composite_named=self.non_composite_named,
+                        struct_types=self.index.struct_types,
                     )
                 ):
                     continue
