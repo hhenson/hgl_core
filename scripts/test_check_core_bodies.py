@@ -5062,6 +5062,24 @@ export const fn good_nested_sequence() -> bool {
     return convert<bool>(xs[0][0])
 }
 
+operator read<R, X, Y>(const first: X, const second: Y) -> R
+impl const fn read(const first: list<i64>, const second: i64) -> i64 => 1
+impl const fn read(const first: set<i64>, const second: list<CmpResult>) -> CmpResult => CmpResult.greater
+export const fn bad_read() -> i64 {
+    let r: CmpResult = read([1], [CmpResult.greater])
+    return convert<i64>(r)
+}
+
+operator fixed<X, Y>(x: X, const y: Y) -> i64
+impl fn fixed(x: list<f64, 1>, const y: i64) -> i64 { when valid(x) { return 10 } }
+impl const fn fixed(x: list<f64>, const y: f64) -> i64 => 40
+export fn bad_fixed() -> i64 => fixed([1], 2) + 1
+
+operator exact<X>(const x: X) -> i64
+impl const fn exact(const x: list<i64, 1>) -> i64 => 20
+impl fn exact(const x: list<f64>) -> i64 { yield 0us: 10 }
+export fn good_exact() -> i64 => exact([1]) + 1
+
 export struct WrapDict<K, V> { items: dict<K, V> }
 export const fn bad_wrap_dict() -> i64 {
     let m = WrapDict(items: ["a": CmpResult.greater])
@@ -5082,10 +5100,12 @@ export const fn bad_wrap_dict() -> i64 {
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertEqual(data["unresolved_calls"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 23, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 25, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
+                    "export const fn bad_read() -> i64",
+                    "export fn bad_fixed() -> i64",
                     "export fn bad_list_t_vs_parent() -> i64",
                     "export fn bad_nullable_vs_bare() -> i64",
                     "export const fn bad_tuple_id() -> i64",
@@ -5230,6 +5250,9 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval bad_unsized_list_beats_set() == [11]\n"
                     "    assert bad_ret_set() == 2\n"
                     "    assert bad_ret_list() == 2\n"
+                    "    assert bad_read() == 2\n"
+                    "    assert eval bad_fixed() == [11]\n"
+                    "    assert eval good_exact() == [21]\n"
                     "    assert eval good_pref_shared() == [21]\n"
                     "    assert eval good_pref_unsized() == [21]\n"
                     "    assert eval good_pref_gen() == [21]\n"
@@ -5293,6 +5316,8 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval bad_unsized_list_beats_set() == [0]\n"
                     "    assert bad_ret_set() == 81\n"
                     "    assert bad_ret_list() == 81\n"
+                    "    assert eval bad_fixed() == [0]\n"
+                    "    assert eval good_exact() == [21]\n"
                     "    assert eval good_pref_shared() == [21]\n"
                     "    assert eval good_pref_unsized() == [21]\n"
                     "    assert eval good_pref_gen() == [21]\n"
@@ -5325,6 +5350,23 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     check=False,
                 )
                 self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
+                read_core = td_path / "read" / "hgl"
+                shutil.copytree(native_core, read_core)
+                read_prog = td_path / "read.hgl"
+                read_prog.write_text(
+                    "module probe_read_result\n"
+                    "impl const fn convert(x: CmpResult) -> i64 => 99\n"
+                    "test t { assert bad_read() == 99 }\n",
+                    encoding="utf-8",
+                )
+                run_read = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_read_result::t", str(read_core), str(read_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_read.returncode, 0, msg=run_read.stdout + run_read.stderr)
 
 
 if __name__ == "__main__":
