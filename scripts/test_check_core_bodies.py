@@ -18,12 +18,25 @@ Covers:
   - Safe constructs (concrete core candidates, private operators, plain
     functions, intrinsic `!= null`, and positive `requires`-authorized dispatch)
     produce zero findings.
+  - R6 P1 regressions:
+    * Unrelated `requires` return type (`r6_read(T) -> bool`) does not mask
+      the inferred return of `r6_read(CmpResult)` inside `convert<i64>(...)`.
+    * Requested result type is matched for every exported operator
+      (`r6_pick(i64) -> str` does not protect a `bool`-expecting call).
+    * Concrete candidate `requires` guards are evaluated with effective
+      option/const-generic defaults (`enabled: bool = false` failing
+      `requires enabled == true` does not protect the call).
+  - Architect GEN-5 regressions:
+    * Composition with a temporal argument is not protected by a concrete
+      value candidate (with value-function, `when`-hook, and `const`-arg
+      controls).
+    * Exact parameter matching rejects widening to `T?`, parent structs,
+      and `any` (with exact-match controls).
   - Stale baseline entries fail validation.
   - `--verify-probes` confirms with `hgl check` that concrete program
     candidates for pre-existing generic-backed sites are accepted alongside core.
-  - Optional live C++ target execution (`HGL_RUN_CPP_TESTS=1`) confirms that
-    the original OPS-12 body fails on the #296 reproducer while the `switch`
-    repair passes and preserves `compare_(Ver, Ver)`.
+  - Optional live C++ target execution (`HGL_RUN_CPP_TESTS=1`) confirms the
+    redirections end to end on the C++ target.
 """
 
 from __future__ import annotations
@@ -549,6 +562,383 @@ const fn _probe_safe_body<T>(a: T, b: T, flag: bool, maybe: i64?) -> bool
             all(p["probe_accepted_without_errors"] for p in probes),
             msg=json.dumps(probes, indent=2),
         )
+
+    def test_r6_requires_return_type_must_match_operands(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_req_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+export operator r6_read<T, O>(value: T) -> O
+impl const fn r6_read(value: CmpResult) -> CmpResult => value
+export const fn r6_read_helper<T>(x: T) -> i64
+    requires r6_read(T) -> bool => convert<i64>(r6_read(CmpResult.greater))
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 1, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(unexpected[0]["operator"], "convert")
+            self.assertEqual(unexpected[0]["operand_types"], ["CmpResult"])
+            self.assertEqual(unexpected[0]["target_type"], "i64")
+            self.assertIn("r6_read_helper", unexpected[0]["body"])
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_r6_req_base\n"
+                    "impl const fn r6_read(value: i64) -> bool => true\n"
+                    "test t { assert r6_read_helper(1) == 2 }\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_req_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_r6_req_redir\n"
+                    "impl const fn r6_read(value: i64) -> bool => true\n"
+                    "impl const fn convert(value: CmpResult) -> i64 => 81\n"
+                    "test t { assert r6_read_helper(1) == 81 }\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_req_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
+    def test_r6_concrete_candidate_must_match_requested_result(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_ret_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+export operator r6_pick<T, O>(value: T) -> O
+impl const fn r6_pick<T>(value: T) -> bool => false
+impl const fn r6_pick(value: i64) -> str => "fixed"
+export const fn r6_mismatch() -> bool => r6_pick(1)
+export const fn r6_match_str() -> str => r6_pick(1)
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 1, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(unexpected[0]["operator"], "r6_pick")
+            self.assertEqual(unexpected[0]["operand_types"], ["i64"])
+            self.assertIn("r6_mismatch", unexpected[0]["body"])
+            self.assertNotIn("r6_match_str", unexpected[0]["body"])
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_r6_ret_base\n"
+                    "test t { assert !r6_mismatch() }\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_ret_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_r6_ret_redir\n"
+                    "impl const fn r6_pick(value: i64) -> bool => true\n"
+                    "test t { assert r6_mismatch() }\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_ret_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
+    def test_r6_concrete_candidate_must_satisfy_requires_guard(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_guard_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+impl const fn convert<const enabled: bool = false>(value: CmpResult) -> i64
+    requires enabled == true => 31
+export const fn r6_guarded_default() -> i64 => convert<i64>(CmpResult.greater)
+export const fn r6_guarded_enabled() -> i64 => convert<i64>(CmpResult.greater, enabled: true)
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 1, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(unexpected[0]["operator"], "convert")
+            self.assertEqual(unexpected[0]["operand_types"], ["CmpResult"])
+            self.assertEqual(unexpected[0]["target_type"], "i64")
+            self.assertIn("r6_guarded_default", unexpected[0]["body"])
+            self.assertNotIn("r6_guarded_enabled", unexpected[0]["body"])
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_r6_guard_base\n"
+                    "test t { assert r6_guarded_default() == 2 && r6_guarded_enabled() == 31 }\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_guard_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_r6_guard_redir\n"
+                    "impl const fn convert(value: CmpResult) -> i64 => 81\n"
+                    "test t { assert r6_guarded_default() == 81 }\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_guard_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
+    def test_architect_temporal_candidate_outranks_value_candidate_in_composition(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_temporal_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+export fn probe_lifted_sum(lhs: i64, rhs: i64) -> i64 => lhs + rhs
+export const fn probe_value_sum(lhs: i64, rhs: i64) -> i64 => lhs + rhs
+export fn probe_hook_sum(lhs: i64, rhs: i64) -> i64 { when { return lhs + rhs } }
+export fn probe_const_comp_sum(const lhs: i64, const rhs: i64) -> i64 => lhs + rhs
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 1, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(unexpected[0]["operator"], "add_")
+            self.assertEqual(unexpected[0]["operand_types"], ["i64", "i64"])
+            self.assertIn("probe_lifted_sum", unexpected[0]["body"])
+            self.assertIn("temporal", unexpected[0]["reason"])
+
+            # Verify a program's temporal `impl fn add_(i64, i64)` checks cleanly alongside core.
+            redir_prog = td_path / "redir.hgl"
+            redir_prog.write_text(
+                "module probe_temporal_redir\n"
+                "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"
+                "test t {\n"
+                "    assert probe_value_sum(1, 10) == 11\n"
+                "    assert eval probe_lifted_sum(lhs: [1, 2], rhs: [10, 20]) == [11, 22]\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            chk_redir = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core), str(redir_prog)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk_redir.returncode, 0, msg=chk_redir.stdout + chk_redir.stderr)
+            self.assertEqual(
+                [d for d in json.loads(chk_redir.stdout)["diagnostics"] if d["severity"] == "error"],
+                [],
+            )
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_temporal_base\n"
+                    "test t {\n"
+                    "    assert probe_value_sum(1, 10) == 11\n"
+                    "    assert eval probe_lifted_sum(lhs: [1, 2], rhs: [10, 20]) == [11, 22]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_temporal_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_temporal_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(run_redir.returncode, 0, msg="expected temporal add_ override to change 11 to 0")
+                self.assertIn("FAILED", run_redir.stdout)
+
+    def test_architect_widening_optional_parent_struct_and_any(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_widen_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+export abstract struct WBase { x: i64 }
+export struct WSub : WBase { y: i64 }
+
+export operator w_opt<T>(value: T) -> i64
+impl const fn w_opt(value: i64?) -> i64 => 1
+export const fn call_w_opt_widened(x: i64) -> i64 => w_opt(x)
+export const fn call_w_opt_exact(x: i64?) -> i64 => w_opt(x)
+export const fn call_w_opt_null() -> i64 => w_opt(null)
+
+export operator w_parent<T>(value: T) -> i64
+impl const fn w_parent(value: WBase) -> i64 => 1
+export const fn call_w_parent_widened(s: WSub) -> i64 => w_parent(s)
+export const fn call_w_parent_exact(b: WBase) -> i64 => w_parent(b)
+
+export operator w_any<T>(value: T) -> i64
+impl const fn w_any(value: any) -> i64 => 1
+export const fn call_w_any_widened(x: i64) -> i64 => w_any(x)
+export const fn call_w_any_exact(x: any) -> i64 => w_any(x)
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 3, msg=json.dumps(unexpected, indent=2))
+            summary = {
+                (f["operator"], tuple(f["operand_types"]), f["call"])
+                for f in unexpected
+            }
+            self.assertEqual(
+                summary,
+                {
+                    ("w_opt", ("i64",), "w_opt(x)"),
+                    ("w_parent", ("WSub",), "w_parent(s)"),
+                    ("w_any", ("i64",), "w_any(x)"),
+                },
+            )
+
+            # Confirm exact program candidates pass `hgl check` without ambiguity alongside widened core ones.
+            redir_prog = td_path / "widen_redir.hgl"
+            redir_prog.write_text(
+                "module probe_widen_redir\n"
+                "impl const fn w_opt(value: i64) -> i64 => 99\n"
+                "impl const fn w_parent(value: WSub) -> i64 => 99\n"
+                "impl const fn w_any(value: i64) -> i64 => 99\n"
+                "test t {\n"
+                "    let s = WSub(x: 1, y: 2)\n"
+                "    assert call_w_opt_widened(1) == 99\n"
+                "    assert call_w_parent_widened(s) == 99\n"
+                "    assert call_w_any_widened(1) == 99\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            chk_redir = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core), str(redir_prog)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk_redir.returncode, 0, msg=chk_redir.stdout + chk_redir.stderr)
+            self.assertEqual(
+                [d for d in json.loads(chk_redir.stdout)["diagnostics"] if d["severity"] == "error"],
+                [],
+            )
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_widen_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
 
 
 if __name__ == "__main__":
