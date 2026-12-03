@@ -39,7 +39,6 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
-import ast
 import dataclasses
 import json
 import math
@@ -534,6 +533,66 @@ def parse_requires_expr(decl: Node, source_bytes: bytes) -> ReqExpr | None:
     return build(sig[0])
 
 
+def decode_hgl_string_literal(raw: str) -> str | None:
+    """Decode a single-line HGL string literal left-to-right under LEX-2 and LEX-24.
+
+    Recognizes only the HGL escapes `\\"`, `\\\\`, `\\n`, `\\r`, `\\t`, and `\\u{HEX}`
+    (1..6 hex digits naming a Unicode scalar value). Fails closed (returns None) on
+    multiline/raw literals, unescaped newlines, or any invalid escape.
+    """
+    if len(raw) < 2 or raw[0] != '"' or raw[-1] != '"' or raw.startswith('"""'):
+        return None
+    out: list[str] = []
+    i = 1
+    end = len(raw) - 1
+    while i < end:
+        ch = raw[i]
+        if ch in ('"', "\n", "\r"):
+            return None
+        if ch != "\\":
+            out.append(ch)
+            i += 1
+            continue
+        i += 1
+        if i >= end:
+            return None
+        esc = raw[i]
+        if esc == '"':
+            out.append('"')
+            i += 1
+        elif esc == "\\":
+            out.append("\\")
+            i += 1
+        elif esc == "n":
+            out.append("\n")
+            i += 1
+        elif esc == "r":
+            out.append("\r")
+            i += 1
+        elif esc == "t":
+            out.append("\t")
+            i += 1
+        elif esc == "u":
+            if i + 1 >= end or raw[i + 1] != "{":
+                return None
+            close = raw.find("}", i + 2, end)
+            if close == -1:
+                return None
+            hex_digits = raw[i + 2 : close]
+            if not (1 <= len(hex_digits) <= 6) or not all(
+                c in "0123456789abcdefABCDEF" for c in hex_digits
+            ):
+                return None
+            cp = int(hex_digits, 16)
+            if cp > 0x10FFFF or (0xD800 <= cp <= 0xDFFF):
+                return None
+            out.append(chr(cp))
+            i = close + 1
+        else:
+            return None
+    return "".join(out)
+
+
 def parse_const_value(
     val: str, enum_types: set[str]
 ) -> tuple[str, object] | None:
@@ -554,12 +613,17 @@ def parse_const_value(
         head, tail = raw.split(".", 1)
         if head in enum_types and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", tail):
             return ("enum", f".{tail}")
-    # Signed integer literals: decimal, 0x hex, 0b binary (with optional `_` separators).
+    # Signed integer literals: 0x hex, 0b binary, or base-10 decimal (including leading zeros, LEX-18).
     m_int = re.fullmatch(r"([+-]?)(0[xX][0-9A-Fa-f_]+|0[bB][01_]+|\d[\d_]*)", raw)
     if m_int:
         sign, body = m_int.group(1), m_int.group(2).replace("_", "")
         try:
-            n = int(body, 0)
+            if body.startswith(("0x", "0X")):
+                n = int(body[2:], 16)
+            elif body.startswith(("0b", "0B")):
+                n = int(body[2:], 2)
+            else:
+                n = int(body, 10)
             if sign == "-":
                 n = -n
             return ("int", n)
@@ -575,20 +639,10 @@ def parse_const_value(
             return ("float", float(raw.replace("_", "")))
         except ValueError:
             return None
-    # String literal (basic single-line HGL strings with standard escapes or \u{...}).
-    if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"' and not raw.startswith('"""'):
-        # Convert HGL `\u{HEX}` escapes to Python `\U00000000` before literal_eval.
-        def _uni(match: re.Match[str]) -> str:
-            code = int(match.group(1), 16)
-            return f"\\U{code:08x}"
-
-        converted = re.sub(r"\\u\{([0-9A-Fa-f]+)\}", _uni, raw)
-        try:
-            decoded = ast.literal_eval(converted)
-            if isinstance(decoded, str):
-                return ("str", decoded)
-        except (SyntaxError, ValueError):
-            return None
+    # String literal (single-line HGL string decoded left-to-right under LEX-2 / LEX-24).
+    decoded = decode_hgl_string_literal(raw)
+    if decoded is not None:
+        return ("str", decoded)
     return None
 
 
@@ -1159,6 +1213,8 @@ def unify_type_pattern(
     concrete: str,
     generic_params: frozenset[str],
     subst: dict[str, str],
+    *,
+    allow_widening: bool = False,
 ) -> bool:
     pattern = pattern.strip()
     concrete = concrete.strip()
@@ -1168,8 +1224,20 @@ def unify_type_pattern(
             return prev == concrete
         subst[pattern] = concrete
         return True
+    if allow_widening and pattern == "any":
+        return True
+    if allow_widening and concrete == "null" and pattern.endswith("?"):
+        return True
+    if allow_widening and concrete == "i64" and pattern == "f64":
+        return True
     if pattern.endswith("?") and concrete.endswith("?"):
-        return unify_type_pattern(pattern[:-1], concrete[:-1], generic_params, subst)
+        return unify_type_pattern(
+            pattern[:-1], concrete[:-1], generic_params, subst, allow_widening=allow_widening
+        )
+    if allow_widening and pattern.endswith("?") and not concrete.endswith("?"):
+        return unify_type_pattern(
+            pattern[:-1], concrete, generic_params, subst, allow_widening=True
+        )
     if "<" in pattern and pattern.endswith(">") and "<" in concrete and concrete.endswith(">"):
         p_head, p_rest = pattern.split("<", 1)
         c_head, c_rest = concrete.split("<", 1)
@@ -1180,7 +1248,10 @@ def unify_type_pattern(
         if len(p_args) != len(c_args):
             return False
         return all(
-            unify_type_pattern(pa, ca, generic_params, subst) for pa, ca in zip(p_args, c_args)
+            unify_type_pattern(
+                pa, ca, generic_params, subst, allow_widening=allow_widening
+            )
+            for pa, ca in zip(p_args, c_args)
         )
     return exact_param_match(concrete, pattern)
 
@@ -2100,6 +2171,9 @@ class BodyAuditor:
         cand: CandidateSpec,
         arg_types: tuple[str, ...],
         named_arg_types: dict[str, str],
+        *,
+        allow_widening: bool = False,
+        allow_trailing_pack: bool = False,
     ) -> dict[str, str] | None:
         """Unify positional and named value arguments against `cand.value_params`."""
         params_by_name = {p.name: p for p in cand.value_params}
@@ -2111,18 +2185,66 @@ class BodyAuditor:
             param = params_by_name.get(nname)
             if param is None or nty in ("unknown", "...unknown"):
                 return None
-            if not unify_type_pattern(param.type_str, nty, cand.generic_type_params, subst):
+            if not unify_type_pattern(
+                param.type_str,
+                nty,
+                cand.generic_type_params,
+                subst,
+                allow_widening=allow_widening,
+            ):
                 return None
         positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
         if any(p.is_pack for p in positional_params):
-            return None
+            if not allow_trailing_pack:
+                return None
+            pack_indices = [i for i, p in enumerate(positional_params) if p.is_pack]
+            if len(pack_indices) != 1 or pack_indices[0] != len(positional_params) - 1:
+                return None
+            pack_param = positional_params[-1]
+            if pack_param.is_named_pack or pack_param.pack_element_type is None:
+                return None
+            fixed_params = positional_params[:-1]
+            req_fixed = sum(1 for p in fixed_params if not p.has_default)
+            if len(arg_types) < req_fixed:
+                return None
+            for given, param in zip(arg_types[: len(fixed_params)], fixed_params):
+                if given in ("unknown", "...unknown"):
+                    return None
+                if not unify_type_pattern(
+                    param.type_str,
+                    given,
+                    cand.generic_type_params,
+                    subst,
+                    allow_widening=allow_widening,
+                ):
+                    return None
+            elem_ty = pack_param.pack_element_type
+            for given in arg_types[len(fixed_params) :]:
+                if given in ("unknown", "...unknown"):
+                    return None
+                g_elem = given[3:] if given.startswith("...") else given
+                if not unify_type_pattern(
+                    elem_ty,
+                    g_elem,
+                    cand.generic_type_params,
+                    subst,
+                    allow_widening=allow_widening,
+                ):
+                    return None
+            return subst
         req_count = sum(1 for p in positional_params if not p.has_default)
         if len(arg_types) < req_count or len(arg_types) > len(positional_params):
             return None
         for given, param in zip(arg_types, positional_params):
             if given in ("unknown", "...unknown"):
                 return None
-            if not unify_type_pattern(param.type_str, given, cand.generic_type_params, subst):
+            if not unify_type_pattern(
+                param.type_str,
+                given,
+                cand.generic_type_params,
+                subst,
+                allow_widening=allow_widening,
+            ):
                 return None
         return subst
 
@@ -2214,7 +2336,12 @@ class BodyAuditor:
                     return True
                 if exact_param_match(given, exp):
                     continue
-                if exp == "any" or exp == f"{given}?" or (given == "i64" and exp == "f64"):
+                if (
+                    exp == "any"
+                    or exp == f"{given}?"
+                    or (given == "null" and exp.endswith("?"))
+                    or (given == "i64" and exp == "f64")
+                ):
                     continue
                 if strip_nullable(given) == exp:
                     continue
@@ -2236,7 +2363,9 @@ class BodyAuditor:
         # Generic temporal candidate.
         if any(p.is_pack for p in cand.value_params if p.name not in named_arg_types):
             return True
-        subst = self._unify_candidate_params(cand, arg_types, named_arg_types)
+        subst = self._unify_candidate_params(
+            cand, arg_types, named_arg_types, allow_widening=True
+        )
         if subst is None:
             return False
         if cand.return_type is not None:
@@ -2654,7 +2783,14 @@ class BodyAuditor:
                 self.env = saved_env
             i += 1
         if not has_else:
-            return ExprInfo(None, any_temp)
+            joined = join_branch_types(branch_types, self.index.struct_bases)
+            if joined is None:
+                return ExprInfo(None, any_temp)
+            # CTRL-13: a temporal `if` without `else` omits ticks rather than producing `null`.
+            if any_temp:
+                return ExprInfo(joined, True)
+            # CTRL-10: a value/scalar `if` without `else` yields `null` on the absent branch (`T?`).
+            return ExprInfo(join_branch_types([joined, "null"], self.index.struct_bases), False)
         joined = join_branch_types(branch_types, self.index.struct_bases)
         return ExprInfo(joined, any_temp)
 
@@ -2775,7 +2911,9 @@ class BodyAuditor:
                 continue
             if required_phase == "const" and c.phase != "const":
                 continue
-            subst = self._unify_candidate_params(c, arg_types, named_arg_types)
+            subst = self._unify_candidate_params(
+                c, arg_types, named_arg_types, allow_trailing_pack=True
+            )
             if subst is None:
                 continue
             ret = substitute_type(c.return_type, subst)
@@ -2806,28 +2944,63 @@ class BodyAuditor:
         if not named_arg_types:
             return arg_types
         op_params = self.index.operator_params.get(op)
-        if op_params and not any(p.is_pack for p in op_params):
-            bound: list[str] = []
-            pos_idx = 0
-            for p in op_params:
-                if p.name in named_arg_types:
-                    bound.append(named_arg_types[p.name])
-                elif pos_idx < len(arg_types):
-                    bound.append(arg_types[pos_idx])
-                    pos_idx += 1
-            if pos_idx < len(arg_types):
-                bound.extend(arg_types[pos_idx:])
-            return tuple(bound)
-        value_param_names = {
+        op_param_names = {p.name for p in op_params} if op_params else set()
+        known_opt_names = {
+            o.name
+            for cand in self.index.candidates.get(op, [])
+            for o in (*cand.config_params, *cand.const_generic_params)
+        } | {
             p.name
             for cand in self.index.candidates.get(op, [])
             for p in cand.value_params
-            if not p.has_default
+            if (p.has_default or p.is_const) and p.name not in op_param_names
         }
-        extra = tuple(
-            nty for nname, nty in named_arg_types.items() if nname in value_param_names
+        if op_params:
+            pack_idx = next((i for i, p in enumerate(op_params) if p.is_pack), len(op_params))
+            fixed_prefix = op_params[:pack_idx]
+            rest_params = op_params[pack_idx:]
+            bound: list[str] = []
+            consumed_named: set[str] = set()
+            pos_idx = 0
+            for idx, p in enumerate(fixed_prefix):
+                if p.name in named_arg_types:
+                    bound.append(named_arg_types[p.name])
+                    consumed_named.add(p.name)
+                elif pos_idx < len(arg_types):
+                    bound.append(arg_types[pos_idx])
+                    pos_idx += 1
+                else:
+                    later_bound = any(
+                        lp.name in named_arg_types for lp in fixed_prefix[idx + 1 :]
+                    ) or any(
+                        lp.name in named_arg_types for lp in rest_params if not lp.is_pack
+                    )
+                    if p.has_default and not later_bound:
+                        continue
+                    bound.append("unknown")
+            if pos_idx < len(arg_types):
+                bound.extend(arg_types[pos_idx:])
+            for p in rest_params:
+                if p.name in named_arg_types and p.name not in consumed_named:
+                    bound.append(named_arg_types[p.name])
+                    consumed_named.add(p.name)
+            for nname in named_arg_types:
+                if nname in consumed_named:
+                    continue
+                if nname not in op_param_names and nname in known_opt_names:
+                    continue
+                # Unknown named operand or named-pack entry: fail closed.
+                bound.append("unknown")
+            return tuple(bound)
+
+        # No operator declaration available: fail closed for non-option named args rather than
+        # assuming call-site order matches declaration order.
+        extra_unknowns = tuple(
+            "unknown"
+            for nname in named_arg_types
+            if nname not in known_opt_names
         )
-        return arg_types + extra if extra else arg_types
+        return arg_types + extra_unknowns if extra_unknowns else arg_types
 
     def _operator_has_ambiguous_untyped_return(
         self,
