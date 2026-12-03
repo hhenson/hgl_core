@@ -156,6 +156,7 @@ TYPE_NODE_KINDS = frozenset(
         "ErrorType",
         "SignalType",
         "FunctionType",
+        "AtomicType",
         "PackType",
         "PackMemberType",
     }
@@ -277,8 +278,21 @@ class CandidateSpec:
     is_native: bool
 
     @property
+    def inferred_const_params(self) -> frozenset[str]:
+        if not self.const_generic_params:
+            return frozenset()
+        param_idents: set[str] = set()
+        for p in self.value_params:
+            param_idents |= type_identifiers(p.type_str)
+        return frozenset(o.name for o in self.const_generic_params if o.name in param_idents)
+
+    @property
+    def all_generic_params(self) -> frozenset[str]:
+        return self.generic_type_params | self.inferred_const_params
+
+    @property
     def is_concrete(self) -> bool:
-        return len(self.generic_type_params) == 0
+        return len(self.all_generic_params) == 0
 
 
 @dataclasses.dataclass(frozen=True)
@@ -410,21 +424,206 @@ def normalize_call_text(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip())
 
 
-def normalize_type(text: str) -> str:
+def normalize_signature_text(text: str) -> str:
     text = re.sub(r"\s+", " ", text.strip())
     text = re.sub(r"\s*<\s*", "<", text)
     text = re.sub(r"\s*>\s*", ">", text)
     text = re.sub(r"\s*,\s*", ", ", text)
     text = re.sub(r"\s*\?\s*", "?", text)
-    text = re.sub(r"\s*:\s*", ": ", text)
+    text = re.sub(r"\s*::\s*", "::", text)
+    text = re.sub(r"(?<!:)\s*:\s*(?!:)", ": ", text)
     text = re.sub(r"\s*\(\s*", "(", text)
     text = re.sub(r"\s*\)\s*", ")", text)
     text = re.sub(r"\s*->\s*", " -> ", text)
     return text
 
 
-def strip_nullable(ty: str) -> str:
-    return ty[:-1] if ty.endswith("?") else ty
+def _find_matching_bracket(text: str, open_idx: int, open_ch: str, close_ch: str) -> int:
+    depth = 0
+    for idx in range(open_idx, len(text)):
+        ch = text[idx]
+        if ch == ">" and idx > 0 and text[idx - 1] == "-":
+            continue
+        if ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return idx
+    return -1
+
+
+def parse_int_literal(raw: str) -> int | None:
+    """Parse an HGL integer literal (hex, binary, or decimal with leading zeros/underscores; LEX-18/LEX-22)."""
+    s = raw.strip()
+    m = re.fullmatch(
+        r"([+-]?)(0[xX][0-9A-Fa-f](?:_?[0-9A-Fa-f])*|0[bB][01](?:_?[01])*|\d(?:_?\d)*)",
+        s,
+    )
+    if not m:
+        return None
+    sign, body = m.group(1), m.group(2).replace("_", "")
+    try:
+        if body.startswith(("0x", "0X")):
+            n = int(body[2:], 16)
+        elif body.startswith(("0b", "0B")):
+            n = int(body[2:], 2)
+        else:
+            n = int(body, 10)
+        return -n if sign == "-" else n
+    except ValueError:
+        return None
+
+
+_DURATION_UNIT_US: dict[str, tuple[int, int]] = {
+    "d": (0, 86_400_000_000),
+    "h": (1, 3_600_000_000),
+    "m": (2, 60_000_000),
+    "s": (3, 1_000_000),
+    "ms": (4, 1_000),
+    "us": (5, 1),
+}
+_DURATION_PART_RE = re.compile(r"(\d(?:_?\d)*)(?:\.(\d(?:_?\d)*))?(ms|us|d|h|m|s)")
+
+
+def parse_duration_micros(raw: str) -> int | None:
+    """Parse an HGL duration literal to exact microseconds under LEX-13 / LEX-22."""
+    s = raw.strip()
+    if not s:
+        return None
+    pos = 0
+    last_rank = -1
+    total_us = 0
+    saw_part = False
+    while pos < len(s):
+        m = _DURATION_PART_RE.match(s, pos)
+        if not m:
+            return None
+        saw_part = True
+        whole_str, frac_str, unit = m.group(1), m.group(2), m.group(3)
+        rank, scale = _DURATION_UNIT_US[unit]
+        if rank <= last_rank:
+            return None
+        last_rank = rank
+        pos = m.end()
+        if frac_str is not None and pos < len(s):
+            return None
+        total_us += int(whole_str.replace("_", ""), 10) * scale
+        if frac_str is not None:
+            frac_digits = frac_str.replace("_", "")
+            denom = 10 ** len(frac_digits)
+            numer = int(frac_digits, 10) * scale
+            if numer % denom != 0:
+                return None
+            total_us += numer // denom
+    return total_us if saw_part else None
+
+
+def _eval_int_const_expr(raw: str) -> int | None:
+    """Evaluate a pure HGL integer constant expression (+, -, *, //, %, parentheses)."""
+    tok_re = re.compile(
+        r"\s*(?:(0[xX][0-9A-Fa-f](?:_?[0-9A-Fa-f])*|0[bB][01](?:_?[01])*|\d(?:_?\d)*)|(//|[+\-*%()]))"
+    )
+    tokens: list[tuple[str, str]] = []
+    pos = 0
+    while pos < len(raw):
+        if raw[pos].isspace():
+            pos += 1
+            continue
+        m = tok_re.match(raw, pos)
+        if not m:
+            return None
+        if m.group(1) is not None:
+            tokens.append(("INT", m.group(1)))
+        else:
+            tokens.append(("OP", m.group(2)))
+        pos = m.end()
+    if not tokens:
+        return None
+    idx = 0
+
+    def parse_expr() -> int | None:
+        nonlocal idx
+        val = parse_term()
+        if val is None:
+            return None
+        while idx < len(tokens) and tokens[idx] in (("OP", "+"), ("OP", "-")):
+            op = tokens[idx][1]
+            idx += 1
+            rhs = parse_term()
+            if rhs is None:
+                return None
+            val = val + rhs if op == "+" else val - rhs
+        return val
+
+    def parse_term() -> int | None:
+        nonlocal idx
+        val = parse_unary()
+        if val is None:
+            return None
+        while idx < len(tokens) and tokens[idx] in (("OP", "*"), ("OP", "//"), ("OP", "%")):
+            op = tokens[idx][1]
+            idx += 1
+            rhs = parse_unary()
+            if rhs is None:
+                return None
+            if op == "*":
+                val *= rhs
+            elif op == "//":
+                if rhs == 0:
+                    return None
+                val //= rhs
+            else:
+                if rhs == 0:
+                    return None
+                val %= rhs
+        return val
+
+    def parse_unary() -> int | None:
+        nonlocal idx
+        if idx < len(tokens) and tokens[idx] in (("OP", "+"), ("OP", "-")):
+            op = tokens[idx][1]
+            idx += 1
+            sub = parse_unary()
+            if sub is None:
+                return None
+            return -sub if op == "-" else sub
+        if idx < len(tokens) and tokens[idx] == ("OP", "("):
+            idx += 1
+            sub = parse_expr()
+            if sub is None or idx >= len(tokens) or tokens[idx] != ("OP", ")"):
+                return None
+            idx += 1
+            return sub
+        if idx < len(tokens) and tokens[idx][0] == "INT":
+            n = parse_int_literal(tokens[idx][1])
+            idx += 1
+            return n
+        return None
+
+    res = parse_expr()
+    if res is None or idx != len(tokens):
+        return None
+    return res
+
+
+def normalize_type_const_arg(raw: str) -> str:
+    """Canonicalize a compile-time constant argument in a type (list size, rolling_window bounds)."""
+    s = raw.strip()
+    while s.startswith("(") and s.endswith(")") and _find_matching_bracket(s, 0, "(", ")") == len(s) - 1:
+        s = s[1:-1].strip()
+    if s == "unbounded":
+        return "unbounded"
+    iv = parse_int_literal(s)
+    if iv is not None:
+        return str(iv)
+    du = parse_duration_micros(s)
+    if du is not None:
+        return f"{du}us"
+    ev = _eval_int_const_expr(s)
+    if ev is not None:
+        return str(ev)
+    return s
 
 
 def split_top_level(text: str, sep: str = ",") -> list[str]:
@@ -432,6 +631,8 @@ def split_top_level(text: str, sep: str = ",") -> list[str]:
     depth = 0
     start = 0
     for idx, ch in enumerate(text):
+        if ch == ">" and idx > 0 and text[idx - 1] == "-":
+            continue
         if ch in "<({[":
             depth += 1
         elif ch in ">)}]":
@@ -445,10 +646,98 @@ def split_top_level(text: str, sep: str = ",") -> list[str]:
     return parts
 
 
+def split_generic_type(ty: str) -> tuple[str, list[str]] | None:
+    lt_idx = ty.find("<")
+    if lt_idx <= 0 or not ty.endswith(">"):
+        return None
+    head = ty[:lt_idx]
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_:]*", head):
+        return None
+    if _find_matching_bracket(ty, lt_idx, "<", ">") != len(ty) - 1:
+        return None
+    return head, split_top_level(ty[lt_idx + 1 : -1])
+
+
+def normalize_type(text: str) -> str:
+    """Normalize type spelling and canonicalize TYPE-10/TYPE-11 equivalent forms recursively."""
+    ty = normalize_signature_text(text)
+    if not ty:
+        return ty
+    if ty.startswith("..."):
+        card = re.fullmatch(r"\.\.\.(.+)\{(\d+)\}", ty)
+        if card:
+            return f"...{normalize_type(card.group(1))}{{{card.group(2)}}}"
+        return f"...{normalize_type(ty[3:])}"
+    if ty.startswith("fn("):
+        close_idx = _find_matching_bracket(ty, 2, "(", ")")
+        if close_idx != -1:
+            raw_params = split_top_level(ty[3:close_idx])
+            norm_params: list[str] = []
+            for p in raw_params:
+                m_named = re.match(
+                    r"^((?:(?:const|var|ref)\s+)*[A-Za-z_][A-Za-z0-9_]*)\s*:(?!:)\s*(.+)$",
+                    p,
+                )
+                if m_named:
+                    norm_params.append(f"{m_named.group(1)}: {normalize_type(m_named.group(2))}")
+                else:
+                    norm_params.append(normalize_type(p))
+            rest = ty[close_idx + 1 :].strip()
+            if not rest:
+                return f"fn({', '.join(norm_params)})"
+            if rest.startswith("->"):
+                ret_part = rest[2:].strip()
+                return f"fn({', '.join(norm_params)}) -> {normalize_type(ret_part)}"
+            if rest == "?":
+                return f"fn({', '.join(norm_params)})?"
+    if ty.endswith("?"):
+        return f"{normalize_type(ty[:-1])}?"
+    if ty.startswith("(") and ty.endswith(")") and _find_matching_bracket(ty, 0, "(", ")") == len(ty) - 1:
+        return f"({normalize_type(ty[1:-1])})"
+    gen = split_generic_type(ty)
+    if gen is not None:
+        head, args = gen
+        # TYPE-10: `list<T>` and `list<T, unbounded>` are one type.
+        if head == "list":
+            if len(args) == 1:
+                return f"list<{normalize_type(args[0])}>"
+            if len(args) == 2:
+                elem = normalize_type(args[0])
+                size = normalize_type_const_arg(args[1])
+                if size == "unbounded":
+                    return f"list<{elem}>"
+                return f"list<{elem}, {size}>"
+        # TYPE-11: `rolling_window<V, Max>` and `rolling_window<V, Max, Max>` are one type.
+        if head == "rolling_window":
+            if len(args) == 2:
+                val = normalize_type(args[0])
+                max_s = normalize_type_const_arg(args[1])
+                return f"rolling_window<{val}, {max_s}>"
+            if len(args) == 3:
+                val = normalize_type(args[0])
+                max_s = normalize_type_const_arg(args[1])
+                min_s = normalize_type_const_arg(args[2])
+                if min_s == max_s:
+                    return f"rolling_window<{val}, {max_s}>"
+                return f"rolling_window<{val}, {max_s}, {min_s}>"
+        norm_args = [
+            normalize_type_const_arg(a)
+            if (parse_int_literal(a) is not None or parse_duration_micros(a) is not None)
+            else normalize_type(a)
+            for a in args
+        ]
+        return f"{head}<{', '.join(norm_args)}>"
+    return ty
+
+
+def strip_nullable(ty: str) -> str:
+    return ty[:-1] if ty.endswith("?") else ty
+
+
 def unwrap_generic(ty: str, head: str) -> list[str] | None:
-    prefix = f"{head}<"
-    if ty.startswith(prefix) and ty.endswith(">"):
-        return split_top_level(ty[len(prefix) : -1])
+    gen = split_generic_type(ty)
+    if gen is not None and gen[0] == head:
+        return gen[1]
     return None
 
 
@@ -614,21 +903,18 @@ def parse_const_value(
         if head in enum_types and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", tail):
             return ("enum", f".{tail}")
     # Signed integer literals: 0x hex, 0b binary, or base-10 decimal (including leading zeros, LEX-18).
-    m_int = re.fullmatch(r"([+-]?)(0[xX][0-9A-Fa-f_]+|0[bB][01_]+|\d[\d_]*)", raw)
-    if m_int:
-        sign, body = m_int.group(1), m_int.group(2).replace("_", "")
-        try:
-            if body.startswith(("0x", "0X")):
-                n = int(body[2:], 16)
-            elif body.startswith(("0b", "0B")):
-                n = int(body[2:], 2)
-            else:
-                n = int(body, 10)
-            if sign == "-":
-                n = -n
-            return ("int", n)
-        except ValueError:
-            return None
+    iv = parse_int_literal(raw)
+    if iv is not None:
+        return ("int", iv)
+    # Signed duration literals (LEX-13): exact microseconds.
+    if raw and raw[0] in "+-":
+        du = parse_duration_micros(raw[1:])
+        if du is not None:
+            return ("duration", -du if raw[0] == "-" else du)
+    else:
+        du = parse_duration_micros(raw)
+        if du is not None:
+            return ("duration", du)
     # Signed float literals (decimal point and/or exponent, optional `_` separators).
     m_flt = re.fullmatch(
         r"[+-]?(?:\d[\d_]*\.\d[\d_]*(?:[eE][+-]?\d[\d_]*)?|\d[\d_]*[eE][+-]?\d[\d_]*)",
@@ -894,7 +1180,7 @@ def decl_signature_header(decl: Node, source_bytes: bytes) -> str:
             end = c.start
             break
     start = sig[0].start if sig else decl.start
-    return normalize_type(source_bytes[start:end].decode("utf-8"))
+    return normalize_signature_text(source_bytes[start:end].decode("utf-8"))
 
 
 def parse_positive_required_ops(decl: Node, source_bytes: bytes) -> list[RequiredOp]:
@@ -1201,10 +1487,12 @@ def join_branch_types(
 def substitute_type(ty: str, subst: dict[str, str]) -> str:
     if not subst:
         return ty
-    return re.sub(
-        r"\b([A-Za-z_][A-Za-z0-9_]*)\b",
-        lambda m: subst.get(m.group(1), m.group(1)),
-        ty,
+    return normalize_type(
+        re.sub(
+            r"\b([A-Za-z_][A-Za-z0-9_]*)\b",
+            lambda m: subst.get(m.group(1), m.group(1)),
+            ty,
+        )
     )
 
 
@@ -1243,12 +1531,17 @@ def concrete_type_may_widen_to(
         if cur == exp:
             return True
     # Parameterized types: allow elementwise widening when head and arity match.
-    if "<" in given and given.endswith(">") and "<" in exp and exp.endswith(">"):
-        g_head, g_rest = given.split("<", 1)
-        e_head, e_rest = exp.split("<", 1)
+    g_gen = split_generic_type(given)
+    e_gen = split_generic_type(exp)
+    if g_gen is not None and e_gen is not None:
+        g_head, g_args = g_gen
+        e_head, e_args = e_gen
         if g_head == e_head:
-            g_args = split_top_level(g_rest[:-1])
-            e_args = split_top_level(e_rest[:-1])
+            if g_head == "rolling_window":
+                if len(g_args) == 2:
+                    g_args = [g_args[0], g_args[1], g_args[1]]
+                if len(e_args) == 2:
+                    e_args = [e_args[0], e_args[1], e_args[1]]
             if len(g_args) == len(e_args) and all(
                 concrete_type_may_widen_to(ga, ea, struct_bases)
                 for ga, ea in zip(g_args, e_args)
@@ -1320,13 +1613,20 @@ def unify_type_pattern(
             allow_widening=True,
             struct_bases=sb,
         )
-    if "<" in pattern and pattern.endswith(">") and "<" in concrete and concrete.endswith(">"):
-        p_head, p_rest = pattern.split("<", 1)
-        c_head, c_rest = concrete.split("<", 1)
+    p_gen = split_generic_type(pattern)
+    c_gen = split_generic_type(concrete)
+    if p_gen is not None and c_gen is not None:
+        p_head, p_args = p_gen
+        c_head, c_args = c_gen
         if p_head != c_head:
             return False
-        p_args = split_top_level(p_rest[:-1])
-        c_args = split_top_level(c_rest[:-1])
+        # TYPE-11: omitted minimum equals maximum (allows generic rolling_window<V, Max, Min>
+        # to unify with rolling_window<V, Max>, and vice versa when Min == Max).
+        if p_head == "rolling_window":
+            if len(p_args) == 2:
+                p_args = [p_args[0], p_args[1], p_args[1]]
+            if len(c_args) == 2:
+                c_args = [c_args[0], c_args[1], c_args[1]]
         if len(p_args) != len(c_args):
             return False
         return all(
@@ -2267,6 +2567,7 @@ class BodyAuditor:
         """Unify positional and named value arguments against `cand.value_params`."""
         params_by_name = {p.name: p for p in cand.value_params}
         opt_names = {o.name for o in (*cand.config_params, *cand.const_generic_params)}
+        all_gen_params = cand.all_generic_params
         sb = self.index.struct_bases
         subst: dict[str, str] = {}
         for nname, nty in named_arg_types.items():
@@ -2282,7 +2583,7 @@ class BodyAuditor:
             if not unify_type_pattern(
                 param.type_str,
                 nty,
-                cand.generic_type_params,
+                all_gen_params,
                 subst,
                 allow_widening=allow_widening,
                 struct_bases=sb,
@@ -2310,7 +2611,7 @@ class BodyAuditor:
                 if not unify_type_pattern(
                     param.type_str,
                     given,
-                    cand.generic_type_params,
+                    all_gen_params,
                     subst,
                     allow_widening=allow_widening,
                     struct_bases=sb,
@@ -2326,7 +2627,7 @@ class BodyAuditor:
                 if not unify_type_pattern(
                     elem_ty,
                     g_elem,
-                    cand.generic_type_params,
+                    all_gen_params,
                     subst,
                     allow_widening=allow_widening,
                     struct_bases=sb,
@@ -2344,7 +2645,7 @@ class BodyAuditor:
             if not unify_type_pattern(
                 param.type_str,
                 given,
-                cand.generic_type_params,
+                all_gen_params,
                 subst,
                 allow_widening=allow_widening,
                 struct_bases=sb,
@@ -2371,11 +2672,21 @@ class BodyAuditor:
 
         bound_const_values: dict[str, str | None] = {}
         supplied_opts = config_names | named_args
-        for opt in (*cand.config_params, *cand.const_generic_params):
+        inferred_consts = cand.inferred_const_params
+        for opt in cand.config_params:
             if opt.name in supplied_opts:
                 bound_const_values[opt.name] = option_values.get(opt.name)
             elif opt.has_default:
                 bound_const_values[opt.name] = opt.default_value
+            else:
+                return False
+        for opt in cand.const_generic_params:
+            if opt.name in supplied_opts:
+                bound_const_values[opt.name] = option_values.get(opt.name)
+            elif opt.has_default:
+                bound_const_values[opt.name] = opt.default_value
+            elif opt.name in inferred_consts:
+                bound_const_values[opt.name] = None
             else:
                 return False
 
@@ -2389,6 +2700,7 @@ class BodyAuditor:
         """Alpha-normalized parameter type/pack/default shape for comparing candidate parameter lists."""
         rename: dict[str, str] = {}
         counter = 0
+        all_gen_params = cand.all_generic_params
 
         def canon_ty(ty: str) -> str:
             nonlocal counter
@@ -2396,7 +2708,7 @@ class BodyAuditor:
             def repl(m: re.Match[str]) -> str:
                 nonlocal counter
                 tok = m.group(1)
-                if tok in cand.generic_type_params:
+                if tok in all_gen_params:
                     if tok not in rename:
                         rename[tok] = f"${counter}"
                         counter += 1
@@ -2454,7 +2766,7 @@ class BodyAuditor:
             return False
         if cand.return_type is not None:
             ret = substitute_type(cand.return_type, subst)
-            if not (type_identifiers(ret) & cand.generic_type_params):
+            if not (type_identifiers(ret) & cand.all_generic_params):
                 if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
                     return False
         return True
@@ -2602,7 +2914,7 @@ class BodyAuditor:
                 continue
             if v.return_type is not None:
                 ret = substitute_type(v.return_type, subst)
-                if not (type_identifiers(ret) & v.generic_type_params):
+                if not (type_identifiers(ret) & v.all_generic_params):
                     if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
                         continue
             if all(
@@ -2727,7 +3039,7 @@ class BodyAuditor:
         has_temp = cfg_temp or arg_temp
 
         if name in self.index.struct_types:
-            ty = f"{name}<{', '.join(gen_args)}>" if gen_args else name
+            ty = normalize_type(f"{name}<{', '.join(gen_args)}>") if gen_args else name
             return ExprInfo(ty, has_temp)
         if name in self.index.exported_operators:
             target_ty = gen_args[0] if gen_args else None
@@ -3082,7 +3394,7 @@ class BodyAuditor:
             if subst is None:
                 continue
             ret = substitute_type(c.return_type, subst)
-            if type_identifiers(ret) & c.generic_type_params:
+            if type_identifiers(ret) & c.all_generic_params:
                 continue
             if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
                 continue

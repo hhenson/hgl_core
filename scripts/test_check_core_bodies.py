@@ -2457,6 +2457,391 @@ export fn rv_p_lit() -> i64 => rv_lit(true, [8, 13]) + 1
                 )
                 self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
 
+    def test_architect_type10_list_unbounded_equivalence(self) -> None:
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        import check_core_bodies as ccb
+
+        # Direct unit checks on TYPE-10 / TYPE-11 type canonicalization.
+        self.assertEqual(ccb.normalize_type("list<i64, unbounded>"), "list<i64>")
+        self.assertEqual(ccb.normalize_type("list<list<i64, unbounded>, unbounded>"), "list<list<i64>>")
+        self.assertEqual(ccb.normalize_type("list<i64, unbounded>?"), "list<i64>?")
+        self.assertEqual(ccb.normalize_type("fn(a: list<i64, unbounded>) -> list<i64, unbounded>?"), "fn(a: list<i64>) -> list<i64>?")
+        self.assertEqual(ccb.normalize_type("fn(a: pc::Quote) -> list<i64, unbounded>"), "fn(a: pc::Quote) -> list<i64>")
+        self.assertEqual(ccb.normalize_type("list<i64, 02>"), "list<i64, 2>")
+        self.assertEqual(ccb.normalize_type("list<i64, 2 * 3>"), "list<i64, 6>")
+        self.assertEqual(ccb.normalize_type("rolling_window<i64, 5, 5>"), "rolling_window<i64, 5>")
+        self.assertEqual(ccb.normalize_type("rolling_window<i64, 05, 0x5>"), "rolling_window<i64, 5>")
+        self.assertEqual(ccb.normalize_type("rolling_window<i64, 5, 2>"), "rolling_window<i64, 5, 2>")
+        self.assertEqual(ccb.normalize_type("rolling_window<f64, 1m, 60s>"), "rolling_window<f64, 60000000us>")
+        self.assertEqual(ccb.normalize_type("rolling_window<f64, 1h30m, 90m>"), "rolling_window<f64, 5400000000us>")
+        self.assertEqual(ccb.normalize_type("rolling_window<f64, 5m, 0s>"), "rolling_window<f64, 300000000us, 0us>")
+        self.assertEqual(ccb.normalize_type("rolling_window<V, Max, Max>"), "rolling_window<V, Max>")
+        self.assertEqual(
+            ccb.normalize_type("rolling_window<list<i64, unbounded>, 5, 5>"),
+            "rolling_window<list<i64>, 5>",
+        )
+
+        with tempfile.TemporaryDirectory(prefix="core_200_ap_t10_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+# TYPE-10 direction 1: arg list<i64>, temporal candidate list<i64, unbounded>
+operator t10_d1(const xs: list<i64>) -> i64
+impl fn t10_d1(const xs: list<i64, unbounded>) -> i64 { yield 0us: 10 }
+export fn t10_p_d1() -> i64 {
+    let xs: list<i64> = [1, 2]
+    return t10_d1(xs) + 1
+}
+
+# TYPE-10 direction 2: arg list<i64, unbounded>, temporal candidate list<i64>
+operator t10_d2(const xs: list<i64, unbounded>) -> i64
+impl fn t10_d2(const xs: list<i64>) -> i64 { yield 0us: 10 }
+export fn t10_p_d2() -> i64 {
+    let xs: list<i64, unbounded> = [1, 2]
+    return t10_d2(xs) + 1
+}
+
+# TYPE-10 generic value control (direction 1): generic value <T> beside concrete temporal list<i64, unbounded>
+operator t10_gv1<T>(const xs: T) -> i64
+impl const fn t10_gv1<T>(const xs: T) -> i64 => 5
+impl fn t10_gv1(const xs: list<i64, unbounded>) -> i64 { yield 0us: 10 }
+export fn t10_p_gv1() -> i64 {
+    let xs: list<i64> = [1, 2]
+    return t10_gv1(xs) + 1
+}
+
+# TYPE-10 generic value control (direction 2): generic value <T> beside concrete temporal list<i64>
+operator t10_gv2<T>(const xs: T) -> i64
+impl const fn t10_gv2<T>(const xs: T) -> i64 => 5
+impl fn t10_gv2(const xs: list<i64>) -> i64 { yield 0us: 10 }
+export fn t10_p_gv2() -> i64 {
+    let xs: list<i64, unbounded> = [1, 2]
+    return t10_gv2(xs) + 1
+}
+
+# TYPE-10 generic list<T> value beside concrete temporal list<i64, unbounded>
+operator t10_gv_list<T>(const xs: list<T>) -> i64
+impl const fn t10_gv_list<T>(const xs: list<T>) -> i64 => 5
+impl fn t10_gv_list(const xs: list<i64, unbounded>) -> i64 { yield 0us: 10 }
+export fn t10_p_gv_list() -> i64 {
+    let xs: list<i64> = [1, 2]
+    return t10_gv_list(xs) + 1
+}
+
+# TYPE-10 nested: list<list<i64, unbounded>, unbounded> vs list<list<i64>>
+operator t10_nested(const xs: list<list<i64>>) -> i64
+impl fn t10_nested(const xs: list<list<i64, unbounded>, unbounded>) -> i64 { yield 0us: 10 }
+export fn t10_p_nested() -> i64 {
+    let xs: list<list<i64>> = [[1]]
+    return t10_nested(xs) + 1
+}
+
+# TYPE-10 accepting controls: concrete value and concrete temporal of same normalized type -> value wins
+operator t10_both1(const xs: list<i64>) -> i64
+impl const fn t10_both1(const xs: list<i64>) -> i64 => 5
+impl fn t10_both1(const xs: list<i64, unbounded>) -> i64 { yield 0us: 10 }
+export fn t10_p_both1() -> i64 {
+    let xs: list<i64> = [1, 2]
+    return t10_both1(xs) + 1
+}
+
+operator t10_both2(const xs: list<i64, unbounded>) -> i64
+impl const fn t10_both2(const xs: list<i64, unbounded>) -> i64 => 5
+impl fn t10_both2(const xs: list<i64>) -> i64 { yield 0us: 10 }
+export fn t10_p_both2() -> i64 {
+    let xs: list<i64, unbounded> = [1, 2]
+    return t10_both2(xs) + 1
+}
+
+# TYPE-10 protected exported operator across equivalent spellings (competing program candidate is ambiguous)
+export operator t10_prot(xs: list<i64>) -> i64
+impl const fn t10_prot(xs: list<i64, unbounded>) -> i64 => 17
+export const fn t10_p_prot() -> i64 {
+    let xs: list<i64> = [1, 2]
+    return t10_prot(xs)
+}
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 6, msg=json.dumps(unexpected, indent=2))
+            hit_bodies = {f["body"] for f in unexpected}
+            for expected_body in (
+                "export fn t10_p_d1() -> i64",
+                "export fn t10_p_d2() -> i64",
+                "export fn t10_p_gv1() -> i64",
+                "export fn t10_p_gv2() -> i64",
+                "export fn t10_p_gv_list() -> i64",
+                "export fn t10_p_nested() -> i64",
+            ):
+                self.assertIn(expected_body, hit_bodies)
+            for control_body in (
+                "export fn t10_p_both1() -> i64",
+                "export fn t10_p_both2() -> i64",
+                "export const fn t10_p_prot() -> i64",
+            ):
+                self.assertNotIn(control_body, hit_bodies)
+
+            # Competing concrete program candidate on `t10_prot(list<i64>)` ties with core's `list<i64, unbounded>`.
+            amb_prog = td_path / "amb.hgl"
+            amb_prog.write_text(
+                "module probe_t10_amb\n"
+                "impl const fn t10_prot(xs: list<i64>) -> i64 => 99\n"
+                "test t { assert t10_p_prot() == 17 }\n",
+                encoding="utf-8",
+            )
+            chk_amb = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core), str(amb_prog)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(chk_amb.returncode, 0)
+            codes = {d["code"] for d in json.loads(chk_amb.stdout)["diagnostics"]}
+            self.assertIn("operator.ambiguous", codes)
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_t10_base\n"
+                    "test t {\n"
+                    "    assert eval t10_p_d1() == [11]\n"
+                    "    assert eval t10_p_d2() == [11]\n"
+                    "    assert eval t10_p_gv1() == [11]\n"
+                    "    assert eval t10_p_gv2() == [11]\n"
+                    "    assert eval t10_p_gv_list() == [11]\n"
+                    "    assert eval t10_p_nested() == [11]\n"
+                    "    assert eval t10_p_both1() == [6]\n"
+                    "    assert eval t10_p_both2() == [6]\n"
+                    "    assert t10_p_prot() == 17\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_t10_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_t10_redir\n"
+                    "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"
+                    "test t {\n"
+                    "    assert eval t10_p_d1() == [0]\n"
+                    "    assert eval t10_p_d2() == [0]\n"
+                    "    assert eval t10_p_gv1() == [0]\n"
+                    "    assert eval t10_p_gv2() == [0]\n"
+                    "    assert eval t10_p_gv_list() == [0]\n"
+                    "    assert eval t10_p_nested() == [0]\n"
+                    "    assert eval t10_p_both1() == [6]\n"
+                    "    assert eval t10_p_both2() == [6]\n"
+                    "    assert t10_p_prot() == 17\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_t10_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
+    def test_architect_type11_rolling_window_default_minimum_equivalence(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_ap_t11_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+export operator t11_conv<T>(x: T) -> i64
+impl fn t11_conv<T>(x: T) -> i64 { when valid(x) { return 2 } }
+impl fn t11_conv(x: bool) -> i64 { when valid(x) { return 1 } }
+
+# TYPE-11 return inference direction 1: arg rolling_window<i64, 2>, concrete candidate rolling_window<i64, 2, 2>
+operator t11_probe1<T, O>(w: T) -> O
+impl fn t11_probe1<T>(w: T) -> bool { when valid(w) { return true } }
+impl fn t11_probe1(w: rolling_window<i64, 2, 2>) -> CmpResult { when valid(w) { return CmpResult.greater } }
+export fn t11_p_infer1(w: rolling_window<i64, 2>) -> i64 => t11_conv(t11_probe1(w))
+
+# TYPE-11 return inference direction 2: arg rolling_window<i64, 2, 2>, concrete candidate rolling_window<i64, 2>
+operator t11_probe2<T, O>(w: T) -> O
+impl fn t11_probe2<T>(w: T) -> bool { when valid(w) { return true } }
+impl fn t11_probe2(w: rolling_window<i64, 2>) -> CmpResult { when valid(w) { return CmpResult.greater } }
+export fn t11_p_infer2(w: rolling_window<i64, 2, 2>) -> i64 => t11_conv(t11_probe2(w))
+
+# TYPE-11 generic rolling_window<V, Max, Min> matching rolling_window<i64, 2> (omitted min == max)
+operator t11_probe_gen<T, O>(w: T) -> O
+impl fn t11_probe_gen<V, Max, Min>(w: rolling_window<V, Max, Min>) -> CmpResult { when valid(w) { return CmpResult.greater } }
+export fn t11_p_infer_gen(w: rolling_window<i64, 2>) -> i64 => t11_conv(t11_probe_gen(w))
+
+# TYPE-11 duration equivalence: rolling_window<i64, 1m> == rolling_window<i64, 60s, 1m>
+operator t11_probe_dur<T, O>(w: T) -> O
+impl fn t11_probe_dur<T>(w: T) -> bool { when valid(w) { return true } }
+impl fn t11_probe_dur(w: rolling_window<i64, 60s, 1m>) -> CmpResult { when valid(w) { return CmpResult.greater } }
+export fn t11_p_infer_dur(w: rolling_window<i64, 1m>) -> i64 => t11_conv(t11_probe_dur(w))
+
+# TYPE-11 distinct-min control: rolling_window<i64, 2, 1> != rolling_window<i64, 2> -> selects generic <T> -> bool
+operator t11_probe_dist<T, O>(w: T) -> O
+impl fn t11_probe_dist<T>(w: T) -> bool { when valid(w) { return true } }
+impl fn t11_probe_dist(w: rolling_window<i64, 2>) -> CmpResult { when valid(w) { return CmpResult.greater } }
+export fn t11_p_distinct(w: rolling_window<i64, 2, 1>) -> i64 => t11_conv(t11_probe_dist(w))
+
+# TYPE-11 protected controls across both spelling directions and duration spellings
+export operator t11_prot1(w: rolling_window<i64, 2>) -> i64
+impl fn t11_prot1(w: rolling_window<i64, 2, 2>) -> i64 { when valid(w) { return 17 } }
+export fn t11_p_prot1(w: rolling_window<i64, 2>) -> i64 => t11_prot1(w)
+
+export operator t11_prot2(w: rolling_window<i64, 2, 2>) -> i64
+impl fn t11_prot2(w: rolling_window<i64, 2>) -> i64 { when valid(w) { return 17 } }
+export fn t11_p_prot2(w: rolling_window<i64, 2, 2>) -> i64 => t11_prot2(w)
+
+export operator t11_prot_dur(w: rolling_window<i64, 1m>) -> i64
+impl fn t11_prot_dur(w: rolling_window<i64, 60s, 1m>) -> i64 { when valid(w) { return 17 } }
+export fn t11_p_prot_dur(w: rolling_window<i64, 1m>) -> i64 => t11_prot_dur(w)
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 4, msg=json.dumps(unexpected, indent=2))
+            hit_bodies = {f["body"] for f in unexpected}
+            for expected_body in (
+                "export fn t11_p_infer1(w: rolling_window<i64, 2>) -> i64",
+                "export fn t11_p_infer2(w: rolling_window<i64, 2, 2>) -> i64",
+                "export fn t11_p_infer_gen(w: rolling_window<i64, 2>) -> i64",
+                "export fn t11_p_infer_dur(w: rolling_window<i64, 1m>) -> i64",
+            ):
+                self.assertIn(expected_body, hit_bodies)
+            for control_body in (
+                "export fn t11_p_distinct(w: rolling_window<i64, 2, 1>) -> i64",
+                "export fn t11_p_prot1(w: rolling_window<i64, 2>) -> i64",
+                "export fn t11_p_prot2(w: rolling_window<i64, 2, 2>) -> i64",
+                "export fn t11_p_prot_dur(w: rolling_window<i64, 1m>) -> i64",
+            ):
+                self.assertNotIn(control_body, hit_bodies)
+
+            # Competing concrete program candidates on each protected TYPE-11 operator tie with `operator.ambiguous`.
+            for tag, override_decl in (
+                ("prot1", "impl fn t11_prot1(w: rolling_window<i64, 2>) -> i64 { when valid(w) { return 99 } }"),
+                ("prot2", "impl fn t11_prot2(w: rolling_window<i64, 2, 2>) -> i64 { when valid(w) { return 99 } }"),
+                ("dur", "impl fn t11_prot_dur(w: rolling_window<i64, 60s>) -> i64 { when valid(w) { return 99 } }"),
+            ):
+                amb_prog = td_path / f"amb_{tag}.hgl"
+                amb_prog.write_text(
+                    f"module probe_t11_amb_{tag}\n"
+                    f"{override_decl}\n"
+                    "fn mk2(x: i64) -> rolling_window<i64, 2> { when { return x } }\n"
+                    "fn mk1m(x: i64) -> rolling_window<i64, 1m> { when { return x } }\n"
+                    "fn call_it(x: i64) -> i64 => "
+                    + ("t11_p_prot_dur(mk1m(x))\n" if tag == "dur" else f"t11_p_{tag}(mk2(x))\n"),
+                    encoding="utf-8",
+                )
+                chk_amb = subprocess.run(
+                    [self.hgl_bin, "check", "--json", str(mut_core), str(amb_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(chk_amb.returncode, 0, msg=f"{tag}: expected operator.ambiguous")
+                codes = {d["code"] for d in json.loads(chk_amb.stdout)["diagnostics"]}
+                self.assertIn("operator.ambiguous", codes, msg=f"{tag}: {codes}")
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                helpers = (
+                    "fn mk2(x: i64) -> rolling_window<i64, 2> { when { return x } }\n"
+                    "fn mk2_1(x: i64) -> rolling_window<i64, 2, 1> { when { return x } }\n"
+                    "fn mk1m(x: i64) -> rolling_window<i64, 1m> { when { return x } }\n"
+                    "fn run_infer1(x: i64) -> i64 => t11_p_infer1(mk2(x))\n"
+                    "fn run_infer2(x: i64) -> i64 => t11_p_infer2(mk2(x))\n"
+                    "fn run_infer_gen(x: i64) -> i64 => t11_p_infer_gen(mk2(x))\n"
+                    "fn run_infer_dur(x: i64) -> i64 => t11_p_infer_dur(mk1m(x))\n"
+                    "fn run_distinct(x: i64) -> i64 => t11_p_distinct(mk2_1(x))\n"
+                    "fn run_prot1(x: i64) -> i64 => t11_p_prot1(mk2(x))\n"
+                    "fn run_prot2(x: i64) -> i64 => t11_p_prot2(mk2(x))\n"
+                    "fn run_prot_dur(x: i64) -> i64 => t11_p_prot_dur(mk1m(x))\n"
+                )
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_t11_base\n"
+                    + helpers
+                    + "test t {\n"
+                    "    assert eval run_infer1(x: [1]) == [2]\n"
+                    "    assert eval run_infer2(x: [1]) == [2]\n"
+                    "    assert eval run_infer_gen(x: [1]) == [2]\n"
+                    "    assert eval run_infer_dur(x: [0us: 1]) == [0us: 2, 60000001us: 2]\n"
+                    "    assert eval run_distinct(x: [1]) == [1]\n"
+                    "    assert eval run_prot1(x: [1]) == [17]\n"
+                    "    assert eval run_prot2(x: [1]) == [17]\n"
+                    "    assert eval run_prot_dur(x: [0us: 1]) == [0us: 17, 60000001us: 17]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_t11_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_t11_redir\n"
+                    "impl fn t11_conv(x: CmpResult) -> i64 { when valid(x) { return 81 } }\n"
+                    + helpers
+                    + "test t {\n"
+                    "    assert eval run_infer1(x: [1]) == [81]\n"
+                    "    assert eval run_infer2(x: [1]) == [81]\n"
+                    "    assert eval run_infer_gen(x: [1]) == [81]\n"
+                    "    assert eval run_infer_dur(x: [0us: 1]) == [0us: 81, 60000001us: 81]\n"
+                    "    assert eval run_distinct(x: [1]) == [1]\n"
+                    "    assert eval run_prot1(x: [1]) == [17]\n"
+                    "    assert eval run_prot2(x: [1]) == [17]\n"
+                    "    assert eval run_prot_dur(x: [0us: 1]) == [0us: 17, 60000001us: 17]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_t11_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
