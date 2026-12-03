@@ -5036,6 +5036,21 @@ impl fn src_parent_vs_set(const x: list<SeqParent>) -> i64 { yield 0us: 10 }
 impl const fn src_parent_vs_set<T>(const x: set<T>) -> i64 => 40
 export fn bad_list_parent_beats_set() -> i64 => src_parent_vs_set([SeqChild(value: 1, extra: 2)]) + 1
 
+operator src_gen_parent<X, Y>(x: X, const y: Y) -> i64
+impl fn src_gen_parent<U>(x: list<SeqParent>, const y: U) -> i64 { when valid(x) { return 10 } }
+impl const fn src_gen_parent<T, U>(const x: list<T>, const y: U) -> i64 => 40
+export fn bad_gen_parent() -> i64 => src_gen_parent([SeqChild(value: 1, extra: 2)], 7) + 1
+
+operator scalar_pref<X>(const x: X) -> i64
+impl const fn scalar_pref(const x: i64) -> i64 => 20
+impl fn scalar_pref(const x: f64) -> i64 { yield 0us: 10 }
+export fn good_scalar_pref() -> i64 => scalar_pref(2) + 1
+
+operator scalar_list_pref<X, Y>(const x: X, const y: Y) -> i64
+impl const fn scalar_list_pref(const x: list<i64>, const y: i64) -> i64 => 20
+impl fn scalar_list_pref(const x: list<i64>, const y: f64) -> i64 { yield 0us: 10 }
+export fn good_scalar_list_pref() -> i64 => scalar_list_pref([1], 2) + 1
+
 operator src_two_seq_f64<X, Y>(x: X, y: Y) -> i64
 impl fn src_two_seq_f64(x: list<i64>, y: list<f64>) -> i64 { when valid(x, y) { return 10 } }
 impl const fn src_two_seq_f64(x: list<i64, 1>, y: set<i64>) -> i64 => 40
@@ -5106,12 +5121,13 @@ export const fn bad_wrap_dict() -> i64 {
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertEqual(data["unresolved_calls"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 27, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 28, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
                     "export const fn bad_inferred_read() -> i64",
                     "export fn bad_two_seq_f64() -> i64",
+                    "export fn bad_gen_parent() -> i64",
                     "export const fn bad_read() -> i64",
                     "export fn bad_fixed() -> i64",
                     "export fn bad_list_t_vs_parent() -> i64",
@@ -5172,10 +5188,7 @@ export const fn bad_const_set_return() -> i64 => convert<i64>(mode_src([1]))
 operator two<R, X, Y>(const first: X, const second: Y) -> R
 impl const fn two(const first: list<i64>?, const second: list<i64>?) -> CmpResult => CmpResult.greater
 impl const fn two(const first: list<i64>, const second: set<i64>) -> i64 => 1
-export const fn bad_two() -> i64 {
-    let r = two([1], [2])
-    return convert<i64>(r)
-}
+export const fn bad_two() -> i64 => convert<i64>(two([1], [2]))
 
 operator ret_fixed_nullable<R, X>(const x: X) -> R
 impl const fn ret_fixed_nullable(const x: list<i64>) -> i64 => 1
@@ -5192,10 +5205,51 @@ impl const fn ret_gen_vs_nullable<T>(const x: list<T>) -> i64 => 1
 impl const fn ret_gen_vs_nullable(const x: list<CmpResult>?) -> CmpResult => CmpResult.greater
 export const fn bad_gen_vs_nullable() -> i64 => convert<i64>(ret_gen_vs_nullable([CmpResult.greater]))
 
+operator ret_inapplicable<R, X>(const x: X) -> R
+impl const fn ret_inapplicable(const x: list<str>) -> i64 => 1
+impl const fn ret_inapplicable(const x: set<i64>) -> CmpResult => CmpResult.greater
+export const fn bad_ret_inapplicable() -> i64 => convert<i64>(ret_inapplicable([1]))
+
+operator ret_wrong_extent<R, X>(const x: X) -> R
+impl const fn ret_wrong_extent(const x: list<i64, 2>) -> i64 => 1
+impl const fn ret_wrong_extent(const x: set<i64>) -> CmpResult => CmpResult.greater
+export const fn bad_ret_wrong_extent() -> i64 => convert<i64>(ret_wrong_extent([1]))
+
+operator ret_arity<R, X>(const x: X) -> R
+impl const fn ret_arity(const x: list<i64>) -> i64 => 1
+impl const fn ret_arity(const x: list<i64, 1>?) -> CmpResult => CmpResult.greater
+impl const fn ret_arity(const x: i64, const y: i64) -> str => "x"
+export const fn bad_ret_arity() -> i64 => convert<i64>(ret_arity([1]))
+
+operator ret_pass1_vs_sized_f64<R, X, Y>(const x: X, const y: Y) -> R
+impl const fn ret_pass1_vs_sized_f64(const x: list<i64>, const y: i64?) -> CmpResult => CmpResult.greater
+impl const fn ret_pass1_vs_sized_f64(const x: list<f64, 1>, const y: i64?) -> i64 => 1
+export const fn bad_ret_pass1_vs_sized_f64() -> i64 => convert<i64>(ret_pass1_vs_sized_f64([1], 2))
+
+operator ret_two_seq_f64<R, X, Y>(const x: X, const y: Y) -> R
+impl const fn ret_two_seq_f64(const x: list<i64>, const y: list<f64>) -> CmpResult => CmpResult.greater
+impl const fn ret_two_seq_f64(const x: list<i64, 1>, const y: set<i64>) -> i64 => 1
+export const fn bad_ret_two_seq_f64() -> i64 => convert<i64>(ret_two_seq_f64([1], [2]))
+
+operator ret_crossed<R, X, Y>(const x: X, const y: Y) -> R
+impl const fn ret_crossed(const x: list<i64>, const y: set<i64>) -> CmpResult => CmpResult.greater
+impl const fn ret_crossed(const x: set<i64>, const y: list<i64>) -> i64 => 1
+export const fn bad_ret_crossed() -> i64 => convert<i64>(ret_crossed([1], [2]))
+
 operator src_pass1_vs_pass2<X, Y>(x: X, const y: Y) -> i64
 impl fn src_pass1_vs_pass2(x: list<i64>, const y: i64?) -> i64 { when valid(x) { return 10 } }
 impl const fn src_pass1_vs_pass2(x: list<f64, 1>, const y: f64) -> i64 => 40
 export fn bad_pass1_vs_pass2() -> i64 => src_pass1_vs_pass2([1], 2) + 1
+
+operator src_pass1_shared_nullable<X, Y>(x: X, const y: Y) -> i64
+impl fn src_pass1_shared_nullable(x: list<i64>, const y: i64?) -> i64 { when valid(x) { return 10 } }
+impl const fn src_pass1_shared_nullable(x: list<f64, 1>, const y: i64?) -> i64 => 40
+export fn bad_pass1_shared_nullable() -> i64 => src_pass1_shared_nullable([1], 2) + 1
+
+operator src_nested_pass1<X>(x: X) -> i64
+impl fn src_nested_pass1(x: list<list<i64>>) -> i64 { when valid(x) { return 10 } }
+impl const fn src_nested_pass1(x: list<list<f64>, 1>) -> i64 => 40
+export fn bad_nested_pass1() -> i64 => src_nested_pass1([[1]]) + 1
 
 operator src_gen_nullable_temp<X>(x: X) -> i64
 impl fn src_gen_nullable_temp<T>(x: list<T>?) -> i64 { when valid(x) { return 10 } }
@@ -5233,11 +5287,22 @@ export fn bad_second_arg_seq(trigger: i64) -> i64 => second_arg_src(trigger, [1]
                 "export const fn bad_f64_vs_nullable() -> i64",
                 "export const fn bad_gen_vs_nullable() -> i64",
                 "export fn bad_pass1_vs_pass2() -> i64",
+                "export fn bad_pass1_shared_nullable() -> i64",
+                "export fn bad_nested_pass1() -> i64",
+                "export const fn bad_ret_inapplicable() -> i64",
+                "export const fn bad_ret_wrong_extent() -> i64",
+                "export const fn bad_ret_arity() -> i64",
+                "export const fn bad_ret_pass1_vs_sized_f64() -> i64",
+                "export const fn bad_ret_two_seq_f64() -> i64",
                 "export fn bad_gen_nullable_temp() -> i64",
                 "export fn bad_pref_wide() -> i64",
             ):
                 self.assertIn(body, f64_bodies)
             self.assertNotIn("export fn good_exact_fixed() -> i64", f64_bodies)
+            self.assertTrue(
+                any("bad_ret_crossed" in item for item in f64_data["unresolved_calls"]),
+                msg=json.dumps(f64_data, indent=2),
+            )
 
             empty_core = td_path / "empty" / "hgl"
             shutil.copytree(mut_core, empty_core)
@@ -5286,6 +5351,10 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                 native_source = native_source.replace(
                     "WrapDict(items:", "WrapDict<str, CmpResult>(items:"
                 )
+                native_source = (
+                    native_source[: native_source.index("operator src_gen_parent")]
+                    + native_source[native_source.index("operator scalar_pref") :]
+                )
                 native_hgl.write_text(
                     native_source[: native_source.index("operator src_two_seq_f64")]
                     + native_source[native_source.index("export operator my_unsized_op") :],
@@ -5317,6 +5386,8 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert bad_ret_list() == 2\n"
                     "    assert bad_read() == 2\n"
                     "    assert bad_inferred_read() == 2\n"
+                    "    assert eval good_scalar_pref() == [21]\n"
+                    "    assert eval good_scalar_list_pref() == [21]\n"
                     "    assert eval bad_fixed() == [11]\n"
                     "    assert eval good_exact() == [21]\n"
                     "    assert eval good_pref_shared() == [21]\n"
@@ -5384,6 +5455,8 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert bad_ret_list() == 81\n"
                     "    assert eval bad_fixed() == [0]\n"
                     "    assert bad_inferred_read() == 81\n"
+                    "    assert eval good_scalar_pref() == [21]\n"
+                    "    assert eval good_scalar_list_pref() == [21]\n"
                     "    assert eval good_exact() == [21]\n"
                     "    assert eval good_pref_shared() == [21]\n"
                     "    assert eval good_pref_unsized() == [21]\n"
@@ -5465,6 +5538,11 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                         + f"    assert bad_fixed_nullable() == {expected}\n"
                         + f"    assert bad_f64_vs_nullable() == {expected}\n"
                         + f"    assert bad_gen_vs_nullable() == {expected}\n"
+                        + f"    assert bad_ret_inapplicable() == {expected}\n"
+                        + f"    assert bad_ret_wrong_extent() == {expected}\n"
+                        + f"    assert bad_ret_arity() == {expected}\n"
+                        + f"    assert bad_ret_pass1_vs_sized_f64() == {expected}\n"
+                        + f"    assert bad_ret_two_seq_f64() == {expected}\n"
                         + "}\n",
                         encoding="utf-8",
                     )

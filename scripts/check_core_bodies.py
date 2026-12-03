@@ -2114,6 +2114,28 @@ def _decay_sized_sequences(ty: str) -> str:
     return ty
 
 
+def _type_needs_float_widening(given: str, expected: str) -> bool:
+    given = strip_nullable(given)
+    expected = strip_nullable(expected)
+    sequence = _sequence_literal_parts(given)
+    if sequence is not None:
+        expected_gen = split_generic_type(expected)
+        if expected_gen is not None and expected_gen[0] in ("list", "set"):
+            return _type_needs_float_widening(sequence[0], expected_gen[1][0])
+        return False
+    if given == "i64" and expected == "f64":
+        return True
+    given_gen = split_generic_type(given)
+    expected_gen = split_generic_type(expected)
+    if given_gen is None or expected_gen is None or given_gen[0] != expected_gen[0]:
+        return False
+    const_indices = _const_arg_indices(expected_gen[0], len(expected_gen[1]))
+    return any(
+        idx not in const_indices and _type_needs_float_widening(given_arg, expected_arg)
+        for idx, (given_arg, expected_arg) in enumerate(zip(given_gen[1], expected_gen[1]))
+    )
+
+
 def exact_param_match(given: str, expected: str) -> bool:
     """Exact GEN-5 parameter match without widening (no T->T?, Child->Parent, T->any, i64->f64)."""
     sequence = _sequence_literal_parts(given)
@@ -4152,6 +4174,44 @@ class BodyAuditor:
                 return False
         return True
 
+    def _candidate_needs_float_widening(
+        self,
+        cand: CandidateSpec,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+        option_values: dict[str, str | None] | None,
+    ) -> bool:
+        subst: dict[str, str] = {}
+        if not cand.is_concrete:
+            inferred = self._unify_candidate_params(
+                cand,
+                arg_types,
+                named_arg_types,
+                option_values=option_values,
+                allow_widening=True,
+                allow_trailing_pack=True,
+            )
+            if inferred is None:
+                return True
+            subst = inferred
+        positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
+        bound = list(zip(arg_types, positional_params))
+        params_by_name = {p.name: p for p in cand.value_params}
+        bound.extend(
+            (given, params_by_name[name])
+            for name, given in named_arg_types.items()
+            if name in params_by_name
+        )
+        return any(
+            _type_needs_float_widening(
+                given,
+                substitute_type(
+                    param.type_str, subst, self.non_composite_named, self.index.struct_types
+                ),
+            )
+            for given, param in bound
+        )
+
     def _candidate_collection_sites(
         self,
         cand: CandidateSpec,
@@ -4190,6 +4250,44 @@ class BodyAuditor:
             param = params_by_name.get(name)
             if param is not None and _sequence_literal_parts(given) is not None:
                 sites[name] = self._sequence_param_may_be_exact(given, param.type_str)
+        return sites
+
+    def _candidate_scalar_exact_sites(
+        self,
+        cand: CandidateSpec,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+        option_values: dict[str, str | None] | None,
+    ) -> dict[str, tuple[bool, str]]:
+        subst: dict[str, str] = {}
+        if not cand.is_concrete:
+            subst = self._unify_candidate_params(
+                cand,
+                arg_types,
+                named_arg_types,
+                option_values=option_values,
+                allow_widening=True,
+                allow_trailing_pack=True,
+            ) or {}
+        positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
+        bound = [
+            (str(idx), given, param)
+            for idx, (given, param) in enumerate(zip(arg_types, positional_params))
+        ]
+        params_by_name = {p.name: p for p in cand.value_params}
+        bound.extend(
+            (name, given, params_by_name[name])
+            for name, given in named_arg_types.items()
+            if name in params_by_name
+        )
+        sites: dict[str, tuple[bool, str]] = {}
+        for site, given, param in bound:
+            if _sequence_literal_parts(given) is not None:
+                continue
+            expected = substitute_type(
+                param.type_str, subst, self.non_composite_named, self.index.struct_types
+            )
+            sites[site] = (exact_param_match(given, expected), expected)
         return sites
 
     def _candidate_collection_head(
@@ -4365,46 +4463,34 @@ class BodyAuditor:
             self.index.struct_generic_params,
         )
 
-    def _temporal_candidate_matches_exact(
+    def _candidate_sequence_sized_sites(
         self,
         cand: CandidateSpec,
         arg_types: tuple[str, ...],
         named_arg_types: dict[str, str],
-        option_values: dict[str, str | None] | None = None,
-    ) -> bool:
-        """Fail-closed check: True if temporal candidate `cand` may match without widening."""
-        if any(a in ("unknown", "...unknown") for a in arg_types) or any(
-            v in ("unknown", "...unknown") for v in named_arg_types.values()
-        ):
-            return True
-        if any(p.is_pack for p in cand.value_params):
-            return True
-        if cand.is_concrete:
-            positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
-            req_count = sum(1 for p in positional_params if not p.has_default)
-            if len(arg_types) < req_count or len(arg_types) > len(positional_params):
-                return False
-            params_by_name = {p.name: p.type_str for p in cand.value_params}
-            opt_names = {o.name for o in (*cand.config_params, *cand.const_generic_params)}
-            for given, param in zip(arg_types, positional_params):
-                if not self._sequence_param_may_be_exact(given, param.type_str):
-                    return False
-            for nname, nty in named_arg_types.items():
-                if nname not in opt_names and nname in params_by_name:
-                    if not self._sequence_param_may_be_exact(nty, params_by_name[nname]):
-                        return False
-            return True
-        return (
-            self._unify_candidate_params(
-                cand,
-                arg_types,
-                named_arg_types,
-                option_values=option_values,
-                allow_widening=False,
-                allow_unknown_const=True,
-            )
-            is not None
+    ) -> dict[str, bool]:
+        sites: dict[str, bool] = {}
+        params_by_name = {p.name: p for p in cand.value_params}
+        bound = [
+            (str(idx), given, cand.value_params[idx])
+            for idx, given in enumerate(arg_types)
+            if idx < len(cand.value_params)
+        ]
+        bound.extend(
+            (name, given, params_by_name[name])
+            for name, given in named_arg_types.items()
+            if name in params_by_name
         )
+        for site, given, param in bound:
+            sequence = _sequence_literal_parts(given)
+            if sequence is None:
+                continue
+            gen = split_generic_type(strip_nullable(param.type_str))
+            if gen is not None and gen[0] == "list":
+                sites[site] = len(gen[1]) == 2 and const_type_args_may_equal(
+                    str(sequence[1]), gen[1][1]
+                )
+        return sites
 
     def _candidate_has_sized_list(
         self,
@@ -4412,17 +4498,7 @@ class BodyAuditor:
         arg_types: tuple[str, ...],
         named_arg_types: dict[str, str],
     ) -> bool:
-        for idx, given in enumerate(arg_types):
-            if _sequence_literal_parts(given) is not None and idx < len(cand.value_params):
-                gen = split_generic_type(strip_nullable(cand.value_params[idx].type_str))
-                return gen is not None and gen[0] == "list" and len(gen[1]) == 2
-        for name, given in named_arg_types.items():
-            if _sequence_literal_parts(given) is not None:
-                param = next((p for p in cand.value_params if p.name == name), None)
-                if param is not None:
-                    gen = split_generic_type(strip_nullable(param.type_str))
-                    return gen is not None and gen[0] == "list" and len(gen[1]) == 2
-        return False
+        return any(self._candidate_sequence_sized_sites(cand, arg_types, named_arg_types).values())
 
     def _temporal_prefers_widened(
         self,
@@ -4475,6 +4551,18 @@ class BodyAuditor:
                 return True
             if advantages:
                 return False
+        v_pass1 = not self._candidate_needs_float_widening(
+            v, arg_types, named_arg_types, option_values
+        )
+        t_pass1 = not self._candidate_needs_float_widening(
+            t, arg_types, named_arg_types, option_values
+        )
+        if v_pass1 != t_pass1:
+            return v_pass1
+        if any(
+            _sequence_literal_parts(ty) is not None
+            for ty in (*arg_types, *named_arg_types.values())
+        ):
             v_exact_sites = self._candidate_sequence_exact_sites(v, arg_types, named_arg_types)
             t_exact_sites = self._candidate_sequence_exact_sites(t, arg_types, named_arg_types)
             exact_advantages: set[bool] = set()
@@ -4488,27 +4576,61 @@ class BodyAuditor:
                 return False
         if self._temporal_prefers_widened(t, v, arg_types, named_arg_types):
             return False
+        v_scalar_sites = self._candidate_scalar_exact_sites(
+            v, arg_types, named_arg_types, option_values
+        )
+        t_scalar_sites = self._candidate_scalar_exact_sites(
+            t, arg_types, named_arg_types, option_values
+        )
+        scalar_advantages: set[bool] = set()
+        for site, (v_exact, v_expected) in v_scalar_sites.items():
+            t_exact_and_type = t_scalar_sites.get(site)
+            if t_exact_and_type is None:
+                continue
+            t_exact, t_expected = t_exact_and_type
+            given = arg_types[int(site)] if site.isdigit() else named_arg_types[site]
+            if given == "i64" and {v_expected, t_expected} == {"i64", "f64"}:
+                continue
+            if v_exact != t_exact:
+                scalar_advantages.add(v_exact)
+        if scalar_advantages == {True}:
+            return True
+        if scalar_advantages:
+            return False
         v_shape = self._canonical_param_shape(v)
         t_shape = self._canonical_param_shape(t)
-        # GEN-5: exact inputs outrank widened inputs before concrete-vs-generic specificity
-        # (when parameter counts match and neither candidate introduces packs/defaults).
         if len(t.value_params) == len(v.value_params) and not any(
             p.is_pack or p.has_default for p in (*t.value_params, *v.value_params)
         ):
-            t_exact = self._temporal_candidate_matches_exact(
-                t, arg_types, named_arg_types, option_values=option_values
-            )
-            v_exact = self._temporal_candidate_matches_exact(
-                v, arg_types, named_arg_types, option_values=option_values
-            )
-            if t_exact != v_exact:
-                return v_exact
-            v_sized = self._candidate_has_sized_list(v, arg_types, named_arg_types)
-            t_sized = self._candidate_has_sized_list(t, arg_types, named_arg_types)
-            if v_sized != t_sized:
-                return v_sized
+            v_sized_sites = self._candidate_sequence_sized_sites(v, arg_types, named_arg_types)
+            t_sized_sites = self._candidate_sequence_sized_sites(t, arg_types, named_arg_types)
+            sized_advantages: set[bool] = set()
+            for site, v_sized in v_sized_sites.items():
+                t_sized = t_sized_sites.get(site)
+                if t_sized is not None and v_sized != t_sized:
+                    sized_advantages.add(v_sized)
+            if sized_advantages == {True}:
+                return True
+            if sized_advantages:
+                return False
         if v.is_concrete != t.is_concrete:
-            return v.is_concrete
+            if not v.is_concrete:
+                return False
+            subst: dict[str, str] = {}
+            return len(v.value_params) == len(t.value_params) and all(
+                unify_type_pattern(
+                    strip_nullable(t_param.type_str),
+                    strip_nullable(v_param.type_str),
+                    t.all_generic_params,
+                    subst,
+                    allow_widening=False,
+                    struct_bases=self.index.struct_bases,
+                    non_composite_named=self.non_composite_named,
+                    struct_types=self.index.struct_types,
+                    struct_generic_params=self.index.struct_generic_params,
+                )
+                for v_param, t_param in zip(v.value_params, t.value_params)
+            )
         if v.is_concrete:
             # Same parameter list (GEN-5 value preference) or extra defaulted parameter(s) on the
             # value candidate only (never on the temporal candidate).
