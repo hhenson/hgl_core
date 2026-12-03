@@ -3469,6 +3469,208 @@ export fn ra_p_quote_miss() -> i64 => ra_quote_miss(1) + 1
                 )
                 self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
 
+    def test_r6_5828_caller_explicit_result_symbolic_in_tuple_delta_and_const_only(self) -> None:
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        import check_core_bodies as ccb
+
+        # Direct unit checks on TYPE-9 / TYPE-16 delta and atomic normalization.
+        self.assertEqual(ccb.normalize_type("delta<tuple<i64, i64>>"), "tuple<i64?, i64?>")
+        self.assertEqual(ccb.normalize_type("atomic<delta<tuple<i64, i64>>>"), "atomic<tuple<i64?, i64?>>")
+        self.assertEqual(ccb.normalize_type("atomic<delta<i64>>"), "i64")
+        self.assertEqual(ccb.normalize_type("atomic<delta<list<i64>>>"), "delta<list<i64>>")
+        self.assertEqual(ccb.normalize_type("atomic<delta<f64?>>"), "delta<f64?>")
+        self.assertEqual(ccb.normalize_type("atomic<delta<T>>"), "atomic<delta<T>>")
+
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_5828_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+# R6 5828 P1 #1 & P2 #4: explicit caller result type (same name O and renamed R)
+operator rb_out<O, T>(x: T) -> O
+impl const fn rb_out(x: i64) -> bool => false
+impl const fn rb_out<T>(x: T) -> CmpResult => CmpResult.greater
+
+export const fn rb_p_same_cmp<O>() -> i64 requires O == CmpResult => convert<i64>(rb_out<O>(1))
+export const fn rb_p_same_bool<O>() -> i64 requires O == bool => convert<i64>(rb_out<O>(1))
+export const fn rb_p_rename_bool<R>() -> i64 requires R == bool => convert<i64>(rb_out<R>(1))
+export const fn rb_p_rename_cmp<R>() -> i64 requires R == CmpResult => convert<i64>(rb_out<R>(1))
+
+# R6 5828 P1 #2: symbolic member in caller membership constraint (`X in {Y, str}`)
+operator rb_members<T, O>(x: T) -> O
+impl const fn rb_members(x: i64) -> CmpResult => CmpResult.greater
+impl const fn rb_members<T>(x: T) -> bool => true
+
+export const fn rb_p_sym<X, Y>(x: X, witness: Y) -> i64 requires X in {Y, str} => convert<i64>(rb_members(x))
+export const fn rb_p_sym_disj<X, Y>(x: X, witness: Y) -> i64 requires X in {Y, str} && Y == bool => convert<i64>(rb_members(x))
+
+# R6 5828 P1 #3: TYPE-9/TYPE-16 composite tuple delta preserves `atomic<...>`
+operator rb_dtup<T>(const x: T) -> i64
+impl fn rb_dtup<T>(const x: T) -> i64 requires T != atomic<delta<tuple<i64, i64>>> { yield 0us: 10 }
+
+export fn rb_p_dtup() -> i64 {
+    let d: delta<tuple<i64, i64>> = (1, 2)
+    return rb_dtup(d) + 1
+}
+
+# Control: `delta<list<i64>>` is atomic (own delta type), so `atomic<delta<list<i64>>> == delta<list<i64>>`
+operator rb_dlist<T>(const x: T) -> i64
+impl const fn rb_dlist<T>(const x: T) -> i64 => 5
+impl fn rb_dlist<T>(const x: T) -> i64 requires T != atomic<delta<list<i64>>> { yield 0us: 10 }
+
+export fn rb_p_dlist() -> i64 {
+    let d: delta<list<i64>> = delta<list<i64>>()
+    return rb_dlist(d) + 1
+}
+
+# R6 5828 P2 #5: const-only vs mixed const/temporal private operator with symbolic graph operand
+operator fr_value<T>(const x: T) -> i64
+impl const fn fr_value<T>(const x: T) -> i64 => 5
+
+export fn fr_p_only<X>(const x: X) -> i64 => fr_value(x) + 1
+
+operator fr_mixed<T>(const x: T) -> i64
+impl const fn fr_mixed<T>(const x: T) -> i64 => 5
+impl fn fr_mixed(const x: i64) -> i64 { yield 0us: 10 }
+
+export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1)
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 4, msg=json.dumps(unexpected, indent=2))
+            by_body = {f["body"]: f for f in unexpected}
+            self.assertIn("export const fn rb_p_same_cmp<O>() -> i64", by_body)
+            self.assertEqual(
+                by_body["export const fn rb_p_same_cmp<O>() -> i64"]["operand_types"],
+                ["CmpResult"],
+            )
+            self.assertIn("export const fn rb_p_rename_cmp<R>() -> i64", by_body)
+            self.assertEqual(
+                by_body["export const fn rb_p_rename_cmp<R>() -> i64"]["operand_types"],
+                ["CmpResult"],
+            )
+            self.assertIn("export fn rb_p_dtup() -> i64", by_body)
+            self.assertIn("export fn fr_p_mix<X>(const x: X) -> i64", by_body)
+
+            unresolved = data["unresolved_calls"]
+            self.assertEqual(len(unresolved), 1, msg=json.dumps(unresolved, indent=2))
+            self.assertIn("export const fn rb_p_sym<X, Y>(x: X, witness: Y) -> i64", unresolved[0])
+
+            for safe_body in (
+                "export const fn rb_p_same_bool<O>() -> i64",
+                "export const fn rb_p_rename_bool<R>() -> i64",
+                "export const fn rb_p_sym_disj<X, Y>(x: X, witness: Y) -> i64",
+                "export fn rb_p_dlist() -> i64",
+                "export fn fr_p_only<X>(const x: X) -> i64",
+            ):
+                self.assertNotIn(safe_body, by_body)
+                self.assertFalse(any(safe_body in u for u in unresolved), msg=unresolved)
+
+            # Competing program `convert(bool) -> i64` gives `operator.ambiguous` at each protected bool site.
+            for tag, call_expr in (
+                ("same_bool", "rb_p_same_bool<bool>() == 0"),
+                ("rename_bool", "rb_p_rename_bool<bool>() == 0"),
+                ("sym_disj", "rb_p_sym_disj(true, false) == 1"),
+            ):
+                amb_prog = td_path / f"amb_{tag}.hgl"
+                amb_prog.write_text(
+                    f"module probe_rb_amb_{tag}\n"
+                    "impl const fn convert(x: bool) -> i64 => 99\n"
+                    f"test t {{ assert {call_expr} }}\n",
+                    encoding="utf-8",
+                )
+                chk_amb = subprocess.run(
+                    [self.hgl_bin, "check", "--json", str(mut_core), str(amb_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(chk_amb.returncode, 0, msg=f"{tag}: expected operator.ambiguous")
+                codes = {d["code"] for d in json.loads(chk_amb.stdout)["diagnostics"]}
+                self.assertIn("operator.ambiguous", codes, msg=f"{tag}: {codes}")
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                helpers = (
+                    "fn run_only_i() -> i64 => fr_p_only(1)\n"
+                    "fn run_only_s() -> i64 => fr_p_only(\"a\")\n"
+                    "fn run_mix_i() -> i64 => fr_p_mix(1)\n"
+                    "fn run_mix_s() -> i64 => fr_p_mix(\"a\")\n"
+                )
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_rb_5828_base\n"
+                    + helpers
+                    + "test t {\n"
+                    "    assert rb_p_same_cmp<CmpResult>() == 2\n"
+                    "    assert rb_p_same_bool<bool>() == 0\n"
+                    "    assert rb_p_rename_bool<bool>() == 0\n"
+                    "    assert rb_p_rename_cmp<CmpResult>() == 2\n"
+                    "    assert rb_p_sym(1, 2) == 2\n"
+                    "    assert rb_p_sym(\"a\", \"b\") == 1\n"
+                    "    assert rb_p_sym_disj(true, false) == 1\n"
+                    "    assert eval rb_p_dtup() == [11]\n"
+                    "    assert eval rb_p_dlist() == [6]\n"
+                    "    assert eval run_only_i() == [6]\n"
+                    "    assert eval run_only_s() == [6]\n"
+                    "    assert eval run_mix_i() == [11]\n"
+                    "    assert eval run_mix_s() == [6]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_rb_5828_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_rb_5828_redir\n"
+                    "impl const fn convert(x: CmpResult) -> i64 => 81\n"
+                    "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"
+                    + helpers
+                    + "test t {\n"
+                    "    assert rb_p_same_cmp<CmpResult>() == 81\n"
+                    "    assert rb_p_same_bool<bool>() == 0\n"
+                    "    assert rb_p_rename_bool<bool>() == 0\n"
+                    "    assert rb_p_rename_cmp<CmpResult>() == 81\n"
+                    "    assert rb_p_sym(1, 2) == 81\n"
+                    "    assert rb_p_sym(\"a\", \"b\") == 1\n"
+                    "    assert rb_p_sym_disj(true, false) == 1\n"
+                    "    assert eval rb_p_dtup() == [0]\n"
+                    "    assert eval rb_p_dlist() == [6]\n"
+                    "    assert eval run_only_i() == [6]\n"
+                    "    assert eval run_only_s() == [6]\n"
+                    "    assert eval run_mix_i() == [0]\n"
+                    "    assert eval run_mix_s() == [0]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_rb_5828_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

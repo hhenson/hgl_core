@@ -731,7 +731,9 @@ def split_generic_type(ty: str) -> tuple[str, list[str]] | None:
 
 
 def _is_non_composite_type(
-    ty: str, non_composite_named: frozenset[str] | set[str] = frozenset()
+    ty: str,
+    non_composite_named: frozenset[str] | set[str] = frozenset(),
+    struct_types: frozenset[str] | set[str] = frozenset(),
 ) -> bool:
     """True if `ty` is a non-composite (whole) type under TYPE-9, so `atomic<ty>` normalizes to `ty`."""
     t = ty.strip()
@@ -740,31 +742,42 @@ def _is_non_composite_type(
     if t in BUILTIN_SCALAR_TYPES or t in non_composite_named:
         return True
     if t.endswith("?"):
-        return _is_non_composite_type(t[:-1], non_composite_named)
+        return _is_non_composite_type(t[:-1], non_composite_named, struct_types)
     gen = split_generic_type(t)
     if gen is not None:
         head, args = gen
         if head in ("result", "atomic"):
             return True
+        # TYPE-16: only a delta that is a type of its own (nullable, list, set, dict, struct)
+        # is atomic; `delta<tuple<...>>` normalizes to a composite tuple, and `delta<T>` on a
+        # generic parameter stays unresolved until T is known.
         if head == "delta" and len(args) == 1:
             inner = args[0].strip()
-            if inner in BUILTIN_SCALAR_TYPES or inner in non_composite_named or split_generic_type(inner) is not None:
+            if inner.endswith("?"):
                 return True
+            if inner in struct_types:
+                return True
+            igen = split_generic_type(inner)
+            if igen is not None and igen[0] in ("list", "set", "dict"):
+                return True
+            return False
     return False
 
 
 def normalize_type(
-    text: str, non_composite_named: frozenset[str] | set[str] = frozenset()
+    text: str,
+    non_composite_named: frozenset[str] | set[str] = frozenset(),
+    struct_types: frozenset[str] | set[str] = frozenset(),
 ) -> str:
-    """Normalize type spelling and canonicalize TYPE-9/TYPE-10/TYPE-11 equivalent forms recursively."""
+    """Normalize type spelling and canonicalize TYPE-9/TYPE-10/TYPE-11/TYPE-16 forms recursively."""
     ty = normalize_signature_text(text)
     if not ty:
         return ty
     if ty.startswith("..."):
         card = re.fullmatch(r"\.\.\.(.+)\{(\d+)\}", ty)
         if card:
-            return f"...{normalize_type(card.group(1), non_composite_named)}{{{card.group(2)}}}"
-        return f"...{normalize_type(ty[3:], non_composite_named)}"
+            return f"...{normalize_type(card.group(1), non_composite_named, struct_types)}{{{card.group(2)}}}"
+        return f"...{normalize_type(ty[3:], non_composite_named, struct_types)}"
     if ty.startswith("fn("):
         close_idx = _find_matching_bracket(ty, 2, "(", ")")
         if close_idx != -1:
@@ -777,37 +790,71 @@ def normalize_type(
                 )
                 if m_named:
                     norm_params.append(
-                        f"{m_named.group(1)}: {normalize_type(m_named.group(2), non_composite_named)}"
+                        f"{m_named.group(1)}: {normalize_type(m_named.group(2), non_composite_named, struct_types)}"
                     )
                 else:
-                    norm_params.append(normalize_type(p, non_composite_named))
+                    norm_params.append(normalize_type(p, non_composite_named, struct_types))
             rest = ty[close_idx + 1 :].strip()
             if not rest:
                 return f"fn({', '.join(norm_params)})"
             if rest.startswith("->"):
                 ret_part = rest[2:].strip()
-                return f"fn({', '.join(norm_params)}) -> {normalize_type(ret_part, non_composite_named)}"
+                return f"fn({', '.join(norm_params)}) -> {normalize_type(ret_part, non_composite_named, struct_types)}"
             if rest == "?":
                 return f"fn({', '.join(norm_params)})?"
     if ty.endswith("?"):
-        return f"{normalize_type(ty[:-1], non_composite_named)}?"
+        return f"{normalize_type(ty[:-1], non_composite_named, struct_types)}?"
     if ty.startswith("(") and ty.endswith(")") and _find_matching_bracket(ty, 0, "(", ")") == len(ty) - 1:
-        return f"({normalize_type(ty[1:-1], non_composite_named)})"
+        return f"({normalize_type(ty[1:-1], non_composite_named, struct_types)})"
     gen = split_generic_type(ty)
     if gen is not None:
         head, args = gen
+        # TYPE-16: normalize `delta<T>` before TYPE-9 `atomic<...>` so `delta<tuple<...>>`
+        # becomes a composite tuple of optionals and preserves `atomic<...>`.
+        if head == "delta" and len(args) == 1:
+            inner = normalize_type(args[0], non_composite_named, struct_types)
+            if inner in BUILTIN_SCALAR_TYPES or inner in non_composite_named:
+                return inner
+            inner_gen = split_generic_type(inner)
+            if inner_gen is not None:
+                ihead, iargs = inner_gen
+                if ihead == "result":
+                    return inner
+                if ihead == "atomic" and len(iargs) == 1:
+                    return iargs[0]
+                if ihead == "delta" and len(iargs) == 1:
+                    d_inner = iargs[0].strip()
+                    d_gen = split_generic_type(d_inner)
+                    if (
+                        d_inner.endswith("?")
+                        or d_inner in struct_types
+                        or (d_gen is not None and d_gen[0] in ("list", "set", "dict"))
+                    ):
+                        return inner
+                if ihead == "rolling_window" and len(iargs) >= 2:
+                    v_ty = iargs[0]
+                    if v_ty.endswith("?"):
+                        return f"delta<{v_ty}>"
+                    return v_ty
+                if ihead == "tuple":
+                    elem_deltas: list[str] = []
+                    for e in iargs:
+                        ed = normalize_type(f"delta<{e}>", non_composite_named, struct_types)
+                        elem_deltas.append(ed if ed.endswith("?") else f"{ed}?")
+                    return f"tuple<{', '.join(elem_deltas)}>"
+            return f"delta<{inner}>"
         # TYPE-9: for non-composite S, `atomic<S>` normalizes to `S` recursively.
         if head == "atomic" and len(args) == 1:
-            inner = normalize_type(args[0], non_composite_named)
-            if _is_non_composite_type(inner, non_composite_named):
+            inner = normalize_type(args[0], non_composite_named, struct_types)
+            if _is_non_composite_type(inner, non_composite_named, struct_types):
                 return inner
             return f"atomic<{inner}>"
         # TYPE-10: `list<T>` and `list<T, unbounded>` are one type.
         if head == "list":
             if len(args) == 1:
-                return f"list<{normalize_type(args[0], non_composite_named)}>"
+                return f"list<{normalize_type(args[0], non_composite_named, struct_types)}>"
             if len(args) == 2:
-                elem = normalize_type(args[0], non_composite_named)
+                elem = normalize_type(args[0], non_composite_named, struct_types)
                 size = normalize_type_const_arg(args[1])
                 if size == "unbounded":
                     return f"list<{elem}>"
@@ -815,11 +862,11 @@ def normalize_type(
         # TYPE-11: `rolling_window<V, Max>` and `rolling_window<V, Max, Max>` are one type.
         if head == "rolling_window":
             if len(args) == 2:
-                val = normalize_type(args[0], non_composite_named)
+                val = normalize_type(args[0], non_composite_named, struct_types)
                 max_s = normalize_type_const_arg(args[1])
                 return f"rolling_window<{val}, {max_s}>"
             if len(args) == 3:
-                val = normalize_type(args[0], non_composite_named)
+                val = normalize_type(args[0], non_composite_named, struct_types)
                 max_s = normalize_type_const_arg(args[1])
                 min_s = normalize_type_const_arg(args[2])
                 if min_s == max_s:
@@ -828,7 +875,7 @@ def normalize_type(
         norm_args = [
             normalize_type_const_arg(a)
             if _eval_type_const_expr(a) is not None
-            else normalize_type(a, non_composite_named)
+            else normalize_type(a, non_composite_named, struct_types)
             for a in args
         ]
         return f"{head}<{', '.join(norm_args)}>"
@@ -1108,6 +1155,7 @@ def extract_caller_constraints(
       - `const_eqs`: `M == ConstLiteral`
     """
     type_eqs: dict[str, str] = {}
+    type_param_eqs: list[tuple[str, str]] = []
     type_neqs: dict[str, set[str]] = {}
     type_in: dict[str, set[str]] = {}
     const_eqs: dict[str, str] = {}
@@ -1123,6 +1171,14 @@ def extract_caller_constraints(
             lhs, rhs = expr.lhs.strip(), expr.rhs.strip()
             if expr.op == "==":
                 if (
+                    not expr.lhs_is_literal
+                    and not expr.rhs_is_literal
+                    and lhs in generic_type_params
+                    and rhs in generic_type_params
+                    and lhs != rhs
+                ):
+                    type_param_eqs.append((lhs, rhs))
+                elif (
                     not expr.lhs_is_literal
                     and not expr.rhs_is_literal
                     and lhs in generic_type_params
@@ -1174,6 +1230,26 @@ def extract_caller_constraints(
                     type_in[lhs] = mems
 
     collect(req_expr)
+    # Propagate transitive caller type equalities (e.g., `O == R && R == CmpResult`).
+    changed = True
+    while changed:
+        changed = False
+        for a, b in type_param_eqs:
+            if a in type_eqs and b not in type_eqs:
+                type_eqs[b] = type_eqs[a]
+                changed = True
+            elif b in type_eqs and a not in type_eqs:
+                type_eqs[a] = type_eqs[b]
+                changed = True
+    if type_eqs:
+        type_neqs = {
+            k: {substitute_type(v, type_eqs, non_composite_named=non_composite_named) for v in vs}
+            for k, vs in type_neqs.items()
+        }
+        type_in = {
+            k: {substitute_type(v, type_eqs, non_composite_named=non_composite_named) for v in vs}
+            for k, vs in type_in.items()
+        }
     return type_eqs, type_neqs, type_in, const_eqs
 
 
@@ -1222,6 +1298,7 @@ def _requires_types_equal(
     caller_type_neqs: dict[str, set[str]] | None = None,
     caller_type_in: dict[str, set[str]] | None = None,
     non_composite_named: frozenset[str] | set[str] = frozenset(),
+    _seen: frozenset[str] = frozenset(),
 ) -> bool | None:
     lt_n = normalize_type(lt, non_composite_named)
     rt_n = normalize_type(rt, non_composite_named)
@@ -1242,10 +1319,17 @@ def _requires_types_equal(
             if sym_name is not None and other is not None:
                 if other in neqs.get(sym_name, ()):
                     return False
-                if sym_name in ins:
+                if sym_name in ins and sym_name not in _seen:
+                    next_seen = _seen | {sym_name}
                     if all(
                         _requires_types_equal(
-                            cand_t, other, non_composite_named=non_composite_named
+                            cand_t,
+                            other,
+                            symbolic_type_params=symbolic_type_params,
+                            caller_type_neqs=caller_type_neqs,
+                            caller_type_in=caller_type_in,
+                            non_composite_named=non_composite_named,
+                            _seen=next_seen,
                         )
                         is False
                         for cand_t in ins[sym_name]
@@ -2524,7 +2608,12 @@ class BodyAuditor:
         return norm
 
     def _resolve_explicit_operator_return(self, op: str, gen_args: list[str]) -> str | None:
-        """Bind written `<...>` generic arguments against `OperatorDecl` to obtain an explicit return type."""
+        """Bind written `<...>` generic arguments against `OperatorDecl` to obtain an explicit return type.
+
+        Resolve written arguments in the caller's scope (including caller type equalities) BEFORE
+        substituting into `OperatorDecl`'s return type, and check only for unbound callee generic
+        parameters so a caller parameter sharing a callee's parameter name is not discarded.
+        """
         if not gen_args:
             return None
         op_ret = self.index.operator_returns.get(op)
@@ -2533,12 +2622,12 @@ class BodyAuditor:
         if op_ret is None or not param_order:
             return None
         gen_subst = {
-            pname: self._canon_type(arg) for pname, arg in zip(param_order, gen_args)
+            pname: self._resolve_caller_type(arg) for pname, arg in zip(param_order, gen_args)
         }
-        inst = substitute_type(op_ret, gen_subst, non_composite_named=self.non_composite_named)
-        if type_identifiers(inst) & op_gens:
+        unbound_callee_gens = op_gens - set(gen_subst.keys())
+        if type_identifiers(op_ret) & unbound_callee_gens:
             return None
-        return inst
+        return substitute_type(op_ret, gen_subst, non_composite_named=self.non_composite_named)
 
     def audit(self) -> None:
         body = self.fn_decl.first_child("Block") or self.fn_decl.first_child("ArrowBody")
@@ -3734,15 +3823,24 @@ class BodyAuditor:
             return True
         if self.phase != "temporal" or self.in_runtime_hook:
             return False
-        if self.generic_params and any(
-            type_identifiers(a) & self.generic_params
-            for a in (*arg_types, *named_arg_types.values())
+        cands = self.index.candidates.get(op, [])
+        if (
+            self.generic_params
+            and any(
+                type_identifiers(a) & self.generic_params
+                for a in (*arg_types, *named_arg_types.values())
+            )
+            and (
+                op in self.index.exported_operators
+                or any(c.phase == "temporal" for c in cands)
+            )
         ):
             # In composition inside a generic graph body, an operator call whose operand
             # depends on a caller generic type parameter is deferred (`ValueCategory::Unsettled`
-            # in hgl), so enclosing operators can select a program's temporal candidate.
+            # in hgl) whenever the operator has any temporal candidate (or is exported so a
+            # program can supply one), allowing enclosing operators to select a program's
+            # temporal candidate. A private operator with only `const` candidates stays scalar.
             return True
-        cands = self.index.candidates.get(op, [])
         matching_temporals = [
             c
             for c in cands
