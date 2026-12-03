@@ -60,6 +60,10 @@ Covers:
     tuple parameters in either order, non-generic and instantiated struct-delta
     atomic identity, intersecting symbolic memberships, and source-located
     ambiguity diagnostics including the `convert` token column.
+  - Architect review-5882 / R6 review-5895 regressions: fixed-point deferral,
+    TYPE-14/16 normalization and widening, composition return inference, symbolic
+    structural candidates, fixed-list admission, positive requirements, and
+    generic receiver substitution, with native overrides and safe controls.
   - Stale baseline entries fail validation.
   - `--verify-probes` confirms with `hgl check` that concrete program
     candidates for pre-existing generic-backed sites are accepted alongside core.
@@ -4069,6 +4073,302 @@ export fn sy_p_bad_struct() -> i64 {
                     check=False,
                 )
                 self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
+
+    def test_arch_5882_r6_5895_remaining_groups(self) -> None:
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        import check_core_bodies as ccb
+
+        self.assertEqual(ccb.substitute_type("T?", {"T": "i64?"}), "i64?")
+        self.assertEqual(ccb.normalize_type("any?"), "any")
+        self.assertEqual(ccb.normalize_type("delta<rolling_window<i64, 5>?>"), "i64")
+        self.assertEqual(ccb.normalize_type("delta<atomic<list<i64>>?>"), "list<i64>")
+        self.assertEqual(ccb.normalize_type("delta<signal?>"), "signal")
+        self.assertEqual(
+            ccb.normalize_type("delta<NativeBox<i64>>", non_composite_named={"NativeBox"}),
+            "NativeBox<i64>",
+        )
+        self.assertTrue(ccb.concrete_type_may_widen_to("i64", "delta<i64?>", {}))
+        self.assertTrue(ccb.exact_param_may_match("list<i64, 2>", "list<i64>"))
+        self.assertFalse(ccb.exact_param_match("list<i64, 2>", "list<i64>"))
+
+        with tempfile.TemporaryDirectory(prefix="core_200_arch_5882_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+# 1: chained deferrals, dependent const extents, and nullable idempotence.
+operator ar_chain<A, B, C>(const d: A, const p: B, const a: C) -> i64
+impl fn ar_chain<T, U>(const d: delta<U>, const p: tuple<delta<T>, U>, const a: T) -> i64 { yield 0us: 10 }
+export fn ar_chain_sum() -> i64 {
+    let p: tuple<i64, str> = (2, "v")
+    return ar_chain("v", p, 1) + 1
+}
+
+operator au_chain<A, B, C>(const a: A, const p: B, const d: C) -> i64
+impl fn au_chain<T, U>(const a: T, const p: tuple<delta<T>, U>, const d: delta<U>) -> i64 { yield 0us: 10 }
+export fn au_cs() -> i64 {
+    let p: tuple<i64, str> = (2, "v")
+    return au_chain(1, p, "v") + 1
+}
+operator au_ln<A, B>(const a: A, const p: B) -> i64
+impl fn au_ln<T, const N: i64>(const a: T, const p: list<delta<T>, N>) -> i64 requires N == 2 { yield 0us: 10 }
+export fn au_ls() -> i64 {
+    let p: list<i64, 2> = [2, 3]
+    return au_ln(1, p) + 1
+}
+
+operator ar_opt<T>(const x: T) -> i64
+impl fn ar_opt<T>(const x: T) -> i64 requires T == T? { yield 0us: 10 }
+export fn ar_opt_sum() -> i64 {
+    let b: i64? = 2
+    return ar_opt(b) + 1
+}
+
+# 2: delta<V> -> delta<V?> widening and struct-aware caller exclusions.
+operator ar_wid<T>(const x: T) -> i64
+impl fn ar_wid(const x: delta<i64?>) -> i64 { yield 0us: 10 }
+export fn ar_wid_sum() -> i64 => ar_wid(1) + 1
+
+struct ArCell { value: i64 }
+operator ar_ne<I, O>(x: I) -> O
+impl const fn ar_ne(x: delta<ArCell>) -> CmpResult => CmpResult.greater
+impl const fn ar_ne<T>(x: T) -> bool => true
+export const fn ar_ne_result<X>(x: X) -> i64
+    requires X != atomic<delta<ArCell>> => convert<i64>(ar_ne(x))
+
+# 3: temporal returns in scalar composition and output matching before input ranking.
+operator ar_phase<I, O>(const x: I) -> O
+impl const fn ar_phase<T>(const x: T) -> bool => true
+impl fn ar_phase(const x: i64) -> CmpResult { yield 0us: CmpResult.greater }
+export operator ar_conv<T>(x: T) -> i64
+impl fn ar_conv<T>(x: T) -> i64 { when valid(x) { return 2 } }
+impl fn ar_conv(x: bool) -> i64 { when valid(x) { return 1 } }
+export fn ar_phase_result() -> i64 => ar_conv(ar_phase(1))
+
+operator am_choice<I, O>(const x: I) -> O
+impl const fn am_choice<T, R>(const x: T) -> list<R> => []
+impl fn am_choice<T>(const x: T) -> i64 { yield 0us: 10 }
+export fn am_sum() -> i64 {
+    let v: i64 = am_choice(1)
+    return v + 1
+}
+
+# 4: symbolic and transitively constrained callers retain structural candidates.
+operator ar_pat<I, O>(x: I) -> O
+impl const fn ar_pat<E>(x: list<E>) -> CmpResult => CmpResult.greater
+impl const fn ar_pat<T>(x: T) -> bool => true
+export const fn ar_unbound<X>(x: X) -> i64 => convert<i64>(ar_pat(x))
+export const fn ar_bound<X>(x: X) -> i64 requires X == list<i64> => convert<i64>(ar_pat(x))
+export const fn ar_pat_result() -> i64 {
+    let x: list<i64> = [1, 2]
+    return ar_unbound(x)
+}
+export const fn ar_pat_result2() -> i64 {
+    let x: list<i64> = [1, 2]
+    return ar_bound(x)
+}
+export const fn am_c<X, Y>(x: X, y: Y) -> i64
+    requires X == list<Y> && Y == i64 => convert<i64>(ar_pat(x))
+export const fn am_t() -> i64 {
+    let x: list<i64> = [1, 2]
+    return am_c(x, 1)
+}
+
+# 5: a fixed-size list at an unsized value parameter.
+operator ar_fixed<I, O>(x: I) -> O
+impl const fn ar_fixed(x: list<i64>) -> CmpResult => CmpResult.greater
+impl const fn ar_fixed<T>(x: T) -> bool => true
+export const fn ar_fx(x: list<i64, 2>) -> i64 => convert<i64>(ar_fixed(x))
+
+# 6: disjunctions and negated conjunctions do not guarantee one branch's requirement.
+operator ar_choice<I, O>(x: I) -> O
+impl const fn ar_choice(x: i64) -> CmpResult => CmpResult.greater
+impl const fn ar_choice<T>(x: T) -> bool => true
+export const fn ar_disj<T>(x: T) -> i64
+    requires T == i64 || (ar_choice(T) -> bool) => convert<i64>(ar_choice(x))
+operator am_neg<I, O>(x: I) -> O
+impl const fn am_neg(x: i64) -> CmpResult => CmpResult.greater
+impl const fn am_neg<T>(x: T) -> bool => true
+export const fn am_out<T>(x: T) -> i64
+    requires !(T != i64 && !(am_neg(T) -> bool)) => convert<i64>(am_neg(x))
+
+# 7: receiver generic arguments determine member types, not caller type parameters.
+export operator ar_field<V>(x: V) -> i64
+impl const fn ar_field<V>(x: V) -> i64 => 2
+export const fn ar_mark<T>(w: T) -> i64 requires ar_field(T?) -> i64 {
+    let m = Marked<CmpResult>(value: CmpResult.greater, ticked: false)
+    return ar_field(m.value)
+}
+export const fn ar_exact<T>(w: T) -> i64 requires convert(T?) -> i64 {
+    let m = Marked<CmpResult>(value: CmpResult.greater, ticked: false)
+    return convert<i64>(m.value)
+}
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
+            self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
+            self.assertEqual(data["stale_baseline"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 9, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(
+                {finding["body"] for finding in unexpected},
+                {
+                    "export fn ar_chain_sum() -> i64",
+                    "export fn au_cs() -> i64",
+                    "export fn au_ls() -> i64",
+                    "export fn ar_opt_sum() -> i64",
+                    "export fn ar_wid_sum() -> i64",
+                    "export fn ar_phase_result() -> i64",
+                    "export fn am_sum() -> i64",
+                    "export const fn ar_mark<T>(w: T) -> i64",
+                    "export const fn ar_exact<T>(w: T) -> i64",
+                },
+            )
+            unresolved = data["unresolved_calls"]
+            self.assertEqual(len(unresolved), 6, msg=json.dumps(unresolved, indent=2))
+            for body in (
+                "export const fn ar_unbound<X>(x: X) -> i64",
+                "export const fn ar_bound<X>(x: X) -> i64",
+                "export const fn am_c<X, Y>(x: X, y: Y) -> i64",
+                "export const fn ar_fx(x: list<i64, 2>) -> i64",
+                "export const fn ar_disj<T>(x: T) -> i64",
+                "export const fn am_out<T>(x: T) -> i64",
+            ):
+                self.assertTrue(any(body in item for item in unresolved), msg=body)
+            safe_body = "export const fn ar_ne_result<X>(x: X) -> i64"
+            self.assertFalse(any(safe_body in item for item in unresolved))
+            self.assertNotIn(safe_body, {finding["body"] for finding in unexpected})
+
+            amb_prog = td_path / "structneq_amb.hgl"
+            amb_prog.write_text(
+                "module probe_ar_ne_amb\n"
+                "impl const fn convert(x: bool) -> i64 => 99\n"
+                "test t { assert ar_ne_result(\"x\") == 1 }\n",
+                encoding="utf-8",
+            )
+            chk_amb = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core), str(amb_prog)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            assert_ambiguous_at(self, chk_amb, core_hgl, safe_body, "convert<i64>(ar_ne(x))")
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                assertions = (
+                    "    assert eval ar_chain_sum() == [ADD]\n"
+                    "    assert eval au_cs() == [ADD]\n"
+                    "    assert eval au_ls() == [ADD]\n"
+                    "    assert eval ar_opt_sum() == [ADD]\n"
+                    "    assert eval ar_wid_sum() == [ADD]\n"
+                    "    assert eval am_sum() == [ADD]\n"
+                    "    assert eval ar_phase_result() == [PHASE]\n"
+                    "    assert ar_pat_result() == CONV\n"
+                    "    assert ar_pat_result2() == CONV\n"
+                    "    assert ar_unbound(1) == 1\n"
+                    "    assert am_t() == CONV\n"
+                    "    assert ar_fx([1, 2]) == CONV\n"
+                    "    assert ar_disj(1) == CONV\n"
+                    "    assert ar_disj(\"x\") == 1\n"
+                    "    assert am_out(1) == CONV\n"
+                    "    assert am_out(\"x\") == 1\n"
+                    "    assert ar_mark(1) == CONV\n"
+                    "    assert ar_exact(true) == CONV\n"
+                    "    assert ar_ne_result(\"x\") == 1\n"
+                )
+                overrides = (
+                    "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"
+                    "impl const fn convert(x: CmpResult) -> i64 => 81\n"
+                    "impl const fn convert(x: CmpResult?) -> i64 => 81\n"
+                    "impl fn ar_conv(x: CmpResult) -> i64 { when valid(x) { return 81 } }\n"
+                    "impl const fn ar_field(x: CmpResult?) -> i64 => 81\n"
+                )
+                for label, add, phase, conv, extra in (
+                    ("base", "11", "2", "2", ""),
+                    ("redir", "0", "81", "81", overrides),
+                ):
+                    prog = td_path / f"{label}.hgl"
+                    prog.write_text(
+                        f"module probe_arch_5882_{label}\n"
+                        + extra
+                        + "test t {\n"
+                        + assertions.replace("ADD", add).replace("PHASE", phase).replace("CONV", conv)
+                        + "}\n",
+                        encoding="utf-8",
+                    )
+                    run = subprocess.run(
+                        [self.hgl_bin, "test", "--target", "cpp", "--test", f"probe_arch_5882_{label}::t", str(mut_core), str(prog)],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(run.returncode, 0, msg=run.stdout + run.stderr)
+
+    def test_arch_5882_temporal_fixed_list_with_compiler_1086(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_arch_5882_tfix_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+operator am_list<I>(const x: I) -> i64
+impl fn am_list(const x: list<i64>) -> i64 { yield 0us: 10 }
+export fn am_ls() -> i64 {
+    let a: list<i64, 2> = [1, 2]
+    return am_list(a) + 1
+}
+""",
+                encoding="utf-8",
+            )
+            code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
+            self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
+            self.assertEqual(data["unresolved_calls"], [])
+            self.assertEqual(len(data["unexpected"]), 1, msg=json.dumps(data["unexpected"], indent=2))
+            self.assertEqual(data["unexpected"][0]["body"], "export fn am_ls() -> i64")
+
+            r7_bin = os.environ.get("HGL_BIN_R7")
+            if r7_bin is None:
+                return
+            chk = subprocess.run(
+                [r7_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+            if os.environ.get("HGL_RUN_CPP_TESTS") != "1":
+                return
+            for label, expected, override in (
+                ("base", "11", ""),
+                ("redir", "0", "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"),
+            ):
+                prog = td_path / f"{label}.hgl"
+                prog.write_text(
+                    f"module probe_arch_5882_tfix_{label}\n"
+                    + override
+                    + f"test t {{ assert eval am_ls() == [{expected}] }}\n",
+                    encoding="utf-8",
+                )
+                run = subprocess.run(
+                    [r7_bin, "test", "--target", "cpp", "--test", f"probe_arch_5882_tfix_{label}::t", str(mut_core), str(prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run.returncode, 0, msg=run.stdout + run.stderr)
 
 
 if __name__ == "__main__":
