@@ -1208,6 +1208,55 @@ def substitute_type(ty: str, subst: dict[str, str]) -> str:
     )
 
 
+def concrete_type_may_widen_to(
+    given: str, exp: str, struct_bases: dict[str, str]
+) -> bool:
+    """True if concrete type `given` may widen or match `exp` under GEN-5 / TYPE-8 / TYPE-14 / ERR-12.
+
+    Fail-closed on unknown types; composes nullable, numeric, `any`, and struct-inheritance widenings.
+    """
+    given = given.strip()
+    exp = exp.strip()
+    if given in ("unknown", "...unknown"):
+        return True
+    if exact_param_match(given, exp):
+        return True
+    if exp == "any":
+        return True
+    # Composed widening into a nullable parameter (`null -> T?`, `T -> T?`, `i64 -> f64?`, `Sub -> Base?`).
+    if exp.endswith("?"):
+        if given == "null":
+            return True
+        return concrete_type_may_widen_to(strip_nullable(given), exp[:-1], struct_bases)
+    # ERR-12: nullable value passed where non-nullable parameter is expected (result read at call).
+    if given.endswith("?"):
+        return concrete_type_may_widen_to(given[:-1], exp, struct_bases)
+    # TYPE-8: integer widens to float.
+    if given == "i64" and exp == "f64":
+        return True
+    # Struct inheritance (`Sub -> Base`).
+    cur = given
+    seen = {cur}
+    while cur in struct_bases and struct_bases[cur] not in seen:
+        cur = struct_bases[cur]
+        seen.add(cur)
+        if cur == exp:
+            return True
+    # Parameterized types: allow elementwise widening when head and arity match.
+    if "<" in given and given.endswith(">") and "<" in exp and exp.endswith(">"):
+        g_head, g_rest = given.split("<", 1)
+        e_head, e_rest = exp.split("<", 1)
+        if g_head == e_head:
+            g_args = split_top_level(g_rest[:-1])
+            e_args = split_top_level(e_rest[:-1])
+            if len(g_args) == len(e_args) and all(
+                concrete_type_may_widen_to(ga, ea, struct_bases)
+                for ga, ea in zip(g_args, e_args)
+            ):
+                return True
+    return False
+
+
 def unify_type_pattern(
     pattern: str,
     concrete: str,
@@ -1215,28 +1264,61 @@ def unify_type_pattern(
     subst: dict[str, str],
     *,
     allow_widening: bool = False,
+    struct_bases: dict[str, str] | None = None,
 ) -> bool:
     pattern = pattern.strip()
     concrete = concrete.strip()
+    sb = struct_bases or {}
+    if allow_widening and concrete in ("unknown", "...unknown"):
+        return True
     if pattern in generic_params:
         prev = subst.get(pattern)
         if prev is not None:
-            return prev == concrete
+            if prev == concrete:
+                return True
+            if allow_widening:
+                if concrete_type_may_widen_to(concrete, prev, sb):
+                    return True
+                if concrete_type_may_widen_to(prev, concrete, sb):
+                    subst[pattern] = concrete
+                    return True
+                common = join_branch_types([prev, concrete], sb)
+                if common is not None:
+                    subst[pattern] = common
+                    return True
+            return False
         subst[pattern] = concrete
         return True
     if allow_widening and pattern == "any":
         return True
-    if allow_widening and concrete == "null" and pattern.endswith("?"):
-        return True
-    if allow_widening and concrete == "i64" and pattern == "f64":
-        return True
     if pattern.endswith("?") and concrete.endswith("?"):
         return unify_type_pattern(
-            pattern[:-1], concrete[:-1], generic_params, subst, allow_widening=allow_widening
+            pattern[:-1],
+            concrete[:-1],
+            generic_params,
+            subst,
+            allow_widening=allow_widening,
+            struct_bases=sb,
         )
-    if allow_widening and pattern.endswith("?") and not concrete.endswith("?"):
+    if allow_widening and pattern.endswith("?"):
+        if concrete == "null":
+            return True
         return unify_type_pattern(
-            pattern[:-1], concrete, generic_params, subst, allow_widening=True
+            pattern[:-1],
+            concrete,
+            generic_params,
+            subst,
+            allow_widening=True,
+            struct_bases=sb,
+        )
+    if allow_widening and concrete.endswith("?"):
+        return unify_type_pattern(
+            pattern,
+            concrete[:-1],
+            generic_params,
+            subst,
+            allow_widening=True,
+            struct_bases=sb,
         )
     if "<" in pattern and pattern.endswith(">") and "<" in concrete and concrete.endswith(">"):
         p_head, p_rest = pattern.split("<", 1)
@@ -1249,10 +1331,17 @@ def unify_type_pattern(
             return False
         return all(
             unify_type_pattern(
-                pa, ca, generic_params, subst, allow_widening=allow_widening
+                pa,
+                ca,
+                generic_params,
+                subst,
+                allow_widening=allow_widening,
+                struct_bases=sb,
             )
             for pa, ca in zip(p_args, c_args)
         )
+    if allow_widening:
+        return concrete_type_may_widen_to(concrete, pattern, sb)
     return exact_param_match(concrete, pattern)
 
 
@@ -2178,12 +2267,17 @@ class BodyAuditor:
         """Unify positional and named value arguments against `cand.value_params`."""
         params_by_name = {p.name: p for p in cand.value_params}
         opt_names = {o.name for o in (*cand.config_params, *cand.const_generic_params)}
+        sb = self.index.struct_bases
         subst: dict[str, str] = {}
         for nname, nty in named_arg_types.items():
             if nname in opt_names:
                 continue
             param = params_by_name.get(nname)
-            if param is None or nty in ("unknown", "...unknown"):
+            if param is None:
+                return None
+            if nty in ("unknown", "...unknown"):
+                if allow_widening:
+                    continue
                 return None
             if not unify_type_pattern(
                 param.type_str,
@@ -2191,6 +2285,7 @@ class BodyAuditor:
                 cand.generic_type_params,
                 subst,
                 allow_widening=allow_widening,
+                struct_bases=sb,
             ):
                 return None
         positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
@@ -2209,6 +2304,8 @@ class BodyAuditor:
                 return None
             for given, param in zip(arg_types[: len(fixed_params)], fixed_params):
                 if given in ("unknown", "...unknown"):
+                    if allow_widening:
+                        continue
                     return None
                 if not unify_type_pattern(
                     param.type_str,
@@ -2216,11 +2313,14 @@ class BodyAuditor:
                     cand.generic_type_params,
                     subst,
                     allow_widening=allow_widening,
+                    struct_bases=sb,
                 ):
                     return None
             elem_ty = pack_param.pack_element_type
             for given in arg_types[len(fixed_params) :]:
                 if given in ("unknown", "...unknown"):
+                    if allow_widening:
+                        continue
                     return None
                 g_elem = given[3:] if given.startswith("...") else given
                 if not unify_type_pattern(
@@ -2229,6 +2329,7 @@ class BodyAuditor:
                     cand.generic_type_params,
                     subst,
                     allow_widening=allow_widening,
+                    struct_bases=sb,
                 ):
                     return None
             return subst
@@ -2237,6 +2338,8 @@ class BodyAuditor:
             return None
         for given, param in zip(arg_types, positional_params):
             if given in ("unknown", "...unknown"):
+                if allow_widening:
+                    continue
                 return None
             if not unify_type_pattern(
                 param.type_str,
@@ -2244,6 +2347,7 @@ class BodyAuditor:
                 cand.generic_type_params,
                 subst,
                 allow_widening=allow_widening,
+                struct_bases=sb,
             ):
                 return None
         return subst
@@ -2279,8 +2383,10 @@ class BodyAuditor:
             return True
         return eval_requires(cand.requires_expr, bound_const_values, self.index.enum_types)
 
-    def _canonical_param_shape(self, cand: CandidateSpec) -> tuple[tuple[str, bool], ...]:
-        """Alpha-normalized parameter type shape for comparing generic candidate parameter types."""
+    def _canonical_param_shape(
+        self, cand: CandidateSpec
+    ) -> tuple[tuple[str, bool, bool], ...]:
+        """Alpha-normalized parameter type/pack/default shape for comparing candidate parameter lists."""
         rename: dict[str, str] = {}
         counter = 0
 
@@ -2299,7 +2405,9 @@ class BodyAuditor:
 
             return re.sub(r"\b([A-Za-z_][A-Za-z0-9_]*)\b", repl, ty)
 
-        return tuple((canon_ty(p.type_str), p.is_pack) for p in cand.value_params)
+        return tuple(
+            (canon_ty(p.type_str), p.is_pack, p.has_default) for p in cand.value_params
+        )
 
     def _temporal_candidate_may_match(
         self,
@@ -2332,31 +2440,7 @@ class BodyAuditor:
                 if nname not in opt_names and nname in params_by_name:
                     pairs.append((nty, params_by_name[nname]))
             for given, exp in pairs:
-                if given in ("unknown", "...unknown"):
-                    return True
-                if exact_param_match(given, exp):
-                    continue
-                if (
-                    exp == "any"
-                    or exp == f"{given}?"
-                    or (given == "null" and exp.endswith("?"))
-                    or (given == "i64" and exp == "f64")
-                ):
-                    continue
-                if strip_nullable(given) == exp:
-                    continue
-                # Check struct inheritance (Sub -> Base).
-                cur = strip_nullable(given)
-                base_target = strip_nullable(exp)
-                seen = {cur}
-                inherited = False
-                while cur in self.index.struct_bases and self.index.struct_bases[cur] not in seen:
-                    cur = self.index.struct_bases[cur]
-                    seen.add(cur)
-                    if cur == base_target:
-                        inherited = True
-                        break
-                if not inherited:
+                if not concrete_type_may_widen_to(given, exp, self.index.struct_bases):
                     return False
             return True
 
@@ -2408,7 +2492,11 @@ class BodyAuditor:
             return False
 
         # 1. A concrete value candidate that certainly applies (exact params, matching result,
-        #    guard strictly True) beats any temporal candidate on an all-scalar call (GEN-5).
+        #    guard strictly True) beats matching temporal candidates on an all-scalar call ONLY
+        #    when every matching temporal candidate has the same parameter list (GEN-5 limits the
+        #    value preference to the same parameter types; extra defaulted parameters or packs
+        #    remain fail-closed temporal).
+        temporal_shapes = {self._canonical_param_shape(t) for t in matching_temporals}
         for v in cands:
             if v.phase != "const" or not v.is_concrete:
                 continue
@@ -2423,7 +2511,11 @@ class BodyAuditor:
                 None,
                 expected_type,
             ):
-                return False
+                if temporal_shapes == {self._canonical_param_shape(v)} and all(
+                    t.requires_expr is None or t.requires_expr == v.requires_expr
+                    for t in matching_temporals
+                ):
+                    return False
 
         # 2. A generic value candidate beats matching temporal candidates on an all-scalar call
         #    ONLY when:
@@ -2433,7 +2525,6 @@ class BodyAuditor:
         #        (GEN-5: a concrete temporal candidate outranks a generic value candidate!).
         op_decl_res = operator_declares_result(self.index, op)
         if all(not t.is_concrete for t in matching_temporals):
-            temporal_shapes = {self._canonical_param_shape(t) for t in matching_temporals}
             for v in cands:
                 if v.phase != "const" or v.is_concrete:
                     continue
