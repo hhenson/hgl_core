@@ -2121,8 +2121,31 @@ def return_type_matches(
     return False
 
 
+def _instantiated_struct_parent(
+    ty: str,
+    struct_bases: dict[str, str],
+    non_composite_named: frozenset[str] | set[str],
+    struct_types: frozenset[str] | set[str],
+    struct_generic_params: dict[str, tuple[str, ...]] | None,
+) -> str | None:
+    gen = split_generic_type(ty)
+    head = gen[0] if gen is not None else ty
+    base = struct_bases.get(head)
+    if base is None:
+        return None
+    params = (struct_generic_params or {}).get(head, ())
+    if params and (gen is None or len(gen[1]) != len(params)):
+        return None
+    subst = dict(zip(params, gen[1])) if gen is not None else {}
+    return substitute_type(base, subst, non_composite_named, struct_types)
+
+
 def join_branch_types(
-    types: list[str | None], struct_bases: dict[str, str]
+    types: list[str | None],
+    struct_bases: dict[str, str],
+    non_composite_named: frozenset[str] | set[str] = frozenset(),
+    struct_types: frozenset[str] | set[str] = frozenset(),
+    struct_generic_params: dict[str, tuple[str, ...]] | None = None,
 ) -> str | None:
     """Join branch types of an `if` expression (CTRL-10, TYPE-14); fail closed on mismatch."""
     if not types:
@@ -2134,11 +2157,15 @@ def join_branch_types(
         chain = [name]
         cur = name
         seen = {cur}
-        while cur in struct_bases and struct_bases[cur] not in seen:
-            cur = struct_bases[cur]
+        while True:
+            parent = _instantiated_struct_parent(
+                cur, struct_bases, non_composite_named, struct_types, struct_generic_params
+            )
+            if parent is None or parent in seen:
+                return chain
+            cur = parent
             seen.add(cur)
             chain.append(cur)
-        return chain
 
     acc = types[0]
     assert acc is not None
@@ -2238,6 +2265,7 @@ def concrete_type_may_widen_to(
     struct_bases: dict[str, str],
     non_composite_named: frozenset[str] | set[str] = frozenset(),
     struct_types: frozenset[str] | set[str] = frozenset(),
+    struct_generic_params: dict[str, tuple[str, ...]] | None = None,
 ) -> bool:
     """True if `given` may widen or match `exp` under GEN-5, TYPE-8/10/14/16, and ERR-12.
 
@@ -2257,12 +2285,17 @@ def concrete_type_may_widen_to(
         if given == "null":
             return True
         return concrete_type_may_widen_to(
-            strip_nullable(given), exp[:-1], struct_bases, non_composite_named, struct_types
+            strip_nullable(given),
+            exp[:-1],
+            struct_bases,
+            non_composite_named,
+            struct_types,
+            struct_generic_params,
         )
     # ERR-12: nullable value passed where non-nullable parameter is expected (result read at call).
     if given.endswith("?"):
         return concrete_type_may_widen_to(
-            given[:-1], exp, struct_bases, non_composite_named, struct_types
+            given[:-1], exp, struct_bases, non_composite_named, struct_types, struct_generic_params
         )
     # TYPE-8: integer widens to float.
     if given == "i64" and exp == "f64":
@@ -2281,13 +2314,19 @@ def concrete_type_may_widen_to(
                 struct_bases,
                 non_composite_named,
                 struct_types,
+                struct_generic_params,
             ):
                 return True
     # Struct inheritance (`Sub -> Base`).
     cur = given
     seen = {cur}
-    while cur in struct_bases and struct_bases[cur] not in seen:
-        cur = struct_bases[cur]
+    while True:
+        parent = _instantiated_struct_parent(
+            cur, struct_bases, non_composite_named, struct_types, struct_generic_params
+        )
+        if parent is None or parent in seen:
+            break
+        cur = parent
         seen.add(cur)
         if cur == exp:
             return True
@@ -2313,7 +2352,7 @@ def concrete_type_may_widen_to(
                             return False
                     else:
                         if not concrete_type_may_widen_to(
-                            ga, ea, struct_bases, non_composite_named, struct_types
+                            ga, ea, struct_bases, non_composite_named, struct_types, struct_generic_params
                         ):
                             return False
                 return True
@@ -2368,6 +2407,7 @@ def unify_type_pattern(
     deferred_const_checks: list[tuple[str, str]] | None = None,
     non_composite_named: frozenset[str] | set[str] = frozenset(),
     struct_types: frozenset[str] | set[str] = frozenset(),
+    struct_generic_params: dict[str, tuple[str, ...]] | None = None,
 ) -> bool:
     pattern = pattern.strip()
     concrete = concrete.strip()
@@ -2381,12 +2421,18 @@ def unify_type_pattern(
             if prev == concrete:
                 return True
             if allow_widening:
-                if concrete_type_may_widen_to(concrete, prev, sb, non_composite_named, struct_types):
+                if concrete_type_may_widen_to(
+                    concrete, prev, sb, non_composite_named, struct_types, struct_generic_params
+                ):
                     return True
-                if concrete_type_may_widen_to(prev, concrete, sb, non_composite_named, struct_types):
+                if concrete_type_may_widen_to(
+                    prev, concrete, sb, non_composite_named, struct_types, struct_generic_params
+                ):
                     subst[pattern] = concrete
                     return True
-                common = join_branch_types([prev, concrete], sb)
+                common = join_branch_types(
+                    [prev, concrete], sb, non_composite_named, struct_types, struct_generic_params
+                )
                 if common is not None:
                     subst[pattern] = common
                     return True
@@ -2407,6 +2453,7 @@ def unify_type_pattern(
             deferred_const_checks=deferred_const_checks,
             non_composite_named=non_composite_named,
             struct_types=struct_types,
+            struct_generic_params=struct_generic_params,
         )
     if allow_widening and pattern.endswith("?"):
         if concrete == "null":
@@ -2422,6 +2469,7 @@ def unify_type_pattern(
             deferred_const_checks=deferred_const_checks,
             non_composite_named=non_composite_named,
             struct_types=struct_types,
+            struct_generic_params=struct_generic_params,
         )
     if allow_widening and concrete.endswith("?"):
         return unify_type_pattern(
@@ -2435,6 +2483,7 @@ def unify_type_pattern(
             deferred_const_checks=deferred_const_checks,
             non_composite_named=non_composite_named,
             struct_types=struct_types,
+            struct_generic_params=struct_generic_params,
         )
     p_gen = split_generic_type(pattern)
     c_gen = split_generic_type(concrete)
@@ -2444,7 +2493,7 @@ def unify_type_pattern(
         if p_head != c_head:
             if allow_widening and not (type_identifiers(pattern) & generic_params):
                 return concrete_type_may_widen_to(
-                    concrete, pattern, sb, non_composite_named, struct_types
+                    concrete, pattern, sb, non_composite_named, struct_types, struct_generic_params
                 )
             return False
         # TYPE-10: a fixed-size list is admitted at an unsized list parameter.
@@ -2481,13 +2530,16 @@ def unify_type_pattern(
                     allow_unknown_const=unk_const,
                     struct_bases=sb,
                     deferred_const_checks=deferred_const_checks,
-            non_composite_named=non_composite_named,
-            struct_types=struct_types,
+                    non_composite_named=non_composite_named,
+                    struct_types=struct_types,
+                    struct_generic_params=struct_generic_params,
                 ):
                     return False
         return True
     if allow_widening:
-        return concrete_type_may_widen_to(concrete, pattern, sb, non_composite_named, struct_types)
+        return concrete_type_may_widen_to(
+            concrete, pattern, sb, non_composite_named, struct_types, struct_generic_params
+        )
     if unk_const:
         return exact_param_may_match(concrete, pattern)
     return exact_param_match(concrete, pattern)
@@ -3148,9 +3200,24 @@ class BodyAuditor:
             return ExprInfo(f"tuple<{', '.join(elem_types)}>", any_temp)
         if k == "SequenceExpr":
             any_temp = False
+            element_types: list[str | None] = []
             for c in node.significant_children():
                 if c.kind not in ("LBracket", "RBracket", "Comma"):
-                    any_temp = self.visit_expr(c).is_temporal or any_temp
+                    if c.kind == "SequencePair":
+                        return ExprInfo(expected_type, any_temp)
+                    info = self.visit_expr(c)
+                    element_types.append(info.ty)
+                    any_temp = any_temp or info.is_temporal
+            if expected_type is None and element_types:
+                joined = join_branch_types(
+                    element_types,
+                    self.index.struct_bases,
+                    self.non_composite_named,
+                    self.index.struct_types,
+                    self.index.struct_generic_params,
+                )
+                if joined is not None:
+                    return ExprInfo(f"list<{joined}>", any_temp)
             return ExprInfo(expected_type, any_temp)
         if k == "RangeExpr":
             for c in node.significant_children():
@@ -3435,20 +3502,39 @@ class BodyAuditor:
 
     def _expected_named_param_types(self, callee_name: str) -> dict[str, str]:
         mapping: dict[str, str] = {}
+        ambiguous: set[str] = set()
+
+        def add(name: str, ty: str, generic_params: frozenset[str] | set[str]) -> None:
+            if type_identifiers(ty) & generic_params:
+                return
+            if name in mapping and mapping[name] != ty:
+                ambiguous.add(name)
+            else:
+                mapping[name] = ty
+
         for cand in self.index.candidates.get(callee_name, []):
             for opt in cand.config_params:
-                mapping.setdefault(opt.name, opt.type_str)
+                add(opt.name, opt.type_str, cand.all_generic_params)
             for opt in cand.const_generic_params:
-                mapping.setdefault(opt.name, opt.type_str)
+                add(opt.name, opt.type_str, cand.all_generic_params)
             for p in cand.value_params:
-                mapping.setdefault(p.name, p.type_str)
+                add(p.name, p.type_str, cand.all_generic_params)
         plain = self.index.plain_fns.get(callee_name)
         if plain is not None:
             for p in plain.value_params:
-                mapping.setdefault(p.name, p.type_str)
-        if callee_name in self.index.struct_fields:
-            for fname, fty in self.index.struct_fields[callee_name].items():
-                mapping.setdefault(fname, fty)
+                add(p.name, p.type_str, plain.generic_type_params)
+        if callee_name in self.index.struct_types:
+            fields = self._struct_constructor_fields(callee_name, {})
+            struct_generic_names = {
+                param
+                for params in self.index.struct_generic_params.values()
+                for param in params
+            }
+            if fields is not None:
+                for fname, fty in fields.items():
+                    add(fname, fty, struct_generic_names)
+        for name in ambiguous:
+            mapping.pop(name, None)
         return mapping
 
     def _expected_positional_param_types(self, callee_name: str) -> list[str | None] | None:
@@ -3477,6 +3563,7 @@ class BodyAuditor:
                 struct_bases=self.index.struct_bases,
                 non_composite_named=self.non_composite_named,
                 struct_types=self.index.struct_types,
+                struct_generic_params=self.index.struct_generic_params,
             )
         result = substitute_type(
             spec.return_type, subst, self.non_composite_named, self.index.struct_types
@@ -3526,6 +3613,7 @@ class BodyAuditor:
                 deferred_const_checks=deferred,
                 non_composite_named=self.non_composite_named,
                 struct_types=self.index.struct_types,
+                struct_generic_params=self.index.struct_generic_params,
             ):
                 return True
             subst.clear()
@@ -3576,6 +3664,7 @@ class BodyAuditor:
                         deferred_const_checks=deferred,
                         non_composite_named=self.non_composite_named,
                         struct_types=self.index.struct_types,
+                        struct_generic_params=self.index.struct_generic_params,
                     ):
                         progressed = True
                     else:
@@ -3807,6 +3896,7 @@ class BodyAuditor:
                     self.index.struct_bases,
                     self.non_composite_named,
                     self.index.struct_types,
+                    self.index.struct_generic_params,
                 )
             return exact_param_may_match(g, exp)
 
@@ -4126,6 +4216,7 @@ class BodyAuditor:
                         struct_bases=self.index.struct_bases,
                         non_composite_named=self.non_composite_named,
                         struct_types=self.index.struct_types,
+                        struct_generic_params=self.index.struct_generic_params,
                     )
                 ):
                     continue
@@ -4208,6 +4299,7 @@ class BodyAuditor:
                 struct_bases=self.index.struct_bases,
                 non_composite_named=self.non_composite_named,
                 struct_types=self.index.struct_types,
+                struct_generic_params=self.index.struct_generic_params,
             ):
                 return None
         if pos_idx < len(pos_types) or any(param not in subst for param in generic_params):
@@ -4325,6 +4417,20 @@ class BodyAuditor:
         config_names, config_values, cfg_temp = self._visit_operator_config(cfg_node)
         expected_pos = self._expected_positional_param_types(name) if name else None
         expected_named = self._expected_named_param_types(name) if name else None
+        if name in self.index.struct_types and gen_args:
+            generic_params = self.index.struct_generic_params.get(name, ())
+            generic_subst = dict(zip(generic_params, gen_args))
+            fields = self._struct_constructor_fields(name, {})
+            if fields is not None:
+                expected_named = {
+                    fname: substitute_type(
+                        fty,
+                        generic_subst,
+                        self.non_composite_named,
+                        self.index.struct_types,
+                    )
+                    for fname, fty in fields.items()
+                }
         pos_types, named_arg_types, named_arg_values, arg_temp = self._visit_arg_list(
             arg_list, expected_pos, expected_named
         )
@@ -4585,15 +4691,36 @@ class BodyAuditor:
                 self.env = saved_env
             i += 1
         if not has_else:
-            joined = join_branch_types(branch_types, self.index.struct_bases)
+            joined = join_branch_types(
+                branch_types,
+                self.index.struct_bases,
+                self.non_composite_named,
+                self.index.struct_types,
+                self.index.struct_generic_params,
+            )
             if joined is None:
                 return ExprInfo(None, any_temp)
             # CTRL-13: a temporal `if` without `else` omits ticks rather than producing `null`.
             if any_temp:
                 return ExprInfo(joined, True)
             # CTRL-10: a value/scalar `if` without `else` yields `null` on the absent branch (`T?`).
-            return ExprInfo(join_branch_types([joined, "null"], self.index.struct_bases), False)
-        joined = join_branch_types(branch_types, self.index.struct_bases)
+            return ExprInfo(
+                join_branch_types(
+                    [joined, "null"],
+                    self.index.struct_bases,
+                    self.non_composite_named,
+                    self.index.struct_types,
+                    self.index.struct_generic_params,
+                ),
+                False,
+            )
+        joined = join_branch_types(
+            branch_types,
+            self.index.struct_bases,
+            self.non_composite_named,
+            self.index.struct_types,
+            self.index.struct_generic_params,
+        )
         return ExprInfo(joined, any_temp)
 
     def _visit_comprehension(self, node: Node, expected_type: str | None) -> ExprInfo:
@@ -4748,6 +4875,7 @@ class BodyAuditor:
                         struct_bases=self.index.struct_bases,
                         non_composite_named=self.non_composite_named,
                         struct_types=self.index.struct_types,
+                        struct_generic_params=self.index.struct_generic_params,
                     )
                 ):
                     continue
@@ -5182,16 +5310,16 @@ def synthesize_probe_for_finding(index: CoreIndex, finding: Finding) -> str | No
 
     if op == "format" and len(finding.operand_types) >= 2:
         arg_ty = finding.operand_types[1]
+        named_keys = _named_call_arg_keys(finding.call)
+        positional_count = max(0, len(finding.operand_types) - 1 - len(named_keys))
+        positional_types = finding.operand_types[1 : positional_count + 1]
+        if any(ty != positional_types[0] for ty in positional_types[1:]):
+            return None
+        key_guard = " && ".join(
+            f"{json.dumps(key)} in arg_keys(Ks)" for key in named_keys
+        )
+        requires = f"\n    requires {key_guard}" if key_guard else ""
         if finding.call_phase == "temporal":
-            named_keys = _named_call_arg_keys(finding.call)
-            positional_count = max(0, len(finding.operand_types) - 1 - len(named_keys))
-            positional_types = finding.operand_types[1 : positional_count + 1]
-            if any(ty != positional_types[0] for ty in positional_types[1:]):
-                return None
-            key_guard = " && ".join(
-                f"{json.dumps(key)} in arg_keys(Ks)" for key in named_keys
-            )
-            requires = f"\n    requires {key_guard}" if key_guard else ""
             return (
                 "module probe_redirect_check\n"
                 "impl fn format<...Ks>{\n"
@@ -5206,7 +5334,8 @@ def synthesize_probe_for_finding(index: CoreIndex, finding: Finding) -> str | No
             "impl const fn format<...Ks>{\n"
             '    const not_valid: str = "<not valid>",\n'
             '    const ticked: str = "*",\n'
-            f'}}(const fmt_str: str, args: ...{arg_ty}{{1}}, kwargs: ...{{Ks}}) -> str => ""\n'
+            f'}}(const fmt_str: str, args: ...{arg_ty}{{{positional_count}}}, kwargs: ...{{Ks}}) -> str'
+            f'{requires} => ""\n'
         )
 
     return None

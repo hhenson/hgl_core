@@ -60,7 +60,7 @@ Covers:
     tuple parameters in either order, non-generic and instantiated struct-delta
     atomic identity, intersecting symbolic memberships, and source-located
     ambiguity diagnostics including the `convert` token column.
-  - Architect review-5882/5946 and R6 review-5895/5951/5973 regressions: fixed-point
+  - Architect review-5882/5946/5994 and R6 review-5895/5951/5973 regressions: fixed-point
     deferral, TYPE-14/16 normalization and widening, composition return inference,
     symbolic structural candidates and returns, fixed-list admission, positive
     requirements, inferred/inherited generic member access, and named-pack graph
@@ -4622,6 +4622,10 @@ export fn fmt_mixed_body(x: i64, y: str, k: bool) -> str =>
     format("{} {} {r6key}", x, y, r6key: k)
 export fn fmt_two_i64_body(x: i64, y: i64, k: bool) -> str =>
     format("{} {} {r6key}", x, y, r6key: k)
+export const fn fmt_const_mixed_body(x: i64, y: str, k: bool) -> str =>
+    format("{} {} {r6key}", x, y, r6key: k)
+export const fn fmt_const_two_i64_body(x: i64, y: i64, k: bool) -> str =>
+    format("{} {} {r6key}", x, y, r6key: k)
 """,
                 encoding="utf-8",
             )
@@ -4638,7 +4642,7 @@ export fn fmt_two_i64_body(x: i64, y: i64, k: bool) -> str =>
             )
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertEqual(data["unresolved_calls"], [])
-            self.assertEqual(len(data["unexpected"]), 2, msg=json.dumps(data["unexpected"], indent=2))
+            self.assertEqual(len(data["unexpected"]), 4, msg=json.dumps(data["unexpected"], indent=2))
             by_body = {finding["body"]: finding for finding in data["unexpected"]}
             finding_json = by_body["export fn fmt_mixed_body(x: i64, y: str, k: bool) -> str"]
             self.assertEqual(finding_json["operator"], "format")
@@ -4655,6 +4659,13 @@ export fn fmt_two_i64_body(x: i64, y: i64, k: bool) -> str =>
             probe_source = ccb.synthesize_probe_for_finding(index, control)
             self.assertIsNotNone(probe_source)
             self.assertIn("args: ...i64{2}", probe_source)
+            const_mixed = next(f for f in findings if f.body == "export const fn fmt_const_mixed_body(x: i64, y: str, k: bool) -> str")
+            self.assertIsNone(ccb.synthesize_probe_for_finding(index, const_mixed))
+            const_control = next(f for f in findings if f.body == "export const fn fmt_const_two_i64_body(x: i64, y: i64, k: bool) -> str")
+            const_probe = ccb.synthesize_probe_for_finding(index, const_control)
+            self.assertIsNotNone(const_probe)
+            self.assertIn("args: ...i64{2}", const_probe)
+            self.assertIn('"r6key" in arg_keys(Ks)', const_probe)
 
             if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
                 base_prog = td_path / "base.hgl"
@@ -4690,6 +4701,108 @@ export fn fmt_two_i64_body(x: i64, y: i64, k: bool) -> str =>
                     check=False,
                 )
                 self.assertEqual(run_probe.returncode, 0, msg=run_probe.stdout + run_probe.stderr)
+
+
+    def test_arch_5994_instantiated_bases_and_wrap_seq(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_arch_5994_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+export abstract struct BaseG<T> { value: T }
+export struct SubParam<U> : BaseG<U> { extra: i64 }
+operator inh_conc_src<X>(const x: X) -> i64
+impl fn inh_conc_src(const x: BaseG<CmpResult>) -> i64 { yield 0us: 10 }
+operator inh_dep_src<A, X>(const a: A, const x: X) -> i64
+impl fn inh_dep_src<T>(const a: T, const x: BaseG<T>) -> i64 { yield 0us: 10 }
+
+export fn sum_sub_param_conc() -> i64 {
+    let s = SubParam<CmpResult>(value: CmpResult.greater, extra: 1)
+    return inh_conc_src(s) + 1
+}
+export fn sum_sub_param_dep() -> i64 {
+    let s = SubParam<CmpResult>(value: CmpResult.greater, extra: 1)
+    return inh_dep_src(CmpResult.greater, s) + 1
+}
+export const fn good_sub_join(flag: bool, b0: BaseG<i64>) -> bool {
+    let v = if flag { SubParam<i64>(value: 2, extra: 1) } else { b0 }
+    return convert<bool>(v.value)
+}
+
+export struct WrapSeq<T> { items: list<T> }
+export const fn bad_wrap_seq<T>(w: T) -> i64 requires convert(T) -> i64 {
+    let m = WrapSeq(items: [CmpResult.greater])
+    return convert<i64>(m.items[0])
+}
+export const fn bad_wrap_seq_explicit<T>(w: T) -> i64 requires convert(T) -> i64 {
+    let m = WrapSeq<CmpResult>(items: [CmpResult.greater])
+    return convert<i64>(m.items[0])
+}
+export const fn good_wrap_seq() -> bool {
+    let m = WrapSeq(items: [2])
+    return convert<bool>(m.items[0])
+}
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
+            self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 4, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(
+                {finding["body"] for finding in unexpected},
+                {
+                    "export fn sum_sub_param_conc() -> i64",
+                    "export fn sum_sub_param_dep() -> i64",
+                    "export const fn bad_wrap_seq<T>(w: T) -> i64",
+                    "export const fn bad_wrap_seq_explicit<T>(w: T) -> i64",
+                },
+            )
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                for label, expected, overrides in (
+                    ("base", "2", ""),
+                    (
+                        "redir",
+                        "81",
+                        "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"
+                        "impl const fn convert(x: CmpResult) -> i64 => 81\n",
+                    ),
+                ):
+                    add_result = "0" if label == "redir" else "11"
+                    prog = td_path / f"{label}.hgl"
+                    prog.write_text(
+                        f"module probe_arch_5994_{label}\n"
+                        + overrides
+                        + "test t {\n"
+                        + f"    assert eval sum_sub_param_conc() == [{add_result}]\n"
+                        + f"    assert eval sum_sub_param_dep() == [{add_result}]\n"
+                        + f"    assert bad_wrap_seq(true) == {expected}\n"
+                        + f"    assert bad_wrap_seq_explicit(true) == {expected}\n"
+                        + "    assert good_sub_join(true, SubParam<i64>(value: 2, extra: 1))\n"
+                        + "    assert good_sub_join(false, SubParam<i64>(value: 2, extra: 1))\n"
+                        + "    assert good_wrap_seq()\n"
+                        + "}\n",
+                        encoding="utf-8",
+                    )
+                    run = subprocess.run(
+                        [self.hgl_bin, "test", "--target", "cpp", "--test", f"probe_arch_5994_{label}::t", str(mut_core), str(prog)],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(run.returncode, 0, msg=run.stdout + run.stderr)
 
 
 if __name__ == "__main__":
