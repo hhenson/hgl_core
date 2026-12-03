@@ -60,7 +60,7 @@ Covers:
     tuple parameters in either order, non-generic and instantiated struct-delta
     atomic identity, intersecting symbolic memberships, and source-located
     ambiguity diagnostics including the `convert` token column.
-  - Architect review-5882/5946/5994 and R6 review-5895/5951/5973 regressions: fixed-point
+  - Architect review-5882/5946/5994 and R6 review-5895/5951/5973/6016 regressions: fixed-point
     deferral, TYPE-14/16 normalization and widening, composition return inference,
     symbolic structural candidates and returns, fixed-list admission, positive
     requirements, inferred/inherited generic member access, and named-pack graph
@@ -4798,6 +4798,81 @@ export const fn good_wrap_seq() -> bool {
                     )
                     run = subprocess.run(
                         [self.hgl_bin, "test", "--target", "cpp", "--test", f"probe_arch_5994_{label}::t", str(mut_core), str(prog)],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(run.returncode, 0, msg=run.stdout + run.stderr)
+
+
+    def test_r6_6016_dict_entries_and_contextual_set(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_6016_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+export const fn r6_dict_entry() -> dict<str, i64> =>
+    ["ok": 1, "result": convert<i64>(CmpResult.greater)]
+
+operator r6_set_src<X>(const x: X) -> i64
+impl fn r6_set_src(const x: set<CmpResult>) -> i64 { yield 0us: 10 }
+export fn r6_contextual_set() -> i64 => r6_set_src([CmpResult.greater]) + 1
+
+export struct WrapSeq<T> { items: list<T> }
+export const fn good_wrap_seq() -> bool {
+    let m = WrapSeq(items: [2])
+    return convert<bool>(m.items[0])
+}
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
+            self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 2, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(
+                {finding["body"] for finding in unexpected},
+                {
+                    "export const fn r6_dict_entry() -> dict<str, i64>",
+                    "export fn r6_contextual_set() -> i64",
+                },
+            )
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                for label, expected, overrides in (
+                    ("base", "2", ""),
+                    (
+                        "redir",
+                        "81",
+                        "impl const fn convert(x: CmpResult) -> i64 => 81\n"
+                        "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n",
+                    ),
+                ):
+                    add_result = "0" if label == "redir" else "11"
+                    prog = td_path / f"{label}.hgl"
+                    prog.write_text(
+                        f"module probe_r6_6016_{label}\n"
+                        + overrides
+                        + "test t {\n"
+                        + f"    assert r6_dict_entry()[\"result\"] == {expected}\n"
+                        + f"    assert eval r6_contextual_set() == [{add_result}]\n"
+                        + "    assert good_wrap_seq()\n"
+                        + "}\n",
+                        encoding="utf-8",
+                    )
+                    run = subprocess.run(
+                        [self.hgl_bin, "test", "--target", "cpp", "--test", f"probe_r6_6016_{label}::t", str(mut_core), str(prog)],
                         capture_output=True,
                         text=True,
                         check=False,

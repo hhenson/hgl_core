@@ -3200,15 +3200,18 @@ class BodyAuditor:
             return ExprInfo(f"tuple<{', '.join(elem_types)}>", any_temp)
         if k == "SequenceExpr":
             any_temp = False
+            has_pairs = False
             element_types: list[str | None] = []
             for c in node.significant_children():
                 if c.kind not in ("LBracket", "RBracket", "Comma"):
                     if c.kind == "SequencePair":
-                        return ExprInfo(expected_type, any_temp)
+                        has_pairs = True
+                        any_temp = self.visit_expr(c).is_temporal or any_temp
+                        continue
                     info = self.visit_expr(c)
                     element_types.append(info.ty)
                     any_temp = any_temp or info.is_temporal
-            if expected_type is None and element_types:
+            if expected_type is None and element_types and not has_pairs:
                 joined = join_branch_types(
                     element_types,
                     self.index.struct_bases,
@@ -3544,7 +3547,24 @@ class BodyAuditor:
                 None if (type_identifiers(p.type_str) & plain.generic_type_params) else p.type_str
                 for p in plain.value_params
             ]
-        return None
+        candidates = self.index.candidates.get(callee_name, [])
+        if not candidates:
+            return None
+        max_params = max((len(c.value_params) for c in candidates), default=0)
+        expected: list[str | None] = []
+        for idx in range(max_params):
+            types_at_pos: set[str] = set()
+            for cand in candidates:
+                if idx >= len(cand.value_params) or cand.value_params[idx].is_pack:
+                    types_at_pos = set()
+                    break
+                ty = cand.value_params[idx].type_str
+                if type_identifiers(ty) & cand.all_generic_params:
+                    types_at_pos = set()
+                    break
+                types_at_pos.add(ty)
+            expected.append(next(iter(types_at_pos)) if len(types_at_pos) == 1 else None)
+        return expected if any(ty is not None for ty in expected) else None
 
     def _infer_plain_fn_return(self, spec: PlainFnSpec, pos_types: list[str]) -> str | None:
         if spec.return_type is None:
