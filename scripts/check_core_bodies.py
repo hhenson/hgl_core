@@ -2222,7 +2222,11 @@ def exact_param_may_match(given: str, exp: str) -> bool:
 
 
 def concrete_type_may_widen_to(
-    given: str, exp: str, struct_bases: dict[str, str]
+    given: str,
+    exp: str,
+    struct_bases: dict[str, str],
+    non_composite_named: frozenset[str] | set[str] = frozenset(),
+    struct_types: frozenset[str] | set[str] = frozenset(),
 ) -> bool:
     """True if `given` may widen or match `exp` under GEN-5, TYPE-8/10/14/16, and ERR-12.
 
@@ -2241,10 +2245,14 @@ def concrete_type_may_widen_to(
     if exp.endswith("?"):
         if given == "null":
             return True
-        return concrete_type_may_widen_to(strip_nullable(given), exp[:-1], struct_bases)
+        return concrete_type_may_widen_to(
+            strip_nullable(given), exp[:-1], struct_bases, non_composite_named, struct_types
+        )
     # ERR-12: nullable value passed where non-nullable parameter is expected (result read at call).
     if given.endswith("?"):
-        return concrete_type_may_widen_to(given[:-1], exp, struct_bases)
+        return concrete_type_may_widen_to(
+            given[:-1], exp, struct_bases, non_composite_named, struct_types
+        )
     # TYPE-8: integer widens to float.
     if given == "i64" and exp == "f64":
         return True
@@ -2253,8 +2261,16 @@ def concrete_type_may_widen_to(
     if e_gen is not None and e_gen[0] == "delta" and len(e_gen[1]) == 1:
         value_type = e_gen[1][0]
         if value_type.endswith("?"):
-            non_nullable_delta = normalize_type(f"delta<{value_type[:-1]}>")
-            if concrete_type_may_widen_to(normalize_type(given), non_nullable_delta, struct_bases):
+            non_nullable_delta = normalize_type(
+                f"delta<{value_type[:-1]}>", non_composite_named, struct_types
+            )
+            if concrete_type_may_widen_to(
+                normalize_type(given, non_composite_named, struct_types),
+                non_nullable_delta,
+                struct_bases,
+                non_composite_named,
+                struct_types,
+            ):
                 return True
     # Struct inheritance (`Sub -> Base`).
     cur = given
@@ -2285,7 +2301,9 @@ def concrete_type_may_widen_to(
                         if not const_type_args_may_equal(ga, ea):
                             return False
                     else:
-                        if not concrete_type_may_widen_to(ga, ea, struct_bases):
+                        if not concrete_type_may_widen_to(
+                            ga, ea, struct_bases, non_composite_named, struct_types
+                        ):
                             return False
                 return True
     return False
@@ -2337,6 +2355,8 @@ def unify_type_pattern(
     allow_unknown_const: bool | None = None,
     struct_bases: dict[str, str] | None = None,
     deferred_const_checks: list[tuple[str, str]] | None = None,
+    non_composite_named: frozenset[str] | set[str] = frozenset(),
+    struct_types: frozenset[str] | set[str] = frozenset(),
 ) -> bool:
     pattern = pattern.strip()
     concrete = concrete.strip()
@@ -2350,9 +2370,9 @@ def unify_type_pattern(
             if prev == concrete:
                 return True
             if allow_widening:
-                if concrete_type_may_widen_to(concrete, prev, sb):
+                if concrete_type_may_widen_to(concrete, prev, sb, non_composite_named, struct_types):
                     return True
-                if concrete_type_may_widen_to(prev, concrete, sb):
+                if concrete_type_may_widen_to(prev, concrete, sb, non_composite_named, struct_types):
                     subst[pattern] = concrete
                     return True
                 common = join_branch_types([prev, concrete], sb)
@@ -2374,6 +2394,8 @@ def unify_type_pattern(
             allow_unknown_const=unk_const,
             struct_bases=sb,
             deferred_const_checks=deferred_const_checks,
+            non_composite_named=non_composite_named,
+            struct_types=struct_types,
         )
     if allow_widening and pattern.endswith("?"):
         if concrete == "null":
@@ -2387,6 +2409,8 @@ def unify_type_pattern(
             allow_unknown_const=unk_const,
             struct_bases=sb,
             deferred_const_checks=deferred_const_checks,
+            non_composite_named=non_composite_named,
+            struct_types=struct_types,
         )
     if allow_widening and concrete.endswith("?"):
         return unify_type_pattern(
@@ -2398,6 +2422,8 @@ def unify_type_pattern(
             allow_unknown_const=unk_const,
             struct_bases=sb,
             deferred_const_checks=deferred_const_checks,
+            non_composite_named=non_composite_named,
+            struct_types=struct_types,
         )
     p_gen = split_generic_type(pattern)
     c_gen = split_generic_type(concrete)
@@ -2440,11 +2466,13 @@ def unify_type_pattern(
                     allow_unknown_const=unk_const,
                     struct_bases=sb,
                     deferred_const_checks=deferred_const_checks,
+            non_composite_named=non_composite_named,
+            struct_types=struct_types,
                 ):
                     return False
         return True
     if allow_widening:
-        return concrete_type_may_widen_to(concrete, pattern, sb)
+        return concrete_type_may_widen_to(concrete, pattern, sb, non_composite_named, struct_types)
     if unk_const:
         return exact_param_may_match(concrete, pattern)
     return exact_param_match(concrete, pattern)
@@ -3473,6 +3501,8 @@ class BodyAuditor:
                 allow_unknown_const=unk_const,
                 struct_bases=sb,
                 deferred_const_checks=deferred,
+                non_composite_named=self.non_composite_named,
+                struct_types=self.index.struct_types,
             ):
                 return True
             subst.clear()
@@ -3521,6 +3551,8 @@ class BodyAuditor:
                         allow_unknown_const=unk_const,
                         struct_bases=sb,
                         deferred_const_checks=deferred,
+                        non_composite_named=self.non_composite_named,
+                        struct_types=self.index.struct_types,
                     ):
                         progressed = True
                     else:
@@ -3746,7 +3778,13 @@ class BodyAuditor:
                     return False
                 return True
             if allow_widening:
-                return concrete_type_may_widen_to(g, exp, self.index.struct_bases)
+                return concrete_type_may_widen_to(
+                    g,
+                    exp,
+                    self.index.struct_bases,
+                    self.non_composite_named,
+                    self.index.struct_types,
+                )
             return exact_param_may_match(g, exp)
 
         params_by_name = {p.name: p.type_str for p in cand.value_params}

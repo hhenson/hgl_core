@@ -4089,6 +4089,14 @@ export fn sy_p_bad_struct() -> i64 {
             "NativeBox<i64>",
         )
         self.assertTrue(ccb.concrete_type_may_widen_to("i64", "delta<i64?>", {}))
+        self.assertTrue(
+            ccb.concrete_type_may_widen_to(
+                "CmpResult",
+                "delta<CmpResult?>",
+                {},
+                non_composite_named={"CmpResult"},
+            )
+        )
         self.assertTrue(ccb.exact_param_may_match("list<i64, 2>", "list<i64>"))
         self.assertFalse(ccb.exact_param_match("list<i64, 2>", "list<i64>"))
 
@@ -4131,6 +4139,10 @@ export fn ar_opt_sum() -> i64 {
 operator ar_wid<T>(const x: T) -> i64
 impl fn ar_wid(const x: delta<i64?>) -> i64 { yield 0us: 10 }
 export fn ar_wid_sum() -> i64 => ar_wid(1) + 1
+
+operator r6_enum_wid<T>(const x: T) -> i64
+impl fn r6_enum_wid(const x: delta<CmpResult?>) -> i64 { yield 0us: 10 }
+export fn r6_enum_wid_sum() -> i64 => r6_enum_wid(CmpResult.greater) + 1
 
 struct ArCell { value: i64 }
 operator ar_ne<I, O>(x: I) -> O
@@ -4221,7 +4233,7 @@ export const fn ar_exact<T>(w: T) -> i64 requires convert(T?) -> i64 {
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertEqual(data["stale_baseline"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 9, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 10, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
@@ -4230,6 +4242,7 @@ export const fn ar_exact<T>(w: T) -> i64 requires convert(T?) -> i64 {
                     "export fn au_ls() -> i64",
                     "export fn ar_opt_sum() -> i64",
                     "export fn ar_wid_sum() -> i64",
+                    "export fn r6_enum_wid_sum() -> i64",
                     "export fn ar_phase_result() -> i64",
                     "export fn am_sum() -> i64",
                     "export const fn ar_mark<T>(w: T) -> i64",
@@ -4273,6 +4286,7 @@ export const fn ar_exact<T>(w: T) -> i64 requires convert(T?) -> i64 {
                     "    assert eval au_ls() == [ADD]\n"
                     "    assert eval ar_opt_sum() == [ADD]\n"
                     "    assert eval ar_wid_sum() == [ADD]\n"
+                    "    assert eval r6_enum_wid_sum() == [ADD]\n"
                     "    assert eval am_sum() == [ADD]\n"
                     "    assert eval ar_phase_result() == [PHASE]\n"
                     "    assert ar_pat_result() == CONV\n"
