@@ -60,7 +60,7 @@ Covers:
     tuple parameters in either order, non-generic and instantiated struct-delta
     atomic identity, intersecting symbolic memberships, and source-located
     ambiguity diagnostics including the `convert` token column.
-  - Architect review-5882/5946/5994 and R6 review-5895/5951/5973/6016 regressions: fixed-point
+  - Architect review-5882/5946/5994/6038 and R6 review-5895/5951/5973/6016 regressions: fixed-point
     deferral, TYPE-14/16 normalization and widening, composition return inference,
     symbolic structural candidates and returns, fixed-list admission, positive
     requirements, inferred/inherited generic member access, and named-pack graph
@@ -4896,6 +4896,135 @@ export const fn good_wrap_numeric_explicit() -> bool {
                         check=False,
                     )
                     self.assertEqual(run.returncode, 0, msg=run.stdout + run.stderr)
+
+
+    def test_arch_6038_sequence_literals_and_wrap_dict(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_arch_6038_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+export operator my_seq_op<X>(const x: X) -> i64
+impl const fn my_seq_op(const x: set<i64>) -> i64 => 1
+export const fn bad_set_seq_lit() -> i64 => my_seq_op([1, 2])
+export const fn bad_set_seq_named() -> i64 => my_seq_op(x: [1, 2])
+
+export operator my_list_op<X>(x: X) -> i64
+impl const fn my_list_op(x: list<i64>) -> i64 => 1
+export const fn bad_unsized_list_seq_lit() -> i64 => my_list_op([1, 2])
+export const fn good_let_list() -> i64 {
+    let m = [1, 2]
+    return my_list_op(m)
+}
+
+export operator my_f64_list_op<X>(x: X) -> i64
+impl const fn my_f64_list_op(x: list<f64, 2>) -> i64 => 1
+export const fn bad_f64_seq_lit() -> i64 => my_f64_list_op([1, 2])
+
+operator gen_fixed_src<X>(const x: X) -> i64
+impl fn gen_fixed_src<T, const N: i64>(const x: list<T, N>) -> i64 { yield 0us: 10 }
+export fn sum_gen_fixed() -> i64 => gen_fixed_src([CmpResult.greater]) + 1
+
+export operator my_fixed_op<X>(x: X) -> i64
+impl const fn my_fixed_op(x: list<i64, 2>) -> i64 => 1
+impl const fn my_fixed_op(x: str) -> i64 => 40
+export const fn good_fixed_seq() -> i64 => my_fixed_op([1, 2])
+
+export struct WrapDict<K, V> { items: dict<K, V> }
+export const fn bad_wrap_dict() -> i64 {
+    let m = WrapDict(items: ["a": CmpResult.greater])
+    return convert<i64>(m.items["a"])
+}
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
+            self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 6, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(
+                {finding["body"] for finding in unexpected},
+                {
+                    "export const fn bad_set_seq_lit() -> i64",
+                    "export const fn bad_set_seq_named() -> i64",
+                    "export const fn bad_unsized_list_seq_lit() -> i64",
+                    "export const fn bad_f64_seq_lit() -> i64",
+                    "export fn sum_gen_fixed() -> i64",
+                    "export const fn bad_wrap_dict() -> i64",
+                },
+            )
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                native_core = td_path / "native" / "hgl"
+                shutil.copytree(mut_core, native_core)
+                native_hgl = native_core / "core" / "core.hgl"
+                native_hgl.write_text(
+                    native_hgl.read_text(encoding="utf-8").replace(
+                        "WrapDict(items:", "WrapDict<str, CmpResult>(items:"
+                    ),
+                    encoding="utf-8",
+                )
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_arch_6038_base\n"
+                    "test t {\n"
+                    "    assert bad_set_seq_lit() == 1\n"
+                    "    assert bad_set_seq_named() == 1\n"
+                    "    assert bad_unsized_list_seq_lit() == 1\n"
+                    "    assert bad_f64_seq_lit() == 1\n"
+                    "    assert eval sum_gen_fixed() == [11]\n"
+                    "    assert good_fixed_seq() == 1\n"
+                    "    assert good_let_list() == 1\n"
+                    "    assert bad_wrap_dict() == 2\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_arch_6038_base::t", str(native_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_arch_6038_redir\n"
+                    "impl const fn my_seq_op(const x: list<i64>) -> i64 => 99\n"
+                    "impl const fn my_list_op(x: list<i64, 2>) -> i64 => 99\n"
+                    "impl const fn my_f64_list_op(x: list<i64, 2>) -> i64 => 99\n"
+                    "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"
+                    "impl const fn convert(x: CmpResult) -> i64 => 81\n"
+                    "test t {\n"
+                    "    assert bad_set_seq_lit() == 99\n"
+                    "    assert bad_set_seq_named() == 99\n"
+                    "    assert bad_unsized_list_seq_lit() == 99\n"
+                    "    assert bad_f64_seq_lit() == 99\n"
+                    "    assert eval sum_gen_fixed() == [0]\n"
+                    "    assert good_fixed_seq() == 1\n"
+                    "    assert good_let_list() == 1\n"
+                    "    assert bad_wrap_dict() == 81\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_arch_6038_redir::t", str(native_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
 
 
 if __name__ == "__main__":

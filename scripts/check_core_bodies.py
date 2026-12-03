@@ -2076,8 +2076,21 @@ def build_core_index(core_dir: Path, hgl_bin: str) -> CoreIndex:
     )
 
 
+def _sequence_literal_parts(ty: str) -> tuple[str, int] | None:
+    gen = split_generic_type(ty)
+    if gen is None or gen[0] != "sequence" or len(gen[1]) != 2:
+        return None
+    try:
+        return gen[1][0], int(gen[1][1])
+    except ValueError:
+        return None
+
+
 def exact_param_match(given: str, expected: str) -> bool:
     """Exact GEN-5 parameter match without widening (no T->T?, Child->Parent, T->any, i64->f64)."""
+    sequence = _sequence_literal_parts(given)
+    if sequence is not None:
+        given = f"list<{sequence[0]}, {sequence[1]}>"
     if given in ("unknown", "...unknown"):
         return False
     if given == expected:
@@ -2230,6 +2243,17 @@ def exact_param_may_match(given: str, exp: str) -> bool:
     """
     given = given.strip()
     exp = exp.strip()
+    sequence = _sequence_literal_parts(given)
+    if sequence is not None:
+        expected_gen = split_generic_type(exp)
+        if expected_gen is None:
+            return False
+        if expected_gen[0] == "list":
+            given = f"list<{sequence[0]}, {sequence[1]}>"
+        elif expected_gen[0] == "set" and len(expected_gen[1]) == 1:
+            return exact_param_may_match(sequence[0], expected_gen[1][0])
+        else:
+            return False
     if given in ("unknown", "...unknown"):
         return True
     if exact_param_match(given, exp):
@@ -2277,6 +2301,24 @@ def concrete_type_may_widen_to(
     """
     given = given.strip()
     exp = exp.strip()
+    sequence = _sequence_literal_parts(given)
+    if sequence is not None:
+        elem_ty, count = sequence
+        expected_gen = split_generic_type(exp)
+        if expected_gen is None or expected_gen[0] not in ("list", "set"):
+            return False
+        if not concrete_type_may_widen_to(
+            elem_ty,
+            expected_gen[1][0],
+            struct_bases,
+            non_composite_named,
+            struct_types,
+            struct_generic_params,
+        ):
+            return False
+        if expected_gen[0] == "list" and len(expected_gen[1]) == 2:
+            return const_type_args_may_equal(str(count), expected_gen[1][1])
+        return True
     if given in ("unknown", "...unknown"):
         return True
     if exact_param_match(given, exp):
@@ -2418,6 +2460,9 @@ def unify_type_pattern(
     unk_const = allow_widening if allow_unknown_const is None else allow_unknown_const
     if allow_widening and concrete in ("unknown", "...unknown"):
         return True
+    sequence = _sequence_literal_parts(concrete)
+    if sequence is not None and pattern in generic_params:
+        concrete = f"list<{sequence[0]}, {sequence[1]}>"
     if pattern in generic_params:
         prev = subst.get(pattern)
         if prev is not None:
@@ -2490,6 +2535,49 @@ def unify_type_pattern(
         )
     p_gen = split_generic_type(pattern)
     c_gen = split_generic_type(concrete)
+    if sequence is not None and p_gen is not None:
+        p_head, p_args = p_gen
+        elem_ty, count = sequence
+        if p_head == "set" and len(p_args) == 1:
+            return unify_type_pattern(
+                p_args[0],
+                elem_ty,
+                generic_params,
+                subst,
+                allow_widening=allow_widening,
+                allow_unknown_const=unk_const,
+                struct_bases=sb,
+                deferred_const_checks=deferred_const_checks,
+                non_composite_named=non_composite_named,
+                struct_types=struct_types,
+                struct_generic_params=struct_generic_params,
+            )
+        if p_head == "list" and allow_widening:
+            if not unify_type_pattern(
+                p_args[0],
+                elem_ty,
+                generic_params,
+                subst,
+                allow_widening=True,
+                allow_unknown_const=unk_const,
+                struct_bases=sb,
+                deferred_const_checks=deferred_const_checks,
+                non_composite_named=non_composite_named,
+                struct_types=struct_types,
+                struct_generic_params=struct_generic_params,
+            ):
+                return False
+            return len(p_args) == 1 or _unify_const_type_arg(
+                p_args[1],
+                str(count),
+                generic_params,
+                subst,
+                allow_unknown_const=unk_const,
+                deferred=deferred_const_checks,
+            )
+        if p_head == "list":
+            concrete = f"list<{elem_ty}, {count}>"
+            c_gen = split_generic_type(concrete)
     if p_gen is not None and c_gen is not None:
         p_head, p_args = p_gen
         c_head, c_args = c_gen
@@ -2959,6 +3047,8 @@ class BodyAuditor:
         )
         if name:
             ty = explicit_ty or inferred.ty
+            if explicit_ty is None and (sequence := _sequence_literal_parts(ty or "")) is not None:
+                ty = f"list<{sequence[0]}>"
             if ty:
                 self.env[name] = ty
             if self.phase == "temporal" and not self.in_runtime_hook and inferred.is_temporal:
@@ -3205,23 +3295,37 @@ class BodyAuditor:
             any_temp = False
             has_pairs = False
             element_types: list[str | None] = []
+            key_types: list[str | None] = []
+            value_types: list[str | None] = []
+            expected_gen = split_generic_type(expected_type) if expected_type is not None else None
+            expected_element = (
+                expected_gen[1][0]
+                if expected_gen is not None and expected_gen[0] in ("list", "set")
+                else None
+            )
             for c in node.significant_children():
                 if c.kind not in ("LBracket", "RBracket", "Comma"):
                     if c.kind == "SequencePair":
                         has_pairs = True
-                        any_temp = self.visit_expr(c).is_temporal or any_temp
+                        parts = [part for part in c.significant_children() if part.kind != "Colon"]
+                        if len(parts) >= 2:
+                            expected_key = expected_gen[1][0] if expected_gen is not None and expected_gen[0] == "dict" else None
+                            expected_value = expected_gen[1][1] if expected_gen is not None and expected_gen[0] == "dict" else None
+                            key_info = self.visit_expr(parts[0], expected_type=expected_key)
+                            value_info = self.visit_expr(parts[-1], expected_type=expected_value)
+                            key_types.append(key_info.ty)
+                            value_types.append(value_info.ty)
+                            any_temp = any_temp or key_info.is_temporal or value_info.is_temporal
                         continue
-                    info = self.visit_expr(c)
+                    info = self.visit_expr(c, expected_type=expected_element)
                     element_types.append(info.ty)
                     any_temp = any_temp or info.is_temporal
-            expected_gen = split_generic_type(expected_type) if expected_type is not None else None
             if expected_gen is not None and expected_gen[0] in ("list", "set") and not has_pairs:
-                expected_element = expected_gen[1][0]
                 if any(
                     ty is None
                     or not concrete_type_may_widen_to(
                         ty,
-                        expected_element,
+                        expected_gen[1][0],
                         self.index.struct_bases,
                         self.non_composite_named,
                         self.index.struct_types,
@@ -3230,7 +3334,28 @@ class BodyAuditor:
                     for ty in element_types
                 ):
                     return ExprInfo("unknown", any_temp)
-            if expected_type is None and element_types and not has_pairs:
+            if has_pairs:
+                if expected_gen is not None and expected_gen[0] == "dict":
+                    return ExprInfo(expected_type, any_temp)
+                if key_types and value_types:
+                    key_join = join_branch_types(
+                        key_types,
+                        self.index.struct_bases,
+                        self.non_composite_named,
+                        self.index.struct_types,
+                        self.index.struct_generic_params,
+                    )
+                    value_join = join_branch_types(
+                        value_types,
+                        self.index.struct_bases,
+                        self.non_composite_named,
+                        self.index.struct_types,
+                        self.index.struct_generic_params,
+                    )
+                    if key_join is not None and value_join is not None:
+                        return ExprInfo(f"dict<{key_join}, {value_join}>", any_temp)
+                return ExprInfo(None, any_temp)
+            if expected_type is None and element_types:
                 joined = join_branch_types(
                     element_types,
                     self.index.struct_bases,
@@ -3239,7 +3364,7 @@ class BodyAuditor:
                     self.index.struct_generic_params,
                 )
                 if joined is not None:
-                    return ExprInfo(f"list<{joined}>", any_temp)
+                    return ExprInfo(f"sequence<{joined}, {len(element_types)}>", any_temp)
             return ExprInfo(expected_type, any_temp)
         if k == "RangeExpr":
             for c in node.significant_children():
@@ -3539,8 +3664,6 @@ class BodyAuditor:
                 add(opt.name, opt.type_str, cand.all_generic_params)
             for opt in cand.const_generic_params:
                 add(opt.name, opt.type_str, cand.all_generic_params)
-            for p in cand.value_params:
-                add(p.name, p.type_str, cand.all_generic_params)
         plain = self.index.plain_fns.get(callee_name)
         if plain is not None:
             for p in plain.value_params:
@@ -3566,35 +3689,7 @@ class BodyAuditor:
                 None if (type_identifiers(p.type_str) & plain.generic_type_params) else p.type_str
                 for p in plain.value_params
             ]
-        candidates = self.index.candidates.get(callee_name, [])
-        if not candidates:
-            return None
-        max_params = max((len(c.value_params) for c in candidates), default=0)
-        expected: list[str | None] = []
-        for idx in range(max_params):
-            types_at_pos: set[str] = set()
-            for cand in candidates:
-                if idx >= len(cand.value_params) or cand.value_params[idx].is_pack:
-                    types_at_pos = set()
-                    break
-                ty = cand.value_params[idx].type_str
-                if type_identifiers(ty) & cand.all_generic_params:
-                    continue
-                types_at_pos.add(ty)
-            collection_types = {
-                ty
-                for ty in types_at_pos
-                if (split_generic_type(ty) is not None and split_generic_type(ty)[0] in ("list", "set", "dict"))
-            }
-            if len(types_at_pos) == 1 and collection_types:
-                expected.append(next(iter(collection_types)))
-            elif len(types_at_pos) > 1 and len(collection_types) == 1:
-                expected.append(next(iter(collection_types)))
-            elif len(collection_types) > 1:
-                expected.append("unknown")
-            else:
-                expected.append(None)
-        return expected if any(ty is not None for ty in expected) else None
+        return None
 
     def _infer_plain_fn_return(self, spec: PlainFnSpec, pos_types: list[str]) -> str | None:
         if spec.return_type is None:
@@ -4339,6 +4434,8 @@ class BodyAuditor:
                 pos_idx += 1
             else:
                 continue
+            if given in ("unknown", "...unknown"):
+                return None
             if not unify_type_pattern(
                 field_ty,
                 given,
@@ -4664,6 +4761,9 @@ class BodyAuditor:
             inner = base_ty[3:].strip()
             inner = re.sub(r"\{\d+\}$", "", inner).strip()
             return ExprInfo(inner, is_temp)
+        dict_args = unwrap_generic(base_ty, "dict")
+        if dict_args and len(dict_args) == 2:
+            return ExprInfo(dict_args[1], is_temp)
         list_args = unwrap_generic(base_ty, "list")
         if list_args:
             return ExprInfo(list_args[0], is_temp)
