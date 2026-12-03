@@ -4144,6 +4144,38 @@ class BodyAuditor:
 
         return True
 
+    def _struct_constructor_fields(
+        self,
+        name: str,
+        subst: dict[str, str],
+        seen: frozenset[str] = frozenset(),
+    ) -> dict[str, str] | None:
+        if name in seen:
+            return None
+        fields: dict[str, str] = {}
+        parent_ty = self.index.struct_bases.get(name)
+        if parent_ty is not None:
+            parent_ty = substitute_type(
+                parent_ty, subst, self.non_composite_named, self.index.struct_types
+            )
+            parent_gen = split_generic_type(parent_ty)
+            parent_name = parent_gen[0] if parent_gen is not None else parent_ty
+            parent_params = self.index.struct_generic_params.get(parent_name, ())
+            if parent_params and (parent_gen is None or len(parent_gen[1]) != len(parent_params)):
+                return None
+            parent_subst = dict(zip(parent_params, parent_gen[1])) if parent_gen is not None else {}
+            inherited = self._struct_constructor_fields(
+                parent_name, parent_subst, seen | {name}
+            )
+            if inherited is None:
+                return None
+            fields.update(inherited)
+        for field_name, field_ty in self.index.struct_fields.get(name, {}).items():
+            fields[field_name] = substitute_type(
+                field_ty, subst, self.non_composite_named, self.index.struct_types
+            )
+        return fields
+
     def _infer_struct_constructor(
         self,
         name: str,
@@ -4153,8 +4185,8 @@ class BodyAuditor:
         generic_params = self.index.struct_generic_params.get(name, ())
         if not generic_params:
             return name
-        fields = self.index.struct_fields.get(name, {})
-        if any(field_name not in fields for field_name in named_arg_types):
+        fields = self._struct_constructor_fields(name, {})
+        if fields is None or any(field_name not in fields for field_name in named_arg_types):
             return None
         subst: dict[str, str] = {}
         pos_idx = 0
@@ -5153,6 +5185,9 @@ def synthesize_probe_for_finding(index: CoreIndex, finding: Finding) -> str | No
         if finding.call_phase == "temporal":
             named_keys = _named_call_arg_keys(finding.call)
             positional_count = max(0, len(finding.operand_types) - 1 - len(named_keys))
+            positional_types = finding.operand_types[1 : positional_count + 1]
+            if any(ty != positional_types[0] for ty in positional_types[1:]):
+                return None
             key_guard = " && ".join(
                 f"{json.dumps(key)} in arg_keys(Ks)" for key in named_keys
             )

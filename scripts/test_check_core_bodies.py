@@ -60,7 +60,7 @@ Covers:
     tuple parameters in either order, non-generic and instantiated struct-delta
     atomic identity, intersecting symbolic memberships, and source-located
     ambiguity diagnostics including the `convert` token column.
-  - Architect review-5882/5946 and R6 review-5895/5951 regressions: fixed-point
+  - Architect review-5882/5946 and R6 review-5895/5951/5973 regressions: fixed-point
     deferral, TYPE-14/16 normalization and widening, composition return inference,
     symbolic structural candidates and returns, fixed-list admission, positive
     requirements, inferred/inherited generic member access, and named-pack graph
@@ -4413,6 +4413,16 @@ export const fn good_inherited() -> bool {
     let m = SubInt(value: 2, ticked: false)
     return convert<bool>(m.value)
 }
+abstract struct R6Parent<T> { value: T }
+struct R6Child<T> : R6Parent<T> { extra: bool }
+export const fn good_inferred_child() -> bool {
+    let m = R6Child(value: 2, extra: false)
+    return convert<bool>(m.value)
+}
+export const fn good_explicit_child() -> bool {
+    let m = R6Child<i64>(value: 2, extra: false)
+    return convert<bool>(m.value)
+}
 
 # #201: named-pack operands remain resolved and require a temporal probe.
 export fn fmt_named_body(bid: i64, ask: i64) -> str =>
@@ -4442,11 +4452,15 @@ export fn fmt_named_body(bid: i64, ask: i64) -> str =>
             self.assertEqual(by_body[fmt_body]["operator"], "format")
             self.assertEqual(by_body[fmt_body]["operand_types"], ["str", "i64", "i64"])
             self.assertNotIn("export const fn good_inherited() -> bool", by_body)
+            self.assertNotIn("export const fn good_inferred_child() -> bool", by_body)
+            self.assertNotIn("export const fn good_explicit_child() -> bool", by_body)
 
             unresolved = data["unresolved_calls"]
             self.assertEqual(len(unresolved), 1, msg=json.dumps(unresolved, indent=2))
             self.assertIn("export const fn bad_sneak2<X>(x: X) -> i64", unresolved[0])
             self.assertFalse(any("good_inherited" in item for item in unresolved))
+            self.assertFalse(any("good_inferred_child" in item for item in unresolved))
+            self.assertFalse(any("good_explicit_child" in item for item in unresolved))
 
             probes = data["probe_verifications"]
             self.assertTrue(probes, msg=json.dumps(data, indent=2))
@@ -4474,6 +4488,8 @@ export fn fmt_named_body(bid: i64, ask: i64) -> str =>
                         + f"    assert bad_inferred_marked(true) == {expected}\n"
                         + "    assert bad_sneak2(1) == 1\n"
                         + "    assert good_inherited()\n"
+                        + "    assert good_inferred_child()\n"
+                        + "    assert good_explicit_child()\n"
                         + "}\n",
                         encoding="utf-8",
                     )
@@ -4589,6 +4605,91 @@ export fn r6_tuple_bad() -> i64 {
                         check=False,
                     )
                     self.assertEqual(run.returncode, 0, msg=run.stdout + run.stderr)
+
+
+    def test_r6_5973_mixed_positional_format_probe(self) -> None:
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        import check_core_bodies as ccb
+
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_5973_mixed_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+export fn fmt_mixed_body(x: i64, y: str, k: bool) -> str =>
+    format("{} {} {r6key}", x, y, r6key: k)
+export fn fmt_two_i64_body(x: i64, y: i64, k: bool) -> str =>
+    format("{} {} {r6key}", x, y, r6key: k)
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE), "--verify-probes"
+            )
+            self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
+            self.assertEqual(data["unresolved_calls"], [])
+            self.assertEqual(len(data["unexpected"]), 2, msg=json.dumps(data["unexpected"], indent=2))
+            by_body = {finding["body"]: finding for finding in data["unexpected"]}
+            finding_json = by_body["export fn fmt_mixed_body(x: i64, y: str, k: bool) -> str"]
+            self.assertEqual(finding_json["operator"], "format")
+            self.assertEqual(finding_json["operand_types"], ["str", "i64", "str", "bool"])
+            self.assertTrue(
+                all(p["probe_accepted_without_errors"] for p in data["probe_verifications"]),
+                msg=json.dumps(data["probe_verifications"], indent=2),
+            )
+
+            index, findings, _bodies, _calls, _unresolved = ccb.audit_core(mut_core, self.hgl_bin)
+            finding = next(f for f in findings if f.body == "export fn fmt_mixed_body(x: i64, y: str, k: bool) -> str")
+            self.assertIsNone(ccb.synthesize_probe_for_finding(index, finding))
+            control = next(f for f in findings if f.body == "export fn fmt_two_i64_body(x: i64, y: i64, k: bool) -> str")
+            probe_source = ccb.synthesize_probe_for_finding(index, control)
+            self.assertIsNotNone(probe_source)
+            self.assertIn("args: ...i64{2}", probe_source)
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_r6_5973_base\n"
+                    + "test t {\n"
+                    + "    assert eval fmt_mixed_body(x: [7], y: [\"hi\"], k: [true]) == [\"7 hi true\"]\n"
+                    + "    assert eval fmt_two_i64_body(x: [7], y: [8], k: [true]) == [\"7 8 true\"]\n"
+                    + "}\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_5973_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                probe_prog = td_path / "probe.hgl"
+                probe_prog.write_text(
+                    probe_source
+                    + "test t {\n"
+                    + "    assert eval fmt_mixed_body(x: [7], y: [\"hi\"], k: [true]) == [\"7 hi true\"]\n"
+                    + "    assert eval fmt_two_i64_body(x: [7], y: [8], k: [true]) == [\"\"]\n"
+                    + "}\n",
+                    encoding="utf-8",
+                )
+                run_probe = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_redirect_check::t", str(mut_core), str(probe_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_probe.returncode, 0, msg=run_probe.stdout + run_probe.stderr)
 
 
 if __name__ == "__main__":
