@@ -2508,7 +2508,7 @@ def unify_type_pattern(
         return True
     sequence = _sequence_literal_parts(concrete)
     if sequence is not None and pattern in generic_params:
-        concrete = f"list<{sequence[0]}>"
+        concrete = _decay_unsized_sequences(concrete)
     if pattern in generic_params:
         prev = subst.get(pattern)
         if prev is not None:

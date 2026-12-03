@@ -4956,6 +4956,11 @@ impl const fn pref_src(const x: list<i64, 1>) -> i64 => 20
 impl fn pref_src<T>(const x: set<T>) -> i64 { yield 0us: 10 }
 export fn good_pref() -> i64 => pref_src([1]) + 1
 
+operator pref_plain<X>(const x: X) -> i64
+impl const fn pref_plain(const x: list<i64>) -> i64 => 20
+impl fn pref_plain<T>(const x: set<T>) -> i64 { yield 0us: 10 }
+export fn good_pref_plain() -> i64 => pref_plain([1]) + 1
+
 export const fn good_sequence_index() -> bool => convert<bool>([1][0])
 
 operator src_f64_vs_set<X>(const x: X) -> i64
@@ -5007,6 +5012,7 @@ impl const fn my_unsized_op(x: list<i64, 2>) -> i64 => 1
 impl const fn my_unsized_op<T>(x: list<T>) -> i64 => 2
 const fn id_plain<T>(x: T) -> T => x
 export const fn bad_id_seq() -> i64 => my_unsized_op(id_plain([1, 2]))
+export const fn bad_nested_id_seq() -> i64 => my_unsized_op(id_plain([[1, 2]])[0])
 export struct BoxAny<T> { val: T }
 export const fn bad_box_any() -> i64 {
     let b = BoxAny(val: [1, 2])
@@ -5047,10 +5053,11 @@ export const fn bad_wrap_dict() -> i64 {
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertEqual(data["unresolved_calls"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 18, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 19, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
+                    "export const fn bad_nested_id_seq() -> i64",
                     "export fn bad_flip() -> i64",
                     "export fn bad_unsized_list_beats_set() -> i64",
                     "export const fn bad_ret_set() -> i64",
@@ -5156,7 +5163,9 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval good_pref_shared() == [21]\n"
                     "    assert eval good_pref_unsized() == [21]\n"
                     "    assert eval good_pref_gen() == [21]\n"
+                    "    assert eval good_pref_plain() == [21]\n"
                     "    assert bad_id_seq() == 2\n"
+                    "    assert bad_nested_id_seq() == 2\n"
                     "    assert bad_box_any() == 2\n"
                     "    assert good_branch_join(true)\n"
                     "    assert good_branch_join(false)\n"
@@ -5206,7 +5215,9 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval good_pref_shared() == [21]\n"
                     "    assert eval good_pref_unsized() == [21]\n"
                     "    assert eval good_pref_gen() == [21]\n"
+                    "    assert eval good_pref_plain() == [21]\n"
                     "    assert bad_id_seq() == 99\n"
+                    "    assert bad_nested_id_seq() == 99\n"
                     "    assert bad_box_any() == 99\n"
                     "    assert good_branch_join(true)\n"
                     "    assert good_branch_join(false)\n"
