@@ -4821,6 +4821,11 @@ impl fn r6_set_src(const x: set<CmpResult>) -> i64 { yield 0us: 10 }
 impl const fn r6_set_src(const x: str) -> i64 => 40
 export fn r6_contextual_set() -> i64 => r6_set_src([CmpResult.greater]) + 1
 
+operator r6_list_set_src<X>(const x: X) -> i64
+impl fn r6_list_set_src<T>(const x: list<T>) -> i64 { yield 0us: 10 }
+impl const fn r6_list_set_src(const x: set<str>) -> i64 => 40
+export fn r6_list_set_context() -> i64 => r6_list_set_src([CmpResult.greater]) + 1
+
 export struct WrapSeq<T> { items: list<T> }
 export const fn good_wrap_seq() -> bool {
     let m = WrapSeq(items: [2])
@@ -4847,16 +4852,17 @@ export const fn good_wrap_numeric_explicit() -> bool {
 
             code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
-            self.assertEqual(data["unresolved_calls"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 2, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 3, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
                     "export const fn r6_dict_entry() -> dict<str, i64>",
                     "export fn r6_contextual_set() -> i64",
+                    "export fn r6_list_set_context() -> i64",
                 },
             )
+            self.assertEqual(data["unresolved_calls"], [])
 
             if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
                 for label, expected, overrides in (
@@ -4876,6 +4882,7 @@ export const fn good_wrap_numeric_explicit() -> bool {
                         + "test t {\n"
                         + f"    assert r6_dict_entry()[\"result\"] == {expected}\n"
                         + f"    assert eval r6_contextual_set() == [{add_result}]\n"
+                        + f"    assert eval r6_list_set_context() == [{add_result}]\n"
                         + "    assert good_wrap_seq()\n"
                         + "    assert good_wrap_numeric_inferred()\n"
                         + "    assert good_wrap_numeric_explicit()\n"

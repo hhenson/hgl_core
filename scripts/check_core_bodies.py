@@ -3214,6 +3214,22 @@ class BodyAuditor:
                     info = self.visit_expr(c)
                     element_types.append(info.ty)
                     any_temp = any_temp or info.is_temporal
+            expected_gen = split_generic_type(expected_type) if expected_type is not None else None
+            if expected_gen is not None and expected_gen[0] in ("list", "set") and not has_pairs:
+                expected_element = expected_gen[1][0]
+                if any(
+                    ty is None
+                    or not concrete_type_may_widen_to(
+                        ty,
+                        expected_element,
+                        self.index.struct_bases,
+                        self.non_composite_named,
+                        self.index.struct_types,
+                        self.index.struct_generic_params,
+                    )
+                    for ty in element_types
+                ):
+                    return ExprInfo("unknown", any_temp)
             if expected_type is None and element_types and not has_pairs:
                 joined = join_branch_types(
                     element_types,
