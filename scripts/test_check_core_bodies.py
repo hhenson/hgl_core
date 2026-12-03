@@ -4825,6 +4825,14 @@ export const fn good_wrap_seq() -> bool {
     let m = WrapSeq(items: [2])
     return convert<bool>(m.items[0])
 }
+export const fn good_wrap_numeric_inferred() -> bool {
+    let m = WrapSeq(items: [1, 2.5])
+    return convert<bool>(m.items[0])
+}
+export const fn good_wrap_numeric_explicit() -> bool {
+    let m = WrapSeq<f64>(items: [1, 2.5])
+    return convert<bool>(m.items[0])
+}
 """,
                 encoding="utf-8",
             )
@@ -4868,6 +4876,8 @@ export const fn good_wrap_seq() -> bool {
                         + f"    assert r6_dict_entry()[\"result\"] == {expected}\n"
                         + f"    assert eval r6_contextual_set() == [{add_result}]\n"
                         + "    assert good_wrap_seq()\n"
+                        + "    assert good_wrap_numeric_inferred()\n"
+                        + "    assert good_wrap_numeric_explicit()\n"
                         + "}\n",
                         encoding="utf-8",
                     )

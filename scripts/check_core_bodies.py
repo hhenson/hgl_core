@@ -2191,6 +2191,9 @@ def join_branch_types(
         if a_base == b_base:
             acc = f"{a_base}?" if nullable else a_base
             continue
+        if {a_base, b_base} == {"i64", "f64"}:
+            acc = "f64?" if nullable else "f64"
+            continue
         a_chain = ancestors(a_base)
         b_set = set(ancestors(b_base))
         common = next((c for c in a_chain if c in b_set), None)
