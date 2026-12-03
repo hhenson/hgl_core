@@ -1,0 +1,28 @@
+module core_conformance part read_identities
+
+/**
+A client module can declare test-local value candidates for `getitem_`
+and `getattr_` and call both exported identities by name.
+
+Rules:
+    IDX-1, IDX-6, GEN-19
+
+Status:
+    agreed
+*/
+test explicit_read_identities_dispatch_to_test_local_candidates {
+    struct FlagBox {
+        flag: bool
+    }
+
+    impl const fn getitem_(container: FlagBox, key: bool) -> bool => key
+
+    impl const fn getattr_(value: FlagBox, const name: str) -> bool => value.flag
+
+    let enabled = FlagBox(flag: true)
+    let disabled = FlagBox(flag: false)
+    assert getitem_(enabled, true)
+    assert !getitem_(enabled, false)
+    assert getattr_(enabled, "flag")
+    assert !getattr_(disabled, "flag")
+}

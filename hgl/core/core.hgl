@@ -3053,6 +3053,149 @@ Rules:
 */
 export operator any_(values: ...bool) -> bool
 
+/**
+Read an element or entry by index or key: `x[k]` is `getitem_(x, k)`.
+
+Core's read contract covers lists, ordinary tuples, and dictionaries,
+alongside candidates a program declares for its own types. An assignment
+into a place, `x[k] = v`, calls `setitem_` rather than `getitem_`. In a
+hook, a collection's child such as `parts[i]` is an endpoint and makes
+no call, and `get` provides fallback and `result` dictionary reads.
+
+| Container | Key | Result |
+| --- | --- | --- |
+| `list<V>` or `list<V, N>` | `i64` | Element at `k`, counting from the end when below zero |
+| `tuple<...Ts>` | Constant `i64` | Element at position `k` |
+| `dict<K, V>` | `K` | Stored `V` for `k`, raising `value.missing_key` when absent |
+| User type with `getitem_` | Candidate's key type | What the selected candidate returns |
+
+Type Args:
+    C: The container's type. It is inferred.
+    K: The key or index type. It is inferred.
+    V: The element or entry type returned.
+
+Args:
+    container: The container or value read.
+    key: The index or key.
+
+Returns:
+    The element or entry selected by `key`. For a dictionary, a held
+    `null` is returned when `V` is nullable.
+
+Raises:
+    - `value.index_out_of_range`: an index outside a list, at or past its
+      size or before `-n`.
+    - `value.missing_key`: an absent key in an ordinary or atomic
+      dictionary read.
+
+Ticks:
+    - In value code, the result is a value, with no timing of its own.
+    - In composition, a structural projection selects the child
+      connection through the temporal candidate, or lifts the value
+      candidate where the type declares none. Core's structural
+      candidate selects the child connection without creating a node for
+      an in-bounds constant `list<V, N>` or tuple index, and follows the
+      selected child for a connection index or key, or a negative
+      constant index on a growing `list<V>`. An atomic projection lifts
+      the value candidate and ticks when an input ticks and is admitted.
+
+Validity:
+    - A structural child connection is not valid where the key is not
+      valid or selects no child in a dictionary or growing list.
+    - A lifted value candidate follows FN-11 and FN-12: an input without
+      a declared default or nullable parameter contract must be valid
+      before the call is admitted, whereas an invalid input for a
+      defaulted or nullable parameter binds its default or `null` on an
+      admitted notification; a silent valid input supplies its retained
+      value.
+    - A struct, tuple, or fixed-size list read whole requires
+      `all_valid` (and invokes nothing with no fallback when valid but
+      incomplete); an unsized list or dictionary requires ordinary
+      `valid`.
+
+Examples:
+    ~~~hgl
+    struct FlagBox {
+        flag: bool
+    }
+
+    impl const fn getitem_(container: FlagBox, key: bool) -> bool => key
+
+    let box = FlagBox(flag: true)
+    assert getitem_(box, true)
+    assert !getitem_(box, false)
+    ~~~
+
+Rules:
+    IDX-1, IDX-2, IDX-3, IDX-4, IDX-6, GEN-19, GEN-21, EXPR-7, ERR-6,
+    TIME-10, FN-6, FN-11, FN-12
+*/
+export operator getitem_<C, K, V>(container: C, key: K) -> V
+
+/**
+Read a named field or member: `x.name` is `getattr_(x, "name")`.
+
+Core's read contract covers fields of a struct or an `error`, alongside
+candidates a program declares for its own types. The member name is a
+constant `str`. An assignment into a field, `x.name = v`, calls
+`setattr_` rather than `getattr_`, and an `error`'s fields are
+read-only. Properties of a capability, a native type, or a `delta<T>`,
+`.value` and `.error` of a `result` or `capture`, and a collection's
+child in a hook (`quote.bid`) take no candidate.
+
+| Value | Member | Result |
+| --- | --- | --- |
+| Struct or `error` | Field name (`const str`) | That field's value |
+| User type with `getattr_` | Constant `str` | What the selected candidate returns |
+
+Type Args:
+    S: The type of the value or connection read. It is inferred.
+    V: The type of the member returned.
+
+Args:
+    value: The struct, `error`, or user value read.
+    name: The constant member name.
+
+Returns:
+    The value of the named field or member.
+
+Ticks:
+    - In value code, the result is a value, with no timing of its own.
+    - In composition, a structural projection of a struct selects the
+      field's child connection without creating a node; an atomic
+      projection or a type with no temporal candidate lifts the value
+      candidate and ticks when `value` ticks and is admitted.
+
+Validity:
+    - A lifted value candidate follows FN-11 and FN-12: `value` must be
+      valid before the call is admitted unless the selected candidate
+      gives `value` a default or nullable parameter contract (in which
+      case an invalid input binds the default or `null` on an admitted
+      notification); a silent valid input supplies its retained value.
+    - A struct, tuple, or fixed-size list read whole requires
+      `all_valid` (and invokes nothing with no fallback when valid but
+      incomplete); an unsized list or dictionary requires ordinary
+      `valid`.
+
+Examples:
+    ~~~hgl
+    struct FlagBox {
+        flag: bool
+    }
+
+    impl const fn getattr_(value: FlagBox, const name: str) -> bool => value.flag
+
+    let enabled = FlagBox(flag: true)
+    let disabled = FlagBox(flag: false)
+    assert getattr_(enabled, "flag")
+    assert !getattr_(disabled, "flag")
+    ~~~
+
+Rules:
+    IDX-1, IDX-2, IDX-5, IDX-6, GEN-19, GEN-21, EXPR-7, FN-6, FN-11, FN-12
+*/
+export operator getattr_<S, V>(value: S, const name: str) -> V
+
 # Reverse-order candidates reuse one native body for each commutative pair.
 # Arguments have already been evaluated; only their bound values are swapped.
 
