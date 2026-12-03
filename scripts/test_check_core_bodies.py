@@ -4818,6 +4818,7 @@ export const fn r6_dict_entry() -> dict<str, i64> =>
 
 operator r6_set_src<X>(const x: X) -> i64
 impl fn r6_set_src(const x: set<CmpResult>) -> i64 { yield 0us: 10 }
+impl const fn r6_set_src(const x: str) -> i64 => 40
 export fn r6_contextual_set() -> i64 => r6_set_src([CmpResult.greater]) + 1
 
 export struct WrapSeq<T> { items: list<T> }

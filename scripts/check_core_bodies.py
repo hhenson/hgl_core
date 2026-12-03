@@ -3563,10 +3563,21 @@ class BodyAuditor:
                     break
                 ty = cand.value_params[idx].type_str
                 if type_identifiers(ty) & cand.all_generic_params:
-                    types_at_pos = set()
-                    break
+                    continue
                 types_at_pos.add(ty)
-            expected.append(next(iter(types_at_pos)) if len(types_at_pos) == 1 else None)
+            collection_types = {
+                ty
+                for ty in types_at_pos
+                if (split_generic_type(ty) is not None and split_generic_type(ty)[0] in ("list", "set", "dict"))
+            }
+            if len(types_at_pos) == 1 and collection_types:
+                expected.append(next(iter(collection_types)))
+            elif len(types_at_pos) > 1 and len(collection_types) == 1:
+                expected.append(next(iter(collection_types)))
+            elif len(collection_types) > 1:
+                expected.append("unknown")
+            else:
+                expected.append(None)
         return expected if any(ty is not None for ty in expected) else None
 
     def _infer_plain_fn_return(self, spec: PlainFnSpec, pos_types: list[str]) -> str | None:
