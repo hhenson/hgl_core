@@ -2086,11 +2086,41 @@ def _sequence_literal_parts(ty: str) -> tuple[str, int] | None:
         return None
 
 
+def _decay_unsized_sequences(ty: str) -> str:
+    gen = split_generic_type(ty)
+    if gen is not None:
+        head, args = gen
+        if head == "sequence" and len(args) == 2:
+            return f"list<{_decay_unsized_sequences(args[0])}>"
+        return f"{head}<{', '.join(_decay_unsized_sequences(arg) for arg in args)}>"
+    if ty.endswith("?"):
+        return f"{_decay_unsized_sequences(ty[:-1])}?"
+    if ty.startswith("..."):
+        return f"...{_decay_unsized_sequences(ty[3:])}"
+    return ty
+
+
+def _decay_sized_sequences(ty: str) -> str:
+    gen = split_generic_type(ty)
+    if gen is not None:
+        head, args = gen
+        if head == "sequence" and len(args) == 2:
+            return f"list<{_decay_sized_sequences(args[0])}, {args[1]}>"
+        return f"{head}<{', '.join(_decay_sized_sequences(arg) for arg in args)}>"
+    if ty.endswith("?"):
+        return f"{_decay_sized_sequences(ty[:-1])}?"
+    if ty.startswith("..."):
+        return f"...{_decay_sized_sequences(ty[3:])}"
+    return ty
+
+
 def exact_param_match(given: str, expected: str) -> bool:
     """Exact GEN-5 parameter match without widening (no T->T?, Child->Parent, T->any, i64->f64)."""
     sequence = _sequence_literal_parts(given)
     if sequence is not None:
         given = f"list<{sequence[0]}, {sequence[1]}>"
+    given = _decay_sized_sequences(given)
+    expected = _decay_sized_sequences(expected)
     if given in ("unknown", "...unknown"):
         return False
     if given == expected:
@@ -2165,6 +2195,11 @@ def join_branch_types(
         return None
     if any(t is None or t == "unknown" for t in types):
         return None
+    if len(set(types)) > 1:
+        types = [
+            _decay_unsized_sequences(t) if _sequence_literal_parts(t) is not None else t
+            for t in types
+        ]
 
     def ancestors(name: str) -> list[str]:
         chain = [name]
@@ -2250,10 +2285,10 @@ def exact_param_may_match(given: str, exp: str) -> bool:
             return False
         if expected_gen[0] == "list":
             given = f"list<{sequence[0]}, {sequence[1]}>"
-        elif expected_gen[0] == "set" and len(expected_gen[1]) == 1:
-            return exact_param_may_match(sequence[0], expected_gen[1][0])
         else:
             return False
+    given = _decay_sized_sequences(given)
+    exp = _decay_sized_sequences(exp)
     if given in ("unknown", "...unknown"):
         return True
     if exact_param_match(given, exp):
@@ -2473,7 +2508,7 @@ def unify_type_pattern(
         return True
     sequence = _sequence_literal_parts(concrete)
     if sequence is not None and pattern in generic_params:
-        concrete = f"list<{sequence[0]}, {sequence[1]}>"
+        concrete = f"list<{sequence[0]}>"
     if pattern in generic_params:
         prev = subst.get(pattern)
         if prev is not None:
@@ -2549,7 +2584,7 @@ def unify_type_pattern(
     if sequence is not None and p_gen is not None:
         p_head, p_args = p_gen
         elem_ty, count = sequence
-        if p_head == "set" and len(p_args) == 1:
+        if p_head == "set" and len(p_args) == 1 and allow_widening:
             return unify_type_pattern(
                 p_args[0],
                 elem_ty,
@@ -3058,8 +3093,8 @@ class BodyAuditor:
         )
         if name:
             ty = explicit_ty or inferred.ty
-            if explicit_ty is None and (sequence := _sequence_literal_parts(ty or "")) is not None:
-                ty = f"list<{sequence[0]}>"
+            if explicit_ty is None and ty is not None:
+                ty = _decay_unsized_sequences(ty)
             if ty:
                 self.env[name] = ty
             if self.phase == "temporal" and not self.in_runtime_hook and inferred.is_temporal:
@@ -3162,6 +3197,10 @@ class BodyAuditor:
             elem = iter_ty[3:].strip()
             elem = re.sub(r"\{\d+\}$", "", elem).strip()
             self.env[loop_vars[0]] = elem
+            return
+        sequence_args = unwrap_generic(iter_ty, "sequence")
+        if sequence_args:
+            self.env[loop_vars[0]] = sequence_args[0]
             return
         list_args = unwrap_generic(iter_ty, "list")
         if list_args:
@@ -4101,6 +4140,59 @@ class BodyAuditor:
                 return False
         return True
 
+    @staticmethod
+    def _candidate_collection_head(cand: CandidateSpec) -> str | None:
+        if len(cand.value_params) != 1:
+            return None
+        gen = split_generic_type(cand.value_params[0].type_str)
+        return gen[0] if gen is not None and gen[0] in ("list", "set") else None
+
+    def _sequence_list_is_certainly_admitted(
+        self,
+        op: str,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+        config_names: set[str],
+        option_values: dict[str, str | None],
+        expected_type: str | None,
+    ) -> bool:
+        for cand in self.index.candidates.get(op, []):
+            if self._candidate_collection_head(cand) != "list":
+                continue
+            subst: dict[str, str] | None = {}
+            if cand.is_concrete:
+                if not self._concrete_candidate_may_match(
+                    cand,
+                    arg_types,
+                    named_arg_types,
+                    config_names,
+                    option_values,
+                    expected_type,
+                    allow_widening=True,
+                ):
+                    continue
+            else:
+                subst = self._unify_candidate_params(
+                    cand,
+                    arg_types,
+                    named_arg_types,
+                    option_values=option_values,
+                    allow_widening=True,
+                    allow_trailing_pack=True,
+                )
+                if subst is None:
+                    continue
+            if self._candidate_option_guard(
+                cand,
+                arg_types,
+                named_arg_types,
+                config_names,
+                option_values,
+                inferred_subst=subst,
+            ) is True:
+                return True
+        return False
+
     def _canonical_param_shape(
         self, cand: CandidateSpec
     ) -> tuple[tuple[str, bool, bool], ...]:
@@ -5013,10 +5105,19 @@ class BodyAuditor:
         op_decl_res = operator_declares_result(self.index, op)
         generic_returns: set[str] = set()
         uncertain_guard_returns: set[str] = set()
+        has_sequence_args = any(
+            _sequence_literal_parts(ty) is not None
+            for ty in (*arg_types, *named_arg_types.values())
+        )
+        list_is_admitted = has_sequence_args and self._sequence_list_is_certainly_admitted(
+            op, arg_types, named_arg_types, config_names, option_values, expected_type
+        )
         for c in self.index.candidates.get(op, []):
             if c.return_type is None:
                 continue
             if not in_composition and c.phase != "const":
+                continue
+            if has_sequence_args and list_is_admitted and self._candidate_collection_head(c) == "set":
                 continue
             if c.is_concrete:
                 if self._concrete_candidate_may_match(
@@ -5026,15 +5127,27 @@ class BodyAuditor:
                     config_names,
                     option_values,
                     expected_type,
-                    allow_widening=False,
+                    allow_widening=has_sequence_args,
                 ):
-                    uncertain_guard_returns.add(c.return_type)
+                    guard = self._candidate_option_guard(
+                        c,
+                        arg_types,
+                        named_arg_types,
+                        config_names,
+                        option_values,
+                        inferred_subst={},
+                    )
+                    if guard is True:
+                        generic_returns.add(c.return_type)
+                    else:
+                        uncertain_guard_returns.add(c.return_type)
                 continue
             subst = self._unify_candidate_params(
                 c,
                 arg_types,
                 named_arg_types,
                 option_values=option_values,
+                allow_widening=has_sequence_args,
                 allow_trailing_pack=True,
                 allow_unknown_const=False,
             )
@@ -5130,7 +5243,7 @@ class BodyAuditor:
     ) -> tuple[str, ...]:
         """Bind positional and named value arguments in the operator's declared parameter order."""
         if not named_arg_types:
-            return arg_types
+            return tuple(_decay_sized_sequences(ty) for ty in arg_types)
         op_params = self.index.operator_params.get(op)
         op_param_names = {p.name for p in op_params} if op_params else set()
         known_opt_names = {
@@ -5183,7 +5296,7 @@ class BodyAuditor:
                 else:
                     # Unknown named operand: fail closed.
                     bound.append("unknown")
-            return tuple(bound)
+            return tuple(_decay_sized_sequences(ty) for ty in bound)
 
         # No operator declaration available: fail closed for non-option named args rather than
         # assuming call-site order matches declaration order.
@@ -5192,7 +5305,8 @@ class BodyAuditor:
             for nname in named_arg_types
             if nname not in known_opt_names
         )
-        return arg_types + extra_unknowns if extra_unknowns else arg_types
+        effective = arg_types + extra_unknowns if extra_unknowns else arg_types
+        return tuple(_decay_sized_sequences(ty) for ty in effective)
 
     def _operator_has_ambiguous_untyped_return(
         self,

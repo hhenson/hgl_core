@@ -4958,6 +4958,43 @@ export fn good_pref() -> i64 => pref_src([1]) + 1
 
 export const fn good_sequence_index() -> bool => convert<bool>([1][0])
 
+operator src_f64_vs_set<X>(const x: X) -> i64
+impl fn src_f64_vs_set(const x: list<f64>) -> i64 { yield 0us: 10 }
+impl const fn src_f64_vs_set<T>(const x: set<T>) -> i64 => 40
+export fn bad_list_f64_beats_set() -> i64 => src_f64_vs_set([1]) + 1
+
+abstract struct SeqParent { value: i64 }
+struct SeqChild : SeqParent { extra: i64 }
+operator src_parent_vs_set<X>(const x: X) -> i64
+impl fn src_parent_vs_set(const x: list<SeqParent>) -> i64 { yield 0us: 10 }
+impl const fn src_parent_vs_set<T>(const x: set<T>) -> i64 => 40
+export fn bad_list_parent_beats_set() -> i64 => src_parent_vs_set([SeqChild(value: 1, extra: 2)]) + 1
+
+export operator my_unsized_op<X>(x: X) -> i64
+impl const fn my_unsized_op(x: list<i64, 2>) -> i64 => 1
+impl const fn my_unsized_op<T>(x: list<T>) -> i64 => 2
+const fn id_plain<T>(x: T) -> T => x
+export const fn bad_id_seq() -> i64 => my_unsized_op(id_plain([1, 2]))
+export struct BoxAny<T> { val: T }
+export const fn bad_box_any() -> i64 {
+    let b = BoxAny(val: [1, 2])
+    return my_unsized_op(b.val)
+}
+
+export const fn good_branch_join(flag: bool) -> bool {
+    let xs = if flag { [1, 2] } else { [3] }
+    return convert<bool>(xs[0])
+}
+export const fn good_loop() -> bool {
+    var outcome = false
+    for x in [1] { outcome = convert<bool>(x) }
+    return outcome
+}
+export const fn good_nested_sequence() -> bool {
+    let xs = [[1, 2]]
+    return convert<bool>(xs[0][0])
+}
+
 export struct WrapDict<K, V> { items: dict<K, V> }
 export const fn bad_wrap_dict() -> i64 {
     let m = WrapDict(items: ["a": CmpResult.greater])
@@ -4978,10 +5015,14 @@ export const fn bad_wrap_dict() -> i64 {
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertEqual(data["unresolved_calls"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 10, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 14, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
+                    "export fn bad_list_f64_beats_set() -> i64",
+                    "export fn bad_list_parent_beats_set() -> i64",
+                    "export const fn bad_id_seq() -> i64",
+                    "export const fn bad_box_any() -> i64",
                     "export fn sum_nullable() -> i64",
                     "export fn probe_set_i64() -> i64",
                     "export fn probe_set_f64() -> i64",
@@ -4993,6 +5034,14 @@ export const fn bad_wrap_dict() -> i64 {
                     "export fn sum_gen_fixed() -> i64",
                     "export const fn bad_wrap_dict() -> i64",
                 },
+            )
+            self.assertFalse(
+                any(
+                    ty.startswith("sequence<")
+                    for finding in unexpected
+                    for ty in finding["operand_types"]
+                ),
+                msg=json.dumps(unexpected, indent=2),
             )
 
             empty_core = td_path / "empty" / "hgl"
@@ -5062,6 +5111,14 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert good_fixed_seq() == 1\n"
                     "    assert good_let_list() == 1\n"
                     "    assert bad_wrap_dict() == 2\n"
+                    "    assert eval bad_list_f64_beats_set() == [11]\n"
+                    "    assert eval bad_list_parent_beats_set() == [11]\n"
+                    "    assert bad_id_seq() == 2\n"
+                    "    assert bad_box_any() == 2\n"
+                    "    assert good_branch_join(true)\n"
+                    "    assert good_branch_join(false)\n"
+                    "    assert good_loop()\n"
+                    "    assert good_nested_sequence()\n"
                     "}\n",
                     encoding="utf-8",
                 )
@@ -5081,6 +5138,7 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "impl const fn my_f64_list_op(x: list<i64, 2>) -> i64 => 99\n"
                     "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"
                     "impl const fn convert(x: CmpResult) -> i64 => 81\n"
+                    "impl const fn my_unsized_op(x: list<i64>) -> i64 => 99\n"
                     "test t {\n"
                     "    assert bad_set_seq_lit() == 99\n"
                     "    assert bad_set_seq_named() == 99\n"
@@ -5096,6 +5154,14 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert good_fixed_seq() == 1\n"
                     "    assert good_let_list() == 1\n"
                     "    assert bad_wrap_dict() == 81\n"
+                    "    assert eval bad_list_f64_beats_set() == [0]\n"
+                    "    assert eval bad_list_parent_beats_set() == [0]\n"
+                    "    assert bad_id_seq() == 99\n"
+                    "    assert bad_box_any() == 99\n"
+                    "    assert good_branch_join(true)\n"
+                    "    assert good_branch_join(false)\n"
+                    "    assert good_loop()\n"
+                    "    assert good_nested_sequence()\n"
                     "}\n",
                     encoding="utf-8",
                 )
