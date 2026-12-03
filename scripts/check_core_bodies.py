@@ -519,10 +519,14 @@ def parse_duration_micros(raw: str) -> int | None:
     return total_us if saw_part else None
 
 
-def _eval_int_const_expr(raw: str) -> int | None:
-    """Evaluate a pure HGL integer constant expression (+, -, *, //, %, parentheses)."""
+def _eval_type_const_expr(raw: str) -> tuple[str, int] | None:
+    """Evaluate a pure HGL integer or duration constant expression (+, -, *, //, %, parentheses)."""
     tok_re = re.compile(
-        r"\s*(?:(0[xX][0-9A-Fa-f](?:_?[0-9A-Fa-f])*|0[bB][01](?:_?[01])*|\d(?:_?\d)*)|(//|[+\-*%()]))"
+        r"\s*(?:"
+        r"((?:\d(?:_?\d)*(?:\.\d(?:_?\d)*)?(?:ms|us|d|h|m|s))+)(?![A-Za-z0-9_])"
+        r"|(0[xX][0-9A-Fa-f](?:_?[0-9A-Fa-f])*|0[bB][01](?:_?[01])*|\d(?:_?\d)*)(?![A-Za-z0-9_.])"
+        r"|(//|[+\-*%()])"
+        r")"
     )
     tokens: list[tuple[str, str]] = []
     pos = 0
@@ -534,15 +538,17 @@ def _eval_int_const_expr(raw: str) -> int | None:
         if not m:
             return None
         if m.group(1) is not None:
-            tokens.append(("INT", m.group(1)))
+            tokens.append(("DUR", m.group(1)))
+        elif m.group(2) is not None:
+            tokens.append(("INT", m.group(2)))
         else:
-            tokens.append(("OP", m.group(2)))
+            tokens.append(("OP", m.group(3)))
         pos = m.end()
     if not tokens:
         return None
     idx = 0
 
-    def parse_expr() -> int | None:
+    def parse_expr() -> tuple[str, int] | None:
         nonlocal idx
         val = parse_term()
         if val is None:
@@ -551,12 +557,12 @@ def _eval_int_const_expr(raw: str) -> int | None:
             op = tokens[idx][1]
             idx += 1
             rhs = parse_term()
-            if rhs is None:
+            if rhs is None or val[0] != rhs[0]:
                 return None
-            val = val + rhs if op == "+" else val - rhs
+            val = (val[0], val[1] + rhs[1] if op == "+" else val[1] - rhs[1])
         return val
 
-    def parse_term() -> int | None:
+    def parse_term() -> tuple[str, int] | None:
         nonlocal idx
         val = parse_unary()
         if val is None:
@@ -567,19 +573,35 @@ def _eval_int_const_expr(raw: str) -> int | None:
             rhs = parse_unary()
             if rhs is None:
                 return None
+            ltag, lval = val
+            rtag, rval = rhs
             if op == "*":
-                val *= rhs
+                if ltag == "int" and rtag == "int":
+                    val = ("int", lval * rval)
+                elif ltag == "duration" and rtag == "int":
+                    val = ("duration", lval * rval)
+                elif ltag == "int" and rtag == "duration":
+                    val = ("duration", lval * rval)
+                else:
+                    return None
             elif op == "//":
-                if rhs == 0:
+                if rval == 0:
                     return None
-                val //= rhs
+                if ltag == "int" and rtag == "int":
+                    val = ("int", lval // rval)
+                elif ltag == "duration" and rtag == "int":
+                    val = ("duration", lval // rval)
+                elif ltag == "duration" and rtag == "duration":
+                    val = ("int", lval // rval)
+                else:
+                    return None
             else:
-                if rhs == 0:
+                if rval == 0 or ltag != rtag:
                     return None
-                val %= rhs
+                val = (ltag, lval % rval)
         return val
 
-    def parse_unary() -> int | None:
+    def parse_unary() -> tuple[str, int] | None:
         nonlocal idx
         if idx < len(tokens) and tokens[idx] in (("OP", "+"), ("OP", "-")):
             op = tokens[idx][1]
@@ -587,7 +609,7 @@ def _eval_int_const_expr(raw: str) -> int | None:
             sub = parse_unary()
             if sub is None:
                 return None
-            return -sub if op == "-" else sub
+            return (sub[0], -sub[1] if op == "-" else sub[1])
         if idx < len(tokens) and tokens[idx] == ("OP", "("):
             idx += 1
             sub = parse_expr()
@@ -598,13 +620,58 @@ def _eval_int_const_expr(raw: str) -> int | None:
         if idx < len(tokens) and tokens[idx][0] == "INT":
             n = parse_int_literal(tokens[idx][1])
             idx += 1
-            return n
+            return None if n is None else ("int", n)
+        if idx < len(tokens) and tokens[idx][0] == "DUR":
+            d = parse_duration_micros(tokens[idx][1])
+            idx += 1
+            return None if d is None else ("duration", d)
         return None
 
     res = parse_expr()
     if res is None or idx != len(tokens):
         return None
     return res
+
+
+def _substitute_const_expr(expr: str, subst: dict[str, str]) -> str:
+    if not subst:
+        return expr
+    return re.sub(
+        r"(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9_])",
+        lambda m: subst.get(m.group(1), m.group(1)),
+        expr,
+    )
+
+
+def _is_canonical_type_const_literal(arg: str) -> bool:
+    """True if `arg` is a fully evaluated type constant (int, duration, or 'unbounded')."""
+    s = arg.strip()
+    if s == "unbounded":
+        return True
+    if parse_int_literal(s) is not None:
+        return True
+    if s and s[0] in "+-":
+        return parse_duration_micros(s[1:]) is not None
+    return parse_duration_micros(s) is not None
+
+
+def const_type_args_may_equal(a: str, b: str) -> bool:
+    """True if two type-level const args are equal or equality is unknown (unevaluated expr)."""
+    an = normalize_type_const_arg(a)
+    bn = normalize_type_const_arg(b)
+    if an == bn:
+        return True
+    if _is_canonical_type_const_literal(an) and _is_canonical_type_const_literal(bn):
+        return False
+    return True
+
+
+def _const_arg_indices(head: str, arity: int) -> frozenset[int]:
+    if head == "list" and arity == 2:
+        return frozenset({1})
+    if head == "rolling_window" and arity in (2, 3):
+        return frozenset({1, 2})
+    return frozenset()
 
 
 def normalize_type_const_arg(raw: str) -> str:
@@ -620,9 +687,10 @@ def normalize_type_const_arg(raw: str) -> str:
     du = parse_duration_micros(s)
     if du is not None:
         return f"{du}us"
-    ev = _eval_int_const_expr(s)
+    ev = _eval_type_const_expr(s)
     if ev is not None:
-        return str(ev)
+        tag, val = ev
+        return f"{val}us" if tag == "duration" else str(val)
     return s
 
 
@@ -722,7 +790,7 @@ def normalize_type(text: str) -> str:
                 return f"rolling_window<{val}, {max_s}, {min_s}>"
         norm_args = [
             normalize_type_const_arg(a)
-            if (parse_int_literal(a) is not None or parse_duration_micros(a) is not None)
+            if _eval_type_const_expr(a) is not None
             else normalize_type(a)
             for a in args
         ]
@@ -754,8 +822,16 @@ def extract_const_token(node: Node | None, source_bytes: bytes) -> str | None:
         return node.text(source_bytes).strip()
     if k in ("NamedType", "NameExpr"):
         return node.text(source_bytes).strip()
+    if k in TYPE_NODE_KINDS:
+        return normalize_type(node.text(source_bytes))
     if k == "MemberExpr":
         return node.text(source_bytes).strip()
+    if k == "BinaryExpr":
+        ev = _eval_type_const_expr(node.text(source_bytes))
+        if ev is not None:
+            tag, val = ev
+            return f"{val}us" if tag == "duration" else str(val)
+        return None
     if k == "ParenExpr":
         inner = [c for c in node.significant_children() if c.kind not in ("LParen", "RParen")]
         return extract_const_token(inner[0], source_bytes) if len(inner) == 1 else None
@@ -771,6 +847,15 @@ def extract_const_token(node: Node | None, source_bytes: bytes) -> str | None:
                     return "true"
                 if op == "-":
                     return f"-{inner}"
+    return None
+
+
+def _extract_requires_atom(node: Node | None, source_bytes: bytes) -> str | None:
+    tok = extract_const_token(node, source_bytes)
+    if tok is not None:
+        return tok
+    if node is not None and node.kind == "BinaryExpr":
+        return normalize_signature_text(node.text(source_bytes))
     return None
 
 
@@ -800,10 +885,10 @@ def parse_requires_expr(decl: Node, source_bytes: bytes) -> ReqExpr | None:
         if k == "ConstraintRelation":
             parts = node.significant_children()
             if len(parts) == 3:
-                lhs = extract_const_token(parts[0], source_bytes)
+                lhs = _extract_requires_atom(parts[0], source_bytes)
                 op = parts[1].text(source_bytes).strip()
                 if lhs is not None and op in ("==", "!="):
-                    rhs = extract_const_token(parts[2], source_bytes)
+                    rhs = _extract_requires_atom(parts[2], source_bytes)
                     if rhs is not None:
                         return ReqCompare(op, lhs, rhs)
                 if lhs is not None and op == "in" and parts[2].kind == "ConstraintSet":
@@ -811,7 +896,7 @@ def parse_requires_expr(decl: Node, source_bytes: bytes) -> ReqExpr | None:
                     for item in parts[2].significant_children():
                         if item.kind in ("LBrace", "RBrace", "Comma"):
                             continue
-                        val = extract_const_token(item, source_bytes)
+                        val = _extract_requires_atom(item, source_bytes)
                         if val is None:
                             return ReqUnknown(node.text(source_bytes))
                         members.append(val)
@@ -954,20 +1039,52 @@ def is_const_literal(val: str, enum_types: set[str]) -> bool:
     return parse_const_value(val, enum_types) is not None
 
 
+def _resolve_requires_type(
+    atom: str,
+    type_bindings: dict[str, str | None],
+    const_bindings: dict[str, str | None],
+) -> str | None:
+    s = atom.strip()
+    if s in type_bindings:
+        bound = type_bindings[s]
+        if bound is None or bound in ("unknown", "...unknown"):
+            return None
+        return normalize_type(bound)
+    idents = type_identifiers(s)
+    for ident in idents:
+        if ident in type_bindings:
+            b = type_bindings[ident]
+            if b is None or b in ("unknown", "...unknown"):
+                return None
+        if ident in const_bindings and const_bindings[ident] is None:
+            return None
+    combined = {k: v for k, v in {**const_bindings, **type_bindings}.items() if v is not None}
+    return normalize_type(substitute_type(s, combined))
+
+
+def _requires_types_equal(lt: str, rt: str) -> bool | None:
+    if lt == rt:
+        return True
+    if exact_param_may_match(lt, rt) or exact_param_may_match(rt, lt):
+        return None
+    return False
+
+
 def eval_requires(
     expr: ReqExpr,
     bindings: dict[str, str | None],
     enum_types: set[str],
+    type_bindings: dict[str, str | None] | None = None,
 ) -> bool | None:
-    """Three-valued evaluator (True / False / None=unknown) for concrete candidate guards."""
+    """Three-valued evaluator (True / False / None=unknown) for candidate `requires` guards."""
     if isinstance(expr, ReqUnknown):
         return None
     if isinstance(expr, ReqNot):
-        inner = eval_requires(expr.inner, bindings, enum_types)
+        inner = eval_requires(expr.inner, bindings, enum_types, type_bindings=type_bindings)
         return None if inner is None else (not inner)
     if isinstance(expr, ReqBinary):
-        left = eval_requires(expr.left, bindings, enum_types)
-        right = eval_requires(expr.right, bindings, enum_types)
+        left = eval_requires(expr.left, bindings, enum_types, type_bindings=type_bindings)
+        right = eval_requires(expr.right, bindings, enum_types, type_bindings=type_bindings)
         if expr.op == "&&":
             if left is False or right is False:
                 return False
@@ -982,17 +1099,42 @@ def eval_requires(
             return None
         return None
 
-    def resolve(atom: str) -> tuple[str, object] | None:
+    tb = type_bindings or {}
+
+    def resolve_const(atom: str) -> tuple[str, object] | None:
         if atom in bindings:
             bound = bindings[atom]
             if bound is None:
                 return None
             return parse_const_value(bound, enum_types)
-        return parse_const_value(atom, enum_types)
+        parsed = parse_const_value(atom, enum_types)
+        if parsed is not None:
+            return parsed
+        idents = type_identifiers(atom)
+        if any(ident in bindings and bindings[ident] is None for ident in idents):
+            return None
+        known_consts = {k: v for k, v in bindings.items() if v is not None}
+        sub = _substitute_const_expr(atom, known_consts) if known_consts else atom
+        ev = _eval_type_const_expr(sub)
+        if ev is not None:
+            return ev
+        return None
 
     if isinstance(expr, ReqCompare):
-        lv = resolve(expr.lhs)
-        rv = resolve(expr.rhs)
+        if tb and (
+            (type_identifiers(expr.lhs) & tb.keys())
+            or (type_identifiers(expr.rhs) & tb.keys())
+        ):
+            lt = _resolve_requires_type(expr.lhs, tb, bindings)
+            rt = _resolve_requires_type(expr.rhs, tb, bindings)
+            if lt is None or rt is None:
+                return None
+            eq = _requires_types_equal(lt, rt)
+            if eq is None:
+                return None
+            return eq if expr.op == "==" else (not eq)
+        lv = resolve_const(expr.lhs)
+        rv = resolve_const(expr.rhs)
         if lv is None or rv is None:
             return None
         eq = const_values_equal(lv, rv)
@@ -1000,12 +1142,31 @@ def eval_requires(
             return None
         return eq if expr.op == "==" else (not eq)
     if isinstance(expr, ReqIn):
-        lv = resolve(expr.lhs)
+        if tb and (
+            (type_identifiers(expr.lhs) & tb.keys())
+            or any(type_identifiers(m) & tb.keys() for m in expr.members)
+        ):
+            lt = _resolve_requires_type(expr.lhs, tb, bindings)
+            if lt is None:
+                return None
+            saw_unknown = False
+            for m in expr.members:
+                mt = _resolve_requires_type(m, tb, bindings)
+                if mt is None:
+                    saw_unknown = True
+                    continue
+                eq = _requires_types_equal(lt, mt)
+                if eq is True:
+                    return True
+                if eq is None:
+                    saw_unknown = True
+            return None if saw_unknown else False
+        lv = resolve_const(expr.lhs)
         if lv is None:
             return None
         saw_unknown = False
         for m in expr.members:
-            mv = resolve(m)
+            mv = resolve_const(m)
             if mv is None:
                 return None
             eq = const_values_equal(lv, mv)
@@ -1496,12 +1657,49 @@ def substitute_type(ty: str, subst: dict[str, str]) -> str:
     )
 
 
+def exact_param_may_match(given: str, exp: str) -> bool:
+    """Fail-closed exact parameter check: True if `given` matches `exp` without widening,
+    or if equality is unknown because `given` is unknown or a type const arg is unevaluated.
+    """
+    given = given.strip()
+    exp = exp.strip()
+    if given in ("unknown", "...unknown"):
+        return True
+    if exact_param_match(given, exp):
+        return True
+    if given.endswith("?") and exp.endswith("?"):
+        return exact_param_may_match(given[:-1], exp[:-1])
+    g_gen = split_generic_type(given)
+    e_gen = split_generic_type(exp)
+    if g_gen is not None and e_gen is not None:
+        g_head, g_args = g_gen
+        e_head, e_args = e_gen
+        if g_head == e_head:
+            if g_head == "rolling_window":
+                if len(g_args) == 2:
+                    g_args = [g_args[0], g_args[1], g_args[1]]
+                if len(e_args) == 2:
+                    e_args = [e_args[0], e_args[1], e_args[1]]
+            if len(g_args) == len(e_args):
+                const_idxs = _const_arg_indices(g_head, len(g_args))
+                for idx, (ga, ea) in enumerate(zip(g_args, e_args)):
+                    if idx in const_idxs:
+                        if not const_type_args_may_equal(ga, ea):
+                            return False
+                    else:
+                        if not exact_param_may_match(ga, ea):
+                            return False
+                return True
+    return False
+
+
 def concrete_type_may_widen_to(
     given: str, exp: str, struct_bases: dict[str, str]
 ) -> bool:
     """True if concrete type `given` may widen or match `exp` under GEN-5 / TYPE-8 / TYPE-14 / ERR-12.
 
-    Fail-closed on unknown types; composes nullable, numeric, `any`, and struct-inheritance widenings.
+    Fail-closed on unknown types and unevaluated type const arguments; composes nullable,
+    numeric, `any`, and struct-inheritance widenings.
     """
     given = given.strip()
     exp = exp.strip()
@@ -1542,11 +1740,52 @@ def concrete_type_may_widen_to(
                     g_args = [g_args[0], g_args[1], g_args[1]]
                 if len(e_args) == 2:
                     e_args = [e_args[0], e_args[1], e_args[1]]
-            if len(g_args) == len(e_args) and all(
-                concrete_type_may_widen_to(ga, ea, struct_bases)
-                for ga, ea in zip(g_args, e_args)
-            ):
+            if len(g_args) == len(e_args):
+                const_idxs = _const_arg_indices(g_head, len(g_args))
+                for idx, (ga, ea) in enumerate(zip(g_args, e_args)):
+                    if idx in const_idxs:
+                        if not const_type_args_may_equal(ga, ea):
+                            return False
+                    else:
+                        if not concrete_type_may_widen_to(ga, ea, struct_bases):
+                            return False
                 return True
+    return False
+
+
+def _unify_const_type_arg(
+    pattern: str,
+    concrete: str,
+    generic_params: frozenset[str],
+    subst: dict[str, str],
+    *,
+    allow_unknown_const: bool = False,
+    deferred: list[tuple[str, str]] | None = None,
+) -> bool:
+    pa = pattern.strip()
+    ca = normalize_type_const_arg(concrete)
+    if pa in generic_params:
+        prev = subst.get(pa)
+        if prev is not None:
+            prev_n = normalize_type_const_arg(prev)
+            if prev_n == ca:
+                return True
+            if allow_unknown_const:
+                return const_type_args_may_equal(ca, prev_n)
+            return False
+        subst[pa] = ca
+        return True
+    subbed = _substitute_const_expr(pa, subst)
+    pa_n = normalize_type_const_arg(subbed)
+    if type_identifiers(pa_n) & generic_params:
+        if deferred is not None:
+            deferred.append((pa, ca))
+            return True
+        return allow_unknown_const
+    if pa_n == ca:
+        return True
+    if allow_unknown_const:
+        return const_type_args_may_equal(ca, pa_n)
     return False
 
 
@@ -1557,11 +1796,14 @@ def unify_type_pattern(
     subst: dict[str, str],
     *,
     allow_widening: bool = False,
+    allow_unknown_const: bool | None = None,
     struct_bases: dict[str, str] | None = None,
+    deferred_const_checks: list[tuple[str, str]] | None = None,
 ) -> bool:
     pattern = pattern.strip()
     concrete = concrete.strip()
     sb = struct_bases or {}
+    unk_const = allow_widening if allow_unknown_const is None else allow_unknown_const
     if allow_widening and concrete in ("unknown", "...unknown"):
         return True
     if pattern in generic_params:
@@ -1591,7 +1833,9 @@ def unify_type_pattern(
             generic_params,
             subst,
             allow_widening=allow_widening,
+            allow_unknown_const=unk_const,
             struct_bases=sb,
+            deferred_const_checks=deferred_const_checks,
         )
     if allow_widening and pattern.endswith("?"):
         if concrete == "null":
@@ -1602,7 +1846,9 @@ def unify_type_pattern(
             generic_params,
             subst,
             allow_widening=True,
+            allow_unknown_const=unk_const,
             struct_bases=sb,
+            deferred_const_checks=deferred_const_checks,
         )
     if allow_widening and concrete.endswith("?"):
         return unify_type_pattern(
@@ -1611,7 +1857,9 @@ def unify_type_pattern(
             generic_params,
             subst,
             allow_widening=True,
+            allow_unknown_const=unk_const,
             struct_bases=sb,
+            deferred_const_checks=deferred_const_checks,
         )
     p_gen = split_generic_type(pattern)
     c_gen = split_generic_type(concrete)
@@ -1629,19 +1877,35 @@ def unify_type_pattern(
                 c_args = [c_args[0], c_args[1], c_args[1]]
         if len(p_args) != len(c_args):
             return False
-        return all(
-            unify_type_pattern(
-                pa,
-                ca,
-                generic_params,
-                subst,
-                allow_widening=allow_widening,
-                struct_bases=sb,
-            )
-            for pa, ca in zip(p_args, c_args)
-        )
+        const_idxs = _const_arg_indices(p_head, len(p_args))
+        for idx, (pa, ca) in enumerate(zip(p_args, c_args)):
+            if idx in const_idxs:
+                if not _unify_const_type_arg(
+                    pa,
+                    ca,
+                    generic_params,
+                    subst,
+                    allow_unknown_const=unk_const,
+                    deferred=deferred_const_checks,
+                ):
+                    return False
+            else:
+                if not unify_type_pattern(
+                    pa,
+                    ca,
+                    generic_params,
+                    subst,
+                    allow_widening=allow_widening,
+                    allow_unknown_const=unk_const,
+                    struct_bases=sb,
+                    deferred_const_checks=deferred_const_checks,
+                ):
+                    return False
+        return True
     if allow_widening:
         return concrete_type_may_widen_to(concrete, pattern, sb)
+    if unk_const:
+        return exact_param_may_match(concrete, pattern)
     return exact_param_match(concrete, pattern)
 
 
@@ -2561,15 +2825,39 @@ class BodyAuditor:
         arg_types: tuple[str, ...],
         named_arg_types: dict[str, str],
         *,
+        option_values: dict[str, str | None] | None = None,
         allow_widening: bool = False,
         allow_trailing_pack: bool = False,
+        allow_unknown_const: bool | None = None,
     ) -> dict[str, str] | None:
         """Unify positional and named value arguments against `cand.value_params`."""
         params_by_name = {p.name: p for p in cand.value_params}
         opt_names = {o.name for o in (*cand.config_params, *cand.const_generic_params)}
         all_gen_params = cand.all_generic_params
+        inferred_consts = cand.inferred_const_params
         sb = self.index.struct_bases
+        unk_const = allow_widening if allow_unknown_const is None else allow_unknown_const
         subst: dict[str, str] = {}
+        if option_values:
+            for cname in inferred_consts:
+                val = option_values.get(cname)
+                if val is not None:
+                    subst[cname] = normalize_type_const_arg(val)
+        deferred: list[tuple[str, str]] = []
+
+        def resolve_deferred() -> bool:
+            for d_pat, d_con in deferred:
+                if not _unify_const_type_arg(
+                    d_pat,
+                    d_con,
+                    all_gen_params,
+                    subst,
+                    allow_unknown_const=unk_const,
+                    deferred=None,
+                ):
+                    return False
+            return True
+
         for nname, nty in named_arg_types.items():
             if nname in opt_names:
                 continue
@@ -2586,7 +2874,9 @@ class BodyAuditor:
                 all_gen_params,
                 subst,
                 allow_widening=allow_widening,
+                allow_unknown_const=unk_const,
                 struct_bases=sb,
+                deferred_const_checks=deferred,
             ):
                 return None
         positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
@@ -2614,7 +2904,9 @@ class BodyAuditor:
                     all_gen_params,
                     subst,
                     allow_widening=allow_widening,
+                    allow_unknown_const=unk_const,
                     struct_bases=sb,
+                    deferred_const_checks=deferred,
                 ):
                     return None
             elem_ty = pack_param.pack_element_type
@@ -2630,10 +2922,12 @@ class BodyAuditor:
                     all_gen_params,
                     subst,
                     allow_widening=allow_widening,
+                    allow_unknown_const=unk_const,
                     struct_bases=sb,
+                    deferred_const_checks=deferred,
                 ):
                     return None
-            return subst
+            return subst if resolve_deferred() else None
         req_count = sum(1 for p in positional_params if not p.has_default)
         if len(arg_types) < req_count or len(arg_types) > len(positional_params):
             return None
@@ -2648,19 +2942,54 @@ class BodyAuditor:
                 all_gen_params,
                 subst,
                 allow_widening=allow_widening,
+                allow_unknown_const=unk_const,
                 struct_bases=sb,
+                deferred_const_checks=deferred,
             ):
                 return None
-        return subst
+        return subst if resolve_deferred() else None
+
+    def _passed_param_idents(
+        self,
+        cand: CandidateSpec,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+    ) -> set[str]:
+        """Identifiers appearing in value-parameter types that received an argument at the call."""
+        idents: set[str] = set()
+        params_by_name = {p.name: p for p in cand.value_params}
+        for nname in named_arg_types:
+            p = params_by_name.get(nname)
+            if p is not None:
+                idents |= type_identifiers(p.type_str)
+        positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
+        if any(p.is_pack for p in positional_params):
+            for p in positional_params:
+                idents |= type_identifiers(p.type_str)
+        else:
+            for p in positional_params[: len(arg_types)]:
+                idents |= type_identifiers(p.type_str)
+        return idents
 
     def _candidate_option_guard(
         self,
         cand: CandidateSpec,
+        arg_types: tuple[str, ...],
         named_arg_types: dict[str, str],
         config_names: set[str],
         option_values: dict[str, str | None],
+        inferred_subst: dict[str, str] | None = None,
     ) -> bool | None:
-        """Evaluate option admissibility and `requires` guard: True, False, or None (unknown)."""
+        """Evaluate option admissibility and `requires` guard: True, False, or None (unknown).
+
+        GEN-2 precedence for const generic parameters:
+          1. Explicitly supplied option / config value.
+          2. Value inferred from operand unification (`inferred_subst`), BEFORE any default.
+          3. Unknown (`None`) if the parameter appears in a passed operand whose type did not
+             determine it (e.g., `unknown` operand or ununified pack).
+          4. Declared default value (`opt.default_value`).
+        Generic type parameters are likewise carried from `inferred_subst` into `eval_requires`.
+        """
         allowed_opts = (
             {o.name for o in cand.config_params}
             | {o.name for o in cand.const_generic_params}
@@ -2673,6 +3002,11 @@ class BodyAuditor:
         bound_const_values: dict[str, str | None] = {}
         supplied_opts = config_names | named_args
         inferred_consts = cand.inferred_const_params
+        passed_idents = (
+            self._passed_param_idents(cand, arg_types, named_arg_types)
+            if inferred_consts
+            else set()
+        )
         for opt in cand.config_params:
             if opt.name in supplied_opts:
                 bound_const_values[opt.name] = option_values.get(opt.name)
@@ -2683,16 +3017,108 @@ class BodyAuditor:
         for opt in cand.const_generic_params:
             if opt.name in supplied_opts:
                 bound_const_values[opt.name] = option_values.get(opt.name)
+            elif inferred_subst is not None and opt.name in inferred_subst:
+                bound_const_values[opt.name] = inferred_subst[opt.name]
+            elif opt.name in inferred_consts and (
+                inferred_subst is None or opt.name in passed_idents
+            ):
+                bound_const_values[opt.name] = None
             elif opt.has_default:
                 bound_const_values[opt.name] = opt.default_value
-            elif opt.name in inferred_consts:
-                bound_const_values[opt.name] = None
             else:
                 return False
 
+        bound_type_values: dict[str, str | None] = {}
+        for tp in cand.generic_type_params:
+            if inferred_subst is not None and tp in inferred_subst:
+                bound_type_values[tp] = inferred_subst[tp]
+            else:
+                bound_type_values[tp] = None
+
         if cand.requires_expr is None:
             return True
-        return eval_requires(cand.requires_expr, bound_const_values, self.index.enum_types)
+        return eval_requires(
+            cand.requires_expr,
+            bound_const_values,
+            self.index.enum_types,
+            type_bindings=bound_type_values,
+        )
+
+    def _concrete_candidate_may_match(
+        self,
+        cand: CandidateSpec,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+        config_names: set[str],
+        option_values: dict[str, str | None],
+        expected_type: str | None,
+        *,
+        allow_widening: bool,
+    ) -> bool:
+        """Fail-closed applicability check for a concrete candidate.
+
+        Checks option/requires guard (excluding only `False`), result compatibility, and operand
+        compatibility (exact + unknown const-arg equality when `allow_widening=False`, or also
+        GEN-5 widening when `allow_widening=True`).
+        """
+        guard = self._candidate_option_guard(
+            cand, arg_types, named_arg_types, config_names, option_values, inferred_subst={}
+        )
+        if guard is False:
+            return False
+        op_decl_res = operator_declares_result(self.index, cand.op)
+        if not return_type_matches(cand.return_type, expected_type, op_declares_result=op_decl_res):
+            return False
+
+        def param_ok(given: str, exp: str) -> bool:
+            if allow_widening:
+                return concrete_type_may_widen_to(given, exp, self.index.struct_bases)
+            return exact_param_may_match(given, exp)
+
+        params_by_name = {p.name: p.type_str for p in cand.value_params}
+        opt_names = {o.name for o in (*cand.config_params, *cand.const_generic_params)}
+        for nname, nty in named_arg_types.items():
+            if nname in opt_names:
+                continue
+            if nname not in params_by_name:
+                return False
+            if not param_ok(nty, params_by_name[nname]):
+                return False
+
+        positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
+        if any(p.is_pack for p in positional_params):
+            pack_indices = [i for i, p in enumerate(positional_params) if p.is_pack]
+            if len(pack_indices) != 1 or pack_indices[0] != len(positional_params) - 1:
+                return True
+            pack_param = positional_params[-1]
+            if pack_param.is_named_pack or pack_param.pack_element_type is None:
+                return True
+            fixed_params = positional_params[:-1]
+            req_fixed = sum(1 for p in fixed_params if not p.has_default)
+            if len(arg_types) < req_fixed:
+                return False
+            for given, param in zip(arg_types[: len(fixed_params)], fixed_params):
+                if not param_ok(given, param.type_str):
+                    return False
+            elem_ty = pack_param.pack_element_type
+            card_match = re.match(r"^(.+)\{(\d+)\}$", elem_ty)
+            if card_match:
+                elem_ty = card_match.group(1).strip()
+                if len(arg_types) - len(fixed_params) != int(card_match.group(2)):
+                    return False
+            for given in arg_types[len(fixed_params) :]:
+                g_elem = given[3:] if given.startswith("...") else given
+                if not param_ok(g_elem, elem_ty):
+                    return False
+            return True
+
+        req_count = sum(1 for p in positional_params if not p.has_default)
+        if len(arg_types) < req_count or len(arg_types) > len(positional_params):
+            return False
+        for given, param in zip(arg_types, positional_params):
+            if not param_ok(given, param.type_str):
+                return False
+        return True
 
     def _canonical_param_shape(
         self, cand: CandidateSpec
@@ -2731,39 +3157,39 @@ class BodyAuditor:
         expected_type: str | None,
     ) -> bool:
         """Fail-closed check: True unless temporal candidate `cand` is provably excluded."""
-        guard = self._candidate_option_guard(cand, named_arg_types, config_names, option_values)
-        if guard is False:
-            return False
-        op_decl_res = operator_declares_result(self.index, cand.op)
         if cand.is_concrete:
-            if not return_type_matches(cand.return_type, expected_type, op_declares_result=op_decl_res):
-                return False
-            positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
-            if any(p.is_pack for p in positional_params):
-                return True
-            req_count = sum(1 for p in positional_params if not p.has_default)
-            if len(arg_types) < req_count or len(arg_types) > len(positional_params):
-                return False
-            # Allow exact OR widened match (T -> T?, T -> any, Sub -> Base, i64 -> f64) for temporal applicability.
-            params_by_name = {p.name: p.type_str for p in cand.value_params}
-            opt_names = {o.name for o in (*cand.config_params, *cand.const_generic_params)}
-            pairs = list(zip(arg_types, (p.type_str for p in positional_params)))
-            for nname, nty in named_arg_types.items():
-                if nname not in opt_names and nname in params_by_name:
-                    pairs.append((nty, params_by_name[nname]))
-            for given, exp in pairs:
-                if not concrete_type_may_widen_to(given, exp, self.index.struct_bases):
-                    return False
-            return True
+            return self._concrete_candidate_may_match(
+                cand,
+                arg_types,
+                named_arg_types,
+                config_names,
+                option_values,
+                expected_type,
+                allow_widening=True,
+            )
 
-        # Generic temporal candidate.
+        # Generic temporal candidate: unify operands first so inferred type and const-generic
+        # parameters bind before option defaults and `requires` guard evaluation.
         if any(p.is_pack for p in cand.value_params if p.name not in named_arg_types):
-            return True
+            guard = self._candidate_option_guard(
+                cand, arg_types, named_arg_types, config_names, option_values, inferred_subst=None
+            )
+            return guard is not False
         subst = self._unify_candidate_params(
-            cand, arg_types, named_arg_types, allow_widening=True
+            cand,
+            arg_types,
+            named_arg_types,
+            option_values=option_values,
+            allow_widening=True,
         )
         if subst is None:
             return False
+        guard = self._candidate_option_guard(
+            cand, arg_types, named_arg_types, config_names, option_values, inferred_subst=subst
+        )
+        if guard is False:
+            return False
+        op_decl_res = operator_declares_result(self.index, cand.op)
         if cand.return_type is not None:
             ret = substitute_type(cand.return_type, subst)
             if not (type_identifiers(ret) & cand.all_generic_params):
@@ -2776,6 +3202,7 @@ class BodyAuditor:
         cand: CandidateSpec,
         arg_types: tuple[str, ...],
         named_arg_types: dict[str, str],
+        option_values: dict[str, str | None] | None = None,
     ) -> bool:
         """Fail-closed check: True if temporal candidate `cand` may match without widening."""
         if any(a in ("unknown", "...unknown") for a in arg_types) or any(
@@ -2792,16 +3219,21 @@ class BodyAuditor:
             params_by_name = {p.name: p.type_str for p in cand.value_params}
             opt_names = {o.name for o in (*cand.config_params, *cand.const_generic_params)}
             for given, param in zip(arg_types, positional_params):
-                if not exact_param_match(given, param.type_str):
+                if not exact_param_may_match(given, param.type_str):
                     return False
             for nname, nty in named_arg_types.items():
                 if nname not in opt_names and nname in params_by_name:
-                    if not exact_param_match(nty, params_by_name[nname]):
+                    if not exact_param_may_match(nty, params_by_name[nname]):
                         return False
             return True
         return (
             self._unify_candidate_params(
-                cand, arg_types, named_arg_types, allow_widening=False
+                cand,
+                arg_types,
+                named_arg_types,
+                option_values=option_values,
+                allow_widening=False,
+                allow_unknown_const=True,
             )
             is not None
         )
@@ -2812,6 +3244,7 @@ class BodyAuditor:
         t: CandidateSpec,
         arg_types: tuple[str, ...],
         named_arg_types: dict[str, str],
+        option_values: dict[str, str | None] | None = None,
     ) -> bool:
         """True if exact eligible value candidate `v` strictly outranks temporal `t` on an all-scalar call."""
         if t.requires_expr is not None and t.requires_expr != v.requires_expr:
@@ -2824,7 +3257,9 @@ class BodyAuditor:
             len(t.value_params) == len(v.value_params)
             and not any(p.is_pack or p.has_default for p in t.value_params)
             and not any(p.is_pack or p.has_default for p in v.value_params)
-            and not self._temporal_candidate_matches_exact(t, arg_types, named_arg_types)
+            and not self._temporal_candidate_matches_exact(
+                t, arg_types, named_arg_types, option_values=option_values
+            )
         ):
             return True
         if v.is_concrete:
@@ -2892,7 +3327,9 @@ class BodyAuditor:
                 expected_type,
             ):
                 if all(
-                    self._value_candidate_outranks_temporal(v, t, arg_types, named_arg_types)
+                    self._value_candidate_outranks_temporal(
+                        v, t, arg_types, named_arg_types, option_values
+                    )
                     for t in matching_temporals
                 ):
                     return False
@@ -2904,13 +3341,22 @@ class BodyAuditor:
         for v in cands:
             if v.phase != "const" or v.is_concrete:
                 continue
+            subst = self._unify_candidate_params(
+                v, arg_types, named_arg_types, option_values=option_values
+            )
+            if subst is None:
+                continue
             if (
-                self._candidate_option_guard(v, named_arg_types, config_names, option_values)
+                self._candidate_option_guard(
+                    v,
+                    arg_types,
+                    named_arg_types,
+                    config_names,
+                    option_values,
+                    inferred_subst=subst,
+                )
                 is not True
             ):
-                continue
-            subst = self._unify_candidate_params(v, arg_types, named_arg_types)
-            if subst is None:
                 continue
             if v.return_type is not None:
                 ret = substitute_type(v.return_type, subst)
@@ -2989,8 +3435,6 @@ class BodyAuditor:
                 expected_type,
                 has_temp,
             )
-            if ret_ty is None:
-                ret_ty = self.index.operator_returns.get(callee_name)
             res_temp = self._operator_call_is_temporal(
                 callee_name,
                 tuple(pos_types),
@@ -3089,7 +3533,16 @@ class BodyAuditor:
             )
             if name == "at_position" and gen_args:
                 return ExprInfo(gen_args[0], res_temp)
-            return ExprInfo(self.index.operator_returns.get(name), res_temp)
+            ret_ty = self._infer_operator_return(
+                name,
+                tuple(pos_types),
+                named_arg_types,
+                config_names,
+                option_values,
+                expected_type,
+                has_temp,
+            )
+            return ExprInfo(ret_ty, res_temp)
         if name in self.index.plain_fns:
             spec = self.index.plain_fns[name]
             ret_ty = self._infer_plain_fn_return(spec, pos_types)
@@ -3368,9 +3821,10 @@ class BodyAuditor:
             return None
 
         # 3. Try matching generic candidates by unifying both positional and named value parameters.
-        #    Require option/guard eligibility to evaluate strictly to True; fail closed if any
-        #    potentially matching candidate has an unknown guard (`None`) that could supply a
-        #    different return type.
+        #    Unify operands BEFORE evaluating `requires` so inferred type/const bindings are carried
+        #    into the guard. Only retain concrete or generic candidates as uncertain competitors when
+        #    their operands and result are compatible with the call (including unknown const-arg
+        #    equality for TYPE-10 / TYPE-11).
         op_decl_res = operator_declares_result(self.index, op)
         generic_returns: set[str] = set()
         uncertain_guard_returns: set[str] = set()
@@ -3379,29 +3833,71 @@ class BodyAuditor:
                 continue
             if required_phase == "const" and c.phase != "const":
                 continue
-            guard = self._candidate_option_guard(
-                c, named_arg_types, config_names, option_values
-            )
-            if guard is False:
-                continue
             if c.is_concrete:
-                if guard is None:
+                if self._concrete_candidate_may_match(
+                    c,
+                    arg_types,
+                    named_arg_types,
+                    config_names,
+                    option_values,
+                    expected_type,
+                    allow_widening=False,
+                ):
                     uncertain_guard_returns.add(c.return_type)
                 continue
             subst = self._unify_candidate_params(
-                c, arg_types, named_arg_types, allow_trailing_pack=True
+                c,
+                arg_types,
+                named_arg_types,
+                option_values=option_values,
+                allow_trailing_pack=True,
+                allow_unknown_const=False,
             )
-            if subst is None:
+            if subst is not None:
+                guard = self._candidate_option_guard(
+                    c,
+                    arg_types,
+                    named_arg_types,
+                    config_names,
+                    option_values,
+                    inferred_subst=subst,
+                )
+                if guard is False:
+                    continue
+                ret = substitute_type(c.return_type, subst)
+                if type_identifiers(ret) & c.all_generic_params:
+                    continue
+                if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
+                    continue
+                if guard is True:
+                    generic_returns.add(ret)
+                else:
+                    uncertain_guard_returns.add(ret)
                 continue
-            ret = substitute_type(c.return_type, subst)
-            if type_identifiers(ret) & c.all_generic_params:
-                continue
-            if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
-                continue
-            if guard is True:
-                generic_returns.add(ret)
-            else:
-                uncertain_guard_returns.add(ret)
+            subst_unk = self._unify_candidate_params(
+                c,
+                arg_types,
+                named_arg_types,
+                option_values=option_values,
+                allow_trailing_pack=True,
+                allow_unknown_const=True,
+            )
+            if subst_unk is not None:
+                guard = self._candidate_option_guard(
+                    c,
+                    arg_types,
+                    named_arg_types,
+                    config_names,
+                    option_values,
+                    inferred_subst=subst_unk,
+                )
+                if guard is False:
+                    continue
+                ret = substitute_type(c.return_type, subst_unk)
+                if type_identifiers(ret) & c.all_generic_params:
+                    uncertain_guard_returns.add("unknown")
+                elif return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
+                    uncertain_guard_returns.add(ret)
         if len(generic_returns) == 1:
             inferred = next(iter(generic_returns))
             if not (uncertain_guard_returns - {inferred}):
@@ -3510,23 +4006,37 @@ class BodyAuditor:
             if other.is_concrete:
                 if other.return_type == cand.return_type:
                     continue
-                if candidate_matches_concrete(
-                    self.index,
+                if self._concrete_candidate_may_match(
                     other,
-                    other.phase,
                     arg_types,
                     named_arg_types,
                     config_names,
                     option_values,
                     None,
-                    None,
+                    allow_widening=False,
                 ):
                     return True
             else:
                 if any(p.is_pack for p in other.value_params if p.name not in named_arg_types):
                     return True
-                subst = self._unify_candidate_params(other, arg_types, named_arg_types)
+                subst = self._unify_candidate_params(
+                    other,
+                    arg_types,
+                    named_arg_types,
+                    option_values=option_values,
+                    allow_unknown_const=True,
+                )
                 if subst is not None:
+                    guard = self._candidate_option_guard(
+                        other,
+                        arg_types,
+                        named_arg_types,
+                        config_names,
+                        option_values,
+                        inferred_subst=subst,
+                    )
+                    if guard is False:
+                        continue
                     ret = substitute_type(other.return_type, subst)
                     if ret != cand.return_type:
                         return True

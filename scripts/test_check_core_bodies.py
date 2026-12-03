@@ -2842,6 +2842,422 @@ export fn t11_p_prot_dur(w: rolling_window<i64, 1m>) -> i64 => t11_prot_dur(w)
                 )
                 self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
 
+    def test_r6_inferred_list_size_guard_and_dependent_extent(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_size_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+# R6 P1 #1: inferred list size N binds before const default `const N: i64 = 3` and `requires N == 2`
+operator r6_size<T>(const xs: T) -> i64
+impl const fn r6_size<T>(const xs: T) -> i64 => 5
+impl fn r6_size<const N: i64 = 3>(const xs: list<i64, N>) -> i64 requires N == 2 { yield 0us: 10 }
+
+export fn r6_p_size2() -> i64 {
+    let xs: list<i64, 2> = [1, 2]
+    return r6_size(xs) + 1
+}
+
+export fn r6_p_size3() -> i64 {
+    let xs: list<i64, 3> = [1, 2, 3]
+    return r6_size(xs) + 1
+}
+
+# R6 P1 #2: dependent list extent `(list<i64, N>, list<i64, N + 1>)`
+operator r6_pair<T, U>(const xs: T, const ys: U) -> i64
+impl const fn r6_pair<T, U>(const xs: T, const ys: U) -> i64 => 5
+impl fn r6_pair<const N: i64>(const xs: list<i64, N>, const ys: list<i64, N + 1>) -> i64 { yield 0us: 10 }
+
+export fn r6_p_pair23() -> i64 {
+    let xs: list<i64, 2> = [1, 2]
+    let ys: list<i64, 3> = [1, 2, 3]
+    return r6_pair(xs, ys) + 1
+}
+
+export fn r6_p_pair24() -> i64 {
+    let xs: list<i64, 2> = [1, 2]
+    let ys: list<i64, 4> = [1, 2, 3, 4]
+    return r6_pair(xs, ys) + 1
+}
+
+# Reverse dependent order: `(list<i64, N + 1>, list<i64, N>)`
+operator r6_pair_rev<T, U>(const xs: T, const ys: U) -> i64
+impl const fn r6_pair_rev<T, U>(const xs: T, const ys: U) -> i64 => 5
+impl fn r6_pair_rev<const N: i64>(const xs: list<i64, N + 1>, const ys: list<i64, N>) -> i64 { yield 0us: 10 }
+
+export fn r6_p_pair_rev32() -> i64 {
+    let xs: list<i64, 3> = [1, 2, 3]
+    let ys: list<i64, 2> = [1, 2]
+    return r6_pair_rev(xs, ys) + 1
+}
+
+export fn r6_p_pair_rev42() -> i64 {
+    let xs: list<i64, 4> = [1, 2, 3, 4]
+    let ys: list<i64, 2> = [1, 2]
+    return r6_pair_rev(xs, ys) + 1
+}
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(data["unresolved_calls"], [])
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 3, msg=json.dumps(unexpected, indent=2))
+            hit_bodies = {f["body"] for f in unexpected}
+            for expected_body in (
+                "export fn r6_p_size2() -> i64",
+                "export fn r6_p_pair23() -> i64",
+                "export fn r6_p_pair_rev32() -> i64",
+            ):
+                self.assertIn(expected_body, hit_bodies)
+            for control_body in (
+                "export fn r6_p_size3() -> i64",
+                "export fn r6_p_pair24() -> i64",
+                "export fn r6_p_pair_rev42() -> i64",
+            ):
+                self.assertNotIn(control_body, hit_bodies)
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_r6_size_base\n"
+                    "test t {\n"
+                    "    assert eval r6_p_size2() == [11]\n"
+                    "    assert eval r6_p_size3() == [6]\n"
+                    "    assert eval r6_p_pair23() == [11]\n"
+                    "    assert eval r6_p_pair24() == [6]\n"
+                    "    assert eval r6_p_pair_rev32() == [11]\n"
+                    "    assert eval r6_p_pair_rev42() == [6]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_size_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_r6_size_redir\n"
+                    "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"
+                    "test t {\n"
+                    "    assert eval r6_p_size2() == [0]\n"
+                    "    assert eval r6_p_size3() == [6]\n"
+                    "    assert eval r6_p_pair23() == [0]\n"
+                    "    assert eval r6_p_pair24() == [6]\n"
+                    "    assert eval r6_p_pair_rev32() == [0]\n"
+                    "    assert eval r6_p_pair_rev42() == [6]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_size_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
+    def test_r6_type11_computed_and_unknown_duration_minimum(self) -> None:
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        import check_core_bodies as ccb
+
+        self.assertEqual(ccb.normalize_type("rolling_window<i64, 3us, 1us + 2us>"), "rolling_window<i64, 3us>")
+        self.assertEqual(ccb.normalize_type("rolling_window<i64, 1us + 2us, 3us>"), "rolling_window<i64, 3us>")
+        self.assertEqual(ccb.normalize_type("rolling_window<i64, 1m, 30s * 2>"), "rolling_window<i64, 60000000us>")
+        self.assertEqual(ccb.normalize_type("rolling_window<i64, 1m, 2m // 2>"), "rolling_window<i64, 60000000us>")
+        self.assertEqual(ccb.normalize_type("rolling_window<i64, 1m, 90s - 30s>"), "rolling_window<i64, 60000000us>")
+        self.assertEqual(ccb.normalize_type("rolling_window<i64, 3us, 1us + 1us>"), "rolling_window<i64, 3us, 2us>")
+        self.assertTrue(ccb.const_type_args_may_equal("3us", "1us + 2us"))
+        self.assertFalse(ccb.const_type_args_may_equal("3us", "1us + 1us"))
+        self.assertFalse(ccb.const_type_args_may_equal("3us", "0us"))
+        self.assertTrue(ccb.const_type_args_may_equal("3us", "R6_MIN_DUR"))
+
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_dur_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+const R6_MIN_DUR: duration = 3us
+
+export operator r6_dur_conv<T>(x: T) -> i64
+impl fn r6_dur_conv<T>(x: T) -> i64 { when valid(x) { return 2 } }
+impl fn r6_dur_conv(x: bool) -> i64 { when valid(x) { return 1 } }
+
+# Computed TYPE-11 duration minimum equal to max: 1us + 2us == 3us -> concrete CmpResult
+operator r6_dur_expr<T, O>(w: T) -> O
+impl fn r6_dur_expr<T>(w: T) -> bool { when valid(w) { return true } }
+impl fn r6_dur_expr(w: rolling_window<i64, 3us, 1us + 2us>) -> CmpResult { when valid(w) { return CmpResult.greater } }
+export fn r6_p_dur_expr(w: rolling_window<i64, 3us>) -> i64 => r6_dur_conv(r6_dur_expr(w))
+
+# Unknown-equality duration minimum (module const R6_MIN_DUR): retain candidate as possible (fail closed)
+operator r6_dur_unk<T, O>(w: T) -> O
+impl fn r6_dur_unk<T>(w: T) -> bool { when valid(w) { return true } }
+impl fn r6_dur_unk(w: rolling_window<i64, 3us, R6_MIN_DUR>) -> CmpResult { when valid(w) { return CmpResult.greater } }
+export fn r6_p_dur_unk(w: rolling_window<i64, 3us>) -> i64 => r6_dur_conv(r6_dur_unk(w))
+
+# Computed TYPE-11 duration minimum distinct from max: 1us + 1us == 2us != 3us -> generic bool (protected)
+operator r6_dur_diff<T, O>(w: T) -> O
+impl fn r6_dur_diff<T>(w: T) -> bool { when valid(w) { return true } }
+impl fn r6_dur_diff(w: rolling_window<i64, 3us, 1us + 1us>) -> CmpResult { when valid(w) { return CmpResult.greater } }
+export fn r6_p_dur_diff(w: rolling_window<i64, 3us>) -> i64 => r6_dur_conv(r6_dur_diff(w))
+
+# Protected control across computed duration minimum
+export operator r6_dur_prot(w: rolling_window<i64, 3us>) -> i64
+impl fn r6_dur_prot(w: rolling_window<i64, 3us, 1us + 2us>) -> i64 { when valid(w) { return 17 } }
+export fn r6_p_dur_prot(w: rolling_window<i64, 3us>) -> i64 => r6_dur_prot(w)
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1)
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 1, msg=json.dumps(unexpected, indent=2))
+            by_body = {f["body"]: f for f in unexpected}
+            self.assertIn("export fn r6_p_dur_expr(w: rolling_window<i64, 3us>) -> i64", by_body)
+            self.assertEqual(
+                by_body["export fn r6_p_dur_expr(w: rolling_window<i64, 3us>) -> i64"]["operand_types"],
+                ["CmpResult"],
+            )
+            unresolved = data["unresolved_calls"]
+            self.assertEqual(len(unresolved), 1, msg=json.dumps(unresolved, indent=2))
+            self.assertIn("export fn r6_p_dur_unk(w: rolling_window<i64, 3us>) -> i64", unresolved[0])
+            for safe_body in (
+                "export fn r6_p_dur_diff(w: rolling_window<i64, 3us>) -> i64",
+                "export fn r6_p_dur_prot(w: rolling_window<i64, 3us>) -> i64",
+            ):
+                self.assertNotIn(safe_body, by_body)
+                self.assertFalse(any(safe_body in u for u in unresolved), msg=unresolved)
+
+            amb_prog = td_path / "amb_dur_prot.hgl"
+            amb_prog.write_text(
+                "module probe_r6_dur_amb\n"
+                "impl fn r6_dur_prot(w: rolling_window<i64, 3us>) -> i64 { when valid(w) { return 99 } }\n"
+                "fn mk3us(x: i64) -> rolling_window<i64, 3us> { when { return x } }\n"
+                "fn call_it(x: i64) -> i64 => r6_p_dur_prot(mk3us(x))\n",
+                encoding="utf-8",
+            )
+            chk_amb = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core), str(amb_prog)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(chk_amb.returncode, 0)
+            codes = {d["code"] for d in json.loads(chk_amb.stdout)["diagnostics"]}
+            self.assertIn("operator.ambiguous", codes)
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                helpers = (
+                    "fn mk3us(x: i64) -> rolling_window<i64, 3us> { when { return x } }\n"
+                    "fn run_expr(x: i64) -> i64 => r6_p_dur_expr(mk3us(x))\n"
+                    "fn run_unk(x: i64) -> i64 => r6_p_dur_unk(mk3us(x))\n"
+                    "fn run_diff(x: i64) -> i64 => r6_p_dur_diff(mk3us(x))\n"
+                    "fn run_prot(x: i64) -> i64 => r6_p_dur_prot(mk3us(x))\n"
+                )
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_r6_dur_base\n"
+                    + helpers
+                    + "test t {\n"
+                    "    assert eval run_expr(x: [0us: 1]) == [0us: 2, 4us: 2]\n"
+                    "    assert eval run_unk(x: [0us: 1]) == [0us: 2, 4us: 2]\n"
+                    "    assert eval run_diff(x: [0us: 1]) == [0us: 1, 4us: 1]\n"
+                    "    assert eval run_prot(x: [0us: 1]) == [0us: 17, 4us: 17]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_dur_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_r6_dur_redir\n"
+                    "impl fn r6_dur_conv(x: CmpResult) -> i64 { when valid(x) { return 81 } }\n"
+                    + helpers
+                    + "test t {\n"
+                    "    assert eval run_expr(x: [0us: 1]) == [0us: 81, 4us: 81]\n"
+                    "    assert eval run_unk(x: [0us: 1]) == [0us: 81, 4us: 81]\n"
+                    "    assert eval run_diff(x: [0us: 1]) == [0us: 1, 4us: 1]\n"
+                    "    assert eval run_prot(x: [0us: 1]) == [0us: 17, 4us: 17]\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_dur_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
+    def test_r6_inferred_type_guard_and_inapplicable_overload_inference(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_p2_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+const R6_P2_KEY: i64 = 2
+
+# R6 P2 #1: private generic candidate returning bool under `requires T == i64`
+operator r6_tguard<T, O>(x: T) -> O
+impl const fn r6_tguard<T>(x: T) -> bool requires T == i64 => true
+impl const fn r6_tguard<T>(x: T) -> CmpResult requires T == str => CmpResult.greater
+
+export const fn r6_p_tguard_ok() -> i64 => convert<i64>(r6_tguard(1))
+export const fn r6_p_tguard_bad() -> i64 => convert<i64>(r6_tguard("hi"))
+
+# R6 P2 #2: unrelated str overload with `const key: i64 = 1 + 1` and `requires key == 2`
+operator r6_inapp<T, O>(x: T) -> O
+impl const fn r6_inapp<T>(x: T) -> bool => true
+impl const fn r6_inapp<const key: i64 = 1 + 1>(x: str) -> CmpResult requires key == 2 => CmpResult.greater
+
+export const fn r6_p_inapp_ok() -> i64 => convert<i64>(r6_inapp(1))
+export const fn r6_p_inapp_bad() -> i64 => convert<i64>(r6_inapp("hi"))
+
+# Genuinely unknown-guard (`guard is None`) unrelated str overload still excluded for i64,
+# while still failing closed when called with str.
+operator r6_inapp_unk<T, O>(x: T) -> O
+impl const fn r6_inapp_unk<T>(x: T) -> bool => true
+impl const fn r6_inapp_unk<const key: i64 = R6_P2_KEY>(x: str) -> CmpResult requires key == R6_P2_KEY => CmpResult.greater
+
+export const fn r6_p_inapp_unk_ok() -> i64 => convert<i64>(r6_inapp_unk(1))
+export const fn r6_p_inapp_unk_bad() -> i64 => convert<i64>(r6_inapp_unk("hi"))
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--baseline", str(BASELINE)
+            )
+            self.assertEqual(code, 1)
+            unexpected = data["unexpected"]
+            self.assertEqual(len(unexpected), 2, msg=json.dumps(unexpected, indent=2))
+            by_body = {f["body"]: f for f in unexpected}
+            self.assertIn("export const fn r6_p_tguard_bad() -> i64", by_body)
+            self.assertEqual(by_body["export const fn r6_p_tguard_bad() -> i64"]["operand_types"], ["CmpResult"])
+            self.assertIn("export const fn r6_p_inapp_bad() -> i64", by_body)
+            self.assertEqual(by_body["export const fn r6_p_inapp_bad() -> i64"]["operand_types"], ["CmpResult"])
+            unresolved = data["unresolved_calls"]
+            self.assertEqual(len(unresolved), 1, msg=json.dumps(unresolved, indent=2))
+            self.assertIn("export const fn r6_p_inapp_unk_bad() -> i64", unresolved[0])
+            for protected_body in (
+                "export const fn r6_p_tguard_ok() -> i64",
+                "export const fn r6_p_inapp_ok() -> i64",
+                "export const fn r6_p_inapp_unk_ok() -> i64",
+            ):
+                self.assertNotIn(protected_body, by_body)
+                self.assertFalse(any(protected_body in u for u in unresolved), msg=unresolved)
+
+            # Competing program `convert(bool) -> i64` gives `operator.ambiguous` at all three protected sites.
+            for tag, call_expr in (
+                ("tguard", "r6_p_tguard_ok()"),
+                ("inapp", "r6_p_inapp_ok()"),
+                ("inapp_unk", "r6_p_inapp_unk_ok()"),
+            ):
+                amb_prog = td_path / f"amb_{tag}.hgl"
+                amb_prog.write_text(
+                    f"module probe_r6_p2_amb_{tag}\n"
+                    "impl const fn convert(x: bool) -> i64 => 99\n"
+                    f"test t {{ assert {call_expr} == 1 }}\n",
+                    encoding="utf-8",
+                )
+                chk_amb = subprocess.run(
+                    [self.hgl_bin, "check", "--json", str(mut_core), str(amb_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(chk_amb.returncode, 0, msg=f"{tag}: expected operator.ambiguous")
+                codes = {d["code"] for d in json.loads(chk_amb.stdout)["diagnostics"]}
+                self.assertIn("operator.ambiguous", codes, msg=f"{tag}: {codes}")
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                base_prog = td_path / "base.hgl"
+                base_prog.write_text(
+                    "module probe_r6_p2_base\n"
+                    "test t {\n"
+                    "    assert r6_p_tguard_ok() == 1\n"
+                    "    assert r6_p_inapp_ok() == 1\n"
+                    "    assert r6_p_inapp_unk_ok() == 1\n"
+                    "    assert r6_p_tguard_bad() == 2\n"
+                    "    assert r6_p_inapp_bad() == 2\n"
+                    "    assert r6_p_inapp_unk_bad() == 2\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_base = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_p2_base::t", str(mut_core), str(base_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_base.returncode, 0, msg=run_base.stdout + run_base.stderr)
+
+                redir_prog = td_path / "redir.hgl"
+                redir_prog.write_text(
+                    "module probe_r6_p2_redir\n"
+                    "impl const fn convert(x: CmpResult) -> i64 => 81\n"
+                    "test t {\n"
+                    "    assert r6_p_tguard_ok() == 1\n"
+                    "    assert r6_p_inapp_ok() == 1\n"
+                    "    assert r6_p_inapp_unk_ok() == 1\n"
+                    "    assert r6_p_tguard_bad() == 81\n"
+                    "    assert r6_p_inapp_bad() == 81\n"
+                    "    assert r6_p_inapp_unk_bad() == 81\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                run_redir = subprocess.run(
+                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_r6_p2_redir::t", str(mut_core), str(redir_prog)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
