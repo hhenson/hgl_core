@@ -122,6 +122,12 @@ impl fn format<...As, ...Ks>{
   part by this rule and a `str` among them in quotes: `[1, 2]` for a
   list and for a set, `["a": 1]`, `(1, "a")`, and
   `Point(x: 1.0, y: 2.0)` with every field in the order declared.
+  Core gives `convert<str>` for a nullable whose payload's type has it,
+  which writes the payload's text or `null`. It gives it for an `error`,
+  written as its constructor with a null `code` left out,
+  `error(message: "bad", code: "convert.invalid")`, and for a result,
+  which it takes whole (the language's ERR-15) and writes as a program
+  does, each side as a part is: `ok(3)`, `err(error(message: "bad"))`.
   A `duration` below zero is written after a `-`; a set and a
   dictionary are written in the order a `for` over them visits; a part
   that is null is written `null`; and a `str` among the parts is written
@@ -279,6 +285,8 @@ Of a `duration`, `%H` is the hours left after its whole days, and
 | A dictionary | The same | `["a": 1]` |
 | A tuple | The same | `(1, "a")` |
 | A struct | The same, every field in the order declared | `Point(x: 1.0, y: 2.0)` |
+| An `error` | Its constructor, with a null `code` left out | `error(message: "bad")`, `error(message: "bad", code: "convert.invalid")` |
+| A `result` | As a program writes it, taken whole, each side as a part is | `ok(3)`, `err(error(message: "bad"))` |
 | A nullable argument | Its value's text, or `null` | `42`, `null` |
 | A null among the parts of a collection, tuple or struct | `null` | `[1, null]` |
 | A list delta | Its TYPE-16 constructor, omitting empty or null properties | `delta<list<i64>>(updated: [0: 4])` |
