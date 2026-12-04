@@ -764,6 +764,16 @@ def _is_non_composite_type(
     return False
 
 
+def _pack_cardinality(raw: str) -> tuple[str, int, int | None] | None:
+    match = re.fullmatch(r"(.+)\{(\d+)(?::(\d+|\*))?\}", raw.strip())
+    if match is None:
+        return None
+    minimum = int(match.group(2))
+    upper = match.group(3)
+    maximum = minimum if upper is None else (None if upper == "*" else int(upper))
+    return match.group(1).strip(), minimum, maximum
+
+
 def normalize_type(
     text: str,
     non_composite_named: frozenset[str] | set[str] = frozenset(),
@@ -774,9 +784,15 @@ def normalize_type(
     if not ty:
         return ty
     if ty.startswith("..."):
-        card = re.fullmatch(r"\.\.\.(.+)\{(\d+)\}", ty)
-        if card:
-            return f"...{normalize_type(card.group(1), non_composite_named, struct_types)}{{{card.group(2)}}}"
+        card = _pack_cardinality(ty[3:])
+        if card is not None:
+            elem, minimum, maximum = card
+            suffix = (
+                str(minimum)
+                if maximum == minimum
+                else f"{minimum}:*" if maximum is None else f"{minimum}:{maximum}"
+            )
+            return f"...{normalize_type(elem, non_composite_named, struct_types)}{{{suffix}}}"
         return f"...{normalize_type(ty[3:], non_composite_named, struct_types)}"
     if ty.startswith("fn("):
         close_idx = _find_matching_bracket(ty, 2, "(", ")")
@@ -2802,13 +2818,18 @@ def candidate_matches_concrete(
         if pack_param.is_named_pack or pack_param.pack_element_type is None:
             return False
         elem_ty = pack_param.pack_element_type
-        card_match = re.match(r"^(.+)\{(\d+)\}$", elem_ty)
-        if card_match:
-            elem_ty = card_match.group(1).strip()
-            req_count = int(card_match.group(2))
-            if len(arg_types) - pack_idx != req_count:
+        card = _pack_cardinality(elem_ty)
+        pack_args = arg_types[pack_idx:]
+        if card is not None:
+            elem_ty, minimum, maximum = card
+            if any(a.startswith("...") for a in pack_args):
+                if minimum > 0 or maximum is not None:
+                    return False
+            elif len(pack_args) < minimum or (
+                maximum is not None and len(pack_args) > maximum
+            ):
                 return False
-        for a in arg_types[pack_idx:]:
+        for a in pack_args:
             if a == f"...{elem_ty}":
                 continue
             if not exact_param_match(a, elem_ty):
@@ -3954,12 +3975,13 @@ class BodyAuditor:
                 if not unify(param.type_str, given):
                     return None
             elem_ty = pack_param.pack_element_type
-            card_match = re.match(r"^(.+)\{(\d+)\}$", elem_ty)
+            card = _pack_cardinality(elem_ty)
             pack_args = arg_types[len(fixed_params) :]
-            if card_match:
-                elem_ty = card_match.group(1).strip()
-                if len(pack_args) != int(card_match.group(2)) and not any(
-                    given.startswith("...") for given in pack_args
+            if card is not None:
+                elem_ty, minimum, maximum = card
+                if not any(given.startswith("...") for given in pack_args) and (
+                    len(pack_args) < minimum
+                    or (maximum is not None and len(pack_args) > maximum)
                 ):
                     return None
             for given in pack_args:
@@ -4165,12 +4187,16 @@ class BodyAuditor:
                 if not param_ok(given, param.type_str):
                     return False
             elem_ty = pack_param.pack_element_type
-            card_match = re.match(r"^(.+)\{(\d+)\}$", elem_ty)
-            if card_match:
-                elem_ty = card_match.group(1).strip()
-                if len(arg_types) - len(fixed_params) != int(card_match.group(2)):
+            card = _pack_cardinality(elem_ty)
+            pack_args = arg_types[len(fixed_params) :]
+            if card is not None:
+                elem_ty, minimum, maximum = card
+                if not any(given.startswith("...") for given in pack_args) and (
+                    len(pack_args) < minimum
+                    or (maximum is not None and len(pack_args) > maximum)
+                ):
                     return False
-            for given in arg_types[len(fixed_params) :]:
+            for given in pack_args:
                 g_elem = given[3:] if given.startswith("...") else given
                 if not param_ok(g_elem, elem_ty):
                     return False
@@ -4221,21 +4247,20 @@ class BodyAuditor:
             for name, given in named_arg_types.items()
             if name in params_by_name
         )
+        def expected_type(param: ParamSpec) -> str:
+            raw = param.pack_element_type if param.is_pack and param.pack_element_type else param.type_str
+            card = _pack_cardinality(raw)
+            return substitute_type(
+                card[0] if card is not None else raw,
+                subst,
+                self.non_composite_named,
+                self.index.struct_types,
+            )
+
         return {
             site: (
                 given[3:] if given.startswith("...") else given,
-                substitute_type(
-                    re.sub(
-                        r"\{\d+\}$",
-                        "",
-                        param.pack_element_type
-                        if param.is_pack and param.pack_element_type
-                        else param.type_str,
-                    ).strip(),
-                    subst,
-                    self.non_composite_named,
-                    self.index.struct_types,
-                ),
+                expected_type(param),
             )
             for site, given, param in bound
         }
@@ -4250,11 +4275,15 @@ class BodyAuditor:
         positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
         if positional_params and positional_params[-1].is_pack:
             pack = positional_params[-1]
-            card = re.match(r"^(.+)\{(\d+)\}$", pack.pack_element_type or "")
-            if card:
+            card = _pack_cardinality(pack.pack_element_type or "")
+            if card is not None:
+                _, minimum, maximum = card
                 pack_args = arg_types[len(positional_params) - 1 :]
-                if len(pack_args) != int(card.group(2)) or any(
-                    given.startswith("...") for given in pack_args
+                if any(given.startswith("...") for given in pack_args):
+                    if minimum > 0 or maximum is not None:
+                        return False
+                elif len(pack_args) < minimum or (
+                    maximum is not None and len(pack_args) > maximum
                 ):
                     return False
         bound = self._candidate_bound_types(cand, arg_types, named_arg_types, option_values)
@@ -4271,7 +4300,7 @@ class BodyAuditor:
             )
             if expected == "any":
                 continue
-            if given in ("unknown", "...unknown") or expected in ("unknown", "...unknown"):
+            if type_identifiers(f"{given} {expected}") & {"unknown"}:
                 return False
             symbolic = type_identifiers(f"{given} {expected}") & symbolic_params
             if symbolic:
@@ -4390,6 +4419,42 @@ class BodyAuditor:
         return tuple(
             (canon_ty(p.type_str), p.is_pack, p.has_default) for p in cand.value_params
         )
+
+    def _candidate_declared_slot_types(
+        self,
+        cand: CandidateSpec,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+        option_values: dict[str, str | None] | None,
+    ) -> tuple[str, ...] | None:
+        op_params = self.index.operator_params.get(cand.op, ())
+        if len(cand.value_params) < len(op_params):
+            return None
+        bound = self._candidate_bound_types(cand, arg_types, named_arg_types, option_values)
+        if bound is None:
+            return None
+        positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
+        slots: list[str] = []
+        for idx, op_param in enumerate(op_params):
+            if op_param.name in named_arg_types:
+                site = op_param.name
+            else:
+                param = next(
+                    (p for p in cand.value_params if p.name == op_param.name),
+                    cand.value_params[idx],
+                )
+                site = str(positional_params.index(param))
+            if site not in bound:
+                param = next(
+                    (p for p in cand.value_params if p.name == op_param.name),
+                    cand.value_params[idx],
+                )
+                if not param.has_default:
+                    return None
+                slots.append(param.type_str)
+                continue
+            slots.append(bound[site][1])
+        return tuple(slots)
 
     def _candidate_specializes(self, cand: CandidateSpec, other: CandidateSpec) -> bool:
         op_params = [
@@ -4646,7 +4711,7 @@ class BodyAuditor:
             return False
         v_shape = self._canonical_param_shape(v)
         t_shape = self._canonical_param_shape(t)
-        if not any(p.is_pack for p in (*t.value_params, *v.value_params)):
+        if not any(p.is_named_pack for p in (*t.value_params, *v.value_params)):
             v_sized_sites = self._candidate_sequence_sized_sites(
                 v, arg_types, named_arg_types, option_values
             )
@@ -4672,13 +4737,24 @@ class BodyAuditor:
         preferred = v.phase == preferred_phase and t.phase != v.phase
         v_key = [(ty, is_pk) for ty, is_pk, _ in v_shape]
         t_key = [(ty, is_pk) for ty, is_pk, _ in t_shape]
-        op_arity = sum(
-            1 for p in self.index.operator_params.get(v.op, ()) if not p.is_pack
+        op_params = self.index.operator_params.get(v.op, ())
+        op_arity = len(op_params)
+        v_declared = self._candidate_declared_slot_types(
+            v, arg_types, named_arg_types, option_values
         )
+        t_declared = self._candidate_declared_slot_types(
+            t, arg_types, named_arg_types, option_values
+        )
+        if (
+            v_declared is not None
+            and t_declared is None
+            and len(t.value_params) < op_arity
+        ):
+            return True
         declared_slots_match = (
-            len(v.value_params) >= op_arity
-            and len(t.value_params) >= op_arity
-            and v_key[:op_arity] == t_key[:op_arity]
+            v_declared is not None
+            and t_declared is not None
+            and v_declared == t_declared
         )
         if declared_slots_match and len(v_key) == len(t_key):
             return preferred and (v.is_concrete or not t.is_concrete)
@@ -4686,14 +4762,14 @@ class BodyAuditor:
             return preferred and (v.is_concrete or not t.is_concrete)
         if (
             len(t_key) < len(v_key)
-            and t_key == v_key[: len(t_key)]
+            and declared_slots_match
             and all((not is_pk) and has_def for _, is_pk, has_def in v_shape[len(t_key) :])
         ):
             return preferred and (v.is_concrete or not t.is_concrete)
         if (
             len(v.value_params) >= op_arity
             and len(v_key) < len(t_key)
-            and v_key == t_key[: len(v_key)]
+            and declared_slots_match
             and all((not is_pk) and has_def for _, is_pk, has_def in t_shape[len(v_key) :])
         ):
             return preferred and (v.is_concrete or not t.is_concrete)
