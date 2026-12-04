@@ -5374,6 +5374,8 @@ class BodyAuditor:
         res_args = unwrap_generic(base_ty, "result")
         if res_args and field_name == "value":
             return ExprInfo(res_args[0], base_info.is_temporal)
+        if res_args and len(res_args) == 2 and field_name == "error":
+            return ExprInfo(res_args[1], base_info.is_temporal)
         if base_ty == "error":
             if field_name == "message":
                 return ExprInfo("str", base_info.is_temporal)

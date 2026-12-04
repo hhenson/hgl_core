@@ -164,10 +164,11 @@ Rules:
 */
 impl const fn convert(value: error) -> str {
     let code = value.code
+    let message = collection_text_part(value.message)
     if code != null {
-        return format("error(message: {:?}, code: {:?})", value.message, code)
+        return "error(message: " + message + ", code: " + collection_text_part(code) + ")"
     }
-    return format("error(message: {:?})", value.message)
+    return "error(message: " + message + ")"
 }
 
 /**

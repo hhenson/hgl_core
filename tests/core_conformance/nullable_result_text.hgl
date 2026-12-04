@@ -104,8 +104,10 @@ test result_text_composes_in_collections {
     let pair: tuple<i64, result<i64, error>> = (1, ok(3))
     assert convert<str>(pair) == "(1, ok(3))"
     assert format("{}", pair) == "(1, ok(3))"
-    let entries: dict<str, result<i64, error>> = ["a": ok(3), "b": err(error(message: "bad"))]
-    assert convert<str>(entries) == "[\"a\": ok(3), \"b\": err(error(message: \"bad\"))]"
+    let held: dict<str, result<i64, error>> = ["a": ok(3)]
+    assert convert<str>(held) == "[\"a\": ok(3)]"
+    let failed: dict<str, result<i64, error>> = ["b": err(error(message: "bad"))]
+    assert format("{}", failed) == "[\"b\": err(error(message: \"bad\"))]"
     let orders: list<TextOrder?> = [TextOrder(number: 7), null]
     assert convert<str>(orders) == "[order 7, null]"
 }
@@ -237,4 +239,58 @@ Status:
 */
 test result_tuple_text_on_connections {
     assert eval result_tuple_view(value: [(1, ok(3))]) == ["(1, ok(3))"]
+}
+
+const fn row(which: i64) -> str {
+    if which == 0 {
+        let side: TextSide? = TextSide.buy
+        return convert<str>(side)
+    }
+    if which == 1 {
+        let entries: dict<str, result<i64, error>> = ["a": ok(3)]
+        return convert<str>(entries)
+    }
+    if which == 2 {
+        return format("{}", checked("7"))
+    }
+    if which == 3 {
+        let present: i64? = 3
+        return text(present)
+    }
+    if which == 4 {
+        let outcome: result<i64, error> = ok(7)
+        return text(outcome)
+    }
+    if which == 5 {
+        let listed: list<result<i64, error>> = [ok(3), err(error(message: "bad"))]
+        return convert<str>(listed)
+    }
+    let none: result<i64, error>? = null
+    return convert<str>(none)
+}
+
+fn row_view(which: i64) -> str => row(which)
+
+/**
+Each accepted case of the issue runs on the C++ target: a lifted index
+selects a value built in value code, so the nullable enum, the
+dictionary of results, the result held from a call, the generic
+`text<T>` over a nullable and over a result, the list of results and
+the null result each give their text.
+
+Rules:
+    OPS-4, FMT-5, ERR-15, GEN-5, GEN-16
+
+Status:
+    agreed
+*/
+test accepted_cases_run_on_cpp {
+    assert eval row_view(which: [0, 1, 2, 3, 4, 5, 6]) == [
+        "buy",
+        "[\"a\": ok(3)]",
+        "ok(7)",
+        "3",
+        "ok(7)",
+        "[ok(3), err(error(message: \"bad\"))]",
+        "null"]
 }

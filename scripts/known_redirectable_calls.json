@@ -162,26 +162,6 @@
       "operand_types": ["bool", "bool"],
       "target_type": null,
       "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/collection_text.hgl",
-      "body": "impl const fn convert(value: error) -> str",
-      "operator": "format",
-      "call": "format(\"error(message: {:?}, code: {:?})\", value.message, code)",
-      "operand_types": ["str", "str", "str"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/collection_text.hgl",
-      "body": "impl const fn convert(value: error) -> str",
-      "operator": "format",
-      "call": "format(\"error(message: {:?})\", value.message)",
-      "operand_types": ["str", "str"],
-      "target_type": null,
-      "count": 1
     }
   ]
 }

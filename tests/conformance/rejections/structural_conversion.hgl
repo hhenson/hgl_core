@@ -156,3 +156,51 @@ const fn string_nullable_text(value: str?) -> str {
     # expect-error(operator, "operator.no_candidate")
     return convert<str>(value)
 }
+
+const fn text<T>(x: T) -> str requires convert(T) -> str => convert<str>(x)
+
+/**
+A result whose error type has no text has no whole-value conversion, and
+the call falls back to a read of the result at the payload's
+conversion, which a non-`error` propagation type rejects.
+
+Rules:
+    OPS-4, FMT-5, ERR-15, GEN-16
+
+Status:
+    agreed
+*/
+const fn result_with_unwritten_error_text(value: result<i64, UnwrittenCollectionPart>) -> str {
+    # expect-error(type, "result.propagation_type")
+    return convert<str>(value)
+}
+
+/**
+A result whose error type has no text cannot fill a format place: the
+place holds the result whole, and no conversion takes it.
+
+Rules:
+    OPS-4, FMT-5, ERR-15, GEN-16
+
+Status:
+    agreed
+*/
+const fn result_with_unwritten_error_format(value: result<i64, UnwrittenCollectionPart>) -> str {
+    # expect-error(operator, "operator.no_candidate")
+    return format("{}", value)
+}
+
+/**
+A requirement `convert(T) -> str` does not hold for a result whose error
+type has no text: the candidate's requirement is unmet at the call.
+
+Rules:
+    OPS-4, FMT-5, GEN-3, GEN-16
+
+Status:
+    agreed
+*/
+const fn result_with_unwritten_error_requirement(value: result<i64, UnwrittenCollectionPart>) -> str {
+    # expect-error(constraint, "requires.unmet")
+    return text(value)
+}
