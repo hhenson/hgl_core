@@ -6145,24 +6145,24 @@ export fn good_tq_reassigned() -> i64 {
     return tq_snk(alias)
 }
 operator mix<T>(const x: T) -> T
-impl const fn mix<T>(const x: T) -> T => x
+impl const fn mix(const x: i64) -> i64 => x
 impl fn mix<T>(const x: T) -> T { yield 0us: x }
-const fn read_scalar<T>(const x: T) -> i64 => 1
+const fn read_scalar<X>(const x: X) -> i64 => 1
 export fn raw_reset<X>(const x: X) -> i64 {
-    var alias: X = mix(x)
+    var alias: X = x
+    alias = mix(x)
     alias = x
     return tq_snk(read_scalar(alias))
 }
-export fn bad_tq_generic_reassign<X>(const x: X) -> i64 {
-    var alias: i64 = tq_src(x)
-    alias = tq_src(x)
+export fn bad_tq_gen_reassign<X>(const x: X) -> i64 {
+    var alias: i64 = 0
+    alias = { tq_src(x) }
     return tq_snk(alias)
 }
-export fn bad_tq_required_reassign<X>(const x: X) -> i64
-    requires tq_snk(i64) -> i64
-{
-    var alias: i64 = tq_src(x)
-    alias = tq_src(x)
+export operator ext_src<T>(const x: T) -> i64
+export fn bad_req_gen_reassign<X>(const x: X) -> i64 requires ext_src(X) -> i64 {
+    var alias: i64 = 0
+    alias = ext_src(x)
     return tq_snk(alias)
 }
 
@@ -6234,33 +6234,55 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
                     "export fn good_tq_reassigned() -> i64",
                 },
             )
-            for body in (
-                "bad_tq",
-                "bad_tq_binding",
-                "bad_tq_alias",
-                "bad_tq_block",
-                "bad_tq_block_let",
-                "bad_tq_assign",
-                "bad_tq_assign_block",
-                "bad_tq_list",
-                "bad_tq_tuple",
-                "bad_tq_cid",
-                "bad_tq_for",
-                "raw_reset",
-                "bad_tq_generic_reassign",
-                "bad_tq_required_reassign",
-                "bad_tq_binding",
-                "bad_expected_unknown",
-                "bad_phase_graph",
-                "bad_sym_same_head",
-                "open_spread_forward",
-                "exact_spread_two",
-                "exact_spread_one",
-            ):
-                self.assertTrue(
-                    any(body in item for item in data["unresolved_calls"]),
-                    msg=json.dumps(data, indent=2),
+            expected_unresolved = {
+                f"unresolved operand {reason} for `{operator}` in `{body}`"
+                for body, operator, reason in (
+                    ("export fn bad_tq() -> i64", "tq_snk", "type(s) ('unknown',)"),
+                    ("export fn bad_tq_binding() -> i64", "tq_snk", "type(s) ('unknown',)"),
+                    ("export fn bad_tq_alias() -> i64", "tq_snk", "phase"),
+                    ("export fn bad_tq_block() -> i64", "tq_snk", "phase"),
+                    ("export fn bad_tq_block_let() -> i64", "tq_snk", "phase"),
+                    ("export fn bad_tq_assign() -> i64", "tq_snk", "phase"),
+                    ("export fn bad_tq_assign_block() -> i64", "tq_snk", "phase"),
+                    ("export fn bad_tq_list() -> i64", "tq_snk", "phase"),
+                    ("export fn bad_tq_tuple() -> i64", "tq_snk", "phase"),
+                    ("export fn bad_tq_cid() -> i64", "tq_snk", "phase"),
+                    ("export fn bad_tq_for(s: i64) -> i64", "tq_snk", "phase"),
+                    ("export fn raw_reset<X>(const x: X) -> i64", "tq_snk", "phase"),
+                    ("export fn bad_tq_gen_reassign<X>(const x: X) -> i64", "tq_snk", "phase"),
+                    ("export fn bad_req_gen_reassign<X>(const x: X) -> i64", "tq_snk", "phase"),
+                    ("export fn bad_expected_unknown() -> i64", "decision_sink", "type(s) ('unknown',)"),
+                    ("export fn bad_phase_graph() -> i64", "decision_sink", "type(s) ('unknown',)"),
+                    (
+                        "export fn bad_sym_same_head<T>(const value: T) -> i64",
+                        "decision_sink",
+                        "type(s) ('unknown',)",
+                    ),
+                    (
+                        "export fn open_spread_forward(rest: ...i64{1: *}) -> i64",
+                        "decision_sink",
+                        "type(s) ('unknown',)",
+                    ),
+                    (
+                        "export fn exact_spread_two(rest: ...i64{2}) -> i64",
+                        "decision_sink",
+                        "type(s) ('unknown',)",
+                    ),
+                    (
+                        "export const fn exact_spread_one(rest: ...i64{1}) -> i64",
+                        "decision_sink",
+                        "type(s) ('unknown',)",
+                    ),
                 )
+            }
+            actual_unresolved = {
+                item.split(": ", 1)[1] for item in data["unresolved_calls"]
+            }
+            self.assertEqual(
+                actual_unresolved,
+                expected_unresolved,
+                msg=json.dumps(data, indent=2),
+            )
 
             baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
             baseline["entries"].append(

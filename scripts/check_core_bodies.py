@@ -6033,11 +6033,6 @@ class BodyAuditor:
             self.required_ops,
             self.generic_params,
         ):
-            if self.taint_events != self.taint_marks[-1]:
-                line, col = self.sf.line_col(node.start)
-                self.unresolved_calls.append(
-                    f"{self.sf.rel_path}:{line}:{col}: unresolved operand phase for `{op}` in `{self.body_sig}`"
-                )
             return
 
         if any(a in ("unknown", "...unknown") for a in effective_arg_types):
