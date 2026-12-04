@@ -4953,6 +4953,27 @@ export const fn good_wrap_numeric_explicit() -> bool {
         self.assertTrue(
             auditor._candidate_operands_certain(uncarded, ("...f64",), {}, None)
         )
+        auditor.index.operator_params = {"pack": (pack,)}
+        self.assertEqual(
+            auditor._candidate_declared_slot_types(candidate, (), {}, None),
+            ("f64",),
+        )
+        self.assertEqual(
+            auditor._candidate_declared_slot_types(
+                candidate, ("...i64", "...f64"), {}, None
+            ),
+            ("f64", "f64"),
+        )
+        unbound_pack = dataclasses.replace(pack, type_str="...T", pack_element_type="T")
+        unbound_candidate = dataclasses.replace(
+            candidate,
+            generic_type_params=frozenset({"T"}),
+            value_params=(unbound_pack,),
+        )
+        auditor.index.operator_params["pack"] = (unbound_pack,)
+        self.assertIsNone(
+            auditor._candidate_declared_slot_types(unbound_candidate, (), {}, None)
+        )
 
         with tempfile.TemporaryDirectory(prefix="core_200_arch_6038_") as td:
             td_path = Path(td)
@@ -5257,6 +5278,21 @@ impl fn r5_default<U>(const x: list<i64>, const y: U, const z: U = 0) -> i64 { y
 export fn good_r5_default_omitted() -> i64 => r5_default([1], 2) + 1
 export fn good_r5_default_explicit() -> i64 => r5_default([1], 2, 0) + 1
 
+operator card_stream<R>(rest: ...i64) -> R
+impl fn card_stream(rest: ...i64{2}) -> CmpResult { when { return CmpResult.greater } }
+impl const fn card_stream(rest: ...i64) -> i64 => 1
+export fn forward_stream(rest: ...i64) -> i64 => convert<i64>(card_stream(...rest))
+
+operator pack_ext_gen<R, X, Y>(const x: X, rest: ...Y) -> R
+impl const fn pack_ext_gen<T>(const x: list<i64>, rest: ...T) -> i64 => 1
+impl fn pack_ext_gen<U>(const x: list<i64>, rest: ...list<U>) -> CmpResult { when { return CmpResult.greater } }
+export fn bad_pack_ext_gen() -> i64 => convert<i64>(pack_ext_gen([1], [2]))
+
+operator pack_only_gen<R, X>(xs: ...X) -> R
+impl const fn pack_only_gen<T>(xs: ...T) -> i64 => 1
+impl fn pack_only_gen<U>(xs: ...list<U>) -> CmpResult { when { return CmpResult.greater } }
+export fn bad_pack_only_gen() -> i64 => convert<i64>(pack_only_gen([1]))
+
 operator pack_only<X>(xs: ...X) -> i64
 impl const fn pack_only(xs: ...list<i64>) -> i64 => 20
 impl fn pack_only(xs: ...list<i64, 1>) -> i64 { when valid(xs) { return 10 } }
@@ -5341,11 +5377,11 @@ export const fn bad_wrap_dict() -> i64 {
             code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             unresolved = data["unresolved_calls"]
-            self.assertEqual(len(unresolved), 5, msg=json.dumps(unresolved, indent=2))
-            for body in ("sym_generic", "sym_reverse_generic", "sym_extent_generic", "bad_card_forwarded", "r5_forward"):
+            self.assertEqual(len(unresolved), 6, msg=json.dumps(unresolved, indent=2))
+            for body in ("sym_generic", "sym_reverse_generic", "sym_extent_generic", "bad_card_forwarded", "r5_forward", "forward_stream"):
                 self.assertTrue(any(body in item for item in unresolved), msg=json.dumps(unresolved, indent=2))
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 43, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 45, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
@@ -5364,6 +5400,8 @@ export const fn bad_wrap_dict() -> i64 {
                     "export fn bad_card_reverse_two() -> i64",
                     "export fn bad_range_bounded() -> i64",
                     "export fn bad_range_open() -> i64",
+                    "export fn bad_pack_ext_gen() -> i64",
+                    "export fn bad_pack_only_gen() -> i64",
                     "export fn bad_pack_only() -> i64",
                     "export fn bad_pack_ext() -> i64",
                     "export const fn bad_pack_ret() -> i64",
@@ -5664,8 +5702,18 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     + native_source[native_source.index("operator scalar_pref") :]
                 )
                 native_source = (
-                    native_source[: native_source.index("operator pack_only")]
+                    native_source[: native_source.index("operator pack_only<")]
                     + native_source[native_source.index("operator src_two_seq_f64") :]
+                )
+                native_source = native_source.replace(
+                    "impl fn pack_ext_gen", "impl const fn pack_ext_gen"
+                ).replace("impl fn pack_only_gen", "impl const fn pack_only_gen")
+                native_source = native_source.replace(
+                    "impl const fn pack_ext_gen<U>(const x: list<i64>, rest: ...list<U>) -> CmpResult { when { return CmpResult.greater } }",
+                    "impl const fn pack_ext_gen<U>(const x: list<i64>, rest: ...list<U>) -> CmpResult => CmpResult.greater",
+                ).replace(
+                    "impl const fn pack_only_gen<U>(xs: ...list<U>) -> CmpResult { when { return CmpResult.greater } }",
+                    "impl const fn pack_only_gen<U>(xs: ...list<U>) -> CmpResult => CmpResult.greater",
                 )
                 native_hgl.write_text(
                     native_source[: native_source.index("operator src_two_seq_f64")]
@@ -5729,6 +5777,8 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval good_range_open_one() == [20]\n"
                     "    assert eval good_r5_default_omitted() == [21]\n"
                     "    assert eval good_r5_default_explicit() == [21]\n"
+                    "    assert eval bad_pack_ext_gen() == [2]\n"
+                    "    assert eval bad_pack_only_gen() == [2]\n"
                     "    assert eval good_tie_both_const_third() == [21]\n"
                     "    assert eval good_tie_both_temporal_third() == [21]\n"
                     "    assert eval bad_fixed() == [11]\n"
@@ -5830,6 +5880,8 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval good_range_open_one() == [20]\n"
                     "    assert eval good_r5_default_omitted() == [21]\n"
                     "    assert eval good_r5_default_explicit() == [21]\n"
+                    "    assert eval bad_pack_ext_gen() == [81]\n"
+                    "    assert eval bad_pack_only_gen() == [81]\n"
                     "    assert eval good_tie_both_const_third() == [21]\n"
                     "    assert eval good_tie_both_temporal_third() == [21]\n"
                     "    assert eval good_exact() == [21]\n"

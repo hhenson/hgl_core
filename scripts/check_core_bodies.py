@@ -2031,7 +2031,7 @@ def build_core_index(core_dir: Path, hgl_bin: str) -> CoreIndex:
                 p,
                 type_str=normalize_type(p.type_str, non_comp, struct_types),
                 pack_element_type=(
-                    normalize_type(p.pack_element_type, non_comp, struct_types)
+                    normalize_type(f"...{p.pack_element_type}", non_comp, struct_types)[3:]
                     if p.pack_element_type is not None
                     else None
                 ),
@@ -3260,8 +3260,8 @@ class BodyAuditor:
             return
         if iter_ty.startswith("..."):
             elem = iter_ty[3:].strip()
-            elem = re.sub(r"\{\d+\}$", "", elem).strip()
-            self.env[loop_vars[0]] = elem
+            card = _pack_cardinality(elem)
+            self.env[loop_vars[0]] = card[0] if card is not None else elem
             return
         sequence_args = unwrap_generic(iter_ty, "sequence")
         if sequence_args:
@@ -3987,9 +3987,11 @@ class BodyAuditor:
             pack_args = arg_types[len(fixed_params) :]
             if card is not None:
                 elem_ty, minimum, maximum = card
-                if not any(given.startswith("...") for given in pack_args) and (
-                    len(pack_args) < minimum
-                    or (maximum is not None and len(pack_args) > maximum)
+                has_spread = any(given.startswith("...") for given in pack_args)
+                fixed_count = sum(not given.startswith("...") for given in pack_args)
+                if (maximum is not None and fixed_count > maximum) or (
+                    not has_spread
+                    and (len(pack_args) < minimum or (maximum is not None and len(pack_args) > maximum))
                 ):
                     return None
             for given in pack_args:
@@ -4199,9 +4201,11 @@ class BodyAuditor:
             pack_args = arg_types[len(fixed_params) :]
             if card is not None:
                 elem_ty, minimum, maximum = card
-                if not any(given.startswith("...") for given in pack_args) and (
-                    len(pack_args) < minimum
-                    or (maximum is not None and len(pack_args) > maximum)
+                has_spread = any(given.startswith("...") for given in pack_args)
+                fixed_count = sum(not given.startswith("...") for given in pack_args)
+                if (maximum is not None and fixed_count > maximum) or (
+                    not has_spread
+                    and (len(pack_args) < minimum or (maximum is not None and len(pack_args) > maximum))
                 ):
                     return False
             for given in pack_args:
@@ -4458,19 +4462,32 @@ class BodyAuditor:
         positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
         slots: list[str] = []
         for idx, op_param in enumerate(op_params):
-            if op_param.name in named_arg_types:
-                site = op_param.name
-            else:
-                param = next(
-                    (p for p in cand.value_params if p.name == op_param.name),
-                    cand.value_params[idx],
-                )
-                site = str(positional_params.index(param))
+            param = next(
+                (p for p in cand.value_params if p.name == op_param.name),
+                cand.value_params[idx],
+            )
+            if op_param.is_pack:
+                if op_param.name in named_arg_types:
+                    sites = [op_param.name]
+                else:
+                    start = positional_params.index(param)
+                    sites = [str(site) for site in range(start, len(arg_types))]
+                if sites and all(site in bound for site in sites):
+                    slots.extend(bound[site][1] for site in sites)
+                else:
+                    raw = param.pack_element_type or param.type_str
+                    card = _pack_cardinality(raw)
+                    slots.append(
+                        substitute_type(
+                            card[0] if card is not None else raw,
+                            subst,
+                            self.non_composite_named,
+                            self.index.struct_types,
+                        )
+                    )
+                continue
+            site = op_param.name if op_param.name in named_arg_types else str(positional_params.index(param))
             if site not in bound:
-                param = next(
-                    (p for p in cand.value_params if p.name == op_param.name),
-                    cand.value_params[idx],
-                )
                 if not param.has_default:
                     return None
                 slots.append(
@@ -4480,11 +4497,13 @@ class BodyAuditor:
                 )
                 continue
             slots.append(bound[site][1])
+        if any(type_identifiers(ty) & cand.all_generic_params for ty in slots):
+            return None
         return tuple(slots)
 
     def _candidate_specializes(self, cand: CandidateSpec, other: CandidateSpec) -> bool:
         op_params = [
-            p for p in self.index.operator_params.get(cand.op, ()) if not p.is_pack
+            p for p in self.index.operator_params.get(cand.op, ()) if not p.is_named_pack
         ]
         pairs: list[tuple[ParamSpec, ParamSpec]] = []
         if op_params:
@@ -4504,11 +4523,17 @@ class BodyAuditor:
             pairs = list(zip(cand.value_params, other.value_params))
         if not pairs:
             return False
+
+        def declared_type(param: ParamSpec) -> str:
+            raw = param.pack_element_type if param.is_pack and param.pack_element_type else param.type_str
+            card = _pack_cardinality(raw)
+            return strip_nullable(card[0] if card is not None else raw)
+
         subst: dict[str, str] = {}
         return all(
             unify_type_pattern(
-                strip_nullable(other_param.type_str),
-                strip_nullable(cand_param.type_str),
+                declared_type(other_param),
+                declared_type(cand_param),
                 other.all_generic_params,
                 subst,
                 allow_widening=False,
@@ -4784,19 +4809,25 @@ class BodyAuditor:
         )
         if declared_slots_match and len(v_key) == len(t_key):
             return preferred and (v.is_concrete or not t.is_concrete)
-        if t_key == v_key:
+        if not op_params and t_key == v_key:
             return preferred and (v.is_concrete or not t.is_concrete)
         if (
             len(t_key) < len(v_key)
             and declared_slots_match
-            and all((not is_pk) and has_def for _, is_pk, has_def in v_shape[len(t_key) :])
+            and all(
+                (not p.is_pack) and (p.has_default or p.name in named_arg_types)
+                for p in v.value_params[op_arity:]
+            )
         ):
             return preferred and (v.is_concrete or not t.is_concrete)
         if (
             len(v.value_params) >= op_arity
             and len(v_key) < len(t_key)
             and declared_slots_match
-            and all((not is_pk) and has_def for _, is_pk, has_def in t_shape[len(v_key) :])
+            and all(
+                (not p.is_pack) and (p.has_default or p.name in named_arg_types)
+                for p in t.value_params[op_arity:]
+            )
         ):
             return preferred and (v.is_concrete or not t.is_concrete)
         return False
@@ -5339,8 +5370,8 @@ class BodyAuditor:
         base_ty = strip_nullable(base_ty)
         if base_ty.startswith("..."):
             inner = base_ty[3:].strip()
-            inner = re.sub(r"\{\d+\}$", "", inner).strip()
-            return ExprInfo(inner, is_temp)
+            card = _pack_cardinality(inner)
+            return ExprInfo(card[0] if card is not None else inner, is_temp)
         sequence_args = unwrap_generic(base_ty, "sequence")
         if sequence_args:
             return ExprInfo(sequence_args[0], is_temp)
@@ -5538,7 +5569,35 @@ class BodyAuditor:
         in_composition = self.phase == "temporal" and not self.in_runtime_hook
         required_phase = "temporal" if in_composition and has_temporal_arg else "const"
         concrete_returns: set[str] = set()
-        for c in self.index.candidates.get(op, []):
+        op_candidates = self.index.candidates.get(op, [])
+        skip_concrete_shortcut = (
+            any(
+                ty.startswith("...")
+                for ty in (*arg_types, *named_arg_types.values())
+            )
+            or any(
+                c.is_concrete
+                and self._candidate_option_guard(
+                    c,
+                    arg_types,
+                    named_arg_types,
+                    config_names,
+                    option_values,
+                    inferred_subst={},
+                ) is None
+                for c in op_candidates
+            )
+            or any(
+                c.phase == "temporal"
+                and any(
+                    _pack_cardinality(p.pack_element_type or "") is not None
+                    for p in c.value_params
+                    if p.is_pack
+                )
+                for c in op_candidates
+            )
+        )
+        for c in [] if skip_concrete_shortcut else op_candidates:
             if c.return_type is None:
                 continue
             # Composition selects among value and temporal candidates, including on scalar operands.
