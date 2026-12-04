@@ -5239,6 +5239,24 @@ export fn bad_card_reverse_two() -> i64 => sym_sink(card_reverse([1], 3, 4))
 export fn good_card_reverse_one() -> i64 => sym_sink(card_reverse([1], 3))
 export fn r5_forward(rest: ...i64) -> i64 => sym_sink(card_reverse([1], ...rest))
 
+operator range_src<R, X>(const x: X, rest: ...i64) -> R
+impl const fn range_src(const x: list<i64>, rest: ...i64{1:2}) -> CmpResult => CmpResult.greater
+impl const fn range_src(const x: set<i64>, rest: ...i64) -> i64 => 1
+export fn bad_range_bounded() -> i64 => sym_sink(range_src([1], 3, 4))
+export fn good_range_bounded_three() -> i64 => sym_sink(range_src([1], 2, 3, 4))
+
+operator range_open<R, X>(const x: X, rest: ...i64) -> R
+impl const fn range_open(const x: list<i64>, rest: ...i64{2:*}) -> CmpResult => CmpResult.greater
+impl const fn range_open(const x: set<i64>, rest: ...i64) -> i64 => 1
+export fn bad_range_open() -> i64 => sym_sink(range_open([1], 3, 4))
+export fn good_range_open_one() -> i64 => sym_sink(range_open([1], 3))
+
+operator r5_default<X, Y, Z>(const x: X, const y: Y, const z: Z) -> i64
+impl const fn r5_default<T>(const x: list<T>, const y: i64, const z: T = 0) -> i64 => 20
+impl fn r5_default<U>(const x: list<i64>, const y: U, const z: U = 0) -> i64 { yield 0us: 10 }
+export fn good_r5_default_omitted() -> i64 => r5_default([1], 2) + 1
+export fn good_r5_default_explicit() -> i64 => r5_default([1], 2, 0) + 1
+
 operator pack_only<X>(xs: ...X) -> i64
 impl const fn pack_only(xs: ...list<i64>) -> i64 => 20
 impl fn pack_only(xs: ...list<i64, 1>) -> i64 { when valid(xs) { return 10 } }
@@ -5327,7 +5345,7 @@ export const fn bad_wrap_dict() -> i64 {
             for body in ("sym_generic", "sym_reverse_generic", "sym_extent_generic", "bad_card_forwarded", "r5_forward"):
                 self.assertTrue(any(body in item for item in unresolved), msg=json.dumps(unresolved, indent=2))
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 41, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 43, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
@@ -5344,6 +5362,8 @@ export const fn bad_wrap_dict() -> i64 {
                     "export fn bad_pack_pass() -> i64",
                     "export fn bad_card_direct() -> i64",
                     "export fn bad_card_reverse_two() -> i64",
+                    "export fn bad_range_bounded() -> i64",
+                    "export fn bad_range_open() -> i64",
                     "export fn bad_pack_only() -> i64",
                     "export fn bad_pack_ext() -> i64",
                     "export const fn bad_pack_ret() -> i64",
@@ -5703,6 +5723,12 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval bad_card_direct() == [2]\n"
                     "    assert eval bad_card_reverse_two() == [2]\n"
                     "    assert eval good_card_reverse_one() == [20]\n"
+                    "    assert eval bad_range_bounded() == [2]\n"
+                    "    assert eval good_range_bounded_three() == [20]\n"
+                    "    assert eval bad_range_open() == [2]\n"
+                    "    assert eval good_range_open_one() == [20]\n"
+                    "    assert eval good_r5_default_omitted() == [21]\n"
+                    "    assert eval good_r5_default_explicit() == [21]\n"
                     "    assert eval good_tie_both_const_third() == [21]\n"
                     "    assert eval good_tie_both_temporal_third() == [21]\n"
                     "    assert eval bad_fixed() == [11]\n"
@@ -5798,6 +5824,12 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval bad_card_direct() == [99]\n"
                     "    assert eval bad_card_reverse_two() == [99]\n"
                     "    assert eval good_card_reverse_one() == [20]\n"
+                    "    assert eval bad_range_bounded() == [99]\n"
+                    "    assert eval good_range_bounded_three() == [20]\n"
+                    "    assert eval bad_range_open() == [99]\n"
+                    "    assert eval good_range_open_one() == [20]\n"
+                    "    assert eval good_r5_default_omitted() == [21]\n"
+                    "    assert eval good_r5_default_explicit() == [21]\n"
                     "    assert eval good_tie_both_const_third() == [21]\n"
                     "    assert eval good_tie_both_temporal_third() == [21]\n"
                     "    assert eval good_exact() == [21]\n"

@@ -765,7 +765,7 @@ def _is_non_composite_type(
 
 
 def _pack_cardinality(raw: str) -> tuple[str, int, int | None] | None:
-    match = re.fullmatch(r"(.+)\{(\d+)(?::(\d+|\*))?\}", raw.strip())
+    match = re.fullmatch(r"(.+)\{\s*(\d+)\s*(?::\s*(\d+|\*))?\s*\}", raw.strip())
     if match is None:
         return None
     minimum = int(match.group(2))
@@ -4433,6 +4433,20 @@ class BodyAuditor:
         bound = self._candidate_bound_types(cand, arg_types, named_arg_types, option_values)
         if bound is None:
             return None
+        subst: dict[str, str] = {}
+        if not cand.is_concrete:
+            inferred = self._unify_candidate_params(
+                cand,
+                arg_types,
+                named_arg_types,
+                option_values=option_values,
+                allow_widening=True,
+                allow_trailing_pack=True,
+                allow_unknown_const=True,
+            )
+            if inferred is None:
+                return None
+            subst = inferred
         positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
         slots: list[str] = []
         for idx, op_param in enumerate(op_params):
@@ -4451,7 +4465,11 @@ class BodyAuditor:
                 )
                 if not param.has_default:
                     return None
-                slots.append(param.type_str)
+                slots.append(
+                    substitute_type(
+                        param.type_str, subst, self.non_composite_named, self.index.struct_types
+                    )
+                )
                 continue
             slots.append(bound[site][1])
         return tuple(slots)
