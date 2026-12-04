@@ -3218,11 +3218,11 @@ class BodyAuditor:
             lname = lhs.text(self.src).strip()
             if assign_tainted:
                 self.tainted_vars.add(lname)
-            else:
+            elif not (type_identifiers(rhs_info.ty or "") & self.generic_params):
                 self.tainted_vars.discard(lname)
             if rhs_info.ty is None:
                 self.uncertain_vars.add(lname)
-            else:
+            elif not (type_identifiers(rhs_info.ty or "") & self.generic_params):
                 self.uncertain_vars.discard(lname)
             if self.phase == "temporal" and not self.in_runtime_hook and rhs_info.is_temporal:
                 self.temporal_vars.add(lname)

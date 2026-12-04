@@ -6144,6 +6144,15 @@ export fn good_tq_reassigned() -> i64 {
     alias = 1
     return tq_snk(alias)
 }
+operator mix<T>(const x: T) -> T
+impl const fn mix<T>(const x: T) -> T => x
+impl fn mix<T>(const x: T) -> T { yield 0us: x }
+const fn read_scalar<T>(const x: T) -> i64 => 1
+export fn raw_reset<X>(const x: X) -> i64 {
+    var alias: X = mix(x)
+    alias = x
+    return tq_snk(read_scalar(alias))
+}
 export fn bad_tq_generic_reassign<X>(const x: X) -> i64 {
     var alias: i64 = tq_src(x)
     alias = tq_src(x)
@@ -6237,6 +6246,7 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
                 "bad_tq_tuple",
                 "bad_tq_cid",
                 "bad_tq_for",
+                "raw_reset",
                 "bad_tq_generic_reassign",
                 "bad_tq_required_reassign",
                 "bad_tq_binding",
