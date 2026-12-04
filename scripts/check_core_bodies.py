@@ -4213,9 +4213,15 @@ class BodyAuditor:
         )
         return {
             site: (
-                given,
+                given[3:] if given.startswith("...") else given,
                 substitute_type(
-                    param.pack_element_type if param.is_pack and param.pack_element_type else param.type_str,
+                    re.sub(
+                        r"\{\d+\}$",
+                        "",
+                        param.pack_element_type
+                        if param.is_pack and param.pack_element_type
+                        else param.type_str,
+                    ).strip(),
                     subst,
                     self.non_composite_named,
                     self.index.struct_types,
@@ -4646,6 +4652,16 @@ class BodyAuditor:
         preferred = v.phase == preferred_phase and t.phase != v.phase
         v_key = [(ty, is_pk) for ty, is_pk, _ in v_shape]
         t_key = [(ty, is_pk) for ty, is_pk, _ in t_shape]
+        op_arity = sum(
+            1 for p in self.index.operator_params.get(v.op, ()) if not p.is_pack
+        )
+        declared_slots_match = (
+            len(v.value_params) >= op_arity
+            and len(t.value_params) >= op_arity
+            and v_key[:op_arity] == t_key[:op_arity]
+        )
+        if declared_slots_match and len(v_key) == len(t_key):
+            return preferred and (v.is_concrete or not t.is_concrete)
         if t_key == v_key:
             return preferred and (v.is_concrete or not t.is_concrete)
         if (
@@ -4654,9 +4670,6 @@ class BodyAuditor:
             and all((not is_pk) and has_def for _, is_pk, has_def in v_shape[len(t_key) :])
         ):
             return preferred and (v.is_concrete or not t.is_concrete)
-        op_arity = sum(
-            1 for p in self.index.operator_params.get(v.op, ()) if not p.is_pack
-        )
         if (
             len(v.value_params) >= op_arity
             and len(v_key) < len(t_key)
@@ -4753,6 +4766,9 @@ class BodyAuditor:
                     None,
                     expected_type,
                 )
+            admitted = admitted and self._candidate_operands_certain(
+                v, arg_types, named_arg_types, option_values
+            )
             if admitted:
                 if all(
                     self._value_candidate_outranks_temporal(

@@ -82,6 +82,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "check_core_bodies.py"
@@ -4899,6 +4900,53 @@ export const fn good_wrap_numeric_explicit() -> bool {
 
 
     def test_arch_6038_sequence_literals_and_wrap_dict(self) -> None:
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        import check_core_bodies as ccb
+
+        auditor = object.__new__(ccb.BodyAuditor)
+        auditor.index = SimpleNamespace(
+            struct_bases={}, struct_types=set(), struct_generic_params={}
+        )
+        auditor.non_composite_named = frozenset()
+        auditor.generic_params = frozenset()
+        auditor.const_generic_names = frozenset()
+        auditor.caller_type_eqs = {}
+        auditor.caller_type_neqs = {}
+        auditor.caller_type_in = {}
+        auditor.caller_const_eqs = {}
+        pack = ccb.ParamSpec(
+            "rest", "...f64", True, False, False, False, pack_element_type="f64{2}"
+        )
+        candidate = ccb.CandidateSpec(
+            op="pack",
+            phase="const",
+            rel_path="test.hgl",
+            line=1,
+            signature="pack",
+            generic_type_params=frozenset(),
+            const_generic_params=(),
+            config_params=(),
+            value_params=(pack,),
+            return_type="i64",
+            requires_expr=None,
+            is_native=False,
+        )
+        bound = auditor._candidate_bound_types(
+            candidate, ("...i64", "...f64"), {}, None
+        )
+        self.assertEqual(
+            bound,
+            {"0": ("i64", "f64"), "1": ("f64", "f64")},
+        )
+        self.assertTrue(
+            auditor._candidate_needs_float_widening(
+                candidate, ("...i64",), {}, None
+            )
+        )
+        self.assertTrue(
+            auditor._candidate_operands_certain(candidate, ("...f64",), {}, None)
+        )
+
         with tempfile.TemporaryDirectory(prefix="core_200_arch_6038_") as td:
             td_path = Path(td)
             mut_core = copy_core_tree(td_path)
@@ -5086,6 +5134,11 @@ impl const fn phase_one(const x: list<i64>) -> i64 => 20
 impl fn phase_one(const x: list<i64>, const extra: i64 = 0) -> i64 { yield 0us: 10 }
 export fn good_phase_one() -> i64 => phase_one([1]) + 1
 
+operator tie_both<X>(const x: X) -> i64
+impl const fn tie_both(const x: list<i64>, const k: bool = true) -> i64 => 20
+impl fn tie_both(const x: list<i64>, const extra: i64 = 0) -> i64 { yield 0us: 10 }
+export fn good_tie_both() -> i64 => tie_both([1]) + 1
+
 operator src_second_fixed<X, Y, Z>(const x: X, const y: Y, const z: Z) -> i64
 impl fn src_second_fixed<T>(const x: list<i64>, const y: list<i64, 1>, const z: T) -> i64 { yield 0us: 10 }
 impl const fn src_second_fixed(const x: list<i64>, const y: list<i64>, const z: i64, const extra: i64 = 0) -> i64 => 20
@@ -5134,6 +5187,17 @@ impl const fn sym_extent_choice<U>(const x: set<i64>, const y: U) -> CmpResult =
 export fn sym_extent_generic<const N: i64>(const v: list<i64, N>) -> i64 => sym_sink(sym_extent_choice([1], v))
 export fn bad_sym_extent_two() -> i64 => sym_extent_generic<2>([1, 2])
 export fn good_sym_extent_one() -> i64 => sym_extent_generic<1>([1])
+
+operator sym_extent_src<X, Y>(const x: X, const y: Y) -> i64
+impl const fn sym_extent_src(const x: list<i64>, const y: list<i64, 1>) -> i64 => 20
+impl fn sym_extent_src<U>(const x: set<i64>, const y: U) -> i64 { yield 0us: 10 }
+export fn sym_extent_src_generic<const N: i64>(const v: list<i64, N>) -> i64 => sym_extent_src([1], v) + 1
+export fn bad_sym_extent_src_two() -> i64 => sym_extent_src_generic<2>([1, 2])
+
+operator pack_pass<X, Y>(const x: X, y: Y, rest: ...f64) -> i64
+impl const fn pack_pass(const x: list<i64>, const y: i64, rest: ...f64) -> i64 => 20
+impl fn pack_pass(const x: list<i64>, y: i64?, rest: ...i64?) -> i64 { when valid(y) { return 10 } }
+export fn bad_pack_pass() -> i64 => pack_pass([1], 2, 3) + 1
 
 operator src_two_seq_f64<X, Y>(x: X, y: Y) -> i64
 impl fn src_two_seq_f64(x: list<i64>, y: list<f64>) -> i64 { when valid(x, y) { return 10 } }
@@ -5208,7 +5272,7 @@ export const fn bad_wrap_dict() -> i64 {
             for body in ("sym_generic", "sym_reverse_generic", "sym_extent_generic"):
                 self.assertTrue(any(body in item for item in unresolved), msg=json.dumps(unresolved, indent=2))
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 34, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 36, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
@@ -5221,6 +5285,8 @@ export const fn bad_wrap_dict() -> i64 {
                     "export fn bad_scalar_pass2() -> i64",
                     "export fn bad_ret_phase_temporal(trigger: i64) -> i64",
                     "export fn bad_ret_supplied_default(tick: i64) -> i64",
+                    "export fn sym_extent_src_generic<const N: i64>(const v: list<i64, N>) -> i64",
+                    "export fn bad_pack_pass() -> i64",
                     "export const fn bad_read() -> i64",
                     "export fn bad_fixed() -> i64",
                     "export fn bad_list_t_vs_parent() -> i64",
@@ -5566,6 +5632,8 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval good_sym_reverse_str() == [20]\n"
                     "    assert eval bad_sym_extent_two() == [2]\n"
                     "    assert eval good_sym_extent_one() == [20]\n"
+                    "    assert eval bad_sym_extent_src_two() == [11]\n"
+                    "    assert eval good_tie_both() == [21]\n"
                     "    assert eval bad_fixed() == [11]\n"
                     "    assert eval good_exact() == [21]\n"
                     "    assert eval good_pref_shared() == [21]\n"
@@ -5652,6 +5720,8 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval good_sym_reverse_str() == [20]\n"
                     "    assert eval bad_sym_extent_two() == [99]\n"
                     "    assert eval good_sym_extent_one() == [20]\n"
+                    "    assert eval bad_sym_extent_src_two() == [0]\n"
+                    "    assert eval good_tie_both() == [21]\n"
                     "    assert eval good_exact() == [21]\n"
                     "    assert eval good_pref_shared() == [21]\n"
                     "    assert eval good_pref_unsized() == [21]\n"
