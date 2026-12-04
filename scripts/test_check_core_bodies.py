@@ -6182,11 +6182,24 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
                     "count": 1,
                 }
             )
+            baseline["entries"].append(
+                {
+                    "kind": "operator_call",
+                    "file": "hgl/core/core.hgl",
+                    "body": "export fn bad_tq() -> i64",
+                    "operator": "tq_snk",
+                    "call": "tq_snk(tq_src(1))",
+                    "operand_types": ["unknown"],
+                    "target_type": None,
+                    "count": 1,
+                }
+            )
             custom_baseline = td_path / "baseline.json"
             custom_baseline.write_text(json.dumps(baseline), encoding="utf-8")
             code, data = run_checker(self.hgl_bin, core_dir, "--baseline", str(custom_baseline))
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertTrue(any("bad_sym_same_head" in item for item in data["unresolved_calls"]))
+            self.assertTrue(any("bad_tq" in item for item in data["unresolved_calls"]))
 
             malformed = td_path / "malformed.json"
             malformed.write_text("{not json", encoding="utf-8")
