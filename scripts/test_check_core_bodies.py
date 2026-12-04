@@ -5282,11 +5282,18 @@ operator card_stream<R>(rest: ...i64) -> R
 impl fn card_stream(rest: ...i64{2}) -> CmpResult { when { return CmpResult.greater } }
 impl const fn card_stream(rest: ...i64) -> i64 => 1
 export fn forward_stream(rest: ...i64) -> i64 => convert<i64>(card_stream(...rest))
+export fn bad_stream_two() -> i64 => sym_sink(card_stream(3, 4))
+export fn good_stream_one() -> i64 => sym_sink(card_stream(3))
 
 operator pack_ext_gen<R, X, Y>(const x: X, rest: ...Y) -> R
 impl const fn pack_ext_gen<T>(const x: list<i64>, rest: ...T) -> i64 => 1
 impl fn pack_ext_gen<U>(const x: list<i64>, rest: ...list<U>) -> CmpResult { when { return CmpResult.greater } }
 export fn bad_pack_ext_gen() -> i64 => convert<i64>(pack_ext_gen([1], [2]))
+
+operator pack_ext_gen_scalar<R, X, Y>(const x: X, rest: ...Y) -> R
+impl const fn pack_ext_gen_scalar<T>(const x: list<T>, rest: ...T) -> i64 => 1
+impl fn pack_ext_gen_scalar<U>(const x: list<i64>, rest: ...i64) -> CmpResult { when { return CmpResult.greater } }
+export fn bad_pack_ext_gen_scalar() -> i64 => sym_sink(pack_ext_gen_scalar([1], 2))
 
 operator pack_only_gen<R, X>(xs: ...X) -> R
 impl const fn pack_only_gen<T>(xs: ...T) -> i64 => 1
@@ -5377,11 +5384,11 @@ export const fn bad_wrap_dict() -> i64 {
             code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             unresolved = data["unresolved_calls"]
-            self.assertEqual(len(unresolved), 6, msg=json.dumps(unresolved, indent=2))
-            for body in ("sym_generic", "sym_reverse_generic", "sym_extent_generic", "bad_card_forwarded", "r5_forward", "forward_stream"):
+            self.assertEqual(len(unresolved), 7, msg=json.dumps(unresolved, indent=2))
+            for body in ("sym_generic", "sym_reverse_generic", "sym_extent_generic", "bad_card_forwarded", "r5_forward", "forward_stream", "bad_stream_two"):
                 self.assertTrue(any(body in item for item in unresolved), msg=json.dumps(unresolved, indent=2))
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 45, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 46, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
@@ -5401,6 +5408,7 @@ export const fn bad_wrap_dict() -> i64 {
                     "export fn bad_range_bounded() -> i64",
                     "export fn bad_range_open() -> i64",
                     "export fn bad_pack_ext_gen() -> i64",
+                    "export fn bad_pack_ext_gen_scalar() -> i64",
                     "export fn bad_pack_only_gen() -> i64",
                     "export fn bad_pack_only() -> i64",
                     "export fn bad_pack_ext() -> i64",
@@ -5706,14 +5714,36 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     + native_source[native_source.index("operator src_two_seq_f64") :]
                 )
                 native_source = native_source.replace(
-                    "impl fn pack_ext_gen", "impl const fn pack_ext_gen"
-                ).replace("impl fn pack_only_gen", "impl const fn pack_only_gen")
+                    "impl fn pack_ext_gen_scalar", "impl const fn pack_ext_gen_scalar"
+                ).replace("impl fn pack_ext_gen", "impl const fn pack_ext_gen").replace(
+                    "impl fn pack_only_gen", "impl const fn pack_only_gen"
+                ).replace("impl fn card_stream", "impl const fn card_stream")
                 native_source = native_source.replace(
                     "impl const fn pack_ext_gen<U>(const x: list<i64>, rest: ...list<U>) -> CmpResult { when { return CmpResult.greater } }",
                     "impl const fn pack_ext_gen<U>(const x: list<i64>, rest: ...list<U>) -> CmpResult => CmpResult.greater",
                 ).replace(
                     "impl const fn pack_only_gen<U>(xs: ...list<U>) -> CmpResult { when { return CmpResult.greater } }",
                     "impl const fn pack_only_gen<U>(xs: ...list<U>) -> CmpResult => CmpResult.greater",
+                ).replace(
+                    "impl const fn pack_ext_gen_scalar<U>(const x: list<i64>, rest: ...i64) -> CmpResult { when { return CmpResult.greater } }",
+                    "impl const fn pack_ext_gen_scalar<U>(const x: list<i64>, rest: ...i64) -> CmpResult => CmpResult.greater",
+                ).replace(
+                    "impl const fn card_stream(rest: ...i64{2}) -> CmpResult { when { return CmpResult.greater } }",
+                    "impl const fn card_stream(rest: ...i64{2}) -> CmpResult => CmpResult.greater",
+                )
+                native_source = native_source.replace(
+                    "export fn bad_stream_two() -> i64 => sym_sink(card_stream(3, 4))\n",
+                    "",
+                ).replace(
+                    "export fn good_stream_one() -> i64 => sym_sink(card_stream(3))\n",
+                    "",
+                )
+                native_source = native_source.replace(
+                    "operator pack_ext_gen_scalar<R, X, Y>(const x: X, rest: ...Y) -> R\n"
+                    "impl const fn pack_ext_gen_scalar<T>(const x: list<T>, rest: ...T) -> i64 => 1\n"
+                    "impl const fn pack_ext_gen_scalar<U>(const x: list<i64>, rest: ...i64) -> CmpResult => CmpResult.greater\n"
+                    "export fn bad_pack_ext_gen_scalar() -> i64 => sym_sink(pack_ext_gen_scalar([1], 2))\n",
+                    "",
                 )
                 native_hgl.write_text(
                     native_source[: native_source.index("operator src_two_seq_f64")]
