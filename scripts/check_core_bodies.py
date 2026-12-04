@@ -3226,7 +3226,7 @@ class BodyAuditor:
                 self.uncertain_vars.discard(lname)
             if self.phase == "temporal" and not self.in_runtime_hook and rhs_info.is_temporal:
                 self.temporal_vars.add(lname)
-            else:
+            elif not (type_identifiers(rhs_info.ty or "") & self.generic_params):
                 self.temporal_vars.discard(lname)
         if op_txt in COMPOUND_ASSIGN_TO_OPERATOR:
             op_name = COMPOUND_ASSIGN_TO_OPERATOR[op_txt]
@@ -4945,6 +4945,7 @@ class BodyAuditor:
             # in hgl) whenever the operator has any temporal candidate (or is exported so a
             # program can supply one), allowing enclosing operators to select a program's
             # temporal candidate. A private operator with only `const` candidates stays scalar.
+            self.taint_events += 1
             return True
         matching_temporals = [
             c
@@ -6032,6 +6033,11 @@ class BodyAuditor:
             self.required_ops,
             self.generic_params,
         ):
+            if self.taint_events != self.taint_marks[-1]:
+                line, col = self.sf.line_col(node.start)
+                self.unresolved_calls.append(
+                    f"{self.sf.rel_path}:{line}:{col}: unresolved operand phase for `{op}` in `{self.body_sig}`"
+                )
             return
 
         if any(a in ("unknown", "...unknown") for a in effective_arg_types):

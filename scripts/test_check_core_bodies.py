@@ -6144,6 +6144,18 @@ export fn good_tq_reassigned() -> i64 {
     alias = 1
     return tq_snk(alias)
 }
+export fn bad_tq_generic_reassign<X>(const x: X) -> i64 {
+    var alias: i64 = tq_src(x)
+    alias = tq_src(x)
+    return tq_snk(alias)
+}
+export fn bad_tq_required_reassign<X>(const x: X) -> i64
+    requires tq_snk(i64) -> i64
+{
+    var alias: i64 = tq_src(x)
+    alias = tq_src(x)
+    return tq_snk(alias)
+}
 
 operator open_spread<R>(rest: ...i64) -> R
 impl fn open_spread(rest: ...i64{1:*}) -> CmpResult { when { return CmpResult.greater } }
@@ -6225,6 +6237,8 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
                 "bad_tq_tuple",
                 "bad_tq_cid",
                 "bad_tq_for",
+                "bad_tq_generic_reassign",
+                "bad_tq_required_reassign",
                 "bad_tq_binding",
                 "bad_expected_unknown",
                 "bad_phase_graph",
