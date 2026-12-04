@@ -4190,7 +4190,7 @@ class BodyAuditor:
                 option_values=option_values,
                 allow_widening=True,
                 allow_trailing_pack=True,
-                allow_unknown_const=False,
+                allow_unknown_const=True,
             )
             if inferred is None:
                 return None
@@ -4219,10 +4219,10 @@ class BodyAuditor:
         arg_types: tuple[str, ...],
         named_arg_types: dict[str, str],
         option_values: dict[str, str | None] | None,
-    ) -> bool:
+    ) -> bool | None:
         bound = self._candidate_bound_types(cand, arg_types, named_arg_types, option_values)
         if bound is None:
-            return True
+            return None
         return any(
             _type_needs_float_widening(given, expected)
             for given, expected in bound.values()
@@ -4469,12 +4469,16 @@ class BodyAuditor:
                 return True
             if advantages:
                 return False
-        v_pass1 = not self._candidate_needs_float_widening(
+        v_widening = self._candidate_needs_float_widening(
             v, arg_types, named_arg_types, option_values
         )
-        t_pass1 = not self._candidate_needs_float_widening(
+        t_widening = self._candidate_needs_float_widening(
             t, arg_types, named_arg_types, option_values
         )
+        if v_widening is None or t_widening is None:
+            return False
+        v_pass1 = not v_widening
+        t_pass1 = not t_widening
         if v_pass1 != t_pass1:
             return v_pass1
         if any(
@@ -4556,19 +4560,21 @@ class BodyAuditor:
         if self._temporal_prefers_widened(t, v, arg_types, named_arg_types, option_values):
             return False
         preferred = v.phase == preferred_phase and t.phase != v.phase
-        if t_shape == v_shape:
+        v_key = [(ty, is_pk) for ty, is_pk, _ in v_shape]
+        t_key = [(ty, is_pk) for ty, is_pk, _ in t_shape]
+        if t_key == v_key:
             return preferred and (v.is_concrete or not t.is_concrete)
         if (
-            len(t_shape) < len(v_shape)
-            and t_shape == v_shape[: len(t_shape)]
-            and all((not is_pk) and has_def for _, is_pk, has_def in v_shape[len(t_shape) :])
+            len(t_key) < len(v_key)
+            and t_key == v_key[: len(t_key)]
+            and all((not is_pk) and has_def for _, is_pk, has_def in v_shape[len(t_key) :])
         ):
             return preferred and (v.is_concrete or not t.is_concrete)
         if (
             t.phase == "const"
-            and len(v_shape) < len(t_shape)
-            and v_shape == t_shape[: len(v_shape)]
-            and all((not is_pk) and has_def for _, is_pk, has_def in t_shape[len(v_shape) :])
+            and len(v_key) < len(t_key)
+            and v_key == t_key[: len(v_key)]
+            and all((not is_pk) and has_def for _, is_pk, has_def in t_shape[len(v_key) :])
         ):
             return preferred and (v.is_concrete or not t.is_concrete)
         return False
@@ -4719,7 +4725,9 @@ class BodyAuditor:
                 if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
                     continue
             if all(
-                self._value_candidate_outranks_temporal(v, t, arg_types, named_arg_types)
+                self._value_candidate_outranks_temporal(
+                    v, t, arg_types, named_arg_types, option_values
+                )
                 for t in matching_temporals
             ):
                 return False
@@ -5343,7 +5351,11 @@ class BodyAuditor:
         eligible_candidates = []
         eligible_returns: dict[int, str] = {}
         certain_candidates: set[int] = set()
-        unknown_operands = any(
+        symbolic_operands = any(
+            type_identifiers(ty) & self.generic_params
+            for ty in (*arg_types, *named_arg_types.values())
+        )
+        unknown_operands = symbolic_operands or any(
             ty in ("unknown", "...unknown")
             for ty in (*arg_types, *named_arg_types.values())
         )
@@ -5558,6 +5570,21 @@ class BodyAuditor:
             inferred = next(iter(generic_returns))
             if not (uncertain_guard_returns - {inferred}):
                 return inferred
+
+        if symbolic_operands and has_sequence_args and in_composition:
+            concrete = [c for c in candidate_pool if c.is_concrete]
+            structural = [c for c in candidate_pool if not c.is_concrete]
+            heads = {
+                head
+                for c in candidate_pool
+                for head in self._candidate_collection_sites(
+                    c, arg_types, named_arg_types, option_values
+                ).values()
+            }
+            if len(concrete) == 1 and len(structural) == 1 and heads == {"list", "set"}:
+                ret = eligible_returns[id(structural[0])]
+                if not (type_identifiers(ret) & structural[0].all_generic_params):
+                    return ret
 
         # 4. Fixed concrete return type on the OperatorDecl itself (no generic params of OperatorDecl).
         op_ret = self.index.operator_returns.get(op)

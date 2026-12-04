@@ -5068,7 +5068,7 @@ export fn good_second_const_fixed() -> i64 => src_second_const_fixed([1], [2]) +
 
 operator src_default_extents<X>(const x: X) -> i64
 impl const fn src_default_extents(const x: list<i64, 1>, const y: i64 = 0) -> i64 => 20
-impl fn src_default_extents(const x: list<i64>, const y: i64 = 0) -> i64 { yield 0us: 10 }
+impl fn src_default_extents(const x: list<i64>) -> i64 { yield 0us: 10 }
 export fn good_default_extents() -> i64 => src_default_extents([1]) + 1
 
 operator src_fixed_const_extra<X>(const x: X) -> i64
@@ -5095,6 +5095,21 @@ operator ret_phase_temporal<R, X, Y>(const x: X, y: Y) -> R
 impl const fn ret_phase_temporal(const x: list<i64>, y: i64, const extra: i64 = 0) -> i64 => 1
 impl fn ret_phase_temporal(const x: list<i64>, y: i64) -> CmpResult { when valid(y) { return CmpResult.greater } }
 export fn bad_ret_phase_temporal(trigger: i64) -> i64 => convert<i64>(ret_phase_temporal([1], trigger))
+
+operator ret_supplied_default<R, X, Y>(const x: X, y: Y) -> R
+impl const fn ret_supplied_default(const x: list<i64>, const y: i64 = 0) -> i64 => 1
+impl fn ret_supplied_default(const x: list<i64>, y: i64) -> CmpResult { when valid(y) { return CmpResult.greater } }
+export fn bad_ret_supplied_default(tick: i64) -> i64 => convert<i64>(ret_supplied_default([1], tick))
+
+operator sym_choice<R, X, Y>(const x: X, const y: Y) -> R
+impl const fn sym_choice(const x: list<i64>, const y: i64) -> i64 => 1
+impl const fn sym_choice<U>(const x: set<i64>, const y: U) -> CmpResult => CmpResult.greater
+export operator sym_sink<I, O>(const x: I) -> O
+impl const fn sym_sink(const x: i64) -> i64 => 20
+impl const fn sym_sink<T>(const x: T) -> i64 => 2
+export fn sym_generic<T>(const value: T) -> i64 => sym_sink(sym_choice([1], value))
+export fn bad_sym_str() -> i64 => sym_generic<str>("x")
+export fn good_sym_i64() -> i64 => sym_generic<i64>(1)
 
 operator src_two_seq_f64<X, Y>(x: X, y: Y) -> i64
 impl fn src_two_seq_f64(x: list<i64>, y: list<f64>) -> i64 { when valid(x, y) { return 10 } }
@@ -5166,7 +5181,7 @@ export const fn bad_wrap_dict() -> i64 {
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertEqual(data["unresolved_calls"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 32, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 34, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
@@ -5177,6 +5192,8 @@ export const fn bad_wrap_dict() -> i64 {
                     "export fn bad_second_fixed() -> i64",
                     "export fn bad_scalar_pass2() -> i64",
                     "export fn bad_ret_phase_temporal(trigger: i64) -> i64",
+                    "export fn bad_ret_supplied_default(tick: i64) -> i64",
+                    "export fn sym_generic<T>(const value: T) -> i64",
                     "export const fn bad_read() -> i64",
                     "export fn bad_fixed() -> i64",
                     "export fn bad_list_t_vs_parent() -> i64",
@@ -5502,6 +5519,8 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval bad_second_fixed() == [11]\n"
                     "    assert eval bad_scalar_pass2() == [11]\n"
                     "    assert eval good_ret_phase() == [2]\n"
+                    "    assert eval bad_sym_str() == [2]\n"
+                    "    assert eval good_sym_i64() == [20]\n"
                     "    assert eval bad_fixed() == [11]\n"
                     "    assert eval good_exact() == [21]\n"
                     "    assert eval good_pref_shared() == [21]\n"
@@ -5545,6 +5564,7 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "impl const fn my_f64_list_op(x: list<i64, 2>) -> i64 => 99\n"
                     "impl fn add_(lhs: i64, rhs: i64) -> i64 { when valid(lhs, rhs) { return 0 } }\n"
                     "impl const fn convert(x: CmpResult) -> i64 => 81\n"
+                    "impl const fn sym_sink(const x: CmpResult) -> i64 => 99\n"
                     "impl const fn my_unsized_op(x: list<i64>) -> i64 => 99\n"
                     "test t {\n"
                     "    assert bad_set_seq_lit() == 99\n"
@@ -5579,6 +5599,8 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval bad_second_fixed() == [0]\n"
                     "    assert eval bad_scalar_pass2() == [0]\n"
                     "    assert eval good_ret_phase() == [2]\n"
+                    "    assert eval bad_sym_str() == [99]\n"
+                    "    assert eval good_sym_i64() == [20]\n"
                     "    assert eval good_exact() == [21]\n"
                     "    assert eval good_pref_shared() == [21]\n"
                     "    assert eval good_pref_unsized() == [21]\n"
