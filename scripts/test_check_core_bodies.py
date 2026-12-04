@@ -2786,15 +2786,12 @@ export fn t11_p_prot_dur(w: rolling_window<i64, 1m>) -> i64 => t11_prot_dur(w)
                 self.hgl_bin, mut_core, "--baseline", str(BASELINE)
             )
             self.assertEqual(code, 1)
-            self.assertEqual(data["unresolved_calls"], [])
+            self.assertEqual(len(data["unresolved_calls"]), 3, msg=json.dumps(data["unresolved_calls"], indent=2))
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 4, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 1, msg=json.dumps(unexpected, indent=2))
             hit_bodies = {f["body"] for f in unexpected}
             for expected_body in (
-                "export fn t11_p_infer1(w: rolling_window<i64, 2>) -> i64",
-                "export fn t11_p_infer2(w: rolling_window<i64, 2, 2>) -> i64",
                 "export fn t11_p_infer_gen(w: rolling_window<i64, 2>) -> i64",
-                "export fn t11_p_infer_dur(w: rolling_window<i64, 1m>) -> i64",
             ):
                 self.assertIn(expected_body, hit_bodies)
             for control_body in (
@@ -3086,16 +3083,12 @@ export fn r6_p_dur_prot(w: rolling_window<i64, 3us>) -> i64 => r6_dur_prot(w)
             )
             self.assertEqual(code, 1)
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 2, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(unexpected, [], msg=json.dumps(unexpected, indent=2))
             by_body = {f["body"]: f for f in unexpected}
-            self.assertIn("export fn r6_p_dur_expr(w: rolling_window<i64, 3us>) -> i64", by_body)
-            self.assertEqual(
-                by_body["export fn r6_p_dur_expr(w: rolling_window<i64, 3us>) -> i64"]["operand_types"],
-                ["unknown"],
-            )
-            self.assertIn("export fn r6_p_dur_unk(w: rolling_window<i64, 3us>) -> i64", by_body)
             unresolved = data["unresolved_calls"]
-            self.assertEqual(unresolved, [])
+            self.assertEqual(len(unresolved), 2, msg=json.dumps(unresolved, indent=2))
+            self.assertIn("export fn r6_p_dur_expr(w: rolling_window<i64, 3us>) -> i64", unresolved[0])
+            self.assertIn("export fn r6_p_dur_unk(w: rolling_window<i64, 3us>) -> i64", unresolved[1])
             for safe_body in (
                 "export fn r6_p_dur_diff(w: rolling_window<i64, 3us>) -> i64",
                 "export fn r6_p_dur_prot(w: rolling_window<i64, 3us>) -> i64",
@@ -3596,7 +3589,7 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
             )
             self.assertEqual(code, 1)
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 3, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 4, msg=json.dumps(unexpected, indent=2))
             by_body = {f["body"]: f for f in unexpected}
             self.assertIn("export const fn rb_p_same_cmp<O>() -> i64", by_body)
             self.assertEqual(
@@ -3609,6 +3602,7 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                 ["CmpResult"],
             )
             self.assertIn("export fn rb_p_dtup() -> i64", by_body)
+            self.assertIn("export fn rb_p_dlist() -> i64", by_body)
 
             unresolved = data["unresolved_calls"]
             self.assertEqual(len(unresolved), 2, msg=json.dumps(unresolved, indent=2))
@@ -3619,7 +3613,6 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                 "export const fn rb_p_same_bool<O>() -> i64",
                 "export const fn rb_p_rename_bool<R>() -> i64",
                 "export const fn rb_p_sym_disj<X, Y>(x: X, witness: Y) -> i64",
-                "export fn rb_p_dlist() -> i64",
                 "export fn fr_p_only<X>(const x: X) -> i64",
             ):
                 self.assertNotIn(safe_body, by_body)
@@ -4230,7 +4223,7 @@ export const fn ar_exact<T>(w: T) -> i64 requires convert(T?) -> i64 {
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertEqual(data["stale_baseline"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 10, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 9, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
@@ -4240,14 +4233,13 @@ export const fn ar_exact<T>(w: T) -> i64 requires convert(T?) -> i64 {
                     "export fn ar_opt_sum() -> i64",
                     "export fn ar_wid_sum() -> i64",
                     "export fn r6_enum_wid_sum() -> i64",
-                    "export fn ar_phase_result() -> i64",
                     "export fn am_sum() -> i64",
                     "export const fn ar_mark<T>(w: T) -> i64",
                     "export const fn ar_exact<T>(w: T) -> i64",
                 },
             )
             unresolved = data["unresolved_calls"]
-            self.assertEqual(len(unresolved), 6, msg=json.dumps(unresolved, indent=2))
+            self.assertEqual(len(unresolved), 7, msg=json.dumps(unresolved, indent=2))
             for body in (
                 "export const fn ar_unbound<X>(x: X) -> i64",
                 "export const fn ar_bound<X>(x: X) -> i64",
@@ -6093,6 +6085,10 @@ impl fn tq_src<T>(const x: T) -> i64 { yield 0us: 1 }
 export operator tq_snk<I>(x: I) -> i64
 impl fn tq_snk(x: i64) -> i64 { when valid(x) { return 20 } }
 export fn bad_tq() -> i64 => tq_snk(tq_src(1))
+export fn bad_tq_binding() -> i64 {
+    let inner: i64 = tq_src(1)
+    return tq_snk(inner)
+}
 
 operator open_spread<R>(rest: ...i64) -> R
 impl fn open_spread(rest: ...i64{1:*}) -> CmpResult { when { return CmpResult.greater } }
@@ -6152,7 +6148,6 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
             self.assertEqual(
                 {f["body"] for f in data["unexpected"]},
                 {
-                    "export fn bad_tq() -> i64",
                     "export fn bad_mismatch() -> i64",
                     "export fn bad_guard() -> i64",
                     "export fn bad_expected() -> i64",
@@ -6160,6 +6155,8 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
                 },
             )
             for body in (
+                "bad_tq",
+                "bad_tq_binding",
                 "bad_expected_unknown",
                 "bad_phase_graph",
                 "bad_sym_same_head",

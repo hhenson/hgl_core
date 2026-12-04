@@ -2985,6 +2985,7 @@ class BodyAuditor:
         self.env: dict[str, str] = {}
         self.const_values: dict[str, str] = {}
         self.temporal_vars: set[str] = set()
+        self.uncertain_vars: set[str] = set()
         self.pack_key_vars: set[str] = set()
         self.fn_param_names: set[str] = set()
 
@@ -3061,6 +3062,7 @@ class BodyAuditor:
         saved_env = dict(self.env)
         saved_consts = dict(self.const_values)
         saved_temporal = set(self.temporal_vars)
+        saved_uncertain = set(self.uncertain_vars)
         saved_pack_keys = set(self.pack_key_vars)
         last_expr = ExprInfo(None, False)
         try:
@@ -3077,6 +3079,7 @@ class BodyAuditor:
             self.env = saved_env
             self.const_values = saved_consts
             self.temporal_vars = saved_temporal
+            self.uncertain_vars = saved_uncertain
             self.pack_key_vars = saved_pack_keys
 
     def visit_stmt(self, stmt: Node) -> None:
@@ -3173,6 +3176,10 @@ class BodyAuditor:
                 ty = _decay_unsized_sequences(ty)
             if ty:
                 self.env[name] = ty
+            if inferred.ty is None:
+                self.uncertain_vars.add(name)
+            else:
+                self.uncertain_vars.discard(name)
             if self.phase == "temporal" and not self.in_runtime_hook and inferred.is_temporal:
                 self.temporal_vars.add(name)
             else:
@@ -3196,6 +3203,10 @@ class BodyAuditor:
         op_txt = op_tok.text(self.src)
         if op_txt == "=" and lhs.kind == "NameExpr":
             lname = lhs.text(self.src).strip()
+            if rhs_info.ty is None:
+                self.uncertain_vars.add(lname)
+            else:
+                self.uncertain_vars.discard(lname)
             if self.phase == "temporal" and not self.in_runtime_hook and rhs_info.is_temporal:
                 self.temporal_vars.add(lname)
         if op_txt in COMPOUND_ASSIGN_TO_OPERATOR:
@@ -3237,6 +3248,7 @@ class BodyAuditor:
         iter_info = self.visit_expr(iterable) if iterable is not None else ExprInfo(None, False)
         saved_env = dict(self.env)
         saved_temporal = set(self.temporal_vars)
+        saved_uncertain = set(self.uncertain_vars)
         saved_pack_keys = set(self.pack_key_vars)
         try:
             self._bind_loop_vars(loop_vars, iterable, iter_info)
@@ -3245,6 +3257,7 @@ class BodyAuditor:
         finally:
             self.env = saved_env
             self.temporal_vars = saved_temporal
+            self.uncertain_vars = saved_uncertain
             self.pack_key_vars = saved_pack_keys
 
     def _bind_loop_vars(
@@ -3383,7 +3396,7 @@ class BodyAuditor:
                 and not self.in_runtime_hook
                 and name in self.temporal_vars
             )
-            return ExprInfo(self.env.get(name), is_temp)
+            return ExprInfo("unknown" if name in self.uncertain_vars else self.env.get(name), is_temp)
         if k == "ImpliedMember":
             return ExprInfo(expected_type, False)
         if k == "ParenExpr":
@@ -5503,6 +5516,7 @@ class BodyAuditor:
         sig = node.significant_children()
         saved_env = dict(self.env)
         saved_temporal = set(self.temporal_vars)
+        saved_uncertain = set(self.uncertain_vars)
         saved_pack_keys = set(self.pack_key_vars)
         try:
             loop_vars: list[str] = []
@@ -5545,6 +5559,7 @@ class BodyAuditor:
         finally:
             self.env = saved_env
             self.temporal_vars = saved_temporal
+            self.uncertain_vars = saved_uncertain
             self.pack_key_vars = saved_pack_keys
 
     def _fn_param_return_type(self, name: str) -> str | None:
@@ -5974,9 +5989,7 @@ class BodyAuditor:
         ):
             return
 
-        if any(a in ("unknown", "...unknown") for a in effective_arg_types) and any(
-            c.phase == "const" for c in self.index.candidates.get(op, [])
-        ):
+        if any(a in ("unknown", "...unknown") for a in effective_arg_types):
             line, col = self.sf.line_col(node.start)
             self.unresolved_calls.append(
                 f"{self.sf.rel_path}:{line}:{col}: unresolved operand type(s) {effective_arg_types} for `{op}` in `{self.body_sig}`"
