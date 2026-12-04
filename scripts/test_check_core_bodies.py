@@ -5081,6 +5081,11 @@ impl const fn src_fixed_const_extra(const x: list<i64, 1>, const extra: i64 = 0)
 impl fn src_fixed_const_extra(const x: list<i64>) -> i64 { yield 0us: 10 }
 export fn good_fixed_const_extra() -> i64 => src_fixed_const_extra([1]) + 1
 
+operator phase_one<X>(const x: X) -> i64
+impl const fn phase_one(const x: list<i64>) -> i64 => 20
+impl fn phase_one(const x: list<i64>, const extra: i64 = 0) -> i64 { yield 0us: 10 }
+export fn good_phase_one() -> i64 => phase_one([1]) + 1
+
 operator src_second_fixed<X, Y, Z>(const x: X, const y: Y, const z: Z) -> i64
 impl fn src_second_fixed<T>(const x: list<i64>, const y: list<i64, 1>, const z: T) -> i64 { yield 0us: 10 }
 impl const fn src_second_fixed(const x: list<i64>, const y: list<i64>, const z: i64, const extra: i64 = 0) -> i64 => 20
@@ -5115,6 +5120,20 @@ impl const fn sym_sink<T>(const x: T) -> i64 => 2
 export fn sym_generic<T>(const value: T) -> i64 => sym_sink(sym_choice([1], value))
 export fn bad_sym_str() -> i64 => sym_generic<str>("x")
 export fn good_sym_i64() -> i64 => sym_generic<i64>(1)
+
+operator sym_reverse_choice<R, X, Y>(const x: X, const y: Y) -> R
+impl const fn sym_reverse_choice(const x: list<i64>, const y: i64) -> CmpResult => CmpResult.greater
+impl const fn sym_reverse_choice<U>(const x: set<i64>, const y: U) -> i64 => 1
+export fn sym_reverse_generic<T>(const value: T) -> i64 => sym_sink(sym_reverse_choice([1], value))
+export fn bad_sym_reverse_i64() -> i64 => sym_reverse_generic<i64>(1)
+export fn good_sym_reverse_str() -> i64 => sym_reverse_generic<str>("x")
+
+operator sym_extent_choice<R, X, Y>(const x: X, const y: Y) -> R
+impl const fn sym_extent_choice(const x: list<i64>, const y: list<i64, 1>) -> i64 => 1
+impl const fn sym_extent_choice<U>(const x: set<i64>, const y: U) -> CmpResult => CmpResult.greater
+export fn sym_extent_generic<const N: i64>(const v: list<i64, N>) -> i64 => sym_sink(sym_extent_choice([1], v))
+export fn bad_sym_extent_two() -> i64 => sym_extent_generic<2>([1, 2])
+export fn good_sym_extent_one() -> i64 => sym_extent_generic<1>([1])
 
 operator src_two_seq_f64<X, Y>(x: X, y: Y) -> i64
 impl fn src_two_seq_f64(x: list<i64>, y: list<f64>) -> i64 { when valid(x, y) { return 10 } }
@@ -5184,9 +5203,12 @@ export const fn bad_wrap_dict() -> i64 {
 
             code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
-            self.assertEqual(data["unresolved_calls"], [])
+            unresolved = data["unresolved_calls"]
+            self.assertEqual(len(unresolved), 3, msg=json.dumps(unresolved, indent=2))
+            for body in ("sym_generic", "sym_reverse_generic", "sym_extent_generic"):
+                self.assertTrue(any(body in item for item in unresolved), msg=json.dumps(unresolved, indent=2))
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 35, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 34, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
@@ -5199,7 +5221,6 @@ export const fn bad_wrap_dict() -> i64 {
                     "export fn bad_scalar_pass2() -> i64",
                     "export fn bad_ret_phase_temporal(trigger: i64) -> i64",
                     "export fn bad_ret_supplied_default(tick: i64) -> i64",
-                    "export fn sym_generic<T>(const value: T) -> i64",
                     "export const fn bad_read() -> i64",
                     "export fn bad_fixed() -> i64",
                     "export fn bad_list_t_vs_parent() -> i64",
@@ -5535,11 +5556,16 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval good_second_const_fixed() == [21]\n"
                     "    assert eval good_default_extents() == [21]\n"
                     "    assert eval good_fixed_const_extra() == [21]\n"
+                    "    assert eval good_phase_one() == [21]\n"
                     "    assert eval bad_second_fixed() == [11]\n"
                     "    assert eval bad_scalar_pass2() == [11]\n"
                     "    assert eval good_ret_phase() == [2]\n"
                     "    assert eval bad_sym_str() == [2]\n"
                     "    assert eval good_sym_i64() == [20]\n"
+                    "    assert eval bad_sym_reverse_i64() == [2]\n"
+                    "    assert eval good_sym_reverse_str() == [20]\n"
+                    "    assert eval bad_sym_extent_two() == [2]\n"
+                    "    assert eval good_sym_extent_one() == [20]\n"
                     "    assert eval bad_fixed() == [11]\n"
                     "    assert eval good_exact() == [21]\n"
                     "    assert eval good_pref_shared() == [21]\n"
@@ -5616,11 +5642,16 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval good_second_const_fixed() == [21]\n"
                     "    assert eval good_default_extents() == [21]\n"
                     "    assert eval good_fixed_const_extra() == [21]\n"
+                    "    assert eval good_phase_one() == [21]\n"
                     "    assert eval bad_second_fixed() == [0]\n"
                     "    assert eval bad_scalar_pass2() == [0]\n"
                     "    assert eval good_ret_phase() == [2]\n"
                     "    assert eval bad_sym_str() == [99]\n"
                     "    assert eval good_sym_i64() == [20]\n"
+                    "    assert eval bad_sym_reverse_i64() == [99]\n"
+                    "    assert eval good_sym_reverse_str() == [20]\n"
+                    "    assert eval bad_sym_extent_two() == [99]\n"
+                    "    assert eval good_sym_extent_one() == [20]\n"
                     "    assert eval good_exact() == [21]\n"
                     "    assert eval good_pref_shared() == [21]\n"
                     "    assert eval good_pref_unsized() == [21]\n"

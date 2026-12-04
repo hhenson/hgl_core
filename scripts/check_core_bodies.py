@@ -4247,6 +4247,19 @@ class BodyAuditor:
                 continue
             if given in ("unknown", "...unknown") or expected in ("unknown", "...unknown"):
                 return False
+            symbolic = type_identifiers(f"{given} {expected}") & symbolic_params
+            if symbolic:
+                if _requires_types_equal(
+                    given,
+                    expected,
+                    symbolic_type_params=symbolic_params,
+                    caller_type_neqs=self.caller_type_neqs,
+                    caller_type_in=self.caller_type_in,
+                    non_composite_named=self.non_composite_named,
+                    struct_types=self.index.struct_types,
+                ) is not True:
+                    return False
+                continue
             if concrete_type_may_widen_to(
                 given,
                 expected,
@@ -4256,16 +4269,7 @@ class BodyAuditor:
                 self.index.struct_generic_params,
             ):
                 continue
-            if _requires_types_equal(
-                given,
-                expected,
-                symbolic_type_params=symbolic_params,
-                caller_type_neqs=self.caller_type_neqs,
-                caller_type_in=self.caller_type_in,
-                non_composite_named=self.non_composite_named,
-                struct_types=self.index.struct_types,
-            ) is not True:
-                return False
+            return False
         return True
 
     def _candidate_needs_float_widening(
@@ -5434,10 +5438,6 @@ class BodyAuditor:
         eligible_candidates = []
         eligible_returns: dict[int, str] = {}
         certain_candidates: set[int] = set()
-        symbolic_operands = any(
-            type_identifiers(ty) & (self.generic_params | self.const_generic_names)
-            for ty in (*arg_types, *named_arg_types.values())
-        )
         for c in self.index.candidates.get(op, []):
             if c.return_type is None or (not in_composition and c.phase != "const"):
                 continue
@@ -5651,21 +5651,6 @@ class BodyAuditor:
             inferred = next(iter(generic_returns))
             if not (uncertain_guard_returns - {inferred}):
                 return inferred
-
-        if symbolic_operands and has_sequence_args and in_composition:
-            concrete = [c for c in candidate_pool if c.is_concrete]
-            structural = [c for c in candidate_pool if not c.is_concrete]
-            heads = {
-                head
-                for c in candidate_pool
-                for head in self._candidate_collection_sites(
-                    c, arg_types, named_arg_types, option_values
-                ).values()
-            }
-            if len(concrete) == 1 and len(structural) == 1 and heads == {"list", "set"}:
-                ret = eligible_returns[id(structural[0])]
-                if not (type_identifiers(ret) & structural[0].all_generic_params):
-                    return ret
 
         # 4. Fixed concrete return type on the OperatorDecl itself (no generic params of OperatorDecl).
         op_ret = self.index.operator_returns.get(op)
