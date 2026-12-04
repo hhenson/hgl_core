@@ -6139,6 +6139,11 @@ export fn good_tq_one() -> i64 {
     return tq_snk(one)
 }
 export fn good_tq_cid() -> i64 => tq_snk(tq_cid(1))
+export fn good_tq_reassigned() -> i64 {
+    var alias: i64 = tq_src(1)
+    alias = 1
+    return tq_snk(alias)
+}
 
 operator open_spread<R>(rest: ...i64) -> R
 impl fn open_spread(rest: ...i64{1:*}) -> CmpResult { when { return CmpResult.greater } }
@@ -6205,6 +6210,7 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
                     "export fn good_tq_direct() -> i64",
                     "export fn good_tq_one() -> i64",
                     "export fn good_tq_cid() -> i64",
+                    "export fn good_tq_reassigned() -> i64",
                 },
             )
             for body in (

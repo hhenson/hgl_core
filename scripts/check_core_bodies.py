@@ -3226,6 +3226,8 @@ class BodyAuditor:
                 self.uncertain_vars.discard(lname)
             if self.phase == "temporal" and not self.in_runtime_hook and rhs_info.is_temporal:
                 self.temporal_vars.add(lname)
+            else:
+                self.temporal_vars.discard(lname)
         if op_txt in COMPOUND_ASSIGN_TO_OPERATOR:
             op_name = COMPOUND_ASSIGN_TO_OPERATOR[op_txt]
             self.check_operator_call(
