@@ -2986,6 +2986,9 @@ class BodyAuditor:
         self.const_values: dict[str, str] = {}
         self.temporal_vars: set[str] = set()
         self.uncertain_vars: set[str] = set()
+        self.taint_events = 0
+        self.tainted_vars: set[str] = set()
+        self.taint_marks: list[int] = [0]
         self.pack_key_vars: set[str] = set()
         self.fn_param_names: set[str] = set()
 
@@ -3063,6 +3066,7 @@ class BodyAuditor:
         saved_consts = dict(self.const_values)
         saved_temporal = set(self.temporal_vars)
         saved_uncertain = set(self.uncertain_vars)
+        saved_tainted = set(self.tainted_vars)
         saved_pack_keys = set(self.pack_key_vars)
         last_expr = ExprInfo(None, False)
         try:
@@ -3080,6 +3084,7 @@ class BodyAuditor:
             self.const_values = saved_consts
             self.temporal_vars = saved_temporal
             self.uncertain_vars = saved_uncertain
+            self.tainted_vars = saved_tainted
             self.pack_key_vars = saved_pack_keys
 
     def visit_stmt(self, stmt: Node) -> None:
@@ -3165,17 +3170,23 @@ class BodyAuditor:
             if after_eq and init_node is None:
                 init_node = c
                 break
+        taint_before = self.taint_events
         inferred = (
             self.visit_expr(init_node, expected_type=explicit_ty)
             if init_node is not None
             else ExprInfo(None, False)
         )
+        decl_tainted = self.taint_events != taint_before
         if name:
             ty = explicit_ty or inferred.ty
             if explicit_ty is None and ty is not None:
                 ty = _decay_unsized_sequences(ty)
             if ty:
                 self.env[name] = ty
+            if decl_tainted:
+                self.tainted_vars.add(name)
+            else:
+                self.tainted_vars.discard(name)
             if inferred.ty is None:
                 self.uncertain_vars.add(name)
             else:
@@ -3199,10 +3210,16 @@ class BodyAuditor:
             return
         lhs, op_tok, rhs = sig[0], sig[1], sig[2]
         lhs_info = self.visit_expr(lhs)
+        taint_before = self.taint_events
         rhs_info = self.visit_expr(rhs, expected_type=lhs_info.ty)
+        assign_tainted = self.taint_events != taint_before
         op_txt = op_tok.text(self.src)
         if op_txt == "=" and lhs.kind == "NameExpr":
             lname = lhs.text(self.src).strip()
+            if assign_tainted:
+                self.tainted_vars.add(lname)
+            else:
+                self.tainted_vars.discard(lname)
             if rhs_info.ty is None:
                 self.uncertain_vars.add(lname)
             else:
@@ -3245,19 +3262,27 @@ class BodyAuditor:
             if iterable is None:
                 iterable = c
 
+        taint_before = self.taint_events
         iter_info = self.visit_expr(iterable) if iterable is not None else ExprInfo(None, False)
+        iter_tainted = self.taint_events != taint_before
         saved_env = dict(self.env)
         saved_temporal = set(self.temporal_vars)
         saved_uncertain = set(self.uncertain_vars)
+        saved_tainted = set(self.tainted_vars)
         saved_pack_keys = set(self.pack_key_vars)
         try:
             self._bind_loop_vars(loop_vars, iterable, iter_info)
+            if iter_tainted:
+                self.tainted_vars.update(loop_vars)
+            else:
+                self.tainted_vars.difference_update(loop_vars)
             if block is not None:
                 self.visit_block(block)
         finally:
             self.env = saved_env
             self.temporal_vars = saved_temporal
             self.uncertain_vars = saved_uncertain
+            self.tainted_vars = saved_tainted
             self.pack_key_vars = saved_pack_keys
 
     def _bind_loop_vars(
@@ -3384,6 +3409,13 @@ class BodyAuditor:
                         self.visit_stmt(part)
 
     def visit_expr(self, node: Node | None, expected_type: str | None = None) -> ExprInfo:
+        self.taint_marks.append(self.taint_events)
+        try:
+            return self._visit_expr_impl(node, expected_type)
+        finally:
+            self.taint_marks.pop()
+
+    def _visit_expr_impl(self, node: Node | None, expected_type: str | None = None) -> ExprInfo:
         if node is None:
             return ExprInfo(None, False)
         k = node.kind
@@ -3396,6 +3428,8 @@ class BodyAuditor:
                 and not self.in_runtime_hook
                 and name in self.temporal_vars
             )
+            if name in self.uncertain_vars or name in self.tainted_vars:
+                self.taint_events += 1
             return ExprInfo("unknown" if name in self.uncertain_vars else self.env.get(name), is_temp)
         if k == "ImpliedMember":
             return ExprInfo(expected_type, False)
@@ -4920,6 +4954,8 @@ class BodyAuditor:
         ]
         if not matching_temporals:
             return False
+        if any(c.phase == "const" for c in cands):
+            self.taint_events += 1
 
         # 1. Check concrete value candidates only for possible matches; no candidate is ranked.
         for v in cands:
@@ -5517,6 +5553,7 @@ class BodyAuditor:
         saved_env = dict(self.env)
         saved_temporal = set(self.temporal_vars)
         saved_uncertain = set(self.uncertain_vars)
+        saved_tainted = set(self.tainted_vars)
         saved_pack_keys = set(self.pack_key_vars)
         try:
             loop_vars: list[str] = []
@@ -5541,9 +5578,14 @@ class BodyAuditor:
                 if seen_in and not seen_colon:
                     if c.kind == "Colon":
                         seen_colon = True
+                        taint_before = self.taint_events
                         iter_info = self.visit_expr(iterable) if iterable else ExprInfo(None, False)
                         iter_temp = iter_info.is_temporal
                         self._bind_loop_vars(loop_vars, iterable, iter_info)
+                        if self.taint_events != taint_before:
+                            self.tainted_vars.update(loop_vars)
+                        else:
+                            self.tainted_vars.difference_update(loop_vars)
                     elif iterable is None:
                         iterable = c
                     continue
@@ -5560,6 +5602,7 @@ class BodyAuditor:
             self.env = saved_env
             self.temporal_vars = saved_temporal
             self.uncertain_vars = saved_uncertain
+            self.tainted_vars = saved_tainted
             self.pack_key_vars = saved_pack_keys
 
     def _fn_param_return_type(self, name: str) -> str | None:
@@ -6026,6 +6069,11 @@ class BodyAuditor:
                     option_values,
                     expected_type,
                 ):
+                    if self.taint_events != self.taint_marks[-1]:
+                        line, col = self.sf.line_col(node.start)
+                        self.unresolved_calls.append(
+                            f"{self.sf.rel_path}:{line}:{col}: unresolved operand phase for `{op}` in `{self.body_sig}`"
+                        )
                     return
 
         # 4. Not protected -> report redirectable call with precise reason.

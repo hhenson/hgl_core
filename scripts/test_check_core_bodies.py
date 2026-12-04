@@ -6089,6 +6089,56 @@ export fn bad_tq_binding() -> i64 {
     let inner: i64 = tq_src(1)
     return tq_snk(inner)
 }
+export fn bad_tq_alias() -> i64 {
+    let inner: i64 = tq_src(1)
+    let alias: i64 = inner
+    return tq_snk(alias)
+}
+export fn bad_tq_block() -> i64 {
+    let alias: i64 = { tq_src(1) }
+    return tq_snk(alias)
+}
+export fn bad_tq_block_let() -> i64 {
+    let alias: i64 = {
+        let z: i64 = tq_src(1)
+        z
+    }
+    return tq_snk(alias)
+}
+export fn bad_tq_assign() -> i64 {
+    let inner: i64 = tq_src(1)
+    var alias: i64 = 0
+    alias = inner
+    return tq_snk(alias)
+}
+export fn bad_tq_assign_block() -> i64 {
+    var alias: i64 = 0
+    alias = { tq_src(1) }
+    return tq_snk(alias)
+}
+export fn bad_tq_list() -> i64 {
+    let xs: list<i64> = [tq_src(1)]
+    return tq_snk(xs[0])
+}
+export fn bad_tq_tuple() -> i64 {
+    let t: tuple<i64, i64> = (tq_src(1), 2)
+    return tq_snk(t[0])
+}
+export const fn tq_cid(const x: i64) -> i64 => x
+export fn bad_tq_cid() -> i64 => tq_snk(tq_cid(tq_src(1)))
+export fn bad_tq_for(s: i64) -> i64 {
+    let xs: list<i64> = [tq_src(1)]
+    for x in xs {
+        let y: i64 = tq_snk(x)
+    }
+    return s
+}
+export fn good_tq_direct() -> i64 => tq_snk(1)
+export fn good_tq_one() -> i64 {
+    let one: i64 = 1
+    return tq_snk(one)
+}
+export fn good_tq_cid() -> i64 => tq_snk(tq_cid(1))
 
 operator open_spread<R>(rest: ...i64) -> R
 impl fn open_spread(rest: ...i64{1:*}) -> CmpResult { when { return CmpResult.greater } }
@@ -6152,10 +6202,23 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
                     "export fn bad_guard() -> i64",
                     "export fn bad_expected() -> i64",
                     "export fn bad_unknown_guard() -> i64",
+                    "export fn good_tq_direct() -> i64",
+                    "export fn good_tq_one() -> i64",
+                    "export fn good_tq_cid() -> i64",
                 },
             )
             for body in (
                 "bad_tq",
+                "bad_tq_binding",
+                "bad_tq_alias",
+                "bad_tq_block",
+                "bad_tq_block_let",
+                "bad_tq_assign",
+                "bad_tq_assign_block",
+                "bad_tq_list",
+                "bad_tq_tuple",
+                "bad_tq_cid",
+                "bad_tq_for",
                 "bad_tq_binding",
                 "bad_expected_unknown",
                 "bad_phase_graph",
@@ -6199,7 +6262,10 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
             code, data = run_checker(self.hgl_bin, core_dir, "--baseline", str(custom_baseline))
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertTrue(any("bad_sym_same_head" in item for item in data["unresolved_calls"]))
-            self.assertTrue(any("bad_tq" in item for item in data["unresolved_calls"]))
+            self.assertTrue(
+                any("export fn bad_tq() -> i64" in item for item in data["unresolved_calls"])
+            )
+            self.assertTrue(any("bad_tq" in str(entry) for entry in data["stale_baseline"]))
 
             malformed = td_path / "malformed.json"
             malformed.write_text("{not json", encoding="utf-8")
