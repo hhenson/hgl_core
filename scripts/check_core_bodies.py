@@ -782,6 +782,22 @@ def _pack_cardinality(raw: str) -> tuple[str, int, int | None] | None:
     return match.group(1).strip(), minimum, maximum
 
 
+def _spread_count_may_match(given: str, minimum: int, maximum: int | None) -> bool:
+    card = _pack_cardinality(given[3:] if given.startswith("...") else given)
+    if card is None:
+        return True
+    _, given_min, given_max = card
+    return given_max >= minimum and (maximum is None or given_min <= maximum)
+
+
+def _spread_count_proves(given: str, minimum: int, maximum: int | None) -> bool:
+    card = _pack_cardinality(given[3:] if given.startswith("...") else given)
+    if card is None:
+        return minimum == 0 and maximum is None
+    _, given_min, given_max = card
+    return given_min >= minimum and (maximum is None or given_max <= maximum)
+
+
 def normalize_type(
     text: str,
     non_composite_named: frozenset[str] | set[str] = frozenset(),
@@ -2830,11 +2846,16 @@ def candidate_matches_concrete(
         pack_args = arg_types[pack_idx:]
         if card is not None:
             elem_ty, minimum, maximum = card
-            if any(a.startswith("...") for a in pack_args):
-                if minimum > 0 or maximum is not None:
-                    return False
-            elif len(pack_args) < minimum or (
-                maximum is not None and len(pack_args) > maximum
+            has_spread = any(a.startswith("...") for a in pack_args)
+            if has_spread and not all(
+                _spread_count_proves(a, minimum, maximum)
+                for a in pack_args
+                if a.startswith("...")
+            ):
+                return False
+            if not has_spread and (
+                len(pack_args) < minimum
+                or (maximum is not None and len(pack_args) > maximum)
             ):
                 return False
         for a in pack_args:
@@ -3994,12 +4015,21 @@ class BodyAuditor:
                     and (len(pack_args) < minimum or (maximum is not None and len(pack_args) > maximum))
                 ):
                     return None
+                if has_spread and not all(
+                    _spread_count_may_match(given, minimum, maximum)
+                    for given in pack_args
+                    if given.startswith("...")
+                ):
+                    return None
             for given in pack_args:
                 if given in ("unknown", "...unknown"):
                     if allow_widening:
                         continue
                     return None
                 g_elem = given[3:] if given.startswith("...") else given
+                given_card = _pack_cardinality(g_elem)
+                if given_card is not None:
+                    g_elem = given_card[0]
                 if not unify(elem_ty, g_elem):
                     return None
             return subst if resolve_deferred() else None
@@ -4208,6 +4238,12 @@ class BodyAuditor:
                     and (len(pack_args) < minimum or (maximum is not None and len(pack_args) > maximum))
                 ):
                     return False
+                if has_spread and not all(
+                    _spread_count_may_match(given, minimum, maximum)
+                    for given in pack_args
+                    if given.startswith("...")
+                ):
+                    return False
             for given in pack_args:
                 g_elem = given[3:] if given.startswith("...") else given
                 if not param_ok(g_elem, elem_ty):
@@ -4269,9 +4305,14 @@ class BodyAuditor:
                 self.index.struct_types,
             )
 
+        def given_type(given: str) -> str:
+            raw = given[3:] if given.startswith("...") else given
+            card = _pack_cardinality(raw)
+            return card[0] if card is not None else raw
+
         return {
             site: (
-                given[3:] if given.startswith("...") else given,
+                given_type(given),
                 expected_type(param),
             )
             for site, given, param in bound
@@ -4291,11 +4332,16 @@ class BodyAuditor:
             if card is not None:
                 _, minimum, maximum = card
                 pack_args = arg_types[len(positional_params) - 1 :]
-                if any(given.startswith("...") for given in pack_args):
-                    if minimum > 0 or maximum is not None:
-                        return False
-                elif len(pack_args) < minimum or (
-                    maximum is not None and len(pack_args) > maximum
+                has_spread = any(given.startswith("...") for given in pack_args)
+                if has_spread and not all(
+                    _spread_count_proves(given, minimum, maximum)
+                    for given in pack_args
+                    if given.startswith("...")
+                ):
+                    return False
+                if not has_spread and (
+                    len(pack_args) < minimum
+                    or (maximum is not None and len(pack_args) > maximum)
                 ):
                     return False
         bound = self._candidate_bound_types(cand, arg_types, named_arg_types, option_values)
@@ -5632,6 +5678,11 @@ class BodyAuditor:
             _sequence_literal_parts(ty) is not None
             for ty in (*arg_types, *named_arg_types.values())
         )
+        has_pack_args = any(
+            ty.startswith("...")
+            for ty in (*arg_types, *named_arg_types.values())
+        )
+        rank_candidates = has_sequence_args or has_pack_args
         eligible_candidates = []
         eligible_returns: dict[int, str] = {}
         certain_candidates: set[int] = set()
@@ -5733,8 +5784,8 @@ class BodyAuditor:
                 )
                 for other in eligible_candidates
             )
-        ] if has_sequence_args else []
-        if has_sequence_args and not winning_candidates and len(set(eligible_returns.values())) > 1:
+        ] if rank_candidates else []
+        if rank_candidates and not winning_candidates and len(set(eligible_returns.values())) > 1:
             return None
         candidate_pool = winning_candidates or eligible_candidates
         for c in candidate_pool:

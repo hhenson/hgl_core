@@ -4974,6 +4974,50 @@ export const fn good_wrap_numeric_explicit() -> bool {
         self.assertIsNone(
             auditor._candidate_declared_slot_types(unbound_candidate, (), {}, None)
         )
+        bounded_pack = dataclasses.replace(
+            pack, type_str="...i64{2}", pack_element_type="i64{2}"
+        )
+        generic_pack = dataclasses.replace(
+            pack, type_str="...T", pack_element_type="T"
+        )
+        bounded = dataclasses.replace(
+            candidate,
+            op="stream_bound",
+            phase="temporal",
+            generic_type_params=frozenset(),
+            value_params=(bounded_pack,),
+            return_type="CmpResult",
+        )
+        fallback = dataclasses.replace(
+            candidate,
+            op="stream_bound",
+            phase="const",
+            generic_type_params=frozenset({"T"}),
+            value_params=(generic_pack,),
+        )
+        auditor.index.operator_params = {"stream_bound": (bounded_pack,)}
+        self.assertTrue(
+            auditor._candidate_specializes(bounded, fallback)
+        )
+        self.assertFalse(
+            auditor._candidate_specializes(fallback, bounded)
+        )
+        self.assertTrue(
+            auditor._value_candidate_outranks_temporal(
+                bounded, fallback, ("...i64{2}",), {}, None, "temporal"
+            )
+        )
+        self.assertTrue(ccb._spread_count_proves("...i64{2}", 2, 2))
+        self.assertEqual(
+            auditor._candidate_bound_types(bounded, ("...i64{2}",), {}, None),
+            {"0": ("i64", "i64")},
+        )
+        self.assertTrue(
+            auditor._candidate_operands_certain(bounded, ("...i64{2}",), {}, None)
+        )
+        self.assertTrue(
+            auditor._candidate_operands_certain(fallback, ("...i64{2}",), {}, None)
+        )
 
         with tempfile.TemporaryDirectory(prefix="core_200_arch_6038_") as td:
             td_path = Path(td)
@@ -5285,6 +5329,12 @@ export fn forward_stream(rest: ...i64) -> i64 => convert<i64>(card_stream(...res
 export fn bad_stream_two() -> i64 => sym_sink(card_stream(3, 4))
 export fn good_stream_one() -> i64 => sym_sink(card_stream(3))
 
+operator stream_bound<R>(rest: ...i64) -> R
+impl fn stream_bound(rest: ...i64{2}) -> CmpResult { when { return CmpResult.greater } }
+impl const fn stream_bound<T>(rest: ...T) -> i64 => 1
+export fn forward_bound_two(rest: ...i64{2}) -> i64 => sym_sink(stream_bound(...rest))
+export const fn forward_bound_one(rest: ...i64{1}) -> i64 => sym_sink(stream_bound(...rest))
+
 operator pack_ext_gen<R, X, Y>(const x: X, rest: ...Y) -> R
 impl const fn pack_ext_gen<T>(const x: list<i64>, rest: ...T) -> i64 => 1
 impl fn pack_ext_gen<U>(const x: list<i64>, rest: ...list<U>) -> CmpResult { when { return CmpResult.greater } }
@@ -5388,7 +5438,7 @@ export const fn bad_wrap_dict() -> i64 {
             for body in ("sym_generic", "sym_reverse_generic", "sym_extent_generic", "bad_card_forwarded", "r5_forward", "forward_stream", "bad_stream_two"):
                 self.assertTrue(any(body in item for item in unresolved), msg=json.dumps(unresolved, indent=2))
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 46, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 47, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
@@ -5409,6 +5459,7 @@ export const fn bad_wrap_dict() -> i64 {
                     "export fn bad_range_open() -> i64",
                     "export fn bad_pack_ext_gen() -> i64",
                     "export fn bad_pack_ext_gen_scalar() -> i64",
+                    "export fn forward_bound_two(rest: ...i64{2}) -> i64",
                     "export fn bad_pack_only_gen() -> i64",
                     "export fn bad_pack_only() -> i64",
                     "export fn bad_pack_ext() -> i64",
@@ -5717,7 +5768,9 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "impl fn pack_ext_gen_scalar", "impl const fn pack_ext_gen_scalar"
                 ).replace("impl fn pack_ext_gen", "impl const fn pack_ext_gen").replace(
                     "impl fn pack_only_gen", "impl const fn pack_only_gen"
-                ).replace("impl fn card_stream", "impl const fn card_stream")
+                ).replace("impl fn card_stream", "impl const fn card_stream").replace(
+                    "impl fn stream_bound", "impl const fn stream_bound"
+                )
                 native_source = native_source.replace(
                     "impl const fn pack_ext_gen<U>(const x: list<i64>, rest: ...list<U>) -> CmpResult { when { return CmpResult.greater } }",
                     "impl const fn pack_ext_gen<U>(const x: list<i64>, rest: ...list<U>) -> CmpResult => CmpResult.greater",
@@ -5730,12 +5783,21 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                 ).replace(
                     "impl const fn card_stream(rest: ...i64{2}) -> CmpResult { when { return CmpResult.greater } }",
                     "impl const fn card_stream(rest: ...i64{2}) -> CmpResult => CmpResult.greater",
+                ).replace(
+                    "impl const fn stream_bound(rest: ...i64{2}) -> CmpResult { when { return CmpResult.greater } }",
+                    "impl const fn stream_bound(rest: ...i64{2}) -> CmpResult => CmpResult.greater",
                 )
                 native_source = native_source.replace(
                     "export fn bad_stream_two() -> i64 => sym_sink(card_stream(3, 4))\n",
                     "",
                 ).replace(
                     "export fn good_stream_one() -> i64 => sym_sink(card_stream(3))\n",
+                    "",
+                ).replace(
+                    "export fn forward_bound_two(rest: ...i64{2}) -> i64 => sym_sink(stream_bound(...rest))\n",
+                    "",
+                ).replace(
+                    "export const fn forward_bound_one(rest: ...i64{1}) -> i64 => sym_sink(stream_bound(...rest))\n",
                     "",
                 )
                 native_source = native_source.replace(
