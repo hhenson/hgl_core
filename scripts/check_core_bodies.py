@@ -4196,7 +4196,15 @@ class BodyAuditor:
                 return None
             subst = inferred
         positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
-        bound = [(str(idx), given, param) for idx, (given, param) in enumerate(zip(arg_types, positional_params))]
+        bound = []
+        for idx, given in enumerate(arg_types):
+            if idx < len(positional_params):
+                param = positional_params[idx]
+            elif positional_params and positional_params[-1].is_pack:
+                param = positional_params[-1]
+            else:
+                continue
+            bound.append((str(idx), given, param))
         params_by_name = {p.name: p for p in cand.value_params}
         bound.extend(
             (name, given, params_by_name[name])
@@ -4207,11 +4215,58 @@ class BodyAuditor:
             site: (
                 given,
                 substitute_type(
-                    param.type_str, subst, self.non_composite_named, self.index.struct_types
+                    param.pack_element_type if param.is_pack and param.pack_element_type else param.type_str,
+                    subst,
+                    self.non_composite_named,
+                    self.index.struct_types,
                 ),
             )
             for site, given, param in bound
         }
+
+    def _candidate_operands_certain(
+        self,
+        cand: CandidateSpec,
+        arg_types: tuple[str, ...],
+        named_arg_types: dict[str, str],
+        option_values: dict[str, str | None] | None,
+    ) -> bool:
+        bound = self._candidate_bound_types(cand, arg_types, named_arg_types, option_values)
+        if bound is None:
+            return False
+        caller_subst = {**self.caller_const_eqs, **self.caller_type_eqs}
+        symbolic_params = self.generic_params | self.const_generic_names
+        for given, expected in bound.values():
+            given = substitute_type(
+                given, caller_subst, self.non_composite_named, self.index.struct_types
+            )
+            expected = substitute_type(
+                expected, caller_subst, self.non_composite_named, self.index.struct_types
+            )
+            if expected == "any":
+                continue
+            if given in ("unknown", "...unknown") or expected in ("unknown", "...unknown"):
+                return False
+            if concrete_type_may_widen_to(
+                given,
+                expected,
+                self.index.struct_bases,
+                self.non_composite_named,
+                self.index.struct_types,
+                self.index.struct_generic_params,
+            ):
+                continue
+            if _requires_types_equal(
+                given,
+                expected,
+                symbolic_type_params=symbolic_params,
+                caller_type_neqs=self.caller_type_neqs,
+                caller_type_in=self.caller_type_in,
+                non_composite_named=self.non_composite_named,
+                struct_types=self.index.struct_types,
+            ) is not True:
+                return False
+        return True
 
     def _candidate_needs_float_widening(
         self,
@@ -4304,6 +4359,44 @@ class BodyAuditor:
 
         return tuple(
             (canon_ty(p.type_str), p.is_pack, p.has_default) for p in cand.value_params
+        )
+
+    def _candidate_specializes(self, cand: CandidateSpec, other: CandidateSpec) -> bool:
+        op_params = [
+            p for p in self.index.operator_params.get(cand.op, ()) if not p.is_pack
+        ]
+        pairs: list[tuple[ParamSpec, ParamSpec]] = []
+        if op_params:
+            if len(cand.value_params) < len(op_params) or len(other.value_params) < len(op_params):
+                return False
+            for idx, op_param in enumerate(op_params):
+                cand_param = next(
+                    (p for p in cand.value_params if p.name == op_param.name),
+                    cand.value_params[idx],
+                )
+                other_param = next(
+                    (p for p in other.value_params if p.name == op_param.name),
+                    other.value_params[idx],
+                )
+                pairs.append((cand_param, other_param))
+        else:
+            pairs = list(zip(cand.value_params, other.value_params))
+        if not pairs:
+            return False
+        subst: dict[str, str] = {}
+        return all(
+            unify_type_pattern(
+                strip_nullable(other_param.type_str),
+                strip_nullable(cand_param.type_str),
+                other.all_generic_params,
+                subst,
+                allow_widening=False,
+                struct_bases=self.index.struct_bases,
+                non_composite_named=self.non_composite_named,
+                struct_types=self.index.struct_types,
+                struct_generic_params=self.index.struct_generic_params,
+            )
+            for cand_param, other_param in pairs
         )
 
     def _temporal_candidate_may_match(
@@ -4539,24 +4632,11 @@ class BodyAuditor:
                 return True
             if sized_advantages:
                 return False
-        if v.is_concrete != t.is_concrete:
-            if not v.is_concrete:
-                return False
-            subst: dict[str, str] = {}
-            return len(v.value_params) == len(t.value_params) and all(
-                unify_type_pattern(
-                    strip_nullable(t_param.type_str),
-                    strip_nullable(v_param.type_str),
-                    t.all_generic_params,
-                    subst,
-                    allow_widening=False,
-                    struct_bases=self.index.struct_bases,
-                    non_composite_named=self.non_composite_named,
-                    struct_types=self.index.struct_types,
-                    struct_generic_params=self.index.struct_generic_params,
-                )
-                for v_param, t_param in zip(v.value_params, t.value_params)
-            )
+        if not (v.is_concrete and t.is_concrete):
+            v_specializes = self._candidate_specializes(v, t)
+            t_specializes = self._candidate_specializes(t, v)
+            if v_specializes != t_specializes:
+                return v_specializes
         if self._temporal_prefers_widened(t, v, arg_types, named_arg_types, option_values):
             return False
         preferred = v.phase == preferred_phase and t.phase != v.phase
@@ -4570,8 +4650,11 @@ class BodyAuditor:
             and all((not is_pk) and has_def for _, is_pk, has_def in v_shape[len(t_key) :])
         ):
             return preferred and (v.is_concrete or not t.is_concrete)
+        op_arity = sum(
+            1 for p in self.index.operator_params.get(v.op, ()) if not p.is_pack
+        )
         if (
-            t.phase == "const"
+            len(v.value_params) >= op_arity
             and len(v_key) < len(t_key)
             and v_key == t_key[: len(v_key)]
             and all((not is_pk) and has_def for _, is_pk, has_def in t_shape[len(v_key) :])
@@ -5352,11 +5435,7 @@ class BodyAuditor:
         eligible_returns: dict[int, str] = {}
         certain_candidates: set[int] = set()
         symbolic_operands = any(
-            type_identifiers(ty) & self.generic_params
-            for ty in (*arg_types, *named_arg_types.values())
-        )
-        unknown_operands = symbolic_operands or any(
-            ty in ("unknown", "...unknown")
+            type_identifiers(ty) & (self.generic_params | self.const_generic_names)
             for ty in (*arg_types, *named_arg_types.values())
         )
         for c in self.index.candidates.get(op, []):
@@ -5422,7 +5501,9 @@ class BodyAuditor:
                 continue
             eligible_candidates.append(c)
             eligible_returns[id(c)] = ret
-            if guard is True and not unknown_operands:
+            if guard is True and self._candidate_operands_certain(
+                c, arg_types, named_arg_types, option_values
+            ):
                 if c.is_concrete:
                     certain_candidates.add(id(c))
                 else:
@@ -5482,7 +5563,7 @@ class BodyAuditor:
                         option_values,
                         inferred_subst={},
                     )
-                    if guard is True:
+                    if guard is True and id(c) in certain_candidates:
                         generic_returns.add(c.return_type)
                     else:
                         uncertain_guard_returns.add(c.return_type)
@@ -5535,7 +5616,7 @@ class BodyAuditor:
                     continue
                 if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
                     continue
-                if guard is True:
+                if guard is True and id(c) in certain_candidates:
                     generic_returns.add(ret)
                 else:
                     uncertain_guard_returns.add(ret)

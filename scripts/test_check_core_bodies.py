@@ -5056,6 +5056,11 @@ impl fn src_gen_sized<T>(const x: list<T, 1>) -> i64 { yield 0us: 10 }
 impl const fn src_gen_sized(const x: list<i64>) -> i64 => 20
 export fn bad_gen_sized() -> i64 => src_gen_sized([1]) + 1
 
+operator src_generic_specific<X, Y>(const x: X, const y: Y) -> i64
+impl fn src_generic_specific<U>(const x: list<i64>, const y: U) -> i64 { yield 0us: 10 }
+impl const fn src_generic_specific<T, U>(const x: list<T>, const y: U) -> i64 => 20
+export fn bad_generic_specific() -> i64 => src_generic_specific([1], 2) + 1
+
 operator exact_gen_fixed<X>(const x: X) -> i64
 impl const fn exact_gen_fixed<T>(const x: list<T, 1>) -> i64 => 20
 impl fn exact_gen_fixed(const x: list<i64>) -> i64 { yield 0us: 10 }
@@ -5181,7 +5186,7 @@ export const fn bad_wrap_dict() -> i64 {
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             self.assertEqual(data["unresolved_calls"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 34, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 35, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
@@ -5189,6 +5194,7 @@ export const fn bad_wrap_dict() -> i64 {
                     "export fn bad_two_seq_f64() -> i64",
                     "export fn bad_gen_parent() -> i64",
                     "export fn bad_gen_sized() -> i64",
+                    "export fn bad_generic_specific() -> i64",
                     "export fn bad_second_fixed() -> i64",
                     "export fn bad_scalar_pass2() -> i64",
                     "export fn bad_ret_phase_temporal(trigger: i64) -> i64",
@@ -5340,8 +5346,18 @@ impl const fn ret_nested_pass2(const x: list<list<i64>>) -> CmpResult => CmpResu
 impl const fn ret_nested_pass2(const x: list<list<f64>, 1>) -> i64 => 1
 export const fn bad_ret_nested_pass2() -> i64 => convert<i64>(ret_nested_pass2([[1]]))
 
+operator ret_cross_arity_specific<R, X>(const x: X) -> R
+impl const fn ret_cross_arity_specific(const x: list<i64>, const extra: i64 = 0) -> CmpResult => CmpResult.greater
+impl const fn ret_cross_arity_specific<T>(const x: list<T>) -> i64 => 1
+export const fn bad_ret_cross_arity_specific() -> i64 => convert<i64>(ret_cross_arity_specific([1]))
+
+operator ret_generic_specific<R, X, Y>(const x: X, const y: Y) -> R
+impl const fn ret_generic_specific<U>(const x: list<i64>, const y: U) -> CmpResult => CmpResult.greater
+impl const fn ret_generic_specific<T, U>(const x: list<T>, const y: U) -> i64 => 1
+export const fn bad_ret_generic_specific() -> i64 => convert<i64>(ret_generic_specific([1], 2))
+
 operator ret_default_extents<R, X>(const x: X) -> R
-impl const fn ret_default_extents(const x: list<i64>, const y: i64 = 0) -> i64 => 1
+impl const fn ret_default_extents(const x: list<i64>) -> i64 => 1
 impl const fn ret_default_extents(const x: list<i64, 1>, const y: i64 = 0) -> CmpResult => CmpResult.greater
 export const fn bad_ret_default_extents() -> i64 => convert<i64>(ret_default_extents([1]))
 
@@ -5412,6 +5428,8 @@ export fn bad_second_arg_seq(trigger: i64) -> i64 => second_arg_src(trigger, [1]
                 "export const fn bad_ret_scalar_pass2() -> i64",
                 "export const fn bad_ret_nested_pass2() -> i64",
                 "export const fn bad_ret_default_extents() -> i64",
+                "export const fn bad_ret_cross_arity_specific() -> i64",
+                "export const fn bad_ret_generic_specific() -> i64",
                 "export const fn bad_ret_inapplicable() -> i64",
                 "export const fn bad_ret_wrong_extent() -> i64",
                 "export const fn bad_ret_arity() -> i64",
@@ -5512,6 +5530,7 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval good_scalar_pref() == [21]\n"
                     "    assert eval good_scalar_list_pref() == [21]\n"
                     "    assert eval bad_gen_sized() == [11]\n"
+                    "    assert eval bad_generic_specific() == [11]\n"
                     "    assert eval good_exact_gen_fixed() == [21]\n"
                     "    assert eval good_second_const_fixed() == [21]\n"
                     "    assert eval good_default_extents() == [21]\n"
@@ -5592,6 +5611,7 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval good_scalar_pref() == [21]\n"
                     "    assert eval good_scalar_list_pref() == [21]\n"
                     "    assert eval bad_gen_sized() == [0]\n"
+                    "    assert eval bad_generic_specific() == [0]\n"
                     "    assert eval good_exact_gen_fixed() == [21]\n"
                     "    assert eval good_second_const_fixed() == [21]\n"
                     "    assert eval good_default_extents() == [21]\n"
@@ -5695,6 +5715,8 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                         + f"    assert bad_ret_scalar_pass2() == {expected}\n"
                         + f"    assert bad_ret_nested_pass2() == {expected}\n"
                         + f"    assert bad_ret_default_extents() == {expected}\n"
+                        + f"    assert bad_ret_cross_arity_specific() == {expected}\n"
+                        + f"    assert bad_ret_generic_specific() == {expected}\n"
                         + "}\n",
                         encoding="utf-8",
                     )
