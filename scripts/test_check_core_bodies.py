@@ -6165,6 +6165,12 @@ export fn bad_req_gen_reassign<X>(const x: X) -> i64 requires ext_src(X) -> i64 
     alias = ext_src(x)
     return tq_snk(alias)
 }
+export fn req_marked<X>(const x: X) -> i64 requires tq_snk(X) -> i64 {
+    var alias: X = x
+    alias = mix(x)
+    alias = x
+    return tq_snk(alias)
+}
 
 operator open_spread<R>(rest: ...i64) -> R
 impl fn open_spread(rest: ...i64{1:*}) -> CmpResult { when { return CmpResult.greater } }
