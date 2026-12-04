@@ -179,9 +179,7 @@ collection is, a `str` among them in quotes and a null as `null`, so
 `ok("a")`, `ok(null)` and `err("no")` are written as shown. This
 candidate requires text for both sides; where a side's type has none it
 does not apply, and the ordinary rules for reading a result hold
-(ERR-5, ERR-15): where a `str` is expected the read rejects with
-`result.propagation_type`, and where the result itself is taken the
-call is admitted and a failure keeps its own type.
+(ERR-5, ERR-15).
 
 Type Args:
     T: The value type, inferred from the value.
