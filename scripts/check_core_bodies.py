@@ -765,12 +765,20 @@ def _is_non_composite_type(
 
 
 def _pack_cardinality(raw: str) -> tuple[str, int, int | None] | None:
-    match = re.fullmatch(r"(.+)\{\s*(\d+)\s*(?::\s*(\d+|\*))?\s*\}", raw.strip())
+    match = re.fullmatch(r"(.+)\{\s*([^\s:*{}]+)\s*(?::\s*([^\s:*{}]+|\*))?\s*\}", raw.strip())
     if match is None:
         return None
-    minimum = int(match.group(2))
+    minimum = parse_int_literal(match.group(2))
+    if minimum is None:
+        return None
     upper = match.group(3)
-    maximum = minimum if upper is None else (None if upper == "*" else int(upper))
+    maximum = minimum
+    if upper == "*":
+        maximum = None
+    elif upper is not None:
+        maximum = parse_int_literal(upper)
+        if maximum is None:
+            return None
     return match.group(1).strip(), minimum, maximum
 
 

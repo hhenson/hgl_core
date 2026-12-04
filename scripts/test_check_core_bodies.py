@@ -5240,13 +5240,13 @@ export fn good_card_reverse_one() -> i64 => sym_sink(card_reverse([1], 3))
 export fn r5_forward(rest: ...i64) -> i64 => sym_sink(card_reverse([1], ...rest))
 
 operator range_src<R, X>(const x: X, rest: ...i64) -> R
-impl const fn range_src(const x: list<i64>, rest: ...i64{1:2}) -> CmpResult => CmpResult.greater
+impl const fn range_src(const x: list<i64>, rest: ...i64{0x1:0b10}) -> CmpResult => CmpResult.greater
 impl const fn range_src(const x: set<i64>, rest: ...i64) -> i64 => 1
 export fn bad_range_bounded() -> i64 => sym_sink(range_src([1], 3, 4))
 export fn good_range_bounded_three() -> i64 => sym_sink(range_src([1], 2, 3, 4))
 
 operator range_open<R, X>(const x: X, rest: ...i64) -> R
-impl const fn range_open(const x: list<i64>, rest: ...i64{2:*}) -> CmpResult => CmpResult.greater
+impl const fn range_open(const x: list<i64>, rest: ...i64{0_2:*}) -> CmpResult => CmpResult.greater
 impl const fn range_open(const x: set<i64>, rest: ...i64) -> i64 => 1
 export fn bad_range_open() -> i64 => sym_sink(range_open([1], 3, 4))
 export fn good_range_open_one() -> i64 => sym_sink(range_open([1], 3))
