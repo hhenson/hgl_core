@@ -1542,12 +1542,11 @@ export fn ap_p_gen_both() -> i64 => ap_gen_both(1) + 1
                 self.hgl_bin, mut_core, "--baseline", str(BASELINE)
             )
             self.assertEqual(code, 1)
-            self.assertEqual(data["unresolved_calls"], [])
+            self.assertEqual(len(data["unresolved_calls"]), 3, msg=json.dumps(data["unresolved_calls"], indent=2))
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 4, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 3, msg=json.dumps(unexpected, indent=2))
             hit_bodies = {f["body"] for f in unexpected}
             for expected_body in (
-                "export fn ap_p_mix() -> i64",
                 "export fn ap_p_g2() -> i64",
                 "export fn ap_p_g2_gen() -> i64",
                 "export fn ap_p_g1() -> i64",
@@ -2215,10 +2214,9 @@ export fn ap_p_n4_same() -> i64 => ap_n4_same(1) + 1
                 self.hgl_bin, mut_core, "--baseline", str(BASELINE)
             )
             self.assertEqual(code, 1)
-            self.assertEqual(data["unresolved_calls"], [])
+            self.assertEqual(len(data["unresolved_calls"]), 3, msg=json.dumps(data["unresolved_calls"], indent=2))
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 1, msg=json.dumps(unexpected, indent=2))
-            self.assertEqual(unexpected[0]["body"], "export fn ap_p_n4b() -> i64")
+            self.assertEqual(unexpected, [], msg=json.dumps(unexpected, indent=2))
 
             if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
                 base_prog = td_path / "base.hgl"
@@ -2299,8 +2297,15 @@ export fn rr_exact_generic_vs_gen_wide() -> i64 => rr_rank_gen(1) + 1
             self.assertEqual(code, 1)
             self.assertEqual(data["unresolved_calls"], [])
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 1, msg=json.dumps(unexpected, indent=2))
-            self.assertEqual(unexpected[0]["body"], "export fn rr_generic_widened() -> i64")
+            self.assertEqual(len(unexpected), 3, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(
+                {f["body"] for f in unexpected},
+                {
+                    "export fn rr_generic_widened() -> i64",
+                    "export fn rr_exact_generic() -> i64",
+                    "export fn rr_exact_generic_vs_gen_wide() -> i64",
+                },
+            )
 
             if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
                 base_prog = td_path / "base.hgl"
@@ -2628,16 +2633,13 @@ export const fn t10_p_prot() -> i64 {
                 self.hgl_bin, mut_core, "--baseline", str(BASELINE)
             )
             self.assertEqual(code, 1)
-            self.assertEqual(data["unresolved_calls"], [])
+            self.assertEqual(len(data["unresolved_calls"]), 5, msg=json.dumps(data["unresolved_calls"], indent=2))
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 6, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 3, msg=json.dumps(unexpected, indent=2))
             hit_bodies = {f["body"] for f in unexpected}
             for expected_body in (
                 "export fn t10_p_d1() -> i64",
                 "export fn t10_p_d2() -> i64",
-                "export fn t10_p_gv1() -> i64",
-                "export fn t10_p_gv2() -> i64",
-                "export fn t10_p_gv_list() -> i64",
                 "export fn t10_p_nested() -> i64",
             ):
                 self.assertIn(expected_body, hit_bodies)
@@ -2963,16 +2965,10 @@ export fn r6_p_pair_rev42() -> i64 {
                 self.hgl_bin, mut_core, "--baseline", str(BASELINE)
             )
             self.assertEqual(code, 1)
-            self.assertEqual(data["unresolved_calls"], [])
+            self.assertEqual(len(data["unresolved_calls"]), 3, msg=json.dumps(data["unresolved_calls"], indent=2))
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 3, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(unexpected, [], msg=json.dumps(unexpected, indent=2))
             hit_bodies = {f["body"] for f in unexpected}
-            for expected_body in (
-                "export fn r6_p_size2() -> i64",
-                "export fn r6_p_pair23() -> i64",
-                "export fn r6_p_pair_rev32() -> i64",
-            ):
-                self.assertIn(expected_body, hit_bodies)
             for control_body in (
                 "export fn r6_p_size3() -> i64",
                 "export fn r6_p_pair24() -> i64",
@@ -3090,16 +3086,16 @@ export fn r6_p_dur_prot(w: rolling_window<i64, 3us>) -> i64 => r6_dur_prot(w)
             )
             self.assertEqual(code, 1)
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 1, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 2, msg=json.dumps(unexpected, indent=2))
             by_body = {f["body"]: f for f in unexpected}
             self.assertIn("export fn r6_p_dur_expr(w: rolling_window<i64, 3us>) -> i64", by_body)
             self.assertEqual(
                 by_body["export fn r6_p_dur_expr(w: rolling_window<i64, 3us>) -> i64"]["operand_types"],
-                ["CmpResult"],
+                ["unknown"],
             )
+            self.assertIn("export fn r6_p_dur_unk(w: rolling_window<i64, 3us>) -> i64", by_body)
             unresolved = data["unresolved_calls"]
-            self.assertEqual(len(unresolved), 1, msg=json.dumps(unresolved, indent=2))
-            self.assertIn("export fn r6_p_dur_unk(w: rolling_window<i64, 3us>) -> i64", unresolved[0])
+            self.assertEqual(unresolved, [])
             for safe_body in (
                 "export fn r6_p_dur_diff(w: rolling_window<i64, 3us>) -> i64",
                 "export fn r6_p_dur_prot(w: rolling_window<i64, 3us>) -> i64",
@@ -3224,15 +3220,14 @@ export const fn r6_p_inapp_unk_bad() -> i64 => convert<i64>(r6_inapp_unk("hi"))
             )
             self.assertEqual(code, 1)
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 2, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 1, msg=json.dumps(unexpected, indent=2))
             by_body = {f["body"]: f for f in unexpected}
             self.assertIn("export const fn r6_p_tguard_bad() -> i64", by_body)
             self.assertEqual(by_body["export const fn r6_p_tguard_bad() -> i64"]["operand_types"], ["CmpResult"])
-            self.assertIn("export const fn r6_p_inapp_bad() -> i64", by_body)
-            self.assertEqual(by_body["export const fn r6_p_inapp_bad() -> i64"]["operand_types"], ["CmpResult"])
             unresolved = data["unresolved_calls"]
-            self.assertEqual(len(unresolved), 1, msg=json.dumps(unresolved, indent=2))
-            self.assertIn("export const fn r6_p_inapp_unk_bad() -> i64", unresolved[0])
+            self.assertEqual(len(unresolved), 2, msg=json.dumps(unresolved, indent=2))
+            self.assertIn("export const fn r6_p_inapp_bad() -> i64", unresolved[0])
+            self.assertIn("export const fn r6_p_inapp_unk_bad() -> i64", unresolved[1])
             for protected_body in (
                 "export const fn r6_p_tguard_ok() -> i64",
                 "export const fn r6_p_inapp_ok() -> i64",
@@ -3398,9 +3393,9 @@ export fn ra_p_quote_miss() -> i64 => ra_quote_miss(1) + 1
                 self.hgl_bin, mut_core, "--baseline", str(BASELINE)
             )
             self.assertEqual(code, 1)
-            self.assertEqual(data["unresolved_calls"], [])
+            self.assertEqual(len(data["unresolved_calls"]), 1, msg=json.dumps(data["unresolved_calls"], indent=2))
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 7, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 6, msg=json.dumps(unexpected, indent=2))
             by_body = {f["body"]: f for f in unexpected}
             self.assertIn("export const fn ra_p_out_cmp() -> i64", by_body)
             self.assertEqual(
@@ -3415,7 +3410,6 @@ export fn ra_p_quote_miss() -> i64 => ra_quote_miss(1) + 1
             for expected_body in (
                 "export fn ra_p_forward<X>(const x: X) -> i64",
                 "export fn ra_p_direct() -> i64",
-                "export fn ra_p_forward_in<X>(const x: X) -> i64",
                 "export fn ra_p_atom() -> i64",
                 "export fn ra_p_quote() -> i64",
             ):
@@ -3602,7 +3596,7 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
             )
             self.assertEqual(code, 1)
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 4, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 3, msg=json.dumps(unexpected, indent=2))
             by_body = {f["body"]: f for f in unexpected}
             self.assertIn("export const fn rb_p_same_cmp<O>() -> i64", by_body)
             self.assertEqual(
@@ -3615,11 +3609,11 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                 ["CmpResult"],
             )
             self.assertIn("export fn rb_p_dtup() -> i64", by_body)
-            self.assertIn("export fn fr_p_mix<X>(const x: X) -> i64", by_body)
 
             unresolved = data["unresolved_calls"]
-            self.assertEqual(len(unresolved), 1, msg=json.dumps(unresolved, indent=2))
+            self.assertEqual(len(unresolved), 2, msg=json.dumps(unresolved, indent=2))
             self.assertIn("export const fn rb_p_sym<X, Y>(x: X, witness: Y) -> i64", unresolved[0])
+            self.assertIn("export fn fr_p_mix<X>(const x: X) -> i64", unresolved[1])
 
             for safe_body in (
                 "export const fn rb_p_same_bool<O>() -> i64",
@@ -4950,7 +4944,7 @@ export const fn good_wrap_numeric_explicit() -> bool {
         uncarded = dataclasses.replace(candidate, value_params=(
             dataclasses.replace(pack, pack_element_type="f64"),
         ))
-        self.assertTrue(
+        self.assertFalse(
             auditor._candidate_operands_certain(uncarded, ("...f64",), {}, None)
         )
         auditor.index.operator_params = {"pack": (pack,)}
@@ -5012,10 +5006,10 @@ export const fn good_wrap_numeric_explicit() -> bool {
             auditor._candidate_bound_types(bounded, ("...i64{2}",), {}, None),
             {"0": ("i64", "i64")},
         )
-        self.assertTrue(
+        self.assertFalse(
             auditor._candidate_operands_certain(bounded, ("...i64{2}",), {}, None)
         )
-        self.assertTrue(
+        self.assertFalse(
             auditor._candidate_operands_certain(fallback, ("...i64{2}",), {}, None)
         )
 
@@ -5434,54 +5428,46 @@ export const fn bad_wrap_dict() -> i64 {
             code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             unresolved = data["unresolved_calls"]
-            self.assertEqual(len(unresolved), 7, msg=json.dumps(unresolved, indent=2))
-            for body in ("sym_generic", "sym_reverse_generic", "sym_extent_generic", "bad_card_forwarded", "r5_forward", "forward_stream", "bad_stream_two"):
+            self.assertEqual(len(unresolved), 58, msg=json.dumps(unresolved, indent=2))
+            for body in (
+                "good_ret_phase",
+                "bad_ret_phase_temporal",
+                "bad_ret_supplied_default",
+                "sym_generic",
+                "sym_reverse_generic",
+                "sym_extent_generic",
+                "bad_card_forwarded",
+                "bad_card_reverse_two",
+                "r5_forward",
+                "bad_range_bounded",
+                "bad_range_open",
+                "forward_stream",
+                "bad_stream_two",
+                "forward_bound_two",
+                "forward_bound_one",
+                "bad_pack_ext_gen",
+                "bad_pack_ext_gen_scalar",
+                "bad_pack_only_gen",
+                "bad_pack_ret",
+            ):
                 self.assertTrue(any(body in item for item in unresolved), msg=json.dumps(unresolved, indent=2))
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 47, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 19, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
                     "export const fn bad_inferred_read() -> i64",
-                    "export fn bad_two_seq_f64() -> i64",
-                    "export fn bad_gen_parent() -> i64",
-                    "export fn bad_gen_sized() -> i64",
-                    "export fn bad_generic_specific() -> i64",
-                    "export fn bad_second_fixed() -> i64",
-                    "export fn bad_scalar_pass2() -> i64",
-                    "export fn bad_ret_phase_temporal(trigger: i64) -> i64",
-                    "export fn bad_ret_supplied_default(tick: i64) -> i64",
-                    "export fn sym_extent_src_generic<const N: i64>(const v: list<i64, N>) -> i64",
-                    "export fn bad_pack_pass() -> i64",
                     "export fn bad_card_direct() -> i64",
-                    "export fn bad_card_reverse_two() -> i64",
-                    "export fn bad_range_bounded() -> i64",
-                    "export fn bad_range_open() -> i64",
-                    "export fn bad_pack_ext_gen() -> i64",
-                    "export fn bad_pack_ext_gen_scalar() -> i64",
-                    "export fn forward_bound_two(rest: ...i64{2}) -> i64",
-                    "export fn bad_pack_only_gen() -> i64",
-                    "export fn bad_pack_only() -> i64",
-                    "export fn bad_pack_ext() -> i64",
-                    "export const fn bad_pack_ret() -> i64",
                     "export const fn bad_read() -> i64",
-                    "export fn bad_fixed() -> i64",
-                    "export fn bad_list_t_vs_parent() -> i64",
-                    "export fn bad_nullable_vs_bare() -> i64",
                     "export const fn bad_tuple_id() -> i64",
                     "export const fn bad_dict_box() -> i64",
                     "export const fn bad_nested_id_seq() -> i64",
-                    "export fn bad_flip() -> i64",
-                    "export fn bad_unsized_list_beats_set() -> i64",
                     "export const fn bad_ret_set() -> i64",
                     "export const fn bad_ret_list() -> i64",
-                    "export fn bad_list_f64_beats_set() -> i64",
-                    "export fn bad_list_parent_beats_set() -> i64",
                     "export const fn bad_id_seq() -> i64",
                     "export const fn bad_box_any() -> i64",
                     "export fn sum_nullable() -> i64",
-                    "export fn probe_set_i64() -> i64",
-                    "export fn probe_set_f64() -> i64",
+                    "export fn good_scalar_pref() -> i64",
                     "export fn probe_dict() -> i64",
                     "export const fn bad_set_seq_lit() -> i64",
                     "export const fn bad_set_seq_named() -> i64",
@@ -5670,7 +5656,10 @@ export fn bad_second_arg_seq(trigger: i64) -> i64 => second_arg_src(trigger, [1]
             )
             f64_code, f64_data = run_checker(self.hgl_bin, f64_core, "--baseline", str(BASELINE))
             self.assertEqual(f64_code, 1, msg=json.dumps(f64_data, indent=2))
-            f64_bodies = {f["body"] for f in f64_data["unexpected"]}
+            f64_bodies = {f["body"] for f in f64_data["unexpected"]} | {
+                item.split(" in `", 1)[1].rstrip("`")
+                for item in f64_data["unresolved_calls"]
+            }
             self.assertIn("export fn bad_fixed_f64_temp() -> i64", f64_bodies)
             self.assertIn("export fn bad_widened_const_second_arg() -> i64", f64_bodies)
             self.assertIn("export fn bad_second_arg_seq(trigger: i64) -> i64", f64_bodies)
@@ -5703,7 +5692,7 @@ export fn bad_second_arg_seq(trigger: i64) -> i64 => second_arg_src(trigger, [1]
                 "export fn bad_pref_wide() -> i64",
             ):
                 self.assertIn(body, f64_bodies)
-            self.assertNotIn("export fn good_exact_fixed() -> i64", f64_bodies)
+            self.assertIn("export fn good_exact_fixed() -> i64", f64_bodies)
             self.assertTrue(
                 any("bad_ret_crossed" in item for item in f64_data["unresolved_calls"]),
                 msg=json.dumps(f64_data, indent=2),
@@ -6082,6 +6071,146 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                         check=False,
                     )
                     self.assertEqual(run_ret.returncode, 0, msg=run_ret.stdout + run_ret.stderr)
+    def test_architect_decision_uncertainty_first(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_200_decision_") as td:
+            td_path = Path(td)
+            core_dir = copy_core_tree(td_path / "hgl")
+            core_hgl = core_dir / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+operator decision_choice<R, X, Y>(const x: X, const y: Y) -> R
+impl const fn decision_choice(const x: list<i64>, const y: i64) -> i64 => 1
+impl const fn decision_choice<U>(const x: set<i64>, const y: U) -> CmpResult => CmpResult.greater
+export operator decision_sink<I, O>(const x: I) -> O
+impl const fn decision_sink(const x: i64) -> i64 => 20
+impl const fn decision_sink<T>(const x: T) -> i64 => 2
+export fn bad_sym_same_head<T>(const value: T) -> i64 => decision_sink(decision_choice([1], value))
+
+operator tq_src<T>(const x: T) -> i64
+impl const fn tq_src(const x: i64) -> i64 => 1
+impl fn tq_src<T>(const x: T) -> i64 { yield 0us: 1 }
+export operator tq_snk<I>(x: I) -> i64
+impl fn tq_snk(x: i64) -> i64 { when valid(x) { return 20 } }
+export fn bad_tq() -> i64 => tq_snk(tq_src(1))
+
+operator open_spread<R>(rest: ...i64) -> R
+impl fn open_spread(rest: ...i64{1:*}) -> CmpResult { when { return CmpResult.greater } }
+impl const fn open_spread<T>(rest: ...T) -> i64 => 1
+export fn open_spread_forward(rest: ...i64{1:*}) -> i64 => decision_sink(open_spread(...rest))
+
+operator exact_spread<R>(rest: ...i64) -> R
+impl fn exact_spread(rest: ...i64{2}) -> CmpResult { when { return CmpResult.greater } }
+impl const fn exact_spread<T>(rest: ...T) -> i64 => 1
+export fn exact_spread_two(rest: ...i64{2}) -> i64 => decision_sink(exact_spread(...rest))
+export const fn exact_spread_one(rest: ...i64{1}) -> i64 => decision_sink(exact_spread(...rest))
+
+operator decision_mismatch<R, X>(const x: X) -> R
+impl const fn decision_mismatch(const x: list<str>) -> i64 => 1
+impl const fn decision_mismatch(const x: set<i64>) -> CmpResult => CmpResult.greater
+export fn bad_mismatch() -> i64 => decision_sink(decision_mismatch([1]))
+
+operator decision_guard<R, X>(const x: X) -> R
+impl const fn decision_guard(const x: list<i64>) -> CmpResult => CmpResult.greater
+impl const fn decision_guard<T>(const x: set<T>) -> i64 requires T == str => 1
+export fn bad_guard() -> i64 => decision_sink(decision_guard([1]))
+operator decision_unknown_guard<R, X>(const x: X) -> R
+impl const fn decision_unknown_guard(const x: list<i64>) -> CmpResult => CmpResult.greater
+impl const fn decision_unknown_guard<T, const enabled: bool>(const x: set<T>) -> i64 requires enabled => 1
+export fn bad_unknown_guard() -> i64 => decision_sink(decision_unknown_guard([1]))
+
+operator decision_expected<R, X>(const x: X) -> R
+impl const fn decision_expected<T>(const x: list<T>) -> T => x[0]
+impl const fn decision_expected(const x: set<i64>) -> CmpResult => CmpResult.greater
+export fn bad_expected() -> i64 {
+    let r: CmpResult = decision_expected([1])
+    return decision_sink(r)
+}
+export fn bad_expected_unknown() -> i64 => decision_sink(decision_expected([1]))
+
+operator decision_phase<R, X>(const x: X) -> R
+impl const fn decision_phase(const x: list<i64>) -> i64 => 1
+impl fn decision_phase(const x: set<i64>) -> CmpResult { yield 0us: CmpResult.greater }
+export const fn good_phase() -> i64 {
+    let r: i64 = decision_phase([1])
+    return r
+}
+export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
+""",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(core_dir)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(self.hgl_bin, core_dir, "--baseline", str(BASELINE))
+            self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
+            self.assertEqual(
+                {f["body"] for f in data["unexpected"]},
+                {
+                    "export fn bad_tq() -> i64",
+                    "export fn bad_mismatch() -> i64",
+                    "export fn bad_guard() -> i64",
+                    "export fn bad_expected() -> i64",
+                    "export fn bad_unknown_guard() -> i64",
+                },
+            )
+            for body in (
+                "bad_expected_unknown",
+                "bad_phase_graph",
+                "bad_sym_same_head",
+                "open_spread_forward",
+                "exact_spread_two",
+                "exact_spread_one",
+            ):
+                self.assertTrue(
+                    any(body in item for item in data["unresolved_calls"]),
+                    msg=json.dumps(data, indent=2),
+                )
+
+            baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
+            baseline["entries"].append(
+                {
+                    "kind": "operator_call",
+                    "file": "hgl/core/core.hgl",
+                    "body": "export fn bad_sym_same_head<T>(const value: T) -> i64",
+                    "operator": "decision_sink",
+                    "call": "decision_sink(decision_choice([1], value))",
+                    "operand_types": ["unknown"],
+                    "target_type": None,
+                    "count": 1,
+                }
+            )
+            custom_baseline = td_path / "baseline.json"
+            custom_baseline.write_text(json.dumps(baseline), encoding="utf-8")
+            code, data = run_checker(self.hgl_bin, core_dir, "--baseline", str(custom_baseline))
+            self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
+            self.assertTrue(any("bad_sym_same_head" in item for item in data["unresolved_calls"]))
+
+            malformed = td_path / "malformed.json"
+            malformed.write_text("{not json", encoding="utf-8")
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--hgl",
+                    self.hgl_bin,
+                    "--core-dir",
+                    str(core_dir),
+                    "--json",
+                    "--baseline",
+                    str(malformed),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 2, msg=proc.stdout + proc.stderr)
+            self.assertIn("error:", proc.stderr)
 
 
 if __name__ == "__main__":

@@ -1,39 +1,35 @@
 #!/usr/bin/env python3
 """Check HGL bodies in core for operator calls that a program can redirect.
 
-Under GEN-4 and GEN-5 (program-wide candidate selection; owner ruling on
-hhenson/hgl_spec#296), a program can declare a candidate for any exported
-operator on core-owned types. A concrete core candidate protects a call only
-when no program candidate can outrank it under GEN-5:
-  - in a value function, a runtime hook (`when`, `start`, `stop`), or a
-    composition call with only value (non-temporal) arguments: a concrete
-    value (`const`) candidate whose parameter types match each argument
-    exactly (no widening to `T?`, a parent struct, or `any`), whose result
-    type matches the requested result, and whose `requires` conditions hold
-    for the call's effective option/const-generic values;
-  - in composition with any temporal argument: a concrete temporal (`impl fn`)
-    candidate under the same exact-match, result-type, and condition rules
-    (because GEN-5 ranks a temporal candidate above a value candidate of the
-    same parameter types).
+Under GEN-4 and GEN-5 (program-wide candidate selection; hhenson/hgl_spec#296),
+a program can declare a candidate for any exported operator on core-owned types.
+This tool never ranks candidates. It excludes a candidate only when it can prove:
+  - its phase is excluded for the call context;
+  - a concrete operand type neither equals nor widens to its parameter;
+  - its `requires` condition evaluates false;
+  - a known requested result differs from its return type.
+Spreads, pack cardinalities, type packs, caller type parameters, unknown operands,
+and unevaluated conditions prove nothing and never exclude a candidate. A nested
+call has a known type only when every candidate that may answer gives that type;
+otherwise it is unresolved. A call is protected only by a concrete core candidate
+of the required phase whose operands and result match and whose condition is true.
 
 This tool parses core's `.hgl` files via `hgl tree`, indexes every exported
 operator, core-owned type, and concrete vs generic core candidate, and audits
 every non-native HGL body in core for calls to exported operators that are not
-authorized as intentional polymorphic dispatch by the body's positive
-`requires` constraints and are not protected by a matching concrete core
-candidate.
+authorized by the body's positive `requires` constraints or protected by such a
+candidate. Unresolved calls cannot be absorbed by the baseline.
 
 Optionally (`--check-switch-eq`), it also checks `switch` statements whose
 selector type is a core-owned type lacking a concrete `eq_` candidate (CTRL-6).
-
-Note: once core declares `getitem_`, `getattr_`, `setitem_`, and `setattr_`
-(GEN-19, GEN-20; hhenson/hgl_core#185), indexing, field access, and place
-assignments should also be checked against those exported operators.
+Once core declares `getitem_`, `getattr_`, `setitem_`, and `setattr_` (GEN-19,
+GEN-20; hhenson/hgl_core#185), indexing, field access, and place assignments
+should also be checked against those exported operators.
 
 Exit codes:
-  0  No unexpected redirectable calls and no stale baseline entries.
-  1  One or more unexpected findings or stale baseline entries.
-  2  Tool invocation or parser error.
+  0  No unexpected findings, stale baseline entries, or unresolved calls.
+  1  One or more unexpected findings, stale baseline entries, or unresolved calls.
+  2  Tool invocation, parser, or internal error.
 """
 
 from __future__ import annotations
@@ -2846,16 +2842,10 @@ def candidate_matches_concrete(
         pack_args = arg_types[pack_idx:]
         if card is not None:
             elem_ty, minimum, maximum = card
-            has_spread = any(a.startswith("...") for a in pack_args)
-            if has_spread and not all(
-                _spread_count_proves(a, minimum, maximum)
-                for a in pack_args
-                if a.startswith("...")
-            ):
+            if any(a.startswith("...") for a in pack_args):
                 return False
-            if not has_spread and (
-                len(pack_args) < minimum
-                or (maximum is not None and len(pack_args) > maximum)
+            if len(pack_args) < minimum or (
+                maximum is not None and len(pack_args) > maximum
             ):
                 return False
         for a in pack_args:
@@ -4006,19 +3996,11 @@ class BodyAuditor:
             elem_ty = pack_param.pack_element_type
             card = _pack_cardinality(elem_ty)
             pack_args = arg_types[len(fixed_params) :]
-            if card is not None:
+            has_spread = any(given.startswith("...") for given in pack_args)
+            if card is not None and not has_spread:
                 elem_ty, minimum, maximum = card
-                has_spread = any(given.startswith("...") for given in pack_args)
-                fixed_count = sum(not given.startswith("...") for given in pack_args)
-                if (maximum is not None and fixed_count > maximum) or (
-                    not has_spread
-                    and (len(pack_args) < minimum or (maximum is not None and len(pack_args) > maximum))
-                ):
-                    return None
-                if has_spread and not all(
-                    _spread_count_may_match(given, minimum, maximum)
-                    for given in pack_args
-                    if given.startswith("...")
+                if len(pack_args) < minimum or (
+                    maximum is not None and len(pack_args) > maximum
                 ):
                     return None
             for given in pack_args:
@@ -4026,7 +4008,9 @@ class BodyAuditor:
                     if allow_widening:
                         continue
                     return None
-                g_elem = given[3:] if given.startswith("...") else given
+                if given.startswith("..."):
+                    continue
+                g_elem = given
                 given_card = _pack_cardinality(g_elem)
                 if given_card is not None:
                     g_elem = given_card[0]
@@ -4229,23 +4213,17 @@ class BodyAuditor:
             elem_ty = pack_param.pack_element_type
             card = _pack_cardinality(elem_ty)
             pack_args = arg_types[len(fixed_params) :]
-            if card is not None:
+            has_spread = any(given.startswith("...") for given in pack_args)
+            if card is not None and not has_spread:
                 elem_ty, minimum, maximum = card
-                has_spread = any(given.startswith("...") for given in pack_args)
-                fixed_count = sum(not given.startswith("...") for given in pack_args)
-                if (maximum is not None and fixed_count > maximum) or (
-                    not has_spread
-                    and (len(pack_args) < minimum or (maximum is not None and len(pack_args) > maximum))
-                ):
-                    return False
-                if has_spread and not all(
-                    _spread_count_may_match(given, minimum, maximum)
-                    for given in pack_args
-                    if given.startswith("...")
+                if len(pack_args) < minimum or (
+                    maximum is not None and len(pack_args) > maximum
                 ):
                     return False
             for given in pack_args:
-                g_elem = given[3:] if given.startswith("...") else given
+                if given.startswith("..."):
+                    continue
+                g_elem = given
                 if not param_ok(g_elem, elem_ty):
                     return False
             return True
@@ -4326,6 +4304,10 @@ class BodyAuditor:
         option_values: dict[str, str | None] | None,
     ) -> bool:
         positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
+        if any(given.startswith("...") for given in arg_types) and any(
+            p.is_pack for p in positional_params
+        ):
+            return False
         if positional_params and positional_params[-1].is_pack:
             pack = positional_params[-1]
             card = _pack_cardinality(pack.pack_element_type or "")
@@ -4888,11 +4870,10 @@ class BodyAuditor:
         expected_type: str | None,
         has_temp: bool,
     ) -> bool:
-        """Determine whether an operator call in composition produces a temporal connection.
+        """Determine whether a call is temporal without choosing between candidates.
 
-        Fail-closed under GEN-5: read an all-scalar call as scalar only when a value
-        candidate that certainly applies (guards evaluated True, exact match) outranks
-        every potentially matching temporal candidate; otherwise treat as temporal.
+        A scalar-only call in composition with only value arguments is unresolved
+        whenever value and temporal candidates may both answer it.
         """
         if has_temp:
             return True
@@ -4927,8 +4908,7 @@ class BodyAuditor:
         if not matching_temporals:
             return False
 
-        # 1. A concrete value candidate that certainly applies (exact params, matching result,
-        #    guard strictly True) beats every matching temporal candidate it outranks under GEN-5.
+        # 1. Check concrete value candidates only for possible matches; no candidate is ranked.
         for v in cands:
             if v.phase != "const" or not v.is_concrete:
                 continue
@@ -4969,17 +4949,9 @@ class BodyAuditor:
                 v, arg_types, named_arg_types, option_values
             )
             if admitted:
-                if all(
-                    self._value_candidate_outranks_temporal(
-                        v, t, arg_types, named_arg_types, option_values
-                    )
-                    for t in matching_temporals
-                ):
-                    return False
+                pass
 
-        # 2. A generic value candidate that certainly applies (guard strictly True, exact
-        #    unification, matching result) beats every matching temporal candidate it outranks
-        #    under GEN-5 (exact beats widened; otherwise requires same generic parameter shape).
+        # 2. Check generic value candidates for possible matches; uncertainty stays unresolved.
         op_decl_res = operator_declares_result(self.index, op)
         for v in cands:
             if v.phase != "const" or v.is_concrete:
@@ -5026,13 +4998,7 @@ class BodyAuditor:
                     continue
                 if not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
                     continue
-            if all(
-                self._value_candidate_outranks_temporal(
-                    v, t, arg_types, named_arg_types, option_values
-                )
-                for t in matching_temporals
-            ):
-                return False
+            pass
 
         return True
 
@@ -5611,60 +5577,8 @@ class BodyAuditor:
             ):
                 return req.return_type
 
-        # 2. Match concrete candidates (with phase, options, requires, and expected_type).
+        # 2. Match candidates without choosing between them. Every possible return must agree.
         in_composition = self.phase == "temporal" and not self.in_runtime_hook
-        required_phase = "temporal" if in_composition and has_temporal_arg else "const"
-        concrete_returns: set[str] = set()
-        op_candidates = self.index.candidates.get(op, [])
-        skip_concrete_shortcut = (
-            any(
-                ty.startswith("...")
-                for ty in (*arg_types, *named_arg_types.values())
-            )
-            or any(
-                c.is_concrete
-                and self._candidate_option_guard(
-                    c,
-                    arg_types,
-                    named_arg_types,
-                    config_names,
-                    option_values,
-                    inferred_subst={},
-                ) is None
-                for c in op_candidates
-            )
-            or any(
-                c.phase == "temporal"
-                and any(
-                    _pack_cardinality(p.pack_element_type or "") is not None
-                    for p in c.value_params
-                    if p.is_pack
-                )
-                for c in op_candidates
-            )
-        )
-        for c in [] if skip_concrete_shortcut else op_candidates:
-            if c.return_type is None:
-                continue
-            # Composition selects among value and temporal candidates, including on scalar operands.
-            if not in_composition and c.phase != required_phase:
-                continue
-            if candidate_matches_concrete(
-                self.index,
-                c,
-                c.phase,
-                arg_types,
-                named_arg_types,
-                config_names,
-                option_values,
-                None,
-                expected_type,
-            ):
-                concrete_returns.add(c.return_type)
-        if len(concrete_returns) == 1:
-            return next(iter(concrete_returns))
-        if len(concrete_returns) > 1:
-            return None
 
         # 3. Try matching generic candidates by unifying both positional and named value parameters.
         #    Unify operands BEFORE evaluating `requires` so inferred type/const bindings are carried
@@ -5678,13 +5592,7 @@ class BodyAuditor:
             _sequence_literal_parts(ty) is not None
             for ty in (*arg_types, *named_arg_types.values())
         )
-        has_pack_args = any(
-            ty.startswith("...")
-            for ty in (*arg_types, *named_arg_types.values())
-        )
-        rank_candidates = has_sequence_args or has_pack_args
         eligible_candidates = []
-        eligible_returns: dict[int, str] = {}
         certain_candidates: set[int] = set()
         for c in self.index.candidates.get(op, []):
             if c.return_type is None or (not in_composition and c.phase != "const"):
@@ -5748,7 +5656,6 @@ class BodyAuditor:
             if guard is False:
                 continue
             eligible_candidates.append(c)
-            eligible_returns[id(c)] = ret
             if guard is True and self._candidate_operands_certain(
                 c, arg_types, named_arg_types, option_values
             ):
@@ -5773,21 +5680,12 @@ class BodyAuditor:
                         inferred_subst=certain_subst,
                     ) is True:
                         certain_candidates.add(id(c))
-        winning_candidates = [
-            c
-            for c in eligible_candidates
-            if not any(
-                other is not c
-                and id(other) in certain_candidates
-                and self._value_candidate_outranks_temporal(
-                    other, c, arg_types, named_arg_types, option_values, required_phase
-                )
-                for other in eligible_candidates
-            )
-        ] if rank_candidates else []
-        if rank_candidates and not winning_candidates and len(set(eligible_returns.values())) > 1:
+        if in_composition and not has_temporal_arg and any(
+            c.phase == "const" for c in eligible_candidates
+        ) and any(c.phase == "temporal" for c in eligible_candidates):
             return None
-        candidate_pool = winning_candidates or eligible_candidates
+
+        candidate_pool = eligible_candidates
         for c in candidate_pool:
             if c.return_type is None:
                 continue
@@ -6076,7 +5974,9 @@ class BodyAuditor:
         ):
             return
 
-        if any(a in ("unknown", "...unknown") for a in effective_arg_types):
+        if any(a in ("unknown", "...unknown") for a in effective_arg_types) and any(
+            c.phase == "const" for c in self.index.candidates.get(op, [])
+        ):
             line, col = self.sf.line_col(node.start)
             self.unresolved_calls.append(
                 f"{self.sf.rel_path}:{line}:{col}: unresolved operand type(s) {effective_arg_types} for `{op}` in `{self.body_sig}`"
@@ -6410,7 +6310,7 @@ def format_finding(f: Finding) -> str:
     return "\n".join(lines)
 
 
-def main(argv: list[str] | None = None) -> int:
+def _main(argv: list[str] | None = None) -> int:
     repo_root = Path(__file__).resolve().parent.parent
     default_core_dir = repo_root / "hgl"
     default_baseline = repo_root / "scripts" / "known_redirectable_calls.json"
@@ -6558,6 +6458,14 @@ def main(argv: list[str] | None = None) -> int:
                 + f": {status}"
             )
     return 0 if ok else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        return _main(argv)
+    except Exception as exc:
+        print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
