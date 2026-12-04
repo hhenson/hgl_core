@@ -1714,7 +1714,9 @@ def parse_param_node(param: Node, source_bytes: bytes) -> ParamSpec:
             if len(type_parts) >= 2 and type_parts[1].kind == "PackType":
                 is_named_pack = True
             elif len(type_parts) >= 2:
-                pack_elem = normalize_type(type_parts[1].text(source_bytes))
+                pack_elem = normalize_type(
+                    source_bytes[type_parts[1].start : type_parts[-1].end].decode("utf-8")
+                )
     return ParamSpec(
         name=name,
         type_str=type_str,
@@ -3952,7 +3954,15 @@ class BodyAuditor:
                 if not unify(param.type_str, given):
                     return None
             elem_ty = pack_param.pack_element_type
-            for given in arg_types[len(fixed_params) :]:
+            card_match = re.match(r"^(.+)\{(\d+)\}$", elem_ty)
+            pack_args = arg_types[len(fixed_params) :]
+            if card_match:
+                elem_ty = card_match.group(1).strip()
+                if len(pack_args) != int(card_match.group(2)) and not any(
+                    given.startswith("...") for given in pack_args
+                ):
+                    return None
+            for given in pack_args:
                 if given in ("unknown", "...unknown"):
                     if allow_widening:
                         continue
@@ -4237,6 +4247,16 @@ class BodyAuditor:
         named_arg_types: dict[str, str],
         option_values: dict[str, str | None] | None,
     ) -> bool:
+        positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
+        if positional_params and positional_params[-1].is_pack:
+            pack = positional_params[-1]
+            card = re.match(r"^(.+)\{(\d+)\}$", pack.pack_element_type or "")
+            if card:
+                pack_args = arg_types[len(positional_params) - 1 :]
+                if len(pack_args) != int(card.group(2)) or any(
+                    given.startswith("...") for given in pack_args
+                ):
+                    return False
         bound = self._candidate_bound_types(cand, arg_types, named_arg_types, option_values)
         if bound is None:
             return False

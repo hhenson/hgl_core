@@ -74,6 +74,7 @@ Covers:
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import shutil
@@ -4943,8 +4944,14 @@ export const fn good_wrap_numeric_explicit() -> bool {
                 candidate, ("...i64",), {}, None
             )
         )
-        self.assertTrue(
+        self.assertFalse(
             auditor._candidate_operands_certain(candidate, ("...f64",), {}, None)
+        )
+        uncarded = dataclasses.replace(candidate, value_params=(
+            dataclasses.replace(pack, pack_element_type="f64"),
+        ))
+        self.assertTrue(
+            auditor._candidate_operands_certain(uncarded, ("...f64",), {}, None)
         )
 
         with tempfile.TemporaryDirectory(prefix="core_200_arch_6038_") as td:
@@ -5139,6 +5146,16 @@ impl const fn tie_both(const x: list<i64>, const k: bool = true) -> i64 => 20
 impl fn tie_both(const x: list<i64>, const extra: i64 = 0) -> i64 { yield 0us: 10 }
 export fn good_tie_both() -> i64 => tie_both([1]) + 1
 
+operator tie_const_extra<X>(const x: X) -> i64
+impl const fn tie_const_extra(const x: list<i64>, const k: bool = true) -> i64 => 20
+impl fn tie_const_extra(const x: list<i64>) -> i64 { yield 0us: 10 }
+export fn good_tie_const_extra() -> i64 => tie_const_extra([1]) + 1
+
+operator tie_temporal_extra<X>(const x: X) -> i64
+impl const fn tie_temporal_extra(const x: list<i64>) -> i64 => 20
+impl fn tie_temporal_extra(const x: list<i64>, const extra: i64 = 0) -> i64 { yield 0us: 10 }
+export fn good_tie_temporal_extra() -> i64 => tie_temporal_extra([1]) + 1
+
 operator src_second_fixed<X, Y, Z>(const x: X, const y: Y, const z: Z) -> i64
 impl fn src_second_fixed<T>(const x: list<i64>, const y: list<i64, 1>, const z: T) -> i64 { yield 0us: 10 }
 impl const fn src_second_fixed(const x: list<i64>, const y: list<i64>, const z: i64, const extra: i64 = 0) -> i64 => 20
@@ -5198,6 +5215,12 @@ operator pack_pass<X, Y>(const x: X, y: Y, rest: ...f64) -> i64
 impl const fn pack_pass(const x: list<i64>, const y: i64, rest: ...f64) -> i64 => 20
 impl fn pack_pass(const x: list<i64>, y: i64?, rest: ...i64?) -> i64 { when valid(y) { return 10 } }
 export fn bad_pack_pass() -> i64 => pack_pass([1], 2, 3) + 1
+
+operator card_src<R, X>(const x: X, rest: ...i64) -> R
+impl const fn card_src(const x: list<i64>, rest: ...i64{1}) -> i64 => 1
+impl const fn card_src(const x: set<i64>, rest: ...i64) -> CmpResult => CmpResult.greater
+export fn bad_card_direct() -> i64 => sym_sink(card_src([1], 3, 4))
+export fn bad_card_forwarded(rest: ...i64) -> i64 => sym_sink(card_src([1], ...rest))
 
 operator src_two_seq_f64<X, Y>(x: X, y: Y) -> i64
 impl fn src_two_seq_f64(x: list<i64>, y: list<f64>) -> i64 { when valid(x, y) { return 10 } }
@@ -5268,11 +5291,11 @@ export const fn bad_wrap_dict() -> i64 {
             code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             unresolved = data["unresolved_calls"]
-            self.assertEqual(len(unresolved), 3, msg=json.dumps(unresolved, indent=2))
-            for body in ("sym_generic", "sym_reverse_generic", "sym_extent_generic"):
+            self.assertEqual(len(unresolved), 4, msg=json.dumps(unresolved, indent=2))
+            for body in ("sym_generic", "sym_reverse_generic", "sym_extent_generic", "bad_card_forwarded"):
                 self.assertTrue(any(body in item for item in unresolved), msg=json.dumps(unresolved, indent=2))
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 36, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 37, msg=json.dumps(unexpected, indent=2))
             self.assertEqual(
                 {finding["body"] for finding in unexpected},
                 {
@@ -5287,6 +5310,7 @@ export const fn bad_wrap_dict() -> i64 {
                     "export fn bad_ret_supplied_default(tick: i64) -> i64",
                     "export fn sym_extent_src_generic<const N: i64>(const v: list<i64, N>) -> i64",
                     "export fn bad_pack_pass() -> i64",
+                    "export fn bad_card_direct() -> i64",
                     "export const fn bad_read() -> i64",
                     "export fn bad_fixed() -> i64",
                     "export fn bad_list_t_vs_parent() -> i64",
@@ -5634,6 +5658,9 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval good_sym_extent_one() == [20]\n"
                     "    assert eval bad_sym_extent_src_two() == [11]\n"
                     "    assert eval good_tie_both() == [21]\n"
+                    "    assert eval good_tie_const_extra() == [21]\n"
+                    "    assert eval good_tie_temporal_extra() == [21]\n"
+                    "    assert eval bad_card_direct() == [2]\n"
                     "    assert eval bad_fixed() == [11]\n"
                     "    assert eval good_exact() == [21]\n"
                     "    assert eval good_pref_shared() == [21]\n"
@@ -5722,6 +5749,9 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert eval good_sym_extent_one() == [20]\n"
                     "    assert eval bad_sym_extent_src_two() == [0]\n"
                     "    assert eval good_tie_both() == [21]\n"
+                    "    assert eval good_tie_const_extra() == [21]\n"
+                    "    assert eval good_tie_temporal_extra() == [21]\n"
+                    "    assert eval bad_card_direct() == [99]\n"
                     "    assert eval good_exact() == [21]\n"
                     "    assert eval good_pref_shared() == [21]\n"
                     "    assert eval good_pref_unsized() == [21]\n"
