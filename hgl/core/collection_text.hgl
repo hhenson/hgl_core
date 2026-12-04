@@ -176,8 +176,12 @@ Write a result as a program does: `ok(3)`, `err(error(message: "bad"))`.
 
 The result is taken whole (ERR-15). Each side is written as a part of a
 collection is, a `str` among them in quotes and a null as `null`, so
-`ok("a")`, `ok(null)` and `err("no")` are written as shown. Where a
-side's type has no text the call is rejected where it is written.
+`ok("a")`, `ok(null)` and `err("no")` are written as shown. This
+candidate requires text for both sides; where a side's type has none it
+does not apply, and the ordinary rules for reading a result hold
+(ERR-5, ERR-15): where a `str` is expected the read rejects with
+`result.propagation_type`, and where the result itself is taken the
+call is admitted and a failure keeps its own type.
 
 Type Args:
     T: The value type, inferred from the value.
@@ -198,7 +202,7 @@ Examples:
     ~~~
 
 Rules:
-    FMT-5, OPS-4, ERR-15, GEN-16
+    FMT-5, OPS-4, ERR-5, ERR-15, GEN-16
 */
 impl const fn convert<T, E>(value: result<T, E>) -> str
     requires collection_text_member(T) -> str && collection_text_member(E) -> str {
