@@ -35,6 +35,7 @@ portable implementations, required native support, and runtime conformance.
 | `native/<target>/` | Target source only where a native implementation requires it |
 | `tests/conformance/` | Shared runtime cases, fixtures, and expected results |
 | `tests/core_conformance/` | Tests that core's own code conforms to core's contract; test code only |
+| `scripts/` | Core validation checks, baselines, and self-tests; not part of core |
 
 [The runtime suite](tests/conformance/README.md) documents observable behavior
 with HGL programs and tick traces. `hgl/core/core.hgl` is the mandatory
@@ -56,3 +57,12 @@ Providers implement only those native declarations. `replay` and `record`,
 which an eval's run is wired with, are HGL in `hgl/core/core.hgl`. [Core conformance tests](https://github.com/hhenson/hgl_core/blob/main/tests/core_conformance/README.md) cover
 scalar wrappers, identity arithmetic, list operations and tenors.
 A target adapter and eval runner are needed to run the shared expectations.
+
+## Validation
+
+Run `python3 scripts/check_core_bodies.py` (with `hgl` on `PATH` or `--hgl`) to
+audit core HGL bodies in `hgl/` for exported-operator calls that a concrete
+program candidate can redirect under GEN-5 (`scripts/known_redirectable_calls.json`
+tracks pre-existing sites under #203; pass `--no-baseline` for the full list and
+`--check-switch-eq` for CTRL-6 `switch` checks). Run
+`python3 scripts/test_check_core_bodies.py` for the checker's regression suite.

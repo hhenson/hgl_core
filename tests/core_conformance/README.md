@@ -28,6 +28,7 @@ source is `hgl/`.
 | `type_values` | Canonical type text, identity, cold defaults and ordinary Type fields |
 | `formatting` | Direct formatting and the formatting reference examples |
 | `structural_conversion` | Collection text, component conversions and iteration order |
+| `nullable_result_text` | The text of a nullable, an `error` and a result, alone and as parts, and the `convert(T) -> str` requirement over them |
 | `output` | Output to each process stream and publications from a writing handler |
 | `diagnostics` | Value-code diagnostic bytes, explicit marks, wall time and handler publications |
 | `tenors` | Tenor arithmetic, text, calendar extension and rolling rules |

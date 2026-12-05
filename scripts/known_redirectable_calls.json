@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "tracking_issue": "https://github.com/hhenson/hgl_core/issues/203",
+  "notes": "Pre-existing exported-operator calls in hgl/core/ answered only by generic core candidates (GEN-5). New redirectable calls fail validation immediately; fixed sites fail as stale entries until removed here.",
+  "entries": [
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/calendar.hgl",
+      "body": "const fn business_days_on<C>(day: date, count: i64, calendar: C) -> date",
+      "operator": "gt_",
+      "call": "left > 0",
+      "operand_types": ["i64", "i64"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/calendar.hgl",
+      "body": "const fn business_days_back<C>(day: date, count: i64, calendar: C) -> date",
+      "operator": "gt_",
+      "call": "left > 0",
+      "operand_types": ["i64", "i64"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/calendar.hgl",
+      "body": "const fn moved_on<C>(day: date, by: tenor, calendar: C) -> date",
+      "operator": "lt_",
+      "call": "count < 0",
+      "operand_types": ["i64", "i64"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/calendar.hgl",
+      "body": "const fn moved_back<C>(day: date, by: tenor, calendar: C) -> date",
+      "operator": "lt_",
+      "call": "count < 0",
+      "operand_types": ["i64", "i64"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/collection_text.hgl",
+      "body": "impl const fn collection_text_part(value: str) -> str",
+      "operator": "format",
+      "call": "format(\"{:?}\", value)",
+      "operand_types": ["str", "str"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/collection_text.hgl",
+      "body": "impl const fn collection_text_part<T>(value: Marked<T>) -> str",
+      "operator": "format",
+      "call": "format(\"{}\", Marked<Marked<T>>(value: value, ticked: false))",
+      "operand_types": ["str", "Marked<Marked<T>>"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/collection_text.hgl",
+      "body": "impl const fn collection_text_part<T>(value: T) -> str",
+      "operator": "format",
+      "call": "format(\"{}\", value)",
+      "operand_types": ["str", "T"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/core.hgl",
+      "body": "fn record<T>(input: T, const key: str)",
+      "operator": "put",
+      "call": "put(global_state, key, entries)",
+      "operand_types": ["GlobalState", "str", "list<tuple<datetime, delta<T>>>"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/core.hgl",
+      "body": "impl const fn get<K, T>(store: dict<K, T>, key: K, fallback: T) -> T",
+      "operator": "get",
+      "call": "get<T>(store, key)",
+      "operand_types": ["dict<K, T>", "K"],
+      "target_type": "T",
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/delta_text.hgl",
+      "body": "impl const fn delta_text_member(value: str) -> str",
+      "operator": "format",
+      "call": "format(\"{:?}\", value)",
+      "operand_types": ["str", "str"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/delta_text.hgl",
+      "body": "impl const fn delta_text_member(value: date) -> str",
+      "operator": "format",
+      "call": "format(\"{}\", value)",
+      "operand_types": ["str", "date"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/delta_text.hgl",
+      "body": "impl const fn delta_text_member(value: time) -> str",
+      "operator": "format",
+      "call": "format(\"{}\", value)",
+      "operand_types": ["str", "time"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/delta_text.hgl",
+      "body": "impl const fn delta_text_member(value: datetime) -> str",
+      "operator": "format",
+      "call": "format(\"{}\", value)",
+      "operand_types": ["str", "datetime"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/delta_text.hgl",
+      "body": "impl const fn delta_text_member(value: duration) -> str",
+      "operator": "format",
+      "call": "format(\"{}\", value)",
+      "operand_types": ["str", "duration"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/diagnostics.hgl",
+      "body": "impl const fn debug_print<...As, ...Ks>(const fmt_str: str, args: ...As, kwargs: ...{Ks})",
+      "operator": "format",
+      "call": "format(fmt_str, ...args, ...kwargs)",
+      "operand_types": ["str", "...As", "...{Ks}"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/mapping.hgl",
+      "body": "fn nullable_reduction_member<V>(member: V, wake: signal) -> V?",
+      "operator": "ne_",
+      "call": "present != was_valid",
+      "operand_types": ["bool", "bool"],
+      "target_type": null,
+      "count": 1
+    }
+  ]
+}
