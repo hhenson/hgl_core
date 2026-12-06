@@ -63,6 +63,15 @@ A target adapter and eval runner are needed to run the shared expectations.
 
 ## Validation
 
+Initialize the pinned language specification with
+`git submodule update --init spec/hgl_spec`.
+
+Run `python3 -B scripts/check_conformance.py` to validate every conformance
+case and generate [the rule-to-case map](tests/conformance/rule-map.json). CI
+runs `python3 -B scripts/check_conformance.py --check` and rejects unknown rule
+IDs, invalid metadata, misplaced cases, and a stale map. Run its regression
+suite with `python3 -B scripts/test_check_conformance.py`.
+
 Run `python3 scripts/check_rule_heads.py` to require the specification's
 (WRITE-3) `- **ID.**` rule-head form throughout `spec/`. The check and its tests
 are kept byte for byte with `scripts/check_rule_heads.py` and

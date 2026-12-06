@@ -83,8 +83,17 @@ the comment with `Rules:` and `Status:` sections, each with its contents on the
 next line indented four spaces (DOC-11).
 
 - `Rules:` lists the applicable core or language rule IDs, separated by commas.
-- `Status:` is `agreed` or `proposed`. If a case depends on a proposed profile,
-  use `proposed` and name that dependency in the comment.
+- `Status:` is `agreed` or `proposed`. A case that names a wholly proposed rule
+  is `proposed`. For an agreed or mixed rule, use `proposed` when the asserted
+  sentence, profile, or diagnostic code is proposed and name that dependency in
+  the comment.
+
+The [generated rule-to-case map](rule-map.json) lists every rule's cases in the
+language accepted/rejected, runtime, real-time, and core suites separately. It
+also lists rules named nowhere and runtime tests without `eval` or `run`.
+Regenerate it with `python3 -B scripts/check_conformance.py`; CI checks it with
+`--check`. The check reads the pinned language specification from
+`spec/hgl_spec`.
 
 The module and case name identify the case. A documentation tool can use the
 attached comment and the HGL declaration together. Keep the literal expected
