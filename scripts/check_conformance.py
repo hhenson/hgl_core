@@ -40,11 +40,15 @@ MAP_PATH = Path("tests/conformance/rule-map.json")
 RULE_HEAD = re.compile(r"^- \*\*([A-Z]+)-([0-9]+)\.\*\* \S", re.MULTILINE)
 RULE_ID = re.compile(r"^[A-Z][A-Z0-9]*-[0-9]+$")
 DECLARATION = re.compile(
-    r"(?m)^(?:export[ \t]+)?"
-    r"((?:impl[ \t]+)?(?:native[ \t]+)?(?:const[ \t]+)?fn"
+    r"(?m)^(?P<indent>    |\t)?(?:export[ \t]+)?"
+    r"(?:(?P<named>(?:native[ \t]+)?(?:impl[ \t]+)?(?:const[ \t]+)?fn"
     r"|test|integration_test|(?:abstract[ \t]+)?struct|enum|operator"
-    r"|native[ \t]+type|instantiate|use|const)"
-    r"(?:[ \t]+([A-Za-z_][A-Za-z0-9_]*))?"
+    r"|native[ \t]+type|const)[ \t]+(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
+    r"|(?P<owner>instantiate|use)\b|(?P<errors>errors)(?=[ \t]*\{))"
+)
+UNNAMED_CONTEXT = re.compile(r"(?m)^test[ \t]*\{")
+LEADING_ATTRIBUTES = re.compile(
+    r"(?m)((?:^[ \t]*@[A-Za-z_][A-Za-z0-9_]*(?:\([^\n]*\))?[ \t]*\n)+)\s*\Z"
 )
 EXPECT_ERROR = re.compile(r"(?m)^[ \t]*# expect-error\(")
 RUN_STATEMENT = re.compile(r"\b(?:eval|run)\b")
@@ -159,15 +163,47 @@ def trimmed_end(clean, start, end):
 
 
 def declarations(text, clean):
-    matches = list(DECLARATION.finditer(clean))
+    contexts = []
+    for match in UNNAMED_CONTEXT.finditer(clean):
+        close = matching_brace(clean, match.end() - 1)
+        contexts.append((match.start(), close - 1))
+    entries = []
+    for match in DECLARATION.finditer(clean):
+        context = next(
+            (
+                item
+                for item in contexts
+                if item[0] < match.start() < item[1]
+            ),
+            None,
+        )
+        if (context is None) == bool(match.group("indent")):
+            continue
+        entries.append((match, context))
+
     found = []
-    for index, match in enumerate(matches):
-        kind = " ".join(match.group(1).split())
+    for index, (match, context) in enumerate(entries):
+        if match.group("named"):
+            kind = " ".join(match.group("named").split())
+            name = match.group("name")
+        else:
+            kind = match.group("owner") or "errors"
+            name = f"{kind}@{line_at(text, match.start())}"
         line = line_at(text, match.start())
-        name = match.group(2) or f"{kind.replace(' ', '_')}@{line}"
-        if kind in {"use", "instantiate"}:
-            name = f"{kind}@{line}"
-        region_end = matches[index + 1].start() if index + 1 < len(matches) else len(clean)
+        next_start = entries[index + 1][0].start() if index + 1 < len(entries) else len(clean)
+        region_end = next_start
+        if context:
+            region_end = min(region_end, context[1])
+        else:
+            for start, _ in contexts:
+                if match.start() < start < region_end:
+                    region_end = start
+                    break
+        if region_end == next_start:
+            before_next = clean[match.end() : region_end]
+            attributes = LEADING_ATTRIBUTES.search(before_next)
+            if attributes:
+                region_end = match.end() + attributes.start(1)
         segment = clean[match.end() : region_end]
         blocks = []
         expression = kind in {"const", "instantiate", "use", "operator"} or (
@@ -303,7 +339,7 @@ def suite_for(module, relative):
 
 def preceding_annotations(text, doc):
     match = re.search(
-        r"(?m)(?:^[ \t]*# expect-error\([^\n]*\n)+$", text[: doc.start]
+        r"(?m)(?:^[ \t]*# expect-error\([^\n]*\n)+[ \t]*$", text[: doc.start]
     )
     return (match.start(), match.end()) if match else None
 

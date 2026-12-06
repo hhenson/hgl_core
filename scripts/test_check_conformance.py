@@ -453,6 +453,9 @@ class ConformanceCheckTest(unittest.TestCase):
             "operator combine(lhs: i64, rhs: i64) -> i64",
             "native type BrokenNative { value: i64 }",
             "native const fn native_value(value: i64) -> i64",
+            "native impl fn native_temporal(value: i64) -> i64",
+            "native impl const fn native_candidate(value: i64) -> i64",
+            'errors { "test.rejection" }',
             "instantiate kept<i64>",
             "use other::{broken}",
         ]
@@ -470,6 +473,65 @@ class ConformanceCheckTest(unittest.TestCase):
         self.assertEqual(
             document["suite_counts"]["language_rejected"], len(declarations)
         )
+
+    def test_keyword_boundaries_do_not_invent_declarations(self):
+        path = self.root / "tests/conformance/runtime/basic.hgl"
+        path.write_text(
+            path.read_text(encoding="utf-8")
+            + "\ntest_offset\nconstant_x\nuse_x\nfn_x\nerrors_x\n",
+            encoding="utf-8",
+        )
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_unnamed_test_context_owns_no_case_but_its_items_do(self):
+        declarations = [
+            "fn helper(value: i64) -> i64 { return value }",
+            "struct ContextStruct { id: i64 }",
+            "enum ContextEnum { one }",
+            "test nested { assert true }",
+        ]
+        contents = "test {\n"
+        for declaration in declarations:
+            item = '# expect-error(type, "test.rejection")\n' + documented(declaration)
+            contents += item.replace("\n", "\n    ") + "\n"
+        contents += "}\n"
+        self.write(
+            "language/rejected/context.hgl",
+            "conformance.language.rejected",
+            contents,
+        )
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        document = json.loads(
+            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(document["suite_counts"]["language_rejected"], 4)
+        self.assertNotIn(
+            "conformance.language.rejected::test@1",
+            document["rules"]["AAA-1"]["cases"]["language_rejected"],
+        )
+
+    def test_expression_span_stops_before_next_declarations_attributes(self):
+        previous_declarations = [
+            "use other::{helper}",
+            "const fn helper() -> i64 =>\n    1",
+        ]
+        for index, previous in enumerate(previous_declarations):
+            with self.subTest(previous=previous):
+                path = self.write(
+                    f"language/rejected/attributes_{index}.hgl",
+                    "conformance.language.rejected",
+                    previous
+                    + "\n"
+                    + '# expect-error(type, "test.rejection")\n'
+                    + documented("const fn attributed() -> i64 => 1").replace(
+                        "*/\n", "*/\n@allow(dead_code)\n"
+                    ),
+                )
+                result = self.invoke()
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                path.unlink()
 
     def test_configured_and_multiline_declarations_have_full_spans(self):
         self.write(
