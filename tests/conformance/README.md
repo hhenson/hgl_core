@@ -100,25 +100,26 @@ read the annotation as a comment (TST-14).
 
 ## Running the packs
 
-From the core checkout, give the runner this checkout's core sources and one
-pack. Replace `NAME` with the target's name:
+From the core checkout, use a compiler that supplies the matching core
+revision. Pass only the pack's test root: adding `hgl` would also select core
+documentation examples (TST-14, SDOC-9). Replace `NAME` with the target's name:
 
 ```sh
 # A compiler: the language pack.
-hgl check hgl tests/conformance/language/accepted
-hgl test  hgl tests/conformance/language --target NAME
+hgl check tests/conformance/language/accepted
+hgl test  tests/conformance/language --target NAME
 
 # An engine: the runtime pack.
-hgl check hgl tests/conformance/runtime
-hgl test  hgl tests/conformance/runtime --target NAME
+hgl check tests/conformance/runtime
+hgl test  tests/conformance/runtime --target NAME
 ```
 
 The runtime pack's check includes the real-time tier's files. Its normal test
 command runs every `eval` case and none of the tier's integration tests
 (TST-17), so the normal check never waits on the host clock.
 
-To run one runtime case with its fixtures available, keep both source roots and
-add `--test conformance.runtime::a_diamond_settles_before_its_join_runs`.
+To run one runtime case, pass only the runtime pack's root and add
+`--test conformance.runtime::a_diamond_settles_before_its_join_runs`.
 
 ## Real-time tier
 
@@ -132,7 +133,7 @@ Run the tier only when asked for, through its path-gated integration step or
 directly:
 
 ```sh
-hgl test hgl tests/conformance/runtime/realtime --target NAME --integration-only
+hgl test tests/conformance/runtime/realtime --target NAME --integration-only
 ```
 
 A case asserts only what holds on a slow host:
