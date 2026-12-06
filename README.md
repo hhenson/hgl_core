@@ -64,9 +64,9 @@ Run `python3 scripts/check_rule_heads.py` to require the specification's
 (WRITE-3) `- **ID.**` rule-head form throughout `spec/`. The check and its tests
 are kept byte for byte with `scripts/check_rule_heads.py` and
 `scripts/test_check_rule_heads.py` in hgl_spec. These copies are from commit
-`c2460bb55028a37633e3808294b8444ffdd5ca11`; their SHA-256 values are
-`ac7b103898ff9e6a5ab148e78b75adbed43fb2d4892979f783fd13ee74e3002a` and
-`be5999ae7b3ca6e0c2cb19551ae9ba761ca03f21fff9b688813d1251cb00a400`.
+`50df122fe6690350ddc5fd89be7a4ed402971fd0`; their SHA-256 values are
+`7c8a86af2df28834d653593a791eba381a0c98051a65bd0e29edcddb6e833c39` and
+`7b7d75b589816626efd3396dcee6c2156c070b68ba92ceed6b01d6328db3c300`.
 Run the tests with `python3 scripts/test_check_rule_heads.py`.
 
 Run `python3 scripts/check_core_bodies.py` (with `hgl` on `PATH` or `--hgl`) to
