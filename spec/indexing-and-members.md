@@ -27,20 +27,20 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
 
 ## Rules
 
-- **IDX-1. Read identities and bindings.** `x[k]` binds `getitem_(x, k)`, and
+- **IDX-1.** Read identities and bindings. `x[k]` binds `getitem_(x, k)`, and
   `x.name` binds `getattr_(x, "name")`, where `name` is a `str` constant (the
   language's GEN-19). `getattr_(x, name)` called with a constant `name` binds
   as `x.name` does. Assignments into a place (`x[k] = v`, `x.name = v`) bind
   neither identity (GEN-20). Nor does an ordinary-value place of the
   language's own types passed to a `var` parameter (FN-15), an implied member,
   or a qualified name (GEN-19).
-- **IDX-2. Reads that take no candidate.** In a hook, a collection's child
+- **IDX-2.** Reads that take no candidate. In a hook, a collection's child
   (`parts[i]`, `quote.bid`, including a `ref` parameter's child) is an
   endpoint and makes no call (ERR-14, TIME-9, FN-16). A property of a
   capability (CAP-1, TIME-8), a native type (NATIVE-6), or a `delta<T>`
   (TYPE-16), and `.value` and `.error` of a `result` (ERR-3) or `capture`
   (ERR-7), are the language's own forms and take no candidate (GEN-19).
-- **IDX-3. Lists and ordinary tuples.** Core's value candidate of `getitem_`
+- **IDX-3.** Lists and ordinary tuples. Core's value candidate of `getitem_`
   for a `list<V>` or `list<V, N>` takes an `i64` key `k` and returns the
   element at `k` (EXPR-7). An index below zero counts from the end (`n + k`).
   An index outside the list, at or past `n` or below `-n`, fails at runtime
@@ -48,16 +48,16 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   rejects where compiled. Core's value candidate for an ordinary tuple takes
   a constant `i64` index and returns the element at that position (GEN-19,
   EXPR-7).
-- **IDX-4. Dictionaries.** Core's value candidate of `getitem_` for
+- **IDX-4.** Dictionaries. Core's value candidate of `getitem_` for
   `dict<K, V>` is a strict point-in-time read (the language's ERR-6): a
   present key returns its `V`, including a held `null` when `V` is nullable,
   and an absent key fails with `value.missing_key`. Fallback and `result`
   reads are `get(dictionary, key)` and `get(dictionary, key, fallback)`
   (ERR-6).
-- **IDX-5. Structs and errors.** Core's value candidate of `getattr_` for a
+- **IDX-5.** Structs and errors. Core's value candidate of `getattr_` for a
   struct or an `error` takes a constant field name `name` and returns that
   field's value (GEN-19, EXPR-7). An `error`'s fields are read-only (GEN-20).
-- **IDX-6. Graph reads and program candidates.** A program may declare a value
+- **IDX-6.** Graph reads and program candidates. A program may declare a value
   candidate (`impl const fn`) or a temporal candidate (`impl fn`) of
   `getitem_` or `getattr_` for its own types, selected by GEN-5 (GEN-19). In
   composition, a structural projection selects the child connection through
