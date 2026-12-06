@@ -3,7 +3,7 @@
 Status: FMT-1 through FMT-9 are agreed. The [reference](#reference)
 lists every form in one place. The operator, its value candidate and `Marked` are declared in
 [`hgl/native/formatting.hgl`](../hgl/native/formatting.hgl).
-The scalar graph candidate is in [hgl/core/formatting.hgl](../hgl/core/formatting.hgl).
+The scalar graph candidates are in [hgl/core/formatting.hgl](../hgl/core/formatting.hgl).
 
 ## Scope and API
 
@@ -20,7 +20,9 @@ FN-8).
 | `Marked<T>` | A value of T or none, and whether it ticked, for a place to show |
 
 The native declaration gives the value candidate and `Marked<T>`'s fields.
-The graph candidate's signature is shown here for reference.
+The graph candidates' signatures are shown here for reference. A call
+that gives a `trigger` selects the second, which has no default for it
+(GEN-6).
 
 ```text
 impl fn format<...As, ...Ks>{
@@ -29,7 +31,15 @@ impl fn format<...As, ...Ks>{
     const sample: i64 = 1,
     const print_delta: bool = true,
     const require_valid: bool = true,
-    trigger: signal?,
+}(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str
+
+impl fn format<...As, ...Ks>{
+    trigger: signal,
+    const not_valid: str = "<not valid>",
+    const ticked: str = "*",
+    const sample: i64 = 1,
+    const print_delta: bool = true,
+    const require_valid: bool = true,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str
 ```
 
@@ -151,7 +161,9 @@ impl fn format<...As, ...Ks>{
   value is written as FMT-7 writes none. `print_delta` says whether a
   collection that ticked is written as its delta (FMT-5), which is the
   default, or whole. `sample` gives one text in every that many;
-  it is 1 or more. With a `trigger`, a connection taken as a signal, the
+  it is 1 or more. A `sample` below 1 fails the call's node as it starts,
+  an HGL error with code `numeric.out_of_range`, and no text is given. With
+  a `trigger`, a connection taken as a signal, the
   text ticks in each cycle in which the trigger ticks and in no other,
   with the arguments as they stand, and with no arguments at each tick of
   the trigger and not when the graph starts. The HGL graph candidate controls
@@ -357,4 +369,4 @@ place takes (`format.unused`); `format("at {:.2f}", qty)` with `qty` an
 `format("at {", price)`, a brace that opens no place (`format.syntax`).
 The [Core conformance cases](../tests/core_conformance/formatting.hgl) exercise
 the value candidate. The catalogue codes have their own
-[source rejection cases](../tests/conformance/rejections/formatting.hgl).
+[source rejection cases](../tests/conformance/language/rejected/formatting.hgl).

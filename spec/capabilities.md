@@ -29,7 +29,8 @@ datetime, `requires C in {Scheduler, Alarm} && W in {duration, datetime}`
 (the language's GEN-3, TIME-8), and takes no other candidate. Other
 candidates join `get`, `has`, and `put` as they are declared. Core's
 dictionary `get` has a two-argument read and a three-argument fallback
-form, `get(dictionary, key, fallback)` (the language's ERR-6).
+form, `get(dictionary, key, fallback)`
+([indexing and members](indexing-and-members.md), IDX-4).
 
 ## Agreed rules
 
@@ -86,9 +87,9 @@ form, `get(dictionary, key, fallback)` (the language's ERR-6).
   `schedule` in
   [`hgl/core/core.hgl`](https://github.com/hhenson/hgl_core/blob/main/hgl/core/core.hgl)
   check the failure, the
-  [scheduling cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/scheduled_wakes.hgl)
+  [scheduling cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/scheduled_wakes.hgl)
   the wall-clock option in simulation, and the
-  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/rejections/scheduled_wakes.hgl)
+  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/scheduled_wakes.hgl)
   the rejection.
 - **CAP-5.** An alarm is a cheaper scheduler: best effort, with nothing
   tracked, moved, or cancelled. `schedule(alarm, at)` asks for a wake, with
@@ -104,7 +105,7 @@ form, `get(dictionary, key, fallback)` (the language's ERR-6).
   string keys, each fixed when the graph is built (the language's FN-1).
   `get<V>(global_state, key)` returns `result<V, error>`. The call may specify
   V or infer it from its place. An absent key gives a failure, with code
-  `value.missing_key`, as a dictionary's does (the language's ERR-6). The place
+  `value.missing_key`, as a dictionary's does (IDX-4). The place
   takes the result, raises the failure when it needs the value, or takes
   null in the nullable form (ERR-15). When V itself is nullable, a stored
   null is a success.

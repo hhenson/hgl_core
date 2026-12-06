@@ -1,8 +1,8 @@
 # Value-function lifting observations
 
 Status: LIFT-1 through LIFT-23 are agreed.
-See the [scalar lifting cases](../tests/conformance/lifted_inputs.hgl) and
-[collection cases](../tests/conformance/collection_ticks.hgl).
+See the [scalar lifting cases](../tests/conformance/runtime/lifted_inputs.hgl) and
+[collection cases](../tests/conformance/runtime/collection_ticks.hgl).
 
 The [language rules FN-6 and FN-11 through FN-13](https://github.com/hhenson/hgl_spec/blob/main/spec/language/functions-and-phases.md)
 own source interpretation. Core owns the following runtime expectations.
@@ -108,7 +108,7 @@ notification while `value` exercises nullable/default binding.
   non-null value, as in the language's `value_or_zero` illustration.
 - **LIFT-20.** The language distinguishes `list<f64?>` from `list<f64>?`; type
   syntax does not add a recursive `all_valid` condition to ordinary
-  unsized-list admission. The [input binding cases](../tests/conformance/input_bindings.hgl)
+  unsized-list admission. The [input binding cases](../tests/conformance/runtime/input_bindings.hgl)
   cover invalidating a previously valid defaulted input.
 
 ## Aggregate validity and retention controls
@@ -127,6 +127,6 @@ notification while `value` exercises nullable/default binding.
 - **LIFT-23.** A provider-declared view limited to its supplying invocation
   cannot itself be retained beyond that invocation. Source/provider lifetime
   checking must reject such an escape; retaining a permitted independent owning
-  value is accepted. The [retained list case](../tests/conformance/collection_ticks.hgl)
+  value is accepted. The [retained list case](../tests/conformance/runtime/collection_ticks.hgl)
   exercises the owning result. The read-only view requires a public provider
   fixture.

@@ -36,7 +36,15 @@ ends, and what it gives back.
   configuration with both an `end` and a `length` is refused before the
   run's graph is built, an HGL error with code `run.end_and_length`. With
   neither, a simulation ends when nothing is scheduled, and a real-time
-  run when its host stops it.
+  run when its host stops it. A real-time run with an `end` or a `length`
+  ends there, or when its host stops it if that is first. A host's stop of
+  a real-time run is an ordinary end and is itself no failure. Any cycle
+  under way is completed and no cycle follows, every node that started is
+  stopped (CRUN-6), and the run's output is what CRUN-8 gives once the run
+  has stopped: none for an entry with no result, and otherwise what was
+  recorded by then, a cycle so completed included. A failure in completing
+  that cycle or in stopping a node fails the run as at any other end, and
+  the run then has no output (CRUN-6).
 - **CRUN-3.** Evaluation time is constant within a cycle, and each cycle's is
   later than the one before by one microsecond or more: the smallest step,
   `smallest_step`. Core names four instants beside it. `never`,
