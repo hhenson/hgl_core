@@ -8,6 +8,13 @@ struct UnexpandedPair<A, B> {
 const fn unexpanded_sized<...Ks>(kwargs: ...{Ks}) -> bool
     requires tuple<...Ks> == tuple<i64, str> => true
 
+const fn unexpanded_after_flag<...Ts>(value: tuple<bool, ...Ts>) -> bool
+    requires tuple<...Ts> == tuple<i64, str> => value[0]
+
+const fn unexpanded_defaulted<...Ks>(defaults: tuple<...Ks>, kwargs: ...{Ks}) -> bool => true
+
+const fn unexpanded_split<...As, ...Bs>(value: tuple<...As, ...Bs>) -> bool => true
+
 /**
 A type pack's name with no `...` is no type of a tuple.
 The pack is given as `tuple<...Ts>`. The rejection is agreed and its
@@ -89,7 +96,23 @@ const fn an_expansion_of_no_pack(
 ) -> bool => true
 
 /**
-An expansion's pattern names one type pack.
+A pack that an expansion inside a pattern names is that expansion's.
+The inner `...Ts` takes the pack, so the outer pattern names none.
+This is the language's proposed rule.
+
+Rules:
+    GEN-10
+
+Status:
+    proposed
+*/
+const fn an_inner_expansion_takes_the_pack<...Ts>(
+    # expect-error(type, "pack.undeclared")
+    value: tuple<...tuple<...Ts>>
+) -> bool => true
+
+/**
+An expansion's pattern names one type pack, the first it writes.
 `Bs` is a second, and stands there as it does outside an expansion.
 This is the language's proposed rule.
 
@@ -119,4 +142,69 @@ Status:
 const fn a_named_pack_keeps_the_order_given() -> bool {
     # expect-error(constraint, "requires.unmet")
     return unexpanded_sized(side: "bid", size: 2)
+}
+
+/**
+An expansion binds its pack to the types the other arguments of its list
+leave. The `bool` leaves an `i64` alone, and the `requires` of
+`unexpanded_after_flag` does not hold. This is the language's proposed
+rule.
+
+Rules:
+    GEN-2, GEN-10
+
+Status:
+    proposed
+*/
+const fn an_expansion_binds_only_what_is_left() -> bool {
+    # expect-error(constraint, "requires.unmet")
+    return unexpanded_after_flag((true, 1))
+}
+
+/**
+Two expansions of unresolved packs in one list fix no split and bind
+neither pack. Nothing else resolves them, and the call rejects. This is
+the language's proposed rule.
+
+Rules:
+    GEN-8, GEN-10
+
+Status:
+    proposed
+*/
+const fn two_expansions_fix_no_split() -> bool {
+    # expect-error(type, "generic.unresolved")
+    return unexpanded_split((1, "a"))
+}
+
+/**
+A named pack is checked against the types an expansion decided for its
+pack. The tuple decides two, and one named argument is one fewer. This
+is the language's proposed rule.
+
+Rules:
+    GEN-8, GEN-10, FN-8
+
+Status:
+    proposed
+*/
+const fn a_named_pack_of_another_length() -> bool {
+    # expect-error(type, "pack.cardinality")
+    return unexpanded_defaulted((0, ""), size: 2)
+}
+
+/**
+A named pack is checked against the types an expansion decided for its
+pack. The tuple decides a `str` second, and `side` is given an `i64`.
+This is the language's proposed rule.
+
+Rules:
+    GEN-8, GEN-10, FN-8
+
+Status:
+    proposed
+*/
+const fn a_named_pack_of_another_type() -> bool {
+    # expect-error(type, "type.mismatch")
+    return unexpanded_defaulted((0, ""), size: 2, side: 3)
 }
