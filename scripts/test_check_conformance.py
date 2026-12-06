@@ -12,6 +12,8 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPTS.parent
 SCRIPT = SCRIPTS / "check_conformance.py"
+sys.path.insert(0, str(SCRIPTS))
+import check_conformance
 
 LANGUAGE_SPEC = """# Language
 
@@ -515,15 +517,17 @@ class ConformanceCheckTest(unittest.TestCase):
     def test_mixed_top_level_and_unnamed_context_declarations(self):
         contents = (
             '# expect-error(type, "test.rejection")\n'
-            + documented("const fn before_context() -> i64 { return 1 }")
+            + documented("const fn before_context() -> i64 { return 1 }", "AAA-1")
             + "test {\n"
             + (
                 '    # expect-error(type, "test.rejection")\n'
-                + documented("fn inside_context(value: i64) -> i64 { return value }")
+                + documented(
+                    "fn inside_context(value: i64) -> i64 { return value }", "AAA-2"
+                )
             ).replace("\n", "\n    ")
             + "\n}\n"
             + '# expect-error(type, "test.rejection")\n'
-            + documented("const fn after_context() -> i64 { return 2 }")
+            + documented("const fn after_context() -> i64 { return 2 }", "BBB-1")
         )
         self.write(
             "language/rejected/mixed_context.hgl",
@@ -536,17 +540,47 @@ class ConformanceCheckTest(unittest.TestCase):
             (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
         )
         self.assertEqual(document["suite_counts"]["language_rejected"], 3)
+        expected = {
+            "AAA-1": "conformance.language.rejected::before_context",
+            "AAA-2": "conformance.language.rejected::inside_context",
+            "BBB-1": "conformance.language.rejected::after_context",
+        }
+        for rule, name in expected.items():
+            self.assertEqual(
+                document["rules"][rule]["cases"]["language_rejected"], [name]
+            )
+        memberships = [
+            name
+            for entry in document["rules"].values()
+            for name in entry["cases"]["language_rejected"]
+        ]
+        self.assertEqual(sorted(memberships), sorted(expected.values()))
+        self.assertFalse(any("::test@" in name for name in memberships))
 
     def test_midline_attribute_is_not_a_declaration_prefix(self):
-        self.write(
+        path = self.write(
             "language/rejected/midline_attribute.hgl",
             "conformance.language.rejected",
             "use @invalid\n"
             + '# expect-error(type, "test.rejection")\n'
-            + documented("const fn next_fn() -> i64 { return 1 }"),
+            + documented("fn next_fn() -> i64 { return 1 }"),
         )
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        text = path.read_text(encoding="utf-8")
+        declarations = check_conformance.declarations(
+            text, check_conformance.blank_noncode(text)
+        )
+        use = next(item for item in declarations if item.kind == "use")
+        function = next(item for item in declarations if item.name == "next_fn")
+        self.assertEqual(text[use.start : use.end], "use @invalid")
+        self.assertEqual(text.count("\n", use.start, use.end), 0)
+        self.assertEqual(function.start, text.index("fn next_fn"))
+        self.assertEqual(text[function.start - 1], "\n")
+        self.assertEqual(
+            text[function.start : function.end],
+            "fn next_fn() -> i64 { return 1 }",
+        )
 
     def test_expression_span_stops_before_next_declarations_attributes(self):
         previous_declarations = [
