@@ -183,9 +183,8 @@ def declarations(text, clean):
     positioned = []
     previous_bound = 0
     for match, context in entries:
-        before = clean[previous_bound : match.start()]
-        attributes = LEADING_ATTRIBUTES.search(before)
-        start = previous_bound + attributes.start() if attributes else match.start()
+        attributes = LEADING_ATTRIBUTES.search(clean, previous_bound, match.start())
+        start = attributes.start() if attributes else match.start()
         positioned.append((match, context, start))
         previous_bound = match.end()
 
@@ -203,9 +202,9 @@ def declarations(text, clean):
         if context:
             region_end = min(region_end, context[1])
         else:
-            for start, _ in contexts:
-                if match.start() < start < region_end:
-                    region_end = start
+            for context_start, _ in contexts:
+                if match.start() < context_start < region_end:
+                    region_end = context_start
                     break
         segment = clean[match.end() : region_end]
         blocks = []

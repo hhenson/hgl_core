@@ -512,6 +512,42 @@ class ConformanceCheckTest(unittest.TestCase):
             document["rules"]["AAA-1"]["cases"]["language_rejected"],
         )
 
+    def test_mixed_top_level_and_unnamed_context_declarations(self):
+        contents = (
+            '# expect-error(type, "test.rejection")\n'
+            + documented("const fn before_context() -> i64 { return 1 }")
+            + "test {\n"
+            + (
+                '    # expect-error(type, "test.rejection")\n'
+                + documented("fn inside_context(value: i64) -> i64 { return value }")
+            ).replace("\n", "\n    ")
+            + "\n}\n"
+            + '# expect-error(type, "test.rejection")\n'
+            + documented("const fn after_context() -> i64 { return 2 }")
+        )
+        self.write(
+            "language/rejected/mixed_context.hgl",
+            "conformance.language.rejected",
+            contents,
+        )
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        document = json.loads(
+            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(document["suite_counts"]["language_rejected"], 3)
+
+    def test_midline_attribute_is_not_a_declaration_prefix(self):
+        self.write(
+            "language/rejected/midline_attribute.hgl",
+            "conformance.language.rejected",
+            "use @invalid\n"
+            + '# expect-error(type, "test.rejection")\n'
+            + documented("const fn next_fn() -> i64 { return 1 }"),
+        )
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_expression_span_stops_before_next_declarations_attributes(self):
         previous_declarations = [
             "use other::{helper}",
