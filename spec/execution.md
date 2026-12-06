@@ -1,7 +1,8 @@
 # Execution
 
-Status: CRUN-1 through CRUN-8 are agreed. Outside events in real time, a
-stop a node asks for, and observers of a run have no rules yet.
+Status: CRUN-1 through CRUN-8 are agreed, but for the sentence of CRUN-2
+that begins "Proposed:". Outside events in real time, a stop a node asks
+for, and observers of a run have no rules yet.
 
 ## Scope and API
 
@@ -36,7 +37,12 @@ ends, and what it gives back.
   configuration with both an `end` and a `length` is refused before the
   run's graph is built, an HGL error with code `run.end_and_length`. With
   neither, a simulation ends when nothing is scheduled, and a real-time
-  run when its host stops it.
+  run when its host stops it. A real-time run with an `end` or a `length`
+  ends there, or when its host stops it if that is first. Proposed: a
+  host's stop of a real-time run is an ordinary end and no failure: the
+  cycle under way is completed and none follows it, every node that
+  started is stopped (CRUN-6), and the run's output is what was recorded
+  up to then (CRUN-8).
 - **CRUN-3.** Evaluation time is constant within a cycle, and each cycle's is
   later than the one before by one microsecond or more: the smallest step,
   `smallest_step`. Core names four instants beside it. `never`,
