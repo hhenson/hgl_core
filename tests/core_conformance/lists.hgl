@@ -56,8 +56,8 @@ test a_value_taken_before_is_as_it_was {
 const fn entry_at(entries: list<i64>, position: i64) -> i64 => entries[position]
 
 /**
-A read at an index outside a list fails with `value.index_out_of_range`,
-below zero as at or past its size.
+A read at an index outside a list fails with `value.index_out_of_range`:
+at or past its size, or below its first position counted from the end.
 
 Rules:
     EXPR-7
@@ -68,7 +68,7 @@ Status:
 test a_read_outside_a_list_is_an_error {
     assert entry_at([1, 2], 1) == 2
     assert raises("value.index_out_of_range") { entry_at([1, 2], 2) }
-    assert raises("value.index_out_of_range") { entry_at([1, 2], -1) }
+    assert raises("value.index_out_of_range") { entry_at([1, 2], -3) }
     assert raises("value.index_out_of_range") { entry_at([], 0) }
 }
 
@@ -91,5 +91,5 @@ Status:
 test an_assignment_outside_a_list_is_an_error {
     assert replaced([1, 2], 1, 5) == [1, 5]
     assert raises("value.index_out_of_range") { replaced([1, 2], 2, 5) }
-    assert raises("value.index_out_of_range") { replaced([1, 2], -1, 5) }
+    assert raises("value.index_out_of_range") { replaced([1, 2], -3, 5) }
 }
