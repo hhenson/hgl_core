@@ -4,7 +4,7 @@ module conformance.rejections part dictionary_get
 A dictionary's fallback has its exact value type.
 
 Rules:
-    ERR-6
+    IDX-4
 
 Status:
     agreed
@@ -19,7 +19,7 @@ A nullable fallback expression does not supply the exact value type of
 a non-nullable dictionary.
 
 Rules:
-    ERR-6
+    IDX-4
 
 Status:
     agreed
@@ -33,7 +33,7 @@ const fn dictionary_get_rejects_a_nullable_fallback(book: dict<str, i64>, fallba
 A nullable dictionary requires a fallback of its nullable value type.
 
 Rules:
-    ERR-6
+    IDX-4
 
 Status:
     agreed
@@ -47,7 +47,7 @@ const fn dictionary_get_rejects_a_nonnullable_fallback(book: dict<str, i64?>, fa
 The exact fallback check uses the generic instance's dictionary value type.
 
 Rules:
-    ERR-6, GEN-7
+    IDX-4, GEN-7
 
 Status:
     agreed

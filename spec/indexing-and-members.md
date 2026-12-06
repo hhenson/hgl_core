@@ -8,10 +8,12 @@ types or the write identities (`setitem_` and `setattr_`).
 
 The [language specification](https://github.com/hhenson/hgl_spec/blob/main/spec/language/generics-and-operators.md)
 says which index and member reads bind `getitem_` and `getattr_` (GEN-19,
-GEN-21), what ordinary-value reads yield (EXPR-7), how strict and fallback
-dictionary lookups differ (ERR-6), and how temporal reads follow dynamic
-selections (TIME-10). This contract defines core's two exported read
-identities and their read obligations.
+GEN-21), what ordinary-value reads yield (EXPR-7), that brackets are a
+dictionary's strict read and how a result takes its form from its place
+(ERR-6, ERR-15), and how temporal reads follow dynamic selections
+(TIME-10). This contract defines core's two exported read identities and
+their read obligations, and what `get` reads of a dictionary (IDX-4);
+[capabilities](capabilities.md) names the operator.
 
 | Syntax | Identity | Contract |
 | --- | --- | --- |
@@ -51,9 +53,19 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
 - **IDX-4.** Dictionaries. Core's value candidate of `getitem_` for
   `dict<K, V>` is a strict point-in-time read (the language's ERR-6): a
   present key returns its `V`, including a held `null` when `V` is nullable,
-  and an absent key fails with `value.missing_key`. Fallback and `result`
-  reads are `get(dictionary, key)` and `get(dictionary, key, fallback)`
-  (ERR-6).
+  and an absent key fails with `value.missing_key`. `get(dictionary, key)`
+  is the read that can fail and says so: it gives a `result<V, error>`, a
+  success of a present key's value, or for an absent key a failure with
+  code `value.missing_key`. Where `V` is nullable, a held `null` is a
+  success, so the result tells it from an absent key. The result takes its
+  form from its place (ERR-6, ERR-15). `get(dictionary, key, fallback)`
+  gives a `V` and no result: a present key's value, or the fallback for an
+  absent key. The fallback has exactly the type `V`, one of another type
+  rejects (`lookup.default_type`), and it is evaluated even for a present
+  key. Only a `null` written as the fallback is no fallback, and that call
+  is the two-argument read; any other fallback is a `V`, a null it
+  evaluates to where `V` is nullable included. A present zero, false, or
+  empty value is not absent.
 - **IDX-5.** Structs and errors. Core's value candidate of `getattr_` for a
   struct or an `error` takes a constant field name `name` and returns that
   field's value (GEN-19, EXPR-7). An `error`'s fields are read-only (GEN-20).
@@ -103,3 +115,24 @@ test explicit_reads {
     assert getattr_(box, "flag")
 }
 ```
+
+Accepted fragments, the fallback of `get` (IDX-4), with `book` a
+`dict<str, i64>`, `notes` a `dict<str, i64?>`, and `other` an `i64?`:
+
+```hgl
+let a: i64 = get(book, key, 0)
+let b = get(book, key, null)
+let c = get(notes, key, other)
+```
+
+`a` is the book's value for the key, or 0 for a key it has not: the
+fallback gives an `i64`, and nothing fails. In `b` the `null` is written,
+so it is no fallback and the call is the two-argument read: `b` holds a
+`result<i64, error>`, as `get(book, key)` gives. In `c` the fallback is an
+expression of exactly the dictionary's value type, `i64?`, so `c` is an
+`i64?` and no result: for a key `notes` has not it is what `other`
+evaluates to, a null included. Deliberate rejection: `get(book, key,
+"none")`, a fallback that is not exactly `V` (`lookup.default_type`).
+Core's [dictionary read cases](../tests/core_conformance/dictionary_get.hgl)
+and the [rejections](../tests/conformance/rejections/dictionary_get.hgl)
+observe the rule.
