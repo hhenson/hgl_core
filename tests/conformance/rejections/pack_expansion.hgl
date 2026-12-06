@@ -15,6 +15,10 @@ const fn unexpanded_defaulted<...Ks>(defaults: tuple<...Ks>, kwargs: ...{Ks}) ->
 
 const fn unexpanded_split<...As, ...Bs>(value: tuple<...As, ...Bs>) -> bool => true
 
+const fn unexpanded_count<...Ts>(items: ...Ts) -> i64 => 0
+
+const fn unexpanded_same<T>(a: T, b: T) -> T => a
+
 /**
 A type pack's name with no `...` is no type of a tuple.
 The pack is given as `tuple<...Ts>`. The rejection is agreed and its
@@ -207,4 +211,38 @@ Status:
 const fn a_named_pack_of_another_type() -> bool {
     # expect-error(type, "type.mismatch")
     return unexpanded_defaulted((0, ""), size: 2, side: 3)
+}
+
+/**
+A call whose generic arguments write an expansion is judged where its
+body is declared, for every pack the caller may be given. The callee's
+pack is the caller's, which may hold none, so one argument written out
+is not the number it holds whatever the caller is given. This is the
+language's proposed rule.
+
+Rules:
+    GEN-7, GEN-8, GEN-10
+
+Status:
+    proposed
+*/
+const fn an_expansion_fixes_the_number_a_call_gives<...Us>(xs: tuple<...Us>) -> i64 {
+    # expect-error(type, "pack.cardinality")
+    return unexpanded_count<...Us>(1)
+}
+
+/**
+An expansion among a call's generic arguments is written for the
+callee's type pack alone. `unexpanded_same` declares one type parameter
+and no pack. This is the language's proposed rule.
+
+Rules:
+    GEN-10
+
+Status:
+    proposed
+*/
+const fn an_expansion_for_no_pack_of_the_callee<...Us>(xs: tuple<...Us>) -> tuple<...Us> {
+    # expect-error(type, "generic.argument_count")
+    return unexpanded_same<...Us>(xs, xs)
 }
