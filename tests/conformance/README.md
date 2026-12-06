@@ -121,6 +121,16 @@ command runs every `eval` case and none of the tier's integration tests
 To run one runtime case, pass only the runtime pack's root and add
 `--test conformance.runtime::a_diamond_settles_before_its_join_runs`.
 
+To run a pack against this checkout's own `hgl/` for a change that no compiler
+holds yet, pass `hgl` as a root as well and select the pack's cases with
+`--test-path` so core documentation examples (TST-14, SDOC-9) stay out of the
+totals:
+
+```sh
+hgl test hgl tests/conformance/language --target NAME --test-path tests/conformance/language
+hgl test hgl tests/conformance/runtime  --target NAME --test-path tests/conformance/runtime
+```
+
 ## Real-time tier
 
 `runtime/realtime/` holds the module `conformance.runtime.realtime`. Each case
