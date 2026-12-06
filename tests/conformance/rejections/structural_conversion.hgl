@@ -81,6 +81,34 @@ const fn tuple_with_fallible_marked_text(value: tuple<str, Marked<FallibleTextPa
 }
 
 /**
+An empty tuple admits no format specifier.
+
+Rules:
+    FMT-4, FMT-5
+
+Status:
+    agreed
+*/
+const fn empty_tuple_with_format_specifier() -> str {
+    # expect-error(type, "format.specifier")
+    return format("{:?}", ())
+}
+
+/**
+Converting an empty tuple to text is infallible and admits no failure policy.
+
+Rules:
+    OPS-4, FMT-5, GEN-5, GEN-6
+
+Status:
+    agreed
+*/
+const fn empty_tuple_with_invalid_policy() -> str {
+    # expect-error(operator, "operator.no_candidate")
+    return convert<str>((), invalid: .fail)
+}
+
+/**
 A struct with no text conversion cannot convert: no candidate takes it.
 
 Rules:

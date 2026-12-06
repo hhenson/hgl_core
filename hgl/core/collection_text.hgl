@@ -88,6 +88,9 @@ impl const fn convert<K, V>(value: dict<K, V>) -> str
     return text
 }
 
+# FMT-5, EXPR-8: the empty tuple writes `()`.
+impl const fn convert(value: tuple<>) -> str => "()"
+
 # Each tuple requires the operation that renders its member, which admits
 # the listed scalar types, their nullable forms, and a payload with its own
 # text conversion.
