@@ -1,23 +1,26 @@
 # Temporal addition and subtraction
 
-Status: agreed same-type identity handling (OPS-9). The HGL bodies are generic;
-native operations supply the ordinary value arithmetic. Runtime execution
-still needs a target adapter and eval runner.
+Status: TADD-1 through TADD-5 are agreed, including same-type identity handling
+(OPS-9). The HGL bodies are generic; native operations supply the ordinary value
+arithmetic. Runtime execution still needs a target adapter and eval runner.
 
-The `invalid` option is a const generic. `invalid: .identity` admits one valid
-operand. Omitting it keeps ordinary operator selection and lifting. These
-temporal candidates require the explicit option and `add_(T, T) -> T`, or
-`sub_(T, T) -> T` and `neg_(T) -> T`. They invent no identity value or conversion.
-
-Their guarded `when` clauses are in source order. The first satisfied condition
-runs its body; `return` exits the node's current evaluation. The final
-`valid([])` clause is reached only when neither operand is valid (TIME-3, FN-7).
+- **TADD-1.** The `invalid` option is a const generic. `invalid: .identity`
+  admits one valid operand. Omitting it keeps ordinary operator selection and
+  lifting.
+- **TADD-2.** These temporal candidates require the explicit option and
+  `add_(T, T) -> T`, or `sub_(T, T) -> T` and `neg_(T) -> T`. They invent no
+  identity value or conversion.
+- **TADD-3.** Their guarded `when` clauses are in source order. The first
+  satisfied condition runs its body; `return` exits the node's current
+  evaluation. The final `valid([])` clause is reached only when neither operand
+  is valid (TIME-3, FN-7).
 
 ## Wired example
 
-`produce` publishes each non-null command, including zero. A null command
-invalidates its output. `L` and `R` are the two producer outputs wired into
-each arithmetic node. `V` observes the sum's validity, including invalidation.
+- **TADD-4.** `produce` publishes each non-null command, including zero. A null
+  command invalidates its output. `L` and `R` are the two producer outputs wired
+  into each arithmetic node. `V` observes the sum's validity, including
+  invalidation.
 
 ```hgl
 module examples.identity_arithmetic
@@ -58,9 +61,10 @@ test identity_arithmetic {
 }
 ```
 
-`t1` is the runner's origin; successive rows are one minimum engine step apart.
-Both producers finish their writes before the arithmetic node runs. `_` is no
-publication; invalidation is a state change, observed by `V` at `t4`.
+- **TADD-5.** `t1` is the runner's origin; successive rows are one minimum
+  engine step apart. Both producers finish their writes before the arithmetic
+  node runs. `_` is no publication; invalidation is a state change, observed by
+  `V` at `t4`.
 
 | Tick | Left command | Right command | `L` retained | `R` retained | Sum tick | Difference tick | `V` tick |
 | --- | --- | --- | --- | --- | --- | --- | --- |

@@ -60,6 +60,10 @@ A target adapter and eval runner are needed to run the shared expectations.
 
 ## Validation
 
+Run `python3 scripts/check_rule_heads.py` to require the `- **ID.**` rule-head
+form throughout `spec/`; `python3 scripts/test_check_rule_heads.py` covers the
+rejected forms.
+
 Run `python3 scripts/check_core_bodies.py` (with `hgl` on `PATH` or `--hgl`) to
 audit core HGL bodies in `hgl/` for exported-operator calls that a concrete
 program candidate can redirect under GEN-5 (`scripts/known_redirectable_calls.json`
