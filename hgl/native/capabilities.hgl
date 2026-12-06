@@ -741,7 +741,7 @@ export native const fn reset(scheduler: Scheduler)
 native impl const fn schedule(capability: Alarm, at: duration)
 native impl const fn schedule(capability: Alarm, at: datetime)
 
-# The language's ERR-6: the value a dictionary has for a key, a read that
+# IDX-4: the value a dictionary has for a key, a read that
 # can fail and says so. A key the dictionary has not is a failure coded
 # `value.missing_key`; the place the call is given to takes the result, the
 # value, or a null for it (ERR-15).
