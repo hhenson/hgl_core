@@ -3,7 +3,7 @@
 Status: FMT-1 through FMT-9 are agreed. The [reference](#reference)
 lists every form in one place. The operator, its value candidate and `Marked` are declared in
 [`hgl/native/formatting.hgl`](../hgl/native/formatting.hgl).
-The scalar graph candidate is in [hgl/core/formatting.hgl](../hgl/core/formatting.hgl).
+The scalar graph candidates are in [hgl/core/formatting.hgl](../hgl/core/formatting.hgl).
 
 ## Scope and API
 
@@ -20,7 +20,9 @@ FN-8).
 | `Marked<T>` | A value of T or none, and whether it ticked, for a place to show |
 
 The native declaration gives the value candidate and `Marked<T>`'s fields.
-The graph candidate's signature is shown here for reference.
+The graph candidates' signatures are shown here for reference. A call
+that gives a `trigger` selects the second, which has no default for it
+(GEN-6).
 
 ```text
 impl fn format<...As, ...Ks>{
@@ -29,7 +31,15 @@ impl fn format<...As, ...Ks>{
     const sample: i64 = 1,
     const print_delta: bool = true,
     const require_valid: bool = true,
-    trigger: signal?,
+}(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str
+
+impl fn format<...As, ...Ks>{
+    trigger: signal,
+    const not_valid: str = "<not valid>",
+    const ticked: str = "*",
+    const sample: i64 = 1,
+    const print_delta: bool = true,
+    const require_valid: bool = true,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str
 ```
 
