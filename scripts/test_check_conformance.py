@@ -533,6 +533,54 @@ class ConformanceCheckTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 path.unlink()
 
+    def test_distant_expect_error_does_not_attach_to_later_documentation(self):
+        self.write(
+            "language/rejected/distant.hgl",
+            "conformance.language.rejected",
+            '# expect-error(type, "test.rejection")\n\n'
+            + documented("const fn no_rejection() -> i64 { return 1 }"),
+        )
+        self.assert_rejected(
+            self.invoke(), "expect-error has no documented case"
+        )
+
+    def test_attribute_inclusive_declaration_owns_annotations_and_docs(self):
+        attributed = documented(
+            '@suppress_warning("node.no_activation")\n'
+            '# expect-error(type, "test.rejection")\n'
+            '@suppress_warning("node.no_activation")\n'
+            "fn attributed(value: i64) -> i64 { return value }"
+        )
+        self.write(
+            "language/rejected/attributed.hgl",
+            "conformance.language.rejected",
+            "use other::{helper}\n" + attributed,
+        )
+        context_item = attributed.replace("fn attributed(", "fn attributed_context(").replace("\n", "\n    ")
+        self.write(
+            "language/rejected/attributed_context.hgl",
+            "conformance.language.rejected",
+            "test {\n    " + context_item + "\n}\n",
+        )
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        document = json.loads(
+            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(document["suite_counts"]["language_rejected"], 2)
+
+    def test_documentation_after_leading_attribute_is_unattached(self):
+        self.write(
+            "language/rejected/unattached.hgl",
+            "conformance.language.rejected",
+            '@suppress_warning("node.no_activation")\n'
+            '# expect-error(type, "test.rejection")\n'
+            + documented("fn unattached(value: i64) -> i64 { return value }"),
+        )
+        self.assert_rejected(
+            self.invoke(), "Rules:/Status: is not attached to a declaration"
+        )
+
     def test_configured_and_multiline_declarations_have_full_spans(self):
         self.write(
             "language/rejected/configured.hgl",

@@ -48,11 +48,10 @@ DECLARATION = re.compile(
 )
 UNNAMED_CONTEXT = re.compile(r"(?m)^test[ \t]*\{")
 LEADING_ATTRIBUTES = re.compile(
-    r"(?m)((?:^[ \t]*@[A-Za-z_][A-Za-z0-9_]*(?:\([^\n]*\))?[ \t]*\n)+)\s*\Z"
+    r"(?m)(?:^[ \t]*@[A-Za-z_][A-Za-z0-9_]*(?:\([^\n]*\))?[ \t]*\n\s*)+\Z"
 )
 EXPECT_ERROR = re.compile(r"(?m)^[ \t]*# expect-error\(")
 RUN_STATEMENT = re.compile(r"\b(?:eval|run)\b")
-ATTRIBUTE = re.compile(r"\A\s*@[A-Za-z_][A-Za-z0-9_]*(?:\([^\n]*\))?")
 
 
 @dataclass
@@ -181,16 +180,25 @@ def declarations(text, clean):
             continue
         entries.append((match, context))
 
+    positioned = []
+    previous_bound = 0
+    for match, context in entries:
+        before = clean[previous_bound : match.start()]
+        attributes = LEADING_ATTRIBUTES.search(before)
+        start = previous_bound + attributes.start() if attributes else match.start()
+        positioned.append((match, context, start))
+        previous_bound = match.end()
+
     found = []
-    for index, (match, context) in enumerate(entries):
+    for index, (match, context, start) in enumerate(positioned):
         if match.group("named"):
             kind = " ".join(match.group("named").split())
             name = match.group("name")
         else:
             kind = match.group("owner") or "errors"
-            name = f"{kind}@{line_at(text, match.start())}"
-        line = line_at(text, match.start())
-        next_start = entries[index + 1][0].start() if index + 1 < len(entries) else len(clean)
+            name = f"{kind}@{line_at(text, start)}"
+        line = line_at(text, start)
+        next_start = positioned[index + 1][2] if index + 1 < len(positioned) else len(clean)
         region_end = next_start
         if context:
             region_end = min(region_end, context[1])
@@ -199,11 +207,6 @@ def declarations(text, clean):
                 if match.start() < start < region_end:
                     region_end = start
                     break
-        if region_end == next_start:
-            before_next = clean[match.end() : region_end]
-            attributes = LEADING_ATTRIBUTES.search(before_next)
-            if attributes:
-                region_end = match.end() + attributes.start(1)
         segment = clean[match.end() : region_end]
         blocks = []
         expression = kind in {"const", "instantiate", "use", "operator"} or (
@@ -233,23 +236,13 @@ def declarations(text, clean):
         if not expression and blocks:
             end = match.end() + blocks[-1]
         else:
-            end = trimmed_end(clean, match.start(), region_end)
-        found.append(Declaration(kind, name, match.start(), end, line))
+            end = trimmed_end(clean, start, region_end)
+        found.append(Declaration(kind, name, start, end, line))
     return found
 
 
 def attachment(clean, start, end):
-    gap = clean[start:end]
-    position = 0
-    while position < len(gap):
-        if gap[position].isspace():
-            position += 1
-            continue
-        match = ATTRIBUTE.match(gap[position:])
-        if not match:
-            return False
-        position += match.end()
-    return True
+    return end == start or clean[start:end].isspace()
 
 
 def metadata(doc_text):
@@ -339,7 +332,7 @@ def suite_for(module, relative):
 
 def preceding_annotations(text, doc):
     match = re.search(
-        r"(?m)(?:^[ \t]*# expect-error\([^\n]*\n)+[ \t]*$", text[: doc.start]
+        r"(?m)(?:^[ \t]*# expect-error\([^\n]*\n)+[ \t]*\Z", text[: doc.start]
     )
     return (match.start(), match.end()) if match else None
 
