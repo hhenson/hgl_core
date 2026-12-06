@@ -3,9 +3,12 @@
 
 The check passes on the repository's own documents and fails on each rule-head
 form WRITE-3 rejects: a title inside the bold span, with a period or an em
-dash; a bold ID with no period; a head with no text or no space before it; and
-a canonical span that does not open a list item. Non-rule bold text, inline
-code spans and fenced code blocks do not fail.
+dash; a bold ID with no period; a head with no text or no space before it; an
+underscore strong span; a strong span across a soft wrap; a candidate rule ID
+the compiler's rule table would drop; and a canonical span that does not open
+a list item. Non-rule strong text, inline code spans (including across a soft
+wrap) and fenced code blocks (including four-space-indented indented code) do
+not fail.
 """
 
 import subprocess
@@ -70,8 +73,41 @@ class CheckRuleHeadsTest(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("ONE-1", output)
 
-    def test_digit_bearing_family_is_not_a_rule_id(self):
+    def test_underscore_bold_head_fails(self):
+        code, output = self.check_text(
+            "- __ONE-1. Read identities.__ Scope.\n"
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-1", output)
+
+    def test_wrapped_bold_title_fails(self):
+        code, output = self.check_text(
+            "- **ONE-1. Read\n  identities.** Scope.\n"
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-1", output)
+
+    def test_digit_bearing_family_candidate_fails(self):
         code, output = self.check_text("- **V2-1. A title.** A rule.\n")
+        self.assertEqual(code, 1, output)
+        self.assertIn("V2-1", output)
+
+    def test_non_ascii_digit_candidate_fails(self):
+        code, output = self.check_text("- **ONE-１.** A rule.\n")
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-１", output)
+
+    def test_number_above_u32_candidate_fails(self):
+        code, output = self.check_text("- **ONE-4294967296.** A rule.\n")
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-4294967296", output)
+
+    def test_number_at_u32_max_passes(self):
+        code, output = self.check_text("- **ONE-4294967295.** A rule.\n")
+        self.assertEqual(code, 0, output)
+
+    def test_leading_zero_number_passes(self):
+        code, output = self.check_text("- **ONE-0000000000001.** A rule.\n")
         self.assertEqual(code, 0, output)
 
     def test_span_outside_a_list_item_fails(self):
@@ -91,6 +127,12 @@ class CheckRuleHeadsTest(unittest.TestCase):
         code, output = self.check_text("Write `- **ONE-1.**` as code.\n")
         self.assertEqual(code, 0, output)
 
+    def test_inline_code_across_a_soft_wrap_passes(self):
+        code, output = self.check_text(
+            "Write `- **ONE-1. Read identities.**\nScope.` as code.\n"
+        )
+        self.assertEqual(code, 0, output)
+
     def test_inline_code_does_not_hide_a_bold_head(self):
         code, output = self.check_text(
             "With `**kwargs` in prose, **FN-2 — Title.** passes.\n"
@@ -103,6 +145,15 @@ class CheckRuleHeadsTest(unittest.TestCase):
             "```\n- **ONE-1. A title.** A rule in a fence.\n```\n"
         )
         self.assertEqual(code, 0, output)
+
+    def test_four_space_indented_line_is_not_a_fence(self):
+        code, output = self.check_text(
+            "    ```\n"
+            "\n"
+            "- **ONE-1. Read identities.** Scope.\n"
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-1", output)
 
     def test_inner_tilde_fence_does_not_close_a_backtick_fence(self):
         code, output = self.check_text(
