@@ -1,16 +1,17 @@
 # Collection operations
 
-Status: COLL-1 through COLL-5 are agreed. The declarations are reference
+Status: COLL-1 through COLL-6 are agreed. The declarations are reference
 declarations: `hgl/` declares `has` with the store's candidate alone
-([capabilities](capabilities.md), CAP-6), and neither `len` nor `remove`.
+([capabilities](capabilities.md), CAP-6), and none of `len`, `remove` or
+`in_`.
 
 ## Scope and API
 
 The [language specification](https://github.com/hhenson/hgl_spec/blob/main/spec/language/types-and-values.md)
 says what a list, a set and a dictionary are and how each is written out
 and read. This contract has the operations value code asks of a
-collection it holds: how many entries it has, whether it has a key or a
-member, and the same collection without one.
+collection it holds: how many entries it has, whether it has a key, a
+member or a dictionary entry, and the same collection without one.
 [List operations](list-operations.md) give a list more entries, and
 [mapping and reduction](mapping.md) has the operations on two sets, the
 members one has and the other has not among them (SET-3).
@@ -19,6 +20,7 @@ members one has and the other has not among them (SET-3).
 | --- | --- |
 | `len(values)` | The number of entries of a list, a set, a dictionary, a `str` or a `bytes` |
 | `has(store, key)` | Whether a dictionary has the key, or a set the member |
+| `entry in values` | Whether a list or set has the entry, or a dictionary has the key or key-value entry |
 | `remove(var values, key)` | The dictionary without the key, or the set without the member |
 
 Reference declarations:
@@ -36,15 +38,21 @@ native impl const fn len(values: bytes) -> i64
 native impl const fn has<K, V>(store: dict<K, V>, key: K) -> bool
 native impl const fn has<T>(store: set<T>, key: T) -> bool
 
+export operator in_<T, C>(entry: T, values: C) -> bool
+native impl const fn in_<T>(entry: T, values: list<T>) -> bool
+native impl const fn in_<T>(entry: T, values: set<T>) -> bool
+native impl const fn in_<K, V>(entry: K, values: dict<K, V>) -> bool
+native impl const fn in_<K, V>(entry: tuple<K, V>, values: dict<K, V>) -> bool
+
 export operator remove<C, K>(var values: C, key: K)
 native impl const fn remove<K, V>(var values: dict<K, V>, key: K)
 native impl const fn remove<T>(var values: set<T>, key: T)
 ```
 
 Each candidate takes its operator's parameter names (the language's
-GEN-6), so a dictionary and a set are `has`'s `store`. `len`, `has` and
-`remove` are prelude names: outside core a module declares none of them
-(the language's UNIT-12).
+GEN-6), so a dictionary and a set are `has`'s `store`. `len`, `has`,
+`in_` and `remove` are prelude names: outside core a module declares
+none of them (the language's UNIT-12).
 
 ## Rules
 
@@ -67,22 +75,36 @@ GEN-6), so a dictionary and a set are `has`'s `store`. `len`, `has` and
   collection as a `var` parameter, as `append` does, and what LIST-3 says
   of that call holds of this one: the call assigns the place, and a value
   taken from the place before the call is as it was.
-- **COLL-5.** `len`, `has` and `remove` have value candidates alone. In a
-  graph `len` and `has` given a connection are lifted (the language's
-  FN-6): a tick of any argument activates the call, the language says
-  whether it is then evaluated (FN-11, FN-12), and each evaluation it
-  admits publishes its answer, one equal to the last included. So
-  `has(limits, name)` publishes nothing while its key is not valid,
-  whatever the dictionary holds. `remove` marks a `var`, so it is not
-  lifted and is no candidate for a connection (FN-15): a call that gives
-  it one rejects (`connection.as_constant`). A key leaves a temporal
+- **COLL-5.** `len`, `has`, `in_` and `remove` have value candidates
+  alone. In a graph `len`, `has` and `in_` given a connection are lifted
+  (the language's FN-6): a tick of any argument activates the call, the
+  language says whether it is then evaluated (FN-11, FN-12), and each
+  evaluation it admits publishes its answer, one equal to the last
+  included. So `has(limits, name)` publishes nothing while its key is not
+  valid, whatever the dictionary holds. `remove` marks a `var`, so it is
+  not lifted and is no candidate for a connection (FN-15): a call that
+  gives it one rejects (`connection.as_constant`). A key leaves a temporal
   dictionary, and a member a temporal set, by its delta (TYPE-16).
+- **COLL-6.** `entry in values` calls `in_(entry, values)` (the language's
+  EXPR-21). For a list it is true exactly where one of the list's entries
+  compares equal to `entry` by `==`; for a set, exactly where `entry` is a
+  member. For a
+  dictionary the key candidate is true exactly where the dictionary has
+  `entry` as a key, whatever value it holds. The dictionary-entry
+  candidate takes `entry: tuple<K, V>` and is true exactly where the
+  dictionary has the tuple's first item as a key and that key's value
+  compares equal to its second item by `==`. Ordinary candidate selection
+  (GEN-5) distinguishes the two dictionary forms: with
+  `d: dict<str, i64>`, `("a", 1) in d` tests the entry, while with
+  `d2: dict<tuple<str, i64>, bool>`, `("a", 1) in d2` tests that tuple as
+  a key alone.
 
 ## Examples
 
-Accepted illustration, complete module. Nothing declares `len`, `remove`
-or `difference` yet, nor `has` of a dictionary or of a set, so no compiler
-accepts it, and no execution is claimed:
+Accepted illustration, complete module. Nothing declares `len`, `remove`,
+`difference` or `in_` yet, nor `has` of a dictionary or of a set, and no
+compiler parses `in` yet, so no compiler accepts it, and no execution is
+claimed:
 
 ```hgl
 module examples.collections
@@ -107,6 +129,8 @@ fn listed(limits: dict<str, i64>, name: str) -> bool => has(limits, name)
 test a_row_for_each_rule {
     let limits: dict<str, i64> = ["ask": 101, "bid": 100]
     let unset: dict<str, i64?> = ["ask": null]
+    let d: dict<str, i64> = ["a": 1]
+    let d2: dict<tuple<str, i64>, bool> = [("a", 1): true]
     let weekend: set<str> = ["sat", "sun"]
     let sat: set<str> = ["sat"]
     let sun: set<str> = ["sun"]
@@ -148,6 +172,13 @@ test a_row_for_each_rule {
         name: ["bid", "ask", _],
     ) == [true, false, false]
     assert eval listed(limits: [["bid": 100], _], name: [_, "bid"]) == [_, true]
+
+    # COLL-6
+    assert ("a", 1) in d
+    assert "a" in d
+    assert !(("a", 2) in d)
+    assert !(("b", 1) in d)
+    assert ("a", 1) in d2
 }
 ```
 
@@ -159,7 +190,10 @@ members of its first set alone (SET-3). `listed` is evaluated in each of
 the three cycles of its first trace, and publishes false in the third as
 in the second. In its second trace the dictionary ticks in the first
 cycle, where `name` is not yet valid: the call is not evaluated until
-`name` ticks (COLL-5).
+`name` ticks (COLL-5). In `d`, the pair `("a", 1)` and the key `"a"`
+are both present, while `("a", 2)` has the wrong value and `("b", 1)`
+the wrong key. In `d2`, `("a", 1)` is the key itself, so the same pair
+selects the key candidate alone (COLL-6).
 
 A collection written in the call is read as the language says, and is no
 rule of this contract. `has` reads brackets from its candidate's parameter
@@ -171,7 +205,8 @@ written in braces, has one reading and no warning. No compiler gives the
 two readings of brackets yet: `has(["a": 1], name)` is rejected
 (`operator.no_candidate`) and `len([1, 2, 3])` has no warning until
 [hgl-compiler#1316](https://github.com/hhenson/hgl-compiler/issues/1316)
-lands.
+lands. The `in` examples also wait for
+[hgl-compiler#1339](https://github.com/hhenson/hgl-compiler/issues/1339).
 
 Deliberate source rejections: `has(values, 1)` for a `list<i64>`, which
 has no candidate (`operator.no_candidate`, COLL-3); `remove(limits, name)`
