@@ -3,8 +3,9 @@
 
 The check passes on the repository's own documents and fails on each rule-head
 form WRITE-3 rejects: a title inside the bold span, with a period or an em
-dash; a bold ID with no period; and a canonical span that does not open a list
-item. Non-rule bold text and fenced code blocks do not fail.
+dash; a bold ID with no period; a head with no text or no space before it; and
+a canonical span that does not open a list item. Non-rule bold text, inline
+code spans and fenced code blocks do not fail.
 """
 
 import subprocess
@@ -54,6 +55,25 @@ class CheckRuleHeadsTest(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("ONE-1", output)
 
+    def test_head_with_no_text_fails(self):
+        code, output = self.check_text("- **ONE-1.**\n")
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-1", output)
+
+    def test_head_with_no_space_before_text_fails(self):
+        code, output = self.check_text("- **ONE-1.**Text.\n")
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-1", output)
+
+    def test_head_with_no_space_before_a_title_fails(self):
+        code, output = self.check_text("- **ONE-1.**: A rule.\n")
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-1", output)
+
+    def test_digit_bearing_family_is_not_a_rule_id(self):
+        code, output = self.check_text("- **V2-1. A title.** A rule.\n")
+        self.assertEqual(code, 0, output)
+
     def test_span_outside_a_list_item_fails(self):
         code, output = self.check_text("**ONE-1.** A rule in a paragraph.\n")
         self.assertEqual(code, 1, output)
@@ -67,11 +87,50 @@ class CheckRuleHeadsTest(unittest.TestCase):
         code, output = self.check_text("- **Proposed:** the `**kwargs` pack.\n")
         self.assertEqual(code, 0, output)
 
+    def test_inline_code_quoting_a_head_passes(self):
+        code, output = self.check_text("Write `- **ONE-1.**` as code.\n")
+        self.assertEqual(code, 0, output)
+
+    def test_inline_code_does_not_hide_a_bold_head(self):
+        code, output = self.check_text(
+            "With `**kwargs` in prose, **FN-2 — Title.** passes.\n"
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("FN-2", output)
+
     def test_fenced_code_is_skipped(self):
         code, output = self.check_text(
             "```\n- **ONE-1. A title.** A rule in a fence.\n```\n"
         )
         self.assertEqual(code, 0, output)
+
+    def test_inner_tilde_fence_does_not_close_a_backtick_fence(self):
+        code, output = self.check_text(
+            "```hgl\n"
+            "~~~hgl\n"
+            "- **ONE-1. A title.** A rule in a fence.\n"
+            "~~~\n"
+            "```\n"
+        )
+        self.assertEqual(code, 0, output)
+
+    def test_shorter_fence_does_not_close_a_longer_one(self):
+        code, output = self.check_text(
+            "````text\n"
+            "```\n"
+            "- **ONE-1. A title.** A rule in a fence.\n"
+            "````\n"
+        )
+        self.assertEqual(code, 0, output)
+
+    def test_line_leading_inline_code_is_not_a_fence(self):
+        code, output = self.check_text(
+            "```- **ONE-1. A title.**```\n"
+            "- **TWO-2. A title.** A rule after the code span.\n"
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("TWO-2", output)
+        self.assertNotIn("ONE-1", output)
 
     def test_missing_path_is_an_error(self):
         code, _ = check(REPO_ROOT / "no-such-path")
