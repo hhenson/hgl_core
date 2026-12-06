@@ -163,7 +163,11 @@ rule of this contract. `has` reads brackets from its candidate's parameter
 dictionary. `len` has a candidate for a list and one for a set, so
 `len([1, 2, 3])` is the list's 3 and warns that a set reads the brackets
 too (`operator.sequence_reading`; GEN-5, R2). A collection named first, or
-written in braces, has one reading and no warning.
+written in braces, has one reading and no warning. No compiler gives the
+two readings of brackets yet: `has(["a": 1], name)` is rejected
+(`operator.no_candidate`) and `len([1, 2, 3])` has no warning until
+[hgl-compiler#1316](https://github.com/hhenson/hgl-compiler/issues/1316)
+lands.
 
 Deliberate source rejections: `has(values, 1)` for a `list<i64>`, which
 has no candidate (`operator.no_candidate`, COLL-3); `remove(limits, name)`

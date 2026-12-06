@@ -237,7 +237,7 @@ export operator keys<K, V>(dictionary: dict<K, V>) -> set<K>
 export operator union<T>(a: set<T>, b: set<T>) -> set<T>
 export operator intersection<T>(a: set<T>, b: set<T>) -> set<T>
 
-# In value code, and over two connections.
+# For two ordinary sets, and in a graph where an argument is a connection.
 export operator difference<T>(a: set<T>, b: set<T>) -> set<T>
 native impl const fn difference<T>(a: set<T>, b: set<T>) -> set<T>
 native impl fn difference<T>(a: set<T>, b: set<T>) -> set<T>
@@ -376,11 +376,14 @@ exported (the language's UNIT-3).
   taken as a set with no members: `union` then has the other's members,
   and `intersection` none.
 - **SET-3.** `difference(a, b)` has the members `a` has and `b` has not.
-  It has a value candidate, for two sets value code holds, and a temporal
-  candidate, which a call in a graph selects for two connections (the
-  language's GEN-5, R8). The temporal candidate takes an input that is not
-  valid as SET-2 does, as a set with no members: with `a` not valid it has
-  none, and with `b` not valid it has `a`'s.
+  It has a value candidate and a temporal candidate (the language's
+  GEN-5, R8). A call given two ordinary sets selects the value candidate,
+  in a graph as in value code. A call in a graph where an argument is a
+  connection selects the temporal candidate, which takes an ordinary set
+  beside it as a constant (FN-3): the call is not lifted. The temporal
+  candidate takes an input that is not valid as SET-2 does, as a set with
+  no members: with `a` not valid it has none, and with `b` not valid it
+  has `a`'s.
 
 ## Examples
 
