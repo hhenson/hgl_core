@@ -12,6 +12,7 @@ portable implementations, required native support, and runtime conformance.
 - [Scalar temporal endpoints](spec/temporal-endpoints.md)
 - [Capabilities](spec/capabilities.md)
 - [List operations](spec/list-operations.md)
+- [Collection operations](spec/collection-operations.md)
 - [Indexing and members](spec/indexing-and-members.md)
 - [Compound assignment](spec/compound-assignment.md)
 - [Mapping and reduction](spec/mapping.md)

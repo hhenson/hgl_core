@@ -1,8 +1,9 @@
 # Mapping and reduction
 
-Status: MAP-1 through MAP-10, RED-1 through RED-7 and SET-1 through SET-2
+Status: MAP-1 through MAP-10, RED-1 through RED-7 and SET-1 through SET-3
 are agreed. `hgl/` declares `map` and `reduce` and defines their fixed-size
 candidates. The other candidates declare native implementation obligations.
+`hgl/` declares `keys`, and not yet `union`, `intersection` or `difference`.
 The properties of `add_` and `mul_` are declared under RED-7. The
 fixed-size bodies follow RED-2 for invalid positions and nullable combiners.
 
@@ -24,6 +25,7 @@ while the program runs (CTRL-7): these operators do.
 | `reduce{associative, commutative}(f, items, zero)` | The members of `items` combined by `f` |
 | `keys(dictionary)` | The set of a dictionary's keys |
 | `union(a, b)`, `intersection(a, b)` | The members either set has, and those both have |
+| `difference(a, b)` | The members the first set has and the second has not |
 
 ```hgl
 export enum Join { inner, outer, left }
@@ -234,6 +236,11 @@ export operator mul_<L, R, O>(lhs: L, rhs: R) -> O
 export operator keys<K, V>(dictionary: dict<K, V>) -> set<K>
 export operator union<T>(a: set<T>, b: set<T>) -> set<T>
 export operator intersection<T>(a: set<T>, b: set<T>) -> set<T>
+
+# In value code, and over two connections.
+export operator difference<T>(a: set<T>, b: set<T>) -> set<T>
+native impl const fn difference<T>(a: set<T>, b: set<T>) -> set<T>
+native impl fn difference<T>(a: set<T>, b: set<T>) -> set<T>
 ```
 
 The candidates over lists of a fixed size are written in HGL, and the
@@ -368,6 +375,12 @@ exported (the language's UNIT-3).
   `intersection(a, b)` those both have. An input that is not valid is
   taken as a set with no members: `union` then has the other's members,
   and `intersection` none.
+- **SET-3.** `difference(a, b)` has the members `a` has and `b` has not.
+  It has a value candidate, for two sets value code holds, and a temporal
+  candidate, which a call in a graph selects for two connections (the
+  language's GEN-5, R8). The temporal candidate takes an input that is not
+  valid as SET-2 does, as a set with no members: with `a` not valid it has
+  none, and with `b` not valid it has `a`'s.
 
 ## Examples
 
