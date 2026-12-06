@@ -28,8 +28,13 @@ shows. Production artifacts ship none of these modules.
 
 Read this table from the top: a rejected declaration stays in
 `language/rejected/` even when its rejected source holds an `eval` or `run`.
-The compiler rejects that source before any run. The coverage gate prohibiting
-`eval` and `run` applies only to `language/accepted/`.
+The compiler rejects that source before any run. The coverage gates enforce
+the full rule:
+
+- `language/accepted/` holds neither `eval` nor `run`.
+- Under `language/rejected/`, an `eval` or `run` may stand only in a
+  declaration that holds `# expect-error`.
+- `runtime/` holds no `# expect-error`.
 
 A type, the candidate selected, an instance and a constant's value are results
 fixed before any run. A case's full name identifies its pack, for example
