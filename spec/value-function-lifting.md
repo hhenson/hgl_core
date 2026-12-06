@@ -18,9 +18,11 @@ Accepted value-function fragment:
 const fn scale(value: f64, factor: f64 = 2.0) -> f64 => value * factor
 ```
 
-- **LIFT-2.** In composition, supply temporal inputs for both parameters.
-  Initially both are invalid; a dash below means no publication, not
-  invalidation. Valid inputs retain their values across silence.
+In composition, supply temporal inputs for both parameters. Initially both are
+invalid; a dash below means no publication, not invalidation.
+
+- **LIFT-2.** Valid inputs retain their values across silence. The expected
+  output at each cycle is:
 
 | Cycle | Value publication | Factor publication | Expected output |
 | --- | --- | --- | --- |
@@ -87,9 +89,11 @@ Accepted value-function fragment using the language's `T?` annotation:
 const fn nullable_probe(value: f64? = 2.0, trigger: i64) -> f64? => value
 ```
 
-- **LIFT-16.** Supply temporal arguments for both parameters. `trigger`
-  provides the indicated notification while `value` exercises nullable/default
-  binding:
+Supply temporal arguments for both parameters. `trigger` provides the indicated
+notification while `value` exercises nullable/default binding.
+
+- **LIFT-16.** At each `trigger` publication, `nullable_probe` publishes the
+  result for `value`:
 
 | Value input at a trigger publication | Expected published result |
 | --- | --- |
