@@ -10,6 +10,7 @@ source is `hgl/`.
 | Part | What it checks |
 | --- | --- |
 | `scalar_operator_wrappers` | Operand order, numeric precision, tolerance options, special values and text repeated a count |
+| `numeric_constants` | Folded numeric constants against required constants and node evaluation, including special values and failures |
 | `read_identities` | Exported `getitem_` and `getattr_` identities with test-local value, temporal, lifted, failure, and growing-list cases |
 | `duration_remainder` | Remainder of two durations, signs, identity, least duration and `zero` policies |
 | `scalar_ordering` | Unsigned octet order, text code points, Boolean order, signed durations and OPS-12 comparison defaults |
