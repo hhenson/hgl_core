@@ -63,7 +63,11 @@ A target adapter and eval runner are needed to run the shared expectations.
 Run `python3 scripts/check_rule_heads.py` to require the specification's
 (WRITE-3) `- **ID.**` rule-head form throughout `spec/`. The check and its tests
 are kept byte for byte with `scripts/check_rule_heads.py` and
-`scripts/test_check_rule_heads.py` in hgl_spec; run the latter with `python3`.
+`scripts/test_check_rule_heads.py` in hgl_spec. These copies are from commit
+`246c3a9dc4e79766c0702c7b26510fba779478fc`; their SHA-256 values are
+`64e5466ab62fad34620f9c0474e0736de34a8af8fd84ca4202aeaa4439ee2db4` and
+`30fa7952a2a855d931c2c68cd8c033dfa9afe79395e06bec06c812d3369a8684`.
+Run the tests with `python3 scripts/test_check_rule_heads.py`.
 
 Run `python3 scripts/check_core_bodies.py` (with `hgl` on `PATH` or `--hgl`) to
 audit core HGL bodies in `hgl/` for exported-operator calls that a concrete
