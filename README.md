@@ -60,9 +60,10 @@ A target adapter and eval runner are needed to run the shared expectations.
 
 ## Validation
 
-Run `python3 scripts/check_rule_heads.py` to require the `- **ID.**` rule-head
-form throughout `spec/`; `python3 scripts/test_check_rule_heads.py` covers the
-rejected forms.
+Run `python3 scripts/check_rule_heads.py` to require the specification's
+(WRITE-3) `- **ID.**` rule-head form throughout `spec/`. The check and its tests
+are kept byte for byte with `scripts/check_rule_heads.py` and
+`scripts/test_check_rule_heads.py` in hgl_spec; run the latter with `python3`.
 
 Run `python3 scripts/check_core_bodies.py` (with `hgl` on `PATH` or `--hgl`) to
 audit core HGL bodies in `hgl/` for exported-operator calls that a concrete

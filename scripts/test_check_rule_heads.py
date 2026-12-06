@@ -1,43 +1,85 @@
 #!/usr/bin/env python3
+"""Tests for scripts/check_rule_heads.py (hgl_spec#325).
 
-from __future__ import annotations
+The check passes on the repository's own documents and fails on each rule-head
+form WRITE-3 rejects: a title inside the bold span, with a period or an em
+dash; a bold ID with no period; and a canonical span that does not open a list
+item. Non-rule bold text and fenced code blocks do not fail.
+"""
 
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from check_rule_heads import check_rule_heads
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = REPO_ROOT / "scripts" / "check_rule_heads.py"
 
 
-class CheckRuleHeadsTests(unittest.TestCase):
-    def check(self, text: str) -> list[str]:
+def check(*paths):
+    """Run the checker on `paths`; return (exit code, output)."""
+    result = subprocess.run(
+        [sys.executable, "-B", str(SCRIPT), *map(str, paths)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    return result.returncode, result.stdout + result.stderr
+
+
+class CheckRuleHeadsTest(unittest.TestCase):
+    def check_text(self, text):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "spec").mkdir()
-            (root / "spec" / "rules.md").write_text(text, encoding="utf-8")
-            return check_rule_heads(root)
+            path = Path(directory) / "doc.md"
+            path.write_text(text, encoding="utf-8")
+            return check(path)
 
-    def test_accepts_canonical_head_and_ignores_other_bold_text(self) -> None:
-        self.assertEqual(
-            self.check(
-                "# Rules\n\n- **IDX-1.** Read identities.\n\n**IDX-1. Elsewhere.**\n"
-            ),
-            [],
+    def test_the_one_form_passes(self):
+        code, output = self.check_text("- **ONE-1.** A rule in the one form.\n")
+        self.assertEqual(code, 0, output)
+
+    def test_title_form_fails(self):
+        code, output = self.check_text("- **ONE-1. A title.** A rule.\n")
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-1", output)
+
+    def test_dash_form_fails(self):
+        code, output = self.check_text("- **ONE-1 — A title.** A rule.\n")
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-1", output)
+
+    def test_bare_bold_id_fails(self):
+        code, output = self.check_text("- **ONE-1** A rule.\n")
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-1", output)
+
+    def test_span_outside_a_list_item_fails(self):
+        code, output = self.check_text("**ONE-1.** A rule in a paragraph.\n")
+        self.assertEqual(code, 1, output)
+        self.assertIn("list item", output)
+
+    def test_another_bullet_fails(self):
+        code, output = self.check_text("* **ONE-1.** A rule.\n")
+        self.assertEqual(code, 1, output)
+
+    def test_non_rule_bold_text_passes(self):
+        code, output = self.check_text("- **Proposed:** the `**kwargs` pack.\n")
+        self.assertEqual(code, 0, output)
+
+    def test_fenced_code_is_skipped(self):
+        code, output = self.check_text(
+            "```\n- **ONE-1. A title.** A rule in a fence.\n```\n"
         )
+        self.assertEqual(code, 0, output)
 
-    def test_rejects_bold_title(self) -> None:
-        findings = self.check("- **IDX-1. Read identities.** Read identities.\n")
-        self.assertEqual(len(findings), 1)
-        self.assertIn("spec/rules.md:1", findings[0])
-        self.assertIn("**IDX-1.**", findings[0])
+    def test_missing_path_is_an_error(self):
+        code, _ = check(REPO_ROOT / "no-such-path")
+        self.assertEqual(code, 2)
 
-    def test_rejects_em_dash_title(self) -> None:
-        findings = self.check("- **CORE-1 — Purpose.** Specify core.\n")
-        self.assertEqual(len(findings), 1)
-        self.assertIn("**CORE-1.**", findings[0])
-
-    def test_rejects_missing_full_stop(self) -> None:
-        self.assertEqual(len(self.check("- **LIFT-1** Invoke once.\n")), 1)
+    def test_repository_documents_pass(self):
+        code, output = check(REPO_ROOT / "spec")
+        self.assertEqual(code, 0, output)
 
 
 if __name__ == "__main__":
