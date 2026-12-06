@@ -29,7 +29,12 @@ The remaining eval profile and pack mechanics are proposed.
   derives all times from the run's start: dense position i is the start
   plus i smallest steps (CRUN-3). A dense placeholder locates any later
   entries and adds no replay entry or run bound. An empty replay schedules
-  no work.
+  no work. A `signal` input has no delta for a tuple to hold (the
+  language's TYPE-16). Its replay list is a `bool`'s, holding `true` at
+  the time of each `true` of its trace (TST-5). The run's entry (CEVAL-1)
+  connects the signal to that replay: it ticks at each of those times and
+  reads nothing of what is published (TYPE-12). A trace with no `true`
+  gives an empty list.
 - **CEVAL-3.** Replay publishes each scalar entry at its timestamp, including
   repeated values. Silent slots publish nothing. Replay applies collection
   entries under their shape's publication rules. A window's entries are
@@ -212,6 +217,34 @@ because `members` has no delta. At `t4` it uses the retained `true`.
 Both replay sources are exhausted after `t4`. The
 [core fixture](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/mixed_eval.hgl)
 checks the recorded output.
+
+### Signal input
+
+Eval connects `tick` to a `bool` replay (CEVAL-2).
+
+```hgl
+module examples.eval_signal
+
+fn gated(tick: signal, x: i64) -> i64 {
+    when modified(tick) {
+        return x
+    }
+}
+
+test signal_trace {
+    assert eval gated(tick: [_, true, true], x: [1, 2, _]) == [_, 2, 2]
+    assert eval gated(tick: [], x: [1, 2]) == []
+}
+```
+
+| Input | Replay entries, first eval | Second eval |
+| --- | --- | --- |
+| `tick` | `(t2, true)`, `(t3, true)` | None |
+| `x` | `(t1, 1)`, `(t2, 2)` | `(t1, 1)`, `(t2, 2)` |
+
+At `t3` only the signal ticks, and `gated` publishes the retained `2`
+again. In the second eval `tick` has an empty replay, which schedules no
+work, and `gated` never publishes. Conformance is planned.
 
 ### Recording retention
 
