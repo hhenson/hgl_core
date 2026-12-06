@@ -1,0 +1,181 @@
+# Collection operations
+
+Status: COLL-1 through COLL-5 are agreed. The declarations are reference
+declarations: `hgl/` declares `has` with the store's candidate alone
+([capabilities](capabilities.md), CAP-6), and neither `len` nor `remove`.
+
+## Scope and API
+
+The [language specification](https://github.com/hhenson/hgl_spec/blob/main/spec/language/types-and-values.md)
+says what a list, a set and a dictionary are and how each is written out
+and read. This contract has the operations value code asks of a
+collection it holds: how many entries it has, whether it has a key or a
+member, and the same collection without one.
+[List operations](list-operations.md) give a list more entries, and
+[mapping and reduction](mapping.md) has the operations on two sets, the
+members one has and the other has not among them (SET-3).
+
+| Core API | Contract |
+| --- | --- |
+| `len(values)` | The number of entries of a list, a set, a dictionary, a `str` or a `bytes` |
+| `has(store, key)` | Whether a dictionary has the key, or a set the member |
+| `remove(var values, key)` | The dictionary without the key, or the set without the member |
+
+Reference declarations:
+
+```hgl
+export operator len<C>(values: C) -> i64
+native impl const fn len<T>(values: list<T>) -> i64    # a list<T, N> too
+native impl const fn len<T>(values: set<T>) -> i64
+native impl const fn len<K, V>(values: dict<K, V>) -> i64
+native impl const fn len(values: str) -> i64
+native impl const fn len(values: bytes) -> i64
+
+# Core's, with the store's candidate (CAP-6):
+#     export operator has<S, K>(store: S, key: K) -> bool
+native impl const fn has<K, V>(store: dict<K, V>, key: K) -> bool
+native impl const fn has<T>(store: set<T>, key: T) -> bool
+
+export operator remove<C, K>(var values: C, key: K)
+native impl const fn remove<K, V>(var values: dict<K, V>, key: K)
+native impl const fn remove<T>(var values: set<T>, key: T)
+```
+
+Each candidate takes its operator's parameter names (the language's
+GEN-6), so a dictionary and a set are `has`'s `store`. `len`, `has` and
+`remove` are prelude names: outside core a module declares none of them
+(the language's UNIT-12).
+
+## Rules
+
+- **COLL-1.** `len(values)` is the number of entries `values` holds, an
+  `i64`: the entries of a list, which for a list of a fixed size is that
+  size (the language's TYPE-10); the members of a set; the keys of a
+  dictionary; the characters of a `str`, as [formatting](formatting.md)
+  counts them for a width (FMT-4); and the bytes of a `bytes`. Of one that
+  holds nothing it is 0.
+- **COLL-2.** `has(dictionary, key)` is whether the dictionary has `key`:
+  true exactly where `get(dictionary, key)` is a success (the language's
+  ERR-6). A key that holds null, in a dictionary whose values are
+  nullable, is one it has, as a key of the store is (CAP-6).
+- **COLL-3.** `has(members, key)` is whether the set `members` has `key`
+  as a member. A list has no candidate: `has` does not search one.
+- **COLL-4.** `remove(values, key)` gives the place `values` the
+  dictionary it held without the entry of `key`, or the set it held
+  without the member `key`. A key or a member the collection has not
+  leaves it as it was, and is no failure. It returns nothing. It takes its
+  collection as a `var` parameter, as `append` does, and what LIST-3 says
+  of that call holds of this one: the call assigns the place, and a value
+  taken from the place before the call is as it was.
+- **COLL-5.** `len`, `has` and `remove` have value candidates alone. In a
+  graph `len` and `has` given a connection are lifted (the language's
+  FN-6): a tick of any argument activates the call, the language says
+  whether it is then evaluated (FN-11, FN-12), and each evaluation it
+  admits publishes its answer, one equal to the last included. So
+  `has(limits, name)` publishes nothing while its key is not valid,
+  whatever the dictionary holds. `remove` marks a `var`, so it is not
+  lifted and is no candidate for a connection (FN-15): a call that gives
+  it one rejects (`connection.as_constant`). A key leaves a temporal
+  dictionary, and a member a temporal set, by its delta (TYPE-16).
+
+## Examples
+
+Accepted illustration, complete module. Nothing declares `len`, `remove`
+or `difference` yet, nor `has` of a dictionary or of a set, so no compiler
+accepts it, and no execution is claimed:
+
+```hgl
+module examples.collections
+
+const fn count_items(values: list<f64>) -> i64 => len(values)
+
+const fn known(limits: dict<str, i64>, name: str) -> bool => has(limits, name)
+
+const fn closed_on(closed: set<date>, day: date) -> bool => has(closed, day)
+
+const fn still_open(days: set<str>, closed: set<str>) -> set<str> =>
+    difference(days, closed)
+
+const fn without(limits: dict<str, i64>, name: str) -> dict<str, i64> {
+    var rest = limits
+    remove(rest, name)
+    return rest
+}
+
+fn listed(limits: dict<str, i64>, name: str) -> bool => has(limits, name)
+
+test a_row_for_each_rule {
+    let limits: dict<str, i64> = ["ask": 101, "bid": 100]
+    let unset: dict<str, i64?> = ["ask": null]
+    let weekend: set<str> = ["sat", "sun"]
+    let sat: set<str> = ["sat"]
+    let sun: set<str> = ["sun"]
+    let none: set<str> = {,}
+    let holidays: set<date> = [@2026-12-25]
+
+    # COLL-1
+    assert count_items([1.5, 2.5, 4.0]) == 3
+    assert len(limits) == 2
+    assert len(weekend) == 2
+    assert len("日本") == 2
+    assert len("") == 0
+
+    # COLL-2
+    assert known(limits, "bid")
+    assert !known(limits, "mid")
+    assert has(unset, "ask")
+
+    # COLL-3
+    assert closed_on(holidays, @2026-12-25)
+    assert !closed_on(holidays, @2026-12-26)
+
+    # COLL-4
+    assert without(limits, "bid") == ["ask": 101]
+    assert without(limits, "mid") == limits
+    assert len(limits) == 2
+    var days = weekend
+    remove(days, "sat")
+    assert days == sun
+    assert weekend == ["sat", "sun"]
+
+    # SET-3
+    assert still_open(weekend, sun) == sat
+    assert still_open(sun, weekend) == none
+
+    # COLL-5
+    assert eval listed(
+        limits: [["bid": 100], _, delta<dict<str, i64>>(removed: ["bid"])],
+        name: ["bid", "ask", _],
+    ) == [true, false, false]
+    assert eval listed(limits: [["bid": 100], _], name: [_, "bid"]) == [_, true]
+}
+```
+
+`"日本"` has two characters (COLL-1). `unset` has the key `"ask"`, which
+holds null (COLL-2). `without` changes its own `rest`: `limits` has two
+entries after both calls, and a name it has not gives it back whole;
+`weekend` keeps the member `days` lost (COLL-4). `still_open` has the
+members of its first set alone (SET-3). `listed` is evaluated in each of
+the three cycles of its first trace, and publishes false in the third as
+in the second. In its second trace the dictionary ticks in the first
+cycle, where `name` is not yet valid: the call is not evaluated until
+`name` ticks (COLL-5).
+
+A collection written in the call is read as the language says, and is no
+rule of this contract. `has` reads brackets from its candidate's parameter
+(EXPR-9): `has([1, 2, 3], n)` asks a set, and `has(["a": 1], name)` a
+dictionary. `len` has a candidate for a list and one for a set, so
+`len([1, 2, 3])` is the list's 3 and warns that a set reads the brackets
+too (`operator.sequence_reading`; GEN-5, R2). A collection named first, or
+written in braces, has one reading and no warning. No compiler gives the
+two readings of brackets yet: `has(["a": 1], name)` is rejected
+(`operator.no_candidate`) and `len([1, 2, 3])` has no warning until
+[hgl-compiler#1316](https://github.com/hhenson/hgl-compiler/issues/1316)
+lands.
+
+Deliberate source rejections: `has(values, 1)` for a `list<i64>`, which
+has no candidate (`operator.no_candidate`, COLL-3); `remove(limits, name)`
+in a graph whose `limits` is a connection (`connection.as_constant`,
+COLL-5); and, each the language's, `remove(fixed, "a")` for a `let`
+(`binding.immutable`) and `remove({"a": 1}, "a")`, whose dictionary is no
+place (`argument.place`).
