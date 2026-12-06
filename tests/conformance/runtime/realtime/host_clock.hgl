@@ -41,18 +41,20 @@ const fn never_early(seen: list<tuple<datetime, i64>>, every: duration) -> bool 
 /**
 A run in real time publishes what the simulation of the same call does, in
 the same order, and no publication comes sooner than it was scheduled.
+The fixture's relative-duration yields depend on SOURCE-2's proposed timing.
 
 Rules:
-    TST-17, RUN-3, CRUN-5
+    TST-17, RUN-3, CRUN-5, SOURCE-2
 
 Status:
-    agreed
+    proposed
 */
 @timeout(10s)
 integration_test a_run_publishes_what_the_simulation_does_no_sooner_than_scheduled {
     let simulated = eval{length: 2s} beats(every: 100ms, stop_after: 5)
     let seen = run{length: 2s} beats(every: 100ms, stop_after: 5)
     assert ticks(simulated) == 5
+    assert counts_up(simulated)
     assert ticks(seen) == 5
     assert counts_up(seen)
     assert never_early(seen, 100ms)
@@ -61,12 +63,13 @@ integration_test a_run_publishes_what_the_simulation_does_no_sooner_than_schedul
 /**
 A run in real time ends at its configuration's end, counted from the host
 clock's present time: a source that never stops is cut there.
+The fixture's relative-duration yields depend on SOURCE-2's proposed timing.
 
 Rules:
-    RUN-3, CRUN-2
+    RUN-3, CRUN-2, SOURCE-2
 
 Status:
-    agreed
+    proposed
 */
 @timeout(10s)
 integration_test a_run_stops_at_its_configurations_end {
