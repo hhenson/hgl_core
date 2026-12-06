@@ -118,7 +118,7 @@ test an_f64_is_written_as_the_shortest_text_that_reads_back {
 Text is an `i64` where it is an integer literal, after one `-`.
 
 Rules:
-    OPS-6
+    OPS-6, OPS-7, OPS-8
 
 Status:
     agreed
@@ -144,7 +144,7 @@ Text is an `f64` where it is a float or an integer literal, after one
 `-`, or names a NaN or an infinity.
 
 Rules:
-    OPS-6
+    OPS-6, OPS-7, OPS-8
 
 Status:
     agreed
@@ -174,7 +174,7 @@ Text and a `bool`, text and bytes, and a `date` and a `datetime` convert
 as the conversion table says.
 
 Rules:
-    OPS-6, OPS-7
+    OPS-6, OPS-7, OPS-8
 
 Status:
     agreed
