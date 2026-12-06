@@ -177,7 +177,7 @@
         "runtime_realtime": []
       },
       "source": "spec/capabilities.md",
-      "status": "agreed"
+      "status": "mixed"
     },
     "CAP-7": {
       "cases": {

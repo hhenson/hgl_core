@@ -2,6 +2,7 @@
 """Regression tests for the conformance rule map and its gates."""
 
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,7 @@ AAA-3 through AAA-4 are proposed.
 CORE_SPEC = """# Core
 
 - **BBB-1.** A core rule.
+- **BBB-2.** A mixed rule. Proposed, with the language's TIME-8: an extension.
 """
 
 
@@ -39,6 +41,20 @@ Status:
 */
 {kind} {name} {{
 {body}}}
+"""
+
+
+def documented(declaration, rules="AAA-1"):
+    return f"""/**
+A case.
+
+Rules:
+    {rules}
+
+Status:
+    agreed
+*/
+{declaration}
 """
 
 
@@ -59,6 +75,25 @@ class ConformanceCheckTest(unittest.TestCase):
         (self.root / "spec/hgl_spec/spec/language").mkdir(parents=True)
         (self.root / "spec/hgl_spec/spec/language/chapter.md").write_text(
             LANGUAGE_SPEC, encoding="utf-8"
+        )
+        specification = self.root / "spec/hgl_spec"
+        subprocess.run(["git", "init", "--quiet", str(specification)], check=True)
+        subprocess.run(["git", "-C", str(specification), "add", "."], check=True)
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(specification),
+                "-c",
+                "user.name=Conformance Test",
+                "-c",
+                "user.email=conformance@example.invalid",
+                "commit",
+                "--quiet",
+                "-m",
+                "Pinned specification",
+            ],
+            check=True,
         )
         (self.root / "spec/core.md").write_text(CORE_SPEC, encoding="utf-8")
         self.write(
@@ -170,9 +205,9 @@ class ConformanceCheckTest(unittest.TestCase):
         self.assertIn("runtime pack, eval cases: 1 cases", result.stdout)
         self.assertIn("runtime pack, real-time tier: 1 cases", result.stdout)
 
-    def test_module_line_owns_the_suite(self):
+    def test_module_and_directory_must_match(self):
         self.write(
-            "runtime/module_owned.hgl",
+            "language/accepted/valid.hgl",
             "conformance.language.accepted",
             case(
                 "conformance.language.accepted",
@@ -189,10 +224,47 @@ class ConformanceCheckTest(unittest.TestCase):
         )
         self.assertEqual(document["suite_counts"]["language_accepted"], 1)
         self.assertEqual(document["suite_counts"]["runtime"], 1)
-        self.assertEqual(
-            document["rules"]["AAA-1"]["cases"]["language_accepted"],
-            ["conformance.language.accepted::an_accepted_case"],
-        )
+
+        mismatches = [
+            (
+                "runtime/realtime/wrong.hgl",
+                "conformance.runtime",
+                case(
+                    "conformance.runtime",
+                    "integration_test",
+                    "wrong",
+                    "AAA-1",
+                    "    let seen = run entry()\n",
+                ),
+            ),
+            (
+                "runtime/wrong.hgl",
+                "conformance.runtime.realtime",
+                case(
+                    "conformance.runtime.realtime",
+                    "test",
+                    "wrong",
+                    "AAA-1",
+                    "    assert true\n",
+                ),
+            ),
+            (
+                "runtime/wrong.hgl",
+                "conformance.language.accepted",
+                case(
+                    "conformance.language.accepted",
+                    "test",
+                    "wrong",
+                    "AAA-1",
+                    "    assert eval entry() == [1]\n",
+                ),
+            ),
+        ]
+        for relative, module, contents in mismatches:
+            with self.subTest(relative=relative, module=module):
+                path = self.write(relative, module, contents)
+                self.assert_rejected(self.invoke(), "requires directory")
+                path.unlink()
 
     def test_unknown_rule_id_fails(self):
         path = self.root / "tests/conformance/runtime/basic.hgl"
@@ -213,6 +285,27 @@ class ConformanceCheckTest(unittest.TestCase):
         path = self.root / "tests/conformance/runtime/basic.hgl"
         path.write_text(path.read_text(encoding="utf-8").replace("AAA-1, BBB-1", "AAA-2"))
         self.assertEqual(self.invoke().returncode, 0)
+
+    def test_comma_qualified_proposed_sentence_is_mixed(self):
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        document = json.loads(
+            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(document["rules"]["BBB-2"]["status"], "mixed")
+        revision = subprocess.check_output(
+            ["git", "-C", str(self.root / "spec/hgl_spec"), "rev-parse", "HEAD"],
+            text=True,
+        ).strip()
+        self.assertEqual(document["language_spec_revision"], revision)
+
+    def test_uninitialized_specification_fails_clearly(self):
+        shutil.rmtree(self.root / "spec/hgl_spec/.git")
+        subprocess.run(["git", "init", "--quiet", str(self.root)], check=True)
+        result = self.invoke()
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("spec/hgl_spec is uninitialized", result.stderr)
+        self.assertIn("git submodule update --init spec/hgl_spec", result.stderr)
 
     def test_stale_map_fails_without_rewriting_it(self):
         self.assertEqual(self.invoke().returncode, 0)
@@ -251,7 +344,31 @@ class ConformanceCheckTest(unittest.TestCase):
                     "    let seen = run entry()\n",
                 ),
             )
-            self.assert_rejected(self.invoke(), "run in an ordinary runtime test")
+            self.assert_rejected(self.invoke(), "run in the ordinary runtime pack")
+            path.unlink()
+        with self.subTest("run in a runtime helper"):
+            path = self.root / "tests/conformance/runtime/basic.hgl"
+            original = path.read_text(encoding="utf-8")
+            path.write_text(
+                original
+                + "\nfn helper() -> i64 =>\n    run entry()\n",
+                encoding="utf-8",
+            )
+            self.assert_rejected(self.invoke(), "run in the ordinary runtime pack")
+            path.write_text(original, encoding="utf-8")
+        with self.subTest("real-time case without run"):
+            path = self.write(
+                "runtime/realtime/wrong.hgl",
+                "conformance.runtime.realtime",
+                case(
+                    "conformance.runtime.realtime",
+                    "integration_test",
+                    "wrong",
+                    "AAA-1",
+                    "    assert true\n",
+                ),
+            )
+            self.assert_rejected(self.invoke(), "real-time case has no run")
             path.unlink()
 
     def test_pack_placement_gates(self):
@@ -300,6 +417,93 @@ class ConformanceCheckTest(unittest.TestCase):
             ),
         )
         self.assertEqual(self.invoke().returncode, 0)
+
+    def test_expect_error_before_documentation_is_valid(self):
+        self.write(
+            "language/rejected/before_doc.hgl",
+            "conformance.language.rejected",
+            '# expect-error(type, "test.rejection")\n'
+            + documented("const fn before_doc() -> i64 { return 1 }"),
+        )
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        document = json.loads(
+            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(document["suite_counts"]["language_rejected"], 1)
+
+    def test_expect_error_between_documentation_and_declaration_fails(self):
+        contents = documented("const fn wrong() -> i64 { return 1 }").replace(
+            "*/\n", '*/\n# expect-error(type, "test.rejection")\n'
+        )
+        self.write(
+            "language/rejected/wrong.hgl",
+            "conformance.language.rejected",
+            contents,
+        )
+        self.assert_rejected(
+            self.invoke(), "expect-error between documentation and declaration"
+        )
+
+    def test_all_documented_declaration_owners_are_cases(self):
+        declarations = [
+            "impl const fn converted(value: i64) -> i64 => value",
+            "struct BrokenStruct { id: i64 }",
+            "enum BrokenEnum { one }",
+            "operator combine(lhs: i64, rhs: i64) -> i64",
+            "native type BrokenNative { value: i64 }",
+            "native const fn native_value(value: i64) -> i64",
+            "instantiate kept<i64>",
+            "use other::{broken}",
+        ]
+        for index, declaration in enumerate(declarations):
+            self.write(
+                f"language/rejected/owner_{index}.hgl",
+                "conformance.language.rejected",
+                '# expect-error(type, "test.rejection")\n' + documented(declaration),
+            )
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        document = json.loads(
+            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            document["suite_counts"]["language_rejected"], len(declarations)
+        )
+
+    def test_configured_and_multiline_declarations_have_full_spans(self):
+        self.write(
+            "language/rejected/configured.hgl",
+            "conformance.language.rejected",
+            '# expect-error(type, "test.rejection")\n'
+            + documented(
+                "fn configured<...Ts{1:*}>{const k: i64 = 0}(value: i64) -> i64\n"
+                "    requires T in {i64, f64} {\n"
+                "    let seen = eval entry()\n"
+                "}"
+            ),
+        )
+        self.write(
+            "language/rejected/multiline.hgl",
+            "conformance.language.rejected",
+            documented(
+                "const fn multiline(value: i64) -> i64 =>\n"
+                '    # expect-error(type, "test.rejection")\n'
+                "    eval entry()"
+            ),
+        )
+        self.write(
+            "language/rejected/constant_multiline.hgl",
+            "conformance.language.rejected",
+            '# expect-error(type, "test.rejection")\n'
+            + documented("const BROKEN: i64 =\n    1 + 2"),
+        )
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        document = json.loads(
+            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(document["suite_counts"]["language_rejected"], 3)
 
     def test_constant_rejection_comment_metadata(self):
         self.write(
