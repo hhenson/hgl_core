@@ -69,13 +69,14 @@ GEN-6), so a dictionary and a set are `has`'s `store`. `len`, `has` and
   taken from the place before the call is as it was.
 - **COLL-5.** `len`, `has` and `remove` have value candidates alone. In a
   graph `len` and `has` given a connection are lifted (the language's
-  FN-6): the call is evaluated when an argument ticks, and each
-  evaluation publishes, an answer equal to the last included. The
-  language says when a collection is passed to it (FN-12). `remove` marks
-  a `var`, so it is not lifted and is no candidate for a connection
-  (FN-15): a call that gives it one rejects (`connection.as_constant`). A
-  key leaves a temporal dictionary, and a member a temporal set, by its
-  delta (TYPE-16).
+  FN-6): a tick of any argument activates the call, the language says
+  whether it is then evaluated (FN-11, FN-12), and each evaluation it
+  admits publishes its answer, one equal to the last included. So
+  `has(limits, name)` publishes nothing while its key is not valid,
+  whatever the dictionary holds. `remove` marks a `var`, so it is not
+  lifted and is no candidate for a connection (FN-15): a call that gives
+  it one rejects (`connection.as_constant`). A key leaves a temporal
+  dictionary, and a member a temporal set, by its delta (TYPE-16).
 
 ## Examples
 
@@ -146,6 +147,7 @@ test a_row_for_each_rule {
         limits: [["bid": 100], _, delta<dict<str, i64>>(removed: ["bid"])],
         name: ["bid", "ask", _],
     ) == [true, false, false]
+    assert eval listed(limits: [["bid": 100], _], name: [_, "bid"]) == [_, true]
 }
 ```
 
@@ -154,8 +156,10 @@ holds null (COLL-2). `without` changes its own `rest`: `limits` has two
 entries after both calls, and a name it has not gives it back whole;
 `weekend` keeps the member `days` lost (COLL-4). `still_open` has the
 members of its first set alone (SET-3). `listed` is evaluated in each of
-the three cycles, and publishes false in the third as in the second
-(COLL-5).
+the three cycles of its first trace, and publishes false in the third as
+in the second. In its second trace the dictionary ticks in the first
+cycle, where `name` is not yet valid: the call is not evaluated until
+`name` ticks (COLL-5).
 
 A collection written in the call is read as the language says, and is no
 rule of this contract. `has` reads brackets from its candidate's parameter
