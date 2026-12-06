@@ -1,6 +1,6 @@
 # Temporal addition and subtraction
 
-Status: TADD-1 through TADD-5 are agreed, including same-type identity handling
+Status: TADD-1 through TADD-3 are agreed, including same-type identity handling
 (OPS-9). The HGL bodies are generic; native operations supply the ordinary value
 arithmetic. Runtime execution still needs a target adapter and eval runner.
 
@@ -17,10 +17,9 @@ arithmetic. Runtime execution still needs a target adapter and eval runner.
 
 ## Wired example
 
-- **TADD-4.** `produce` publishes each non-null command, including zero. A null
-  command invalidates its output. `L` and `R` are the two producer outputs wired
-  into each arithmetic node. `V` observes the sum's validity, including
-  invalidation.
+`produce` publishes each non-null command, including zero. A null command
+invalidates its output. `L` and `R` are the two producer outputs wired into
+each arithmetic node. `V` observes the sum's validity, including invalidation.
 
 ```hgl
 module examples.identity_arithmetic
@@ -61,10 +60,9 @@ test identity_arithmetic {
 }
 ```
 
-- **TADD-5.** `t1` is the runner's origin; successive rows are one minimum
-  engine step apart. Both producers finish their writes before the arithmetic
-  node runs. `_` is no publication; invalidation is a state change, observed by
-  `V` at `t4`.
+`t1` is the runner's origin; successive rows are one minimum engine step apart.
+Both producers finish their writes before the arithmetic node runs. `_` is no
+publication; invalidation is a state change, observed by `V` at `t4`.
 
 | Tick | Left command | Right command | `L` retained | `R` retained | Sum tick | Difference tick | `V` tick |
 | --- | --- | --- | --- | --- | --- | --- | --- |
