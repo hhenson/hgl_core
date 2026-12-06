@@ -1,7 +1,8 @@
 # HGL core
 
 The mandatory API and runtime contract for HGL. Core owns its declarations,
-portable implementations, required native support, and runtime conformance.
+portable implementations, required native support, and language and runtime
+conformance.
 
 - [Foundation charter](spec/foundation.md)
 - [Minimal API inventory](spec/minimal-api.md)
@@ -33,14 +34,15 @@ portable implementations, required native support, and runtime conformance.
 | `hgl/native/` | Runtime native declarations in HGL |
 | `hgl/core/` | Core HGL bodies and required native implementation parts |
 | `native/<target>/` | Target source only where a native implementation requires it |
-| `tests/conformance/` | Shared runtime cases, fixtures, and expected results |
+| `tests/conformance/` | Shared language and runtime packs, fixtures, and expected results |
 | `tests/core_conformance/` | Tests that core's own code conforms to core's contract; test code only |
 | `scripts/` | Core validation checks, baselines, and self-tests; not part of core |
 
-[The runtime suite](tests/conformance/README.md) documents observable behavior
-with HGL programs and tick traces. `hgl/core/core.hgl` is the mandatory
-module, `core`: the comparison outcome, the option enums, the run's
-named times and the symbol operators, with HGL wrappers for commutative
+[The conformance package](tests/conformance/README.md) has a language pack for
+compilers and a runtime pack for engines, with HGL programs and tick traces.
+`hgl/core/core.hgl` is the mandatory module, `core`: the comparison outcome,
+the option enums, the run's named times and the symbol operators, with HGL
+wrappers for commutative
 pairs in reverse operand order.
 Generic temporal candidates handle same-type addition/subtraction with an
 explicit `invalid` input policy (OPS-9).

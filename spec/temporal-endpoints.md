@@ -53,9 +53,9 @@ selectors follow the language contract rather than this one-endpoint table.
   (END-9). An input is not
   modified without being valid: `modified(x)`, as a guard, admits a read
   of `x` as `valid(x)` does (the language's TIME-4). The
-  [conditional cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/conditional_graphs.hgl)
+  [conditional cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/conditional_graphs.hgl)
   check a branch's start, and the
-  [endpoint cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/scalar_endpoints.hgl)
+  [endpoint cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/scalar_endpoints.hgl)
   a read under `modified`.
 - **END-3.** `delta_value(x)` returns what `x` published this cycle, a
   `delta<T>` for an endpoint of T (the language's TYPE-16). For a scalar it
@@ -92,9 +92,9 @@ selectors follow the language contract rather than this one-endpoint table.
   `list<V, N>` sets no child and changes no validity (END-7): it is never
   a tick. A delta whose every entry is a removal ignored as above names no
   change too, and ticks only where it makes the endpoint valid. The
-  [collection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/collection_ticks.hgl)
+  [collection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/collection_ticks.hgl)
   check a list and a set, and the
-  [dictionary cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/dictionary_ticks.hgl)
+  [dictionary cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/dictionary_ticks.hgl)
   a dictionary.
   An endpoint that does not tick in the cycle has no delta. An
   admitted `delta_value(x)` takes its form from its place (ERR-14, ERR-15).
@@ -144,7 +144,7 @@ selectors follow the language contract rather than this one-endpoint table.
   returns true for a valid empty collection. `all_valid(x)` of a
   collection that is not valid returns false. It takes only these
   collections and a window (END-9; the language's TIME-9).
-  The [collection validity cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/collection_ticks.hgl)
+  The [collection validity cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/collection_ticks.hgl)
   check a fixed list, a tuple and a struct, and a struct with an optional
   field.
 - **END-8.** A collection's child is an endpoint whether or not it is
@@ -167,11 +167,11 @@ selectors follow the language contract rather than this one-endpoint table.
   read, a gap gives NaN for an `f64` and null for a `V?`. For a gap
   whose element type has no value for it, the whole list read takes the
   same failure forms (TIME-1).
-  The [endpoint read cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/endpoint_reads.hgl)
+  The [endpoint read cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/endpoint_reads.hgl)
   check the read forms and the endpoint binding. The
-  [collection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/collection_ticks.hgl)
+  [collection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/collection_ticks.hgl)
   check both reads and a whole read, and the
-  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/rejections/collection_children.hgl)
+  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/collection_children.hgl)
   an unadmitted read at a constant index, of a field, and of a struct
   whole.
 - **END-9.** A window (the language's TYPE-11) holds the values that arrived
@@ -223,7 +223,7 @@ selectors follow the language contract rather than this one-endpoint table.
   A window emptied by exits stays valid. Where a value leaves and none
   arrives, `last_modified(x)` is the exit's time.
   The
-  [window cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/window_ticks.hgl)
+  [window cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/window_ticks.hgl)
   check a window of ticks, its read where a `result` is taken, a lifted
   parameter with a default, and its delta and `removed_value` once it is
   full; in a window of a duration, an exit with nothing arriving,
@@ -232,7 +232,7 @@ selectors follow the language contract rather than this one-endpoint table.
   `removed_value` at those ticks, and the
   validity of a window emptied by exits; and a recording of a window of a
   duration, which holds its arrivals, and its replay. The
-  [window rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/rejections/window_reads.hgl)
+  [window rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/window_reads.hgl)
   cover a plain read of the delta of a window of a duration and of
   `removed_value`.
 - **END-10.** A reference, a `ref` parameter or result (the language's
@@ -269,7 +269,7 @@ selectors follow the language contract rather than this one-endpoint table.
   that rejection is `ref.position`, and `removed_value` is not read of a
   window that is a child of a `ref` parameter or of `out` of a
   `ref` result, as `delta_value` is not (the language's FN-16). The
-  [reference cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/reference_ticks.hgl)
+  [reference cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/reference_ticks.hgl)
   check what a reader observes of a designation given again, of a change
   to a target that holds a value and to one that holds none, and of a
   list element; a relay that samples its `ref` parameter; `valid` of a
@@ -277,7 +277,7 @@ selectors follow the language contract rather than this one-endpoint table.
   while its target holds no value; a node
   woken by its `ref` parameter and not by its target; and a relay that
   follows its `ref` parameter. The
-  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/rejections/references.hgl)
+  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/references.hgl)
   cover a read of a `ref` parameter's value and of its `delta_value`, an
   assignment to a part of a `ref` result's `out`, a `signal` parameter
   marked `ref`, and a window parameter marked `ref`.
@@ -422,7 +422,7 @@ fn observe(command: i64) -> bool => watch(produce(command))
 
 The `false` tick shows that invalidation wakes `watch`. The `_` shows
 silence on repeated invalidation. The
-[core eval case](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/scalar_endpoints.hgl)
+[core eval case](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/scalar_endpoints.hgl)
 checks the `W` trace.
 
 ## Multiple writes in one cycle
@@ -464,7 +464,7 @@ test set_writes_coalesce {
 | `t2` | `2` | Add `2, 3`, then remove `1, 2` | `{3}` | 1 | Add `3`, remove `1` |
 
 At `t2`, the addition and removal of `2` cancel in the set delta. The
-[core eval fixture](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/set_endpoints.hgl)
+[core eval fixture](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/set_endpoints.hgl)
 checks the published `R` trace.
 
 ## Proposed examples and conformance observations
