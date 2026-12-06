@@ -1,0 +1,111 @@
+module conformance part pack_expansion
+
+struct ExpandedPair<A, B> {
+    first: A
+    second: B
+}
+
+struct ExpandedRow<...Ts> {
+    cells: tuple<...Ts>
+}
+
+struct ExpandedTagged<...Ts> {
+    cells: tuple<str, ...Ts>
+}
+
+const fn expanded_echo<...Ts>(value: tuple<...Ts>) -> tuple<...Ts> => value
+
+const fn expanded_row<...Ts>(value: tuple<...Ts>) -> ExpandedRow<...Ts> =>
+    ExpandedRow<...Ts>(cells: value)
+
+const fn expanded_pair<...Ts{2}>(value: tuple<...Ts>) -> bool {
+    let pair: ExpandedPair<...Ts>? = null
+    return true
+}
+
+const fn expanded_columns<...Ts>(value: tuple<...list<Ts>>) -> tuple<...list<Ts>> => value
+
+const fn expanded_sample<R, ...Ps>(f: const fn(...{Ps}) -> R, given: tuple<...Ps>) -> bool => true
+
+const fn expanded_sized<...Ks>(kwargs: ...{Ks}) -> bool
+    requires tuple<...Ks> == tuple<i64, str> => true
+
+const fn expanded_scaled(scale: f64, count: i64) -> f64 => scale
+
+/**
+A type pack is given to a tuple as an expansion, `...` before its name.
+`tuple<...Ts>` is the tuple of the pack's types in their order, and a
+parameter of that type binds the pack from the tuple it is given, the
+empty tuple included.
+
+Rules:
+    GEN-10
+
+Status:
+    agreed
+*/
+test an_expansion_gives_a_tuple_the_types_of_its_pack {
+    let same: tuple<i64, str> = expanded_echo((1, "a"))
+    let none: tuple<> = expanded_echo(())
+    assert same[0] == 1
+    assert same[1] == "a"
+}
+
+/**
+An expansion stands for as many generic arguments as its pack holds,
+among whatever other arguments the list writes.
+`ExpandedRow<...Ts>` is `ExpandedRow<i64, str>` in the instance a pack of
+`i64` and `str` makes, `ExpandedPair<...Ts>` gives `ExpandedPair` the two
+types its pack holds, and `tuple<str, ...Ts>` is a `str` and then the
+pack's types.
+
+Rules:
+    GEN-10
+
+Status:
+    agreed
+*/
+test an_expansion_gives_a_struct_an_argument_for_each_type {
+    let row: ExpandedRow<i64, str> = expanded_row((1, "a"))
+    let tagged = ExpandedTagged<i64, bool>(cells: ("n", 1, true))
+    assert row.cells[0] == 1
+    assert tagged.cells[2]
+    assert expanded_pair((1, "a"))
+}
+
+/**
+An expansion's pattern is written once for each type its pack holds.
+`tuple<...list<Ts>>` is a tuple of one list for each type, and a
+parameter of that type binds the pack from the lists' element types.
+The pattern is the language's proposed rule.
+
+Rules:
+    GEN-10
+
+Status:
+    proposed
+*/
+test an_expansion_writes_its_pattern_for_each_type {
+    let ints = [1, 2]
+    let names = ["a"]
+    let both: tuple<list<i64>, list<str>> = expanded_columns((ints, names))
+    assert both[1] == names
+}
+
+/**
+An expansion among type arguments gives a pack's types in its order and
+none of its keys. The parameters of `expanded_scaled` make
+`tuple<...Ps>` a `tuple<f64, i64>`, and the named arguments `size` and
+`side` make `tuple<...Ks>` a `tuple<i64, str>`. This is the language's
+proposed rule for a pack that holds its entries under names.
+
+Rules:
+    GEN-10, GEN-17, FN-8
+
+Status:
+    proposed
+*/
+test an_expansion_gives_the_types_of_a_pack_without_its_names {
+    assert expanded_sample(expanded_scaled, (2.0, 3))
+    assert expanded_sized(size: 2, side: "bid")
+}

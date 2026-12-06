@@ -1,0 +1,122 @@
+module conformance.rejections part pack_expansion
+
+struct UnexpandedPair<A, B> {
+    first: A
+    second: B
+}
+
+const fn unexpanded_sized<...Ks>(kwargs: ...{Ks}) -> bool
+    requires tuple<...Ks> == tuple<i64, str> => true
+
+/**
+A type pack's name with no `...` is no type of a tuple.
+The pack is given as `tuple<...Ts>`. The rejection is agreed and its
+code, `pack.unexpanded`, is proposed.
+
+Rules:
+    GEN-10
+
+Status:
+    proposed
+*/
+const fn a_bare_pack_is_no_tuple_type<...Ts>(
+    # expect-error(type, "pack.unexpanded")
+    value: tuple<Ts>
+) -> bool => true
+
+/**
+A type pack's name with no `...` is no generic argument of a struct.
+The pack is given as `UnexpandedPair<...Ts>`. The rejection is agreed and
+its code, `pack.unexpanded`, is proposed.
+
+Rules:
+    GEN-10
+
+Status:
+    proposed
+*/
+const fn a_bare_pack_is_no_generic_argument<...Ts{2}>(items: ...Ts) -> bool {
+    # expect-error(type, "pack.unexpanded")
+    let pair: UnexpandedPair<Ts>? = null
+    return true
+}
+
+/**
+A type pack's name where one type is written is no type.
+A list takes one element type, and no expansion stands there.
+
+Rules:
+    GEN-2, GEN-10
+
+Status:
+    agreed
+*/
+const fn a_pack_is_no_single_type<...Ts>(
+    # expect-error(type, "type.not_a_type")
+    value: list<Ts>
+) -> bool => true
+
+/**
+A struct applied to an expansion rejects where it is declared when no
+number of types the pack admits is the number the struct takes.
+`UnexpandedPair` takes two arguments, and the pack holds three or more.
+
+Rules:
+    GEN-10
+
+Status:
+    agreed
+*/
+const fn an_expansion_no_length_of_which_fits<...Ts{3:*}>(items: ...Ts) -> bool {
+    # expect-error(type, "generic.argument_count")
+    let pair: UnexpandedPair<...Ts>? = null
+    return true
+}
+
+/**
+An expansion among type arguments names a type pack of its declaration.
+`i64` is no pack. This is the language's proposed rule.
+
+Rules:
+    GEN-10
+
+Status:
+    proposed
+*/
+const fn an_expansion_of_no_pack(
+    # expect-error(type, "pack.undeclared")
+    value: tuple<...i64>
+) -> bool => true
+
+/**
+An expansion's pattern names one type pack.
+`Bs` is a second, and stands there as it does outside an expansion.
+This is the language's proposed rule.
+
+Rules:
+    GEN-10
+
+Status:
+    proposed
+*/
+const fn a_second_pack_in_a_pattern<...As, ...Bs>(
+    # expect-error(type, "pack.unexpanded")
+    value: tuple<...UnexpandedPair<As, Bs>>
+) -> bool => true
+
+/**
+A pack that holds its entries under names gives a tuple their types in
+the order the call gives them. `side` before `size` makes
+`tuple<str, i64>`, and the `requires` of `unexpanded_sized` does not
+hold. This is the language's proposed rule.
+
+Rules:
+    GEN-10, GEN-17, FN-8
+
+Status:
+    proposed
+*/
+const fn a_named_pack_keeps_the_order_given() -> bool {
+    # expect-error(constraint, "requires.unmet")
+    return unexpanded_sized(side: "bid", size: 2)
+}
