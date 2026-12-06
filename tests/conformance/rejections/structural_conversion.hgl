@@ -98,7 +98,7 @@ const fn empty_tuple_with_format_specifier() -> str {
 Converting an empty tuple to text is infallible and admits no failure policy.
 
 Rules:
-    OPS-4, FMT-5, GEN-5
+    OPS-4, FMT-5, GEN-5, GEN-6
 
 Status:
     agreed

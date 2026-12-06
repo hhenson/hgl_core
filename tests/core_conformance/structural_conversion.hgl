@@ -274,7 +274,7 @@ An empty tuple converts and formats as `()`, alone and when composed in
 tuples, collections, nullables, results and marked values.
 
 Rules:
-    OPS-4, FMT-5, FMT-7, EXPR-8, GEN-16
+    OPS-4, FMT-5, FMT-7, FMT-9, EXPR-8, GEN-16
 
 Status:
     agreed
