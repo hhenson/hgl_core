@@ -152,6 +152,33 @@ class CheckRuleHeadsTest(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("ONE-1", output)
 
+    def test_numbered_continuation_does_not_split_code(self):
+        code, output = self.check_text(
+            "Write `this example:\n"
+            "2. **ONE-1. Old title.**` in prose.\n"
+        )
+        self.assertEqual(code, 0, output)
+
+    def test_ordered_item_starting_at_one_interrupts_a_paragraph(self):
+        code, output = self.check_text(
+            "Paragraph.\n"
+            "1. **ONE-1. Old title.** A rule.\n"
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-1", output)
+
+    def test_indented_numbered_item_does_not_split_code(self):
+        code, output = self.check_text(
+            "- Write `this example:\n"
+            "  2. **ONE-1. Old title.**` in prose.\n"
+        )
+        self.assertEqual(code, 0, output)
+
+    def test_legacy_title_ending_in_inline_code_fails(self):
+        code, output = self.check_text("- **ONE-1. Read `id`** Scope.\n")
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-1", output)
+
     def test_inline_code_does_not_hide_a_bold_head(self):
         code, output = self.check_text(
             "With `**kwargs` in prose, **FN-2 — Title.** passes.\n"
@@ -182,6 +209,31 @@ class CheckRuleHeadsTest(unittest.TestCase):
             "    ~~~\n"
         )
         self.assertEqual(code, 0, output)
+
+    def test_fence_ends_with_its_list_item(self):
+        code, output = self.check_text(
+            "1.  Example\n"
+            "\n"
+            "    ~~~md\n"
+            "    example\n"
+            "\n"
+            "- **ONE-1. Read identities.** Scope.\n"
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-1", output)
+
+    def test_tab_indented_fence_content_stays_in_the_fence(self):
+        code, output = self.check_text(
+            "- Example\n"
+            "\n"
+            "  ~~~md\n"
+            "\tinside\n"
+            "  ~~~\n"
+            "\n"
+            "- **ONE-1. Old title.** Scope.\n"
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("ONE-1", output)
 
     def test_inner_tilde_fence_does_not_close_a_backtick_fence(self):
         code, output = self.check_text(

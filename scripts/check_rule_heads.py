@@ -48,7 +48,8 @@ ASCII_NUMBER = re.compile(r"[0-9]+")
 
 DELIMITER_RUN = re.compile(r"\*+|_+")
 LIST_ITEM = re.compile(
-    r"^(?P<indent>[ \t]*)(?P<marker>[-+*]|[0-9]{1,9}[.)])(?P<space>[ \t]+|$)"
+    r"^(?P<indent>[ \t]*)(?P<marker>[-+*]|[0-9]{1,9}[.)])"
+    r"(?P<space>[ \t]+|$)(?P<content>.*)$"
 )
 ATX_HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
 FENCE_RUN = re.compile(r"^(`{3,}|~{3,})(.*)$")
@@ -128,10 +129,15 @@ def can_close(text, run):
     return right
 
 
-def find_closer(text, character, start):
-    """The first run of `character` after `start` that can close strong emphasis."""
+def find_closer(masked, text, character, start):
+    """The first run of `character` after `start` that can close strong emphasis.
+
+    Delimiters are found in the masked text, so delimiters inside code are
+    excluded, but flanking looks at the original characters: a delimiter next
+    to a code span is next to a backtick in the source, not to a space.
+    """
     pattern = re.compile(re.escape(character) + "+")
-    for run in pattern.finditer(text, start):
+    for run in pattern.finditer(masked, start):
         if run.end() - run.start() >= 2 and can_close(text, run):
             return run
     return None
@@ -152,7 +158,7 @@ def scan_paragraph(paragraph):
         opener = DELIMITER_RUN.search(masked, position)
         if opener is None:
             return
-        if opener.end() - opener.start() < 2 or not can_open(masked, opener):
+        if opener.end() - opener.start() < 2 or not can_open(text, opener):
             position = opener.end()
             continue
         candidate = CANDIDATE_ID.match(masked, opener.end())
@@ -162,7 +168,7 @@ def scan_paragraph(paragraph):
         line_number = paragraph[text.count("\n", 0, opener.start())][0]
         family, number = candidate.group(1), candidate.group(2)
         rule = f"{family}-{number}"
-        closer = find_closer(masked, opener.group(0)[0], candidate.end())
+        closer = find_closer(masked, text, opener.group(0)[0], candidate.end())
         if closer is None:
             # The compiler's rule table reads the text, not rendered
             # emphasis, so a head written `- **ID.**` with no space and no
@@ -224,13 +230,39 @@ def scan_paragraph(paragraph):
         position = closer.end()
 
 
-def fence_at(line, indent, list_content):
+def leading_indent(line):
+    """The leading spaces and tabs of a line: (character count, columns).
+
+    A tab advances to the next multiple of four, as CommonMark measures it.
+    """
+    characters = 0
+    column = 0
+    for character in line:
+        if character == " ":
+            column += 1
+        elif character == "\t":
+            column += 4 - column % 4
+        else:
+            break
+        characters += 1
+    return characters, column
+
+
+def column_width(text, start):
+    """The width in columns of whitespace `text` that begins at column `start`."""
+    column = start
+    for character in text:
+        column += 4 - column % 4 if character == "\t" else 1
+    return column - start
+
+
+def fence_at(line, characters, indent, list_content):
     """The fence opening on `line`, or None.
 
-    A fence may be indented at most three spaces relative to its container:
+    A fence may be indented at most three columns relative to its container:
     the top level, or the content column of the list item it is in.
     """
-    match = FENCE_RUN.match(line[indent:])
+    match = FENCE_RUN.match(line[characters:])
     if match is None:
         return None
     run, info = match.group(1), match.group(2)
@@ -250,46 +282,80 @@ def fence_at(line, indent, list_content):
 def is_fence_close(line, fence):
     """Whether `line` closes the open fence in its container."""
     character, length, low, high = fence
+    characters, indent = leading_indent(line)
+    if not low <= indent <= high:
+        return False
     return (
         re.fullmatch(
-            rf" {{{low},{high}}}{re.escape(character)}{{{length},}}[ \t]*",
-            line,
+            rf"{re.escape(character)}{{{length},}}[ \t]*",
+            line[characters:],
         )
         is not None
     )
 
 
+def list_item_can_interrupt(item):
+    """Whether a list item line may interrupt a paragraph, per CommonMark.
+
+    The item must not be empty, and an ordered item must start at 1.
+    """
+    if not item.group("content").strip():
+        return False
+    marker = item.group("marker")
+    return not marker[0].isdigit() or int(marker[:-1]) == 1
+
+
 def violations(text):
     """Yield (line number, message) for each rule head outside the one form."""
+    lines = list(enumerate(text.splitlines(), 1))
     fence = None
     paragraph = []
     list_content = None
     blank_seen = False
-    for number, line in enumerate(text.splitlines(), 1):
+    index = 0
+    while index < len(lines):
+        number, line = lines[index]
         if fence is not None:
             if is_fence_close(line, fence):
                 fence = None
+                index += 1
+                continue
+            characters, indent = leading_indent(line)
+            if line.strip() and indent < fence[2]:
+                # The containing block ended, so the fence ends with it.
+                # Process the dedented line again at the outer level.
+                fence = None
+                list_content = None
+                continue
+            index += 1
             continue
         if not line.strip():
             if paragraph:
                 yield from scan_paragraph(paragraph)
                 paragraph = []
             blank_seen = True
+            index += 1
             continue
-        indent = len(line) - len(line.lstrip(" "))
+        characters, indent = leading_indent(line)
         item = LIST_ITEM.match(line)
-        if item:
+        if item and not (
+            paragraph
+            and (list_content is None or indent >= list_content)
+            and not list_item_can_interrupt(item)
+        ):
             if paragraph:
                 yield from scan_paragraph(paragraph)
                 paragraph = []
-            marker_start = len(item.group("indent"))
-            marker_length = len(item.group("marker"))
-            spaces = len(item.group("space"))
-            content_column = marker_start + marker_length
-            content_column += spaces if 1 <= spaces <= 4 else 1
+            marker_start = column_width(item.group("indent"), 0)
+            marker_end = marker_start + len(item.group("marker"))
+            space_width = column_width(item.group("space"), marker_end)
+            content_column = marker_end + (
+                space_width if 1 <= space_width <= 4 else 1
+            )
             list_content = content_column
             blank_seen = False
             paragraph.append((number, line))
+            index += 1
             continue
         if blank_seen and list_content is not None and indent < list_content:
             list_content = None
@@ -299,15 +365,18 @@ def violations(text):
                 yield from scan_paragraph(paragraph)
                 paragraph = []
             yield from scan_paragraph([(number, line)])
+            index += 1
             continue
-        opening_fence = fence_at(line, indent, list_content)
+        opening_fence = fence_at(line, characters, indent, list_content)
         if opening_fence is not None:
             if paragraph:
                 yield from scan_paragraph(paragraph)
                 paragraph = []
             fence = opening_fence
+            index += 1
             continue
         paragraph.append((number, line))
+        index += 1
     if paragraph:
         yield from scan_paragraph(paragraph)
 
