@@ -1,4 +1,4 @@
-module conformance part pack_expansion
+module conformance.language.accepted part pack_expansion
 
 struct ExpandedPair<A, B> {
     first: A

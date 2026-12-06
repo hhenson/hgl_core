@@ -62,7 +62,7 @@ and leave the probe out of its subscriptions.
 | Pack or behavior | Example |
 | --- | --- |
 | Accepted generic resolution | [Generic resolution](language/accepted/generic_resolution.hgl) |
-| A type pack among type arguments | [Pack expansion](pack_expansion.hgl) |
+| A type pack among type arguments | [Pack expansion](language/accepted/pack_expansion.hgl) |
 | Source rejections | [Collection children](language/rejected/collection_children.hgl), [references](language/rejected/references.hgl), [generic instances](language/rejected/generic_instances.hgl), [scheduled wakes](language/rejected/scheduled_wakes.hgl), [window reads](language/rejected/window_reads.hgl), [a test's value code](language/rejected/test_value_code.hgl), [delta constructors](language/rejected/delta_constructors.hgl), [run configuration and store keys](language/rejected/run_configuration.hgl), [format strings](language/rejected/formatting.hgl), [collection conversion](language/rejected/structural_conversion.hgl), [enum conversion](language/rejected/enum_conversion.hgl), [type values](language/rejected/type_values.hgl), [numeric constants](language/rejected/numeric_constants.hgl), [duration remainder](language/rejected/duration_remainder.hgl), [comparison defaults](language/rejected/comparison_defaults.hgl) and [pack expansion](language/rejected/pack_expansion.hgl) |
 | Validity, silence and invalidation | [Scalar endpoint observers](runtime/scalar_endpoints.hgl) |
 | Notifications and admission | [Input activity](runtime/input_activity.hgl) and [handler order](runtime/handler_order.hgl) |

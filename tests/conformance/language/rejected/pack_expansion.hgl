@@ -1,4 +1,4 @@
-module conformance.rejections part pack_expansion
+module conformance.language.rejected part pack_expansion
 
 struct UnexpandedPair<A, B> {
     first: A
