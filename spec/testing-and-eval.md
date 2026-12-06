@@ -5,16 +5,31 @@ The remaining eval profile and pack mechanics are proposed.
 
 ## Agreed
 
-- **CONF-1.** Core owns all runtime conformance expectations and their shared
-  executable cases. Test outcomes concern observable behavior.
+- **CONF-1.** Core owns the conformance expectations and their shared executable
+  cases, as one test-only package of two packs. The language pack validates a
+  compiler: source it must reject, each with its catalogued code, and accepted
+  programs whose result is fixed before any run (a type, the candidate selected,
+  an instance, a constant's value). The runtime pack validates an engine: the
+  observable behaviour of a run, written as `eval` traces. Each pack is run and
+  reported apart. The runtime pack has a real-time tier: integration tests (the
+  language's TST-17) for what only a run by the host clock shows. The tier is
+  run only when asked for and reported on a line of its own, and the result of
+  the pack's `eval` cases does not depend on it.
 - **CONF-2.** Conformance uses core and its declared native providers, with no
   optional library. Shared fixtures have one source definition.
-- **CONF-3.** Runtime conformance cases form a test-only module, `conformance`,
-  assembled from parts. Rejection cases form `conformance.rejections`.
-  Production artifacts do not ship either module.
+- **CONF-3.** Each pack's cases form test-only modules assembled from parts:
+  `conformance.language.accepted` and `conformance.language.rejected` for the
+  language pack, `conformance.runtime` for the runtime pack. An accepted case
+  of the language pack holds no `eval` and no `run`; a rejected case may hold
+  one, since its source is rejected before any run. The runtime pack's
+  real-time tier is the module `conformance.runtime.realtime`; each of its
+  cases is an integration test that holds a `run`, and no other case of either
+  pack is an integration test. Production artifacts ship none of these modules.
 - **CONF-4.** Tests of core's own code remain distinct from portable
   conformance. Target adapters may supply host observations, never new expected
-  results. Compiler internals are tested in their implementation project.
+  results. Compiler internals are tested in their implementation project. A test
+  of how one compiler reaches a result (its analyser, the text it emits, a
+  selection the language does not fix) is in neither pack.
 - **CEVAL-1.** Eval is a [run](execution.md) of an entry it generates
   (CRUN-1): core's `replay` wired to each temporal input of the target, and
   the target's result as the entry's. It binds const arguments once for the
@@ -120,7 +135,7 @@ test replay_preserves_equal_ticks {
 
 Appending `_` gives the same replay. It schedules no work at `t5`.
 
-The [core fixture](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/scalar_eval.hgl)
+The [core fixture](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/scalar_eval.hgl)
 checks the recorded counter trace.
 
 ### Multiple inputs and const configuration
@@ -215,7 +230,7 @@ entries carry the corresponding absolute times.
 At `t3` the repeated `true` wakes `relay_members`, which stays silent
 because `members` has no delta. At `t4` it uses the retained `true`.
 Both replay sources are exhausted after `t4`. The
-[core fixture](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/mixed_eval.hgl)
+[core fixture](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/mixed_eval.hgl)
 checks the recorded output.
 
 ### Signal input
@@ -328,7 +343,7 @@ test runs_are_independent {
 | Second | `[]` | `[]` | The recording starts empty. |
 | Third | `[7, _, 7]` | `[1, _, 2]` | The counter starts at zero again. |
 
-The [core fixture](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/scalar_eval.hgl)
+The [core fixture](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/scalar_eval.hgl)
 checks all three calls.
 
 ### Failed runs and missing recordings
@@ -358,7 +373,7 @@ test eval_preserves_failure {
 | `divisor: [2.0, 0.0]` | Captures `3.0` at `t1`. The node fails at `t2`. | `numeric.division_by_zero` escapes after cleanup |
 | Required recording unavailable after successful execution | No recording to extract | Missing recording error |
 
-The [core fixture](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/failure_eval.hgl)
+The [core fixture](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/failure_eval.hgl)
 checks the first three outcomes. The fourth requires the test host to make
 the recording unavailable.
 

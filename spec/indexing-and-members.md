@@ -134,5 +134,5 @@ expression of exactly the dictionary's value type, `i64?`, so `c` is an
 evaluates to, a null included. Deliberate rejection: `get(book, key,
 "none")`, a fallback that is not exactly `V` (`lookup.default_type`).
 Core's [dictionary read cases](../tests/core_conformance/dictionary_get.hgl)
-and the [rejections](../tests/conformance/rejections/dictionary_get.hgl)
+and the [rejections](../tests/conformance/language/rejected/dictionary_get.hgl)
 observe the rule.

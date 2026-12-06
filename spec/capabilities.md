@@ -87,9 +87,9 @@ form, `get(dictionary, key, fallback)`
   `schedule` in
   [`hgl/core/core.hgl`](https://github.com/hhenson/hgl_core/blob/main/hgl/core/core.hgl)
   check the failure, the
-  [scheduling cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/scheduled_wakes.hgl)
+  [scheduling cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/scheduled_wakes.hgl)
   the wall-clock option in simulation, and the
-  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/rejections/scheduled_wakes.hgl)
+  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/scheduled_wakes.hgl)
   the rejection.
 - **CAP-5.** An alarm is a cheaper scheduler: best effort, with nothing
   tracked, moved, or cancelled. `schedule(alarm, at)` asks for a wake, with

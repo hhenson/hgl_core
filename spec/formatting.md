@@ -369,4 +369,4 @@ place takes (`format.unused`); `format("at {:.2f}", qty)` with `qty` an
 `format("at {", price)`, a brace that opens no place (`format.syntax`).
 The [Core conformance cases](../tests/core_conformance/formatting.hgl) exercise
 the value candidate. The catalogue codes have their own
-[source rejection cases](../tests/conformance/rejections/formatting.hgl).
+[source rejection cases](../tests/conformance/language/rejected/formatting.hgl).
