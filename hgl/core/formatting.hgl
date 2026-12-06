@@ -1,5 +1,12 @@
 module core part graph_formatting
 
+const fn _at_least_one(count: i64) -> result<i64, error> {
+    if cmp_outcome_number(compare_(count, 1.0)) == cmp_outcome_number(CmpResult.less) {
+        return err(error(message: "sample is below 1", code: "numeric.out_of_range"))
+    }
+    return ok(count)
+}
+
 /**
 Format the current scalar inputs when one of them publishes.
 
@@ -30,6 +37,10 @@ Options:
 
 Returns:
     The formatted string for the current evaluation.
+
+Raises:
+    - `numeric.out_of_range`: `sample` is below 1, failing the node as it
+      starts.
 
 Ticks:
     A publication on any input can produce a string. A quiet cycle emits
@@ -67,6 +78,7 @@ impl fn format<...As, ...Ks>{
 {
     inject clock
     state given: i64 = 0
+    start { let admitted: i64 = _at_least_one(sample) }
     when valid([]) {
         # modified([]) is true when no input published in this cycle.
         if !modified([]) && (!require_valid || valid()) {
@@ -115,6 +127,10 @@ Options:
 Returns:
     The formatted string for the trigger's tick.
 
+Raises:
+    - `numeric.out_of_range`: `sample` is below 1, failing the node as it
+      starts.
+
 Ticks:
     Each tick of the trigger can produce a string; nothing else does.
     With `sample`, the texts between those it gives emit nothing.
@@ -148,6 +164,7 @@ impl fn format<...As, ...Ks>{
 {
     inject clock
     state given: i64 = 0
+    start { let admitted: i64 = _at_least_one(sample) }
     when modified(trigger) && valid([]) {
         if !require_valid || valid() {
             given = given + 1

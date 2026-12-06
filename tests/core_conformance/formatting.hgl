@@ -476,6 +476,36 @@ test graph_format_samples {
 }
 
 /**
+A `sample` below 1 fails the node as it starts with `numeric.out_of_range`,
+both with and without a trigger and for a `const` entry argument.
+
+Rules:
+    FMT-8
+
+Status:
+    agreed
+*/
+test graph_format_sample_below_one {
+    fn zero(price: i64) -> str => format{sample: 0}("at {}", price)
+    fn negative(price: i64) -> str => format{sample: -2}("at {}", price)
+    fn parameter{const n: i64}(price: i64) -> str => format{sample: n}("at {}", price)
+    fn triggered_zero(price: i64, beat: bool) -> str =>
+        format{trigger: beat, sample: 0}("at {}", price)
+    fn triggered_negative(beat: i64) -> str =>
+        format{trigger: beat, sample: -1}("beat {{}}")
+
+    assert raises("numeric.out_of_range") { eval zero(price: [1]) }
+    assert raises("numeric.out_of_range") { eval zero(price: []) }
+    assert raises("numeric.out_of_range") { eval negative(price: [1, 2]) }
+    assert raises("numeric.out_of_range") { eval parameter{n: 0}(price: [1]) }
+    assert eval parameter{n: 2}(price: [1, 2, 3, 4]) == [_, "at 2", _, "at 4"]
+    assert raises("numeric.out_of_range") {
+        eval triggered_zero(price: [1], beat: [true])
+    }
+    assert raises("numeric.out_of_range") { eval triggered_negative(beat: [1]) }
+}
+
+/**
 With a trigger the text ticks in each cycle the trigger ticks and in no
 other, with the arguments as they stand; a marked place marks an argument
 that published in that cycle.
