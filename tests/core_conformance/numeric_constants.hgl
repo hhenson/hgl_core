@@ -1,0 +1,274 @@
+module core_conformance part numeric_constants
+
+const CONST_ADD: i64 = 9223372036854775806 + 1
+const CONST_SUB: i64 = -9223372036854775807 - 1
+const CONST_MUL: i64 = -CONST_ADD * -1
+const CONST_DIV: f64 = -7 /{zero: .fail} 2
+const CONST_FLOORDIV: i64 = -7 // 3
+const CONST_FLOORDIV_NEGATIVE_DIVISOR: i64 = 7 // -3
+const CONST_FLOORDIV_AT_MIN: i64 = CONST_SUB // 1
+const CONST_MOD: i64 = -7 % 3
+const CONST_MOD_NEGATIVE_DIVISOR: i64 = 7 % -3
+const CONST_MOD_AT_MIN: i64 = CONST_SUB % -1
+const CONST_NEG: i64 = -CONST_ADD
+const CONST_EQ: bool = 9007199254740993 == 9007199254740992.0
+const CONST_NE: bool = 9007199254740992.0 != 9007199254740993
+const CONST_LT: bool = CONST_SUB < CONST_ADD
+const CONST_LE: bool = CONST_ADD <= CONST_ADD
+const CONST_GT: bool = CONST_ADD > CONST_SUB
+const CONST_GE: bool = CONST_ADD >= CONST_ADD
+const CONST_COMPARE: CmpResult = CONST_SUB <=> CONST_ADD
+
+fn runtime_add(lhs: i64, rhs: i64) -> i64 => lhs + rhs
+fn runtime_sub(lhs: i64, rhs: i64) -> i64 => lhs - rhs
+fn runtime_mul(lhs: i64, rhs: i64) -> i64 => lhs * rhs
+fn runtime_div(lhs: i64, rhs: i64) -> f64 => lhs /{zero: .fail} rhs
+fn runtime_floordiv(lhs: i64, rhs: i64) -> i64 => lhs // rhs
+fn runtime_mod(lhs: i64, rhs: i64) -> i64 => lhs % rhs
+fn runtime_neg(value: i64) -> i64 => -value
+fn runtime_eq(lhs: i64, rhs: f64) -> bool => lhs == rhs
+fn runtime_ne(lhs: f64, rhs: i64) -> bool => lhs != rhs
+fn runtime_lt(lhs: i64, rhs: i64) -> bool => lhs < rhs
+fn runtime_le(lhs: i64, rhs: i64) -> bool => lhs <= rhs
+fn runtime_gt(lhs: i64, rhs: i64) -> bool => lhs > rhs
+fn runtime_ge(lhs: i64, rhs: i64) -> bool => lhs >= rhs
+fn runtime_compare(lhs: i64, rhs: i64) -> CmpResult => lhs <=> rhs
+fn runtime_invalid_eq(lhs: f64, rhs: f64) -> bool => lhs =={abs: -0.01} rhs
+fn runtime_invalid_ne(lhs: f64, rhs: f64) -> bool => lhs !={rel: -0.01} rhs
+
+/**
+A constant sum at the upper `i64` end equals the same sum evaluated in a node.
+An overflowing sum raises `numeric.out_of_range` in both value and node evaluation.
+
+Rules:
+    NUM-1, NUM-2, NUM-8
+
+Status:
+    agreed
+*/
+test const_addition_matches_runtime {
+    assert eval runtime_add(lhs: [9223372036854775806], rhs: [1]) == [CONST_ADD]
+    assert raises("numeric.out_of_range") { CONST_ADD + 1 }
+    assert raises("numeric.out_of_range") {
+        eval runtime_add(lhs: [CONST_ADD], rhs: [1])
+    }
+}
+
+/**
+A constant difference at the lower `i64` end equals the same difference in a node.
+An overflowing difference raises `numeric.out_of_range` in both evaluation phases.
+
+Rules:
+    NUM-1, NUM-2, NUM-8
+
+Status:
+    agreed
+*/
+test const_subtraction_matches_runtime {
+    assert eval runtime_sub(lhs: [-9223372036854775807], rhs: [1]) == [CONST_SUB]
+    assert raises("numeric.out_of_range") { CONST_SUB - 1 }
+    assert raises("numeric.out_of_range") {
+        eval runtime_sub(lhs: [CONST_SUB], rhs: [1])
+    }
+}
+
+/**
+A constant product at the upper `i64` end equals the same product in a node.
+An overflowing product raises `numeric.out_of_range` in both evaluation phases.
+
+Rules:
+    NUM-1, NUM-2, NUM-8
+
+Status:
+    agreed
+*/
+test const_multiplication_matches_runtime {
+    assert eval runtime_mul(lhs: [-9223372036854775807], rhs: [-1]) == [CONST_MUL]
+    assert raises("numeric.out_of_range") { CONST_ADD * 2 }
+    assert raises("numeric.out_of_range") {
+        eval runtime_mul(lhs: [CONST_ADD], rhs: [2])
+    }
+}
+
+/**
+A constant quotient equals the same quotient evaluated in a node.
+Under `.fail`, a zero divisor raises `numeric.division_by_zero` in both phases.
+
+Rules:
+    NUM-1, NUM-3, NUM-8, NUM-12
+
+Status:
+    agreed
+*/
+test const_division_matches_runtime {
+    assert eval runtime_div(lhs: [-7], rhs: [2]) == [CONST_DIV]
+    assert raises("numeric.division_by_zero") { 1 /{zero: .fail} 0 }
+    assert raises("numeric.division_by_zero") {
+        eval runtime_div(lhs: [1], rhs: [0])
+    }
+}
+
+/**
+A constant floor quotient with negative operands equals its node evaluation.
+Overflow and a zero divisor raise the same error codes in both evaluation phases.
+
+Rules:
+    NUM-1, NUM-2, NUM-3, NUM-8, NUM-12
+
+Status:
+    agreed
+*/
+test const_floor_division_matches_runtime {
+    assert eval runtime_floordiv(lhs: [-7], rhs: [3]) == [CONST_FLOORDIV]
+    assert eval runtime_floordiv(lhs: [7], rhs: [-3]) == [CONST_FLOORDIV_NEGATIVE_DIVISOR]
+    assert eval runtime_floordiv(lhs: [CONST_SUB], rhs: [1]) == [CONST_FLOORDIV_AT_MIN]
+    assert raises("numeric.out_of_range") { CONST_SUB // -1 }
+    assert raises("numeric.out_of_range") {
+        eval runtime_floordiv(lhs: [CONST_SUB], rhs: [-1])
+    }
+    assert raises("numeric.division_by_zero") { 7 // 0 }
+    assert raises("numeric.division_by_zero") {
+        eval runtime_floordiv(lhs: [7], rhs: [0])
+    }
+}
+
+/**
+A constant remainder with negative operands equals its node evaluation.
+A zero divisor raises `numeric.division_by_zero` in both evaluation phases.
+
+Rules:
+    NUM-1, NUM-3, NUM-8, NUM-12
+
+Status:
+    agreed
+*/
+test const_remainder_matches_runtime {
+    assert eval runtime_mod(lhs: [-7], rhs: [3]) == [CONST_MOD]
+    assert eval runtime_mod(lhs: [7], rhs: [-3]) == [CONST_MOD_NEGATIVE_DIVISOR]
+    assert eval runtime_mod(lhs: [CONST_SUB], rhs: [-1]) == [CONST_MOD_AT_MIN]
+    assert raises("numeric.division_by_zero") { 7 % 0 }
+    assert raises("numeric.division_by_zero") {
+        eval runtime_mod(lhs: [7], rhs: [0])
+    }
+}
+
+/**
+A constant negation at the upper `i64` end equals its node evaluation.
+Negating the least `i64` raises `numeric.out_of_range` in both evaluation phases.
+
+Rules:
+    NUM-1, NUM-2, NUM-8
+
+Status:
+    agreed
+*/
+test const_negation_matches_runtime {
+    assert eval runtime_neg(value: [9223372036854775807]) == [CONST_NEG]
+    assert raises("numeric.out_of_range") { -CONST_SUB }
+    assert raises("numeric.out_of_range") { eval runtime_neg(value: [CONST_SUB]) }
+}
+
+/**
+Constant mixed numeric equality equals the same comparison in a node.
+A negative absolute tolerance raises `numeric.invalid_tolerance` in both phases.
+
+Rules:
+    NUM-2, NUM-4, NUM-8, NUM-11
+
+Status:
+    agreed
+*/
+test const_equality_matches_runtime {
+    assert eval runtime_eq(
+        lhs: [9007199254740993], rhs: [9007199254740992.0]) == [CONST_EQ]
+    assert raises("numeric.invalid_tolerance") { 1.0 =={abs: -0.01} 1.0 }
+    assert raises("numeric.invalid_tolerance") {
+        eval runtime_invalid_eq(lhs: [1.0], rhs: [1.0])
+    }
+}
+
+/**
+Constant mixed numeric inequality equals the same comparison in a node.
+A negative relative tolerance raises `numeric.invalid_tolerance` in both phases.
+
+Rules:
+    NUM-2, NUM-4, NUM-8, NUM-11
+
+Status:
+    agreed
+*/
+test const_inequality_matches_runtime {
+    assert eval runtime_ne(
+        lhs: [9007199254740992.0], rhs: [9007199254740993]) == [CONST_NE]
+    assert raises("numeric.invalid_tolerance") { 1.0 !={rel: -0.01} 1.0 }
+    assert raises("numeric.invalid_tolerance") {
+        eval runtime_invalid_ne(lhs: [1.0], rhs: [1.0])
+    }
+}
+
+/**
+A constant less-than comparison at the `i64` ends equals its node evaluation.
+
+Rules:
+    NUM-2, NUM-6, NUM-8
+
+Status:
+    agreed
+*/
+test const_less_than_matches_runtime {
+    assert eval runtime_lt(lhs: [CONST_SUB], rhs: [CONST_ADD]) == [CONST_LT]
+}
+
+/**
+A constant less-than-or-equal comparison at the upper `i64` end equals its
+node evaluation.
+
+Rules:
+    NUM-2, NUM-6, NUM-8
+
+Status:
+    agreed
+*/
+test const_less_than_or_equal_matches_runtime {
+    assert eval runtime_le(lhs: [CONST_ADD], rhs: [CONST_ADD]) == [CONST_LE]
+}
+
+/**
+A constant greater-than comparison at the `i64` ends equals its node evaluation.
+
+Rules:
+    NUM-2, NUM-6, NUM-8
+
+Status:
+    agreed
+*/
+test const_greater_than_matches_runtime {
+    assert eval runtime_gt(lhs: [CONST_ADD], rhs: [CONST_SUB]) == [CONST_GT]
+}
+
+/**
+A constant greater-than-or-equal comparison at the upper `i64` end equals its
+node evaluation.
+
+Rules:
+    NUM-2, NUM-6, NUM-8
+
+Status:
+    agreed
+*/
+test const_greater_than_or_equal_matches_runtime {
+    assert eval runtime_ge(lhs: [CONST_ADD], rhs: [CONST_ADD]) == [CONST_GE]
+}
+
+/**
+A constant full comparison at the `i64` ends equals its node evaluation.
+
+Rules:
+    NUM-6, NUM-8
+
+Status:
+    agreed
+*/
+test const_full_comparison_matches_runtime {
+    assert eval runtime_compare(lhs: [CONST_SUB], rhs: [CONST_ADD]) == [CONST_COMPARE]
+}
