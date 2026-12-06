@@ -53,7 +53,7 @@ Examples:
     ~~~
 
 Rules:
-    FMT-7, FMT-8, FMT-9
+    FMT-6, FMT-7, FMT-8, FMT-9
 */
 impl fn format<...As, ...Ks>{
     const require_valid: bool = true,
@@ -107,15 +107,17 @@ Options:
       Defaults to `true`.
     - `not_valid`: Text for an invalid input. Defaults to `"<not valid>"`.
     - `ticked`: Prefix for a modified input in a marked place. Defaults to `"*"`.
-    - `sample`: Gives one text in every that many ticks of the trigger,
-      `{sample: 2}` the second, the fourth and so on. It is 1 or more.
-      Defaults to `1`.
+    - `sample`: Gives one text in every that many, `{sample: 2}` the
+      second, the fourth and so on. A tick of the trigger that
+      `require_valid` holds gives no text and is not counted. It is 1 or
+      more. Defaults to `1`, every text.
 
 Returns:
     The formatted string for the trigger's tick.
 
 Ticks:
     Each tick of the trigger can produce a string; nothing else does.
+    With `sample`, the texts between those it gives emit nothing.
 
 Validity:
     With `require_valid: true`, all arguments must be valid for an emission.
