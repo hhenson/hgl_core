@@ -1150,13 +1150,83 @@ const BROKEN: i64 = 1
             provider.unlink()
             part.unlink()
 
-        with self.subTest("comment and line-continued dotted module path canonicalizes"):
-            text = "/* header */ module cold/* c */.\n    shared \\\n    part east\n"
-            clean = check_conformance.blank_noncode(text)
-            self.assertEqual(
-                check_conformance.module_name(clean, Path("example.hgl")),
+        with self.subTest("multiline block comment split-part collides across programs"):
+            first = self.write(
+                "language/accepted/programs/p_mc_a/root.hgl",
                 "cold.shared",
+                case("cold.shared", "test", "first", "AAA-1", "    assert true\n"),
             )
+            second = self.write(
+                "language/accepted/programs/p_mc_b/east.hgl",
+                "cold /* one\n two\n three */ . shared part east",
+                case("cold.shared", "test", "second", "AAA-1", "    assert true\n"),
+            )
+            self.assert_rejected(
+                self.invoke(), "fixture module cold.shared already belongs to"
+            )
+            first.unlink()
+            second.unlink()
+
+        with self.subTest("multiline block comment fixed pack module collides in programs"):
+            path = self.write(
+                "language/accepted/programs/mc_fixed/a.hgl",
+                "conformance /* one\n two\n three */ . language.accepted",
+                case(
+                    "conformance.language.accepted",
+                    "test",
+                    "third",
+                    "AAA-1",
+                    "    assert true\n",
+                ),
+            )
+            self.assert_rejected(
+                self.invoke(),
+                "program module conformance.language.accepted collides with fixed conformance module",
+            )
+            path.unlink()
+
+        with self.subTest("multiline block comment in mixed program maps canonical case names"):
+            provider = self.write(
+                "language/rejected/programs/mc_mixed/root.hgl",
+                "cold.multi",
+                "export const fn helper() -> i64 => 1\n",
+            )
+            part = self.write(
+                "language/rejected/programs/mc_mixed/east.hgl",
+                "cold /* one\n two\n three */ . multi part east",
+                case("cold.multi", "test", "second", "AAA-1", "    assert helper() == 1\n")
+                + "\n"
+                + rejected("cold.multi", "broken", rules="AAA-2"),
+            )
+            result = self.invoke()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            document = json.loads(
+                (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(document["suite_counts"]["language_accepted"], 1)
+            self.assertEqual(document["suite_counts"]["language_rejected"], 1)
+            self.assertEqual(
+                document["rules"]["AAA-1"]["cases"]["language_accepted"],
+                ["cold.multi::second"],
+            )
+            self.assertEqual(
+                document["rules"]["AAA-2"]["cases"]["language_rejected"],
+                ["cold.multi::broken"],
+            )
+            self.assertEqual(self.invoke(check=True).returncode, 0)
+            provider.unlink()
+            part.unlink()
+
+        with self.subTest("comment and line-continued dotted module path canonicalizes"):
+            for text in (
+                "/* header */ module cold/* c */.\n    shared \\\n    part east\n",
+                "module cold /* one\n two\n three */ . /* four\n five\n six */ shared /* seven\n eight\n nine */ part east\n",
+                "module cold /* one\n two */ \\\n . shared\n",
+            ):
+                self.assertEqual(
+                    check_conformance.module_name(text, Path("example.hgl")),
+                    "cold.shared",
+                )
 
 
 if __name__ == "__main__":

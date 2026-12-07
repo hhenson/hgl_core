@@ -56,15 +56,8 @@ LEADING_ATTRIBUTES = re.compile(
 )
 EXPECT_ERROR = re.compile(r"(?m)^[ \t]*# expect-error\(")
 RUN_STATEMENT = re.compile(r"\b(?:eval|run)\b")
-MODULE_IDENTIFIER = r"(?!_(?![A-Za-z0-9_]))[A-Za-z_][A-Za-z0-9_]*"
-MODULE_OPT_WS = r"(?:[ \t]|\\[ \t]*(?:\r\n|\r|\n))*"
-MODULE_GAP = rf"{MODULE_OPT_WS}(?:(?:\r\n|\r|\n){MODULE_OPT_WS})?"
-MODULE_DECLARATION = re.compile(
-    rf"\A\ufeff?\s*module(?=[ \t\\\r\n]){MODULE_GAP}"
-    rf"(?P<path>{MODULE_IDENTIFIER}(?:{MODULE_GAP}\.{MODULE_GAP}{MODULE_IDENTIFIER})*)"
-    rf"(?:{MODULE_GAP}part(?=[ \t\\\r\n]){MODULE_GAP}{MODULE_IDENTIFIER})?"
-    rf"{MODULE_OPT_WS}(?:\r\n|\r|\n|\Z)"
-)
+MODULE_IDENTIFIER = re.compile(r"(?!_(?![A-Za-z0-9_]))[A-Za-z_][A-Za-z0-9_]*")
+LINE_CONTINUATION = re.compile(r"\\[ \t]*(?:\r\n|\r|\n)")
 
 
 @dataclass
@@ -328,11 +321,118 @@ def docs(text, clean, all_declarations):
     return result
 
 
-def module_name(clean, path):
-    match = MODULE_DECLARATION.match(clean)
-    if not match:
+def skip_module_trivia(text, index):
+    """Skip whitespace, comments, and continuations; count significant line breaks (LEX-5/15/21/26)."""
+    breaks = 0
+    length = len(text)
+    while index < length:
+        char = text[index]
+        if char in (" ", "\t"):
+            index += 1
+        elif char == "\\":
+            continuation = LINE_CONTINUATION.match(text, index)
+            if not continuation:
+                break
+            index = continuation.end()
+        elif text.startswith("\r\n", index):
+            index += 2
+            breaks += 1
+        elif char in ("\n", "\r"):
+            index += 1
+            breaks += 1
+        elif char == "#":
+            while index < length and text[index] not in ("\n", "\r"):
+                index += 1
+        elif text.startswith("/*", index):
+            close = text.find("*/", index + 2)
+            if close == -1:
+                raise ValueError("unclosed block comment")
+            if "\n" in text[index + 2 : close] or "\r" in text[index + 2 : close]:
+                breaks += 1
+            index = close + 2
+        else:
+            break
+    return index, breaks
+
+
+def module_name(text, path):
+    """Parse and canonicalize the file's module header per UNIT-1 and LEX-5/15/16/17/21/26."""
+    index = 1 if text.startswith("\ufeff") else 0
+    try:
+        index, _ = skip_module_trivia(text, index)
+    except ValueError as error:
+        raise ValueError(f"{path}: {error}") from None
+
+    keyword = MODULE_IDENTIFIER.match(text, index)
+    if not keyword or keyword.group(0) != "module":
         raise ValueError(f"{path}: no module declaration")
-    return ".".join(re.findall(MODULE_IDENTIFIER, match.group("path")))
+    index = keyword.end()
+
+    try:
+        next_index, breaks = skip_module_trivia(text, index)
+    except ValueError as error:
+        raise ValueError(f"{path}: {error}") from None
+    if next_index == index or breaks > 1:
+        raise ValueError(f"{path}: no module declaration")
+    index = next_index
+
+    first = MODULE_IDENTIFIER.match(text, index)
+    if not first:
+        raise ValueError(f"{path}: no module declaration")
+    segments = [first.group(0)]
+    index = first.end()
+
+    while True:
+        try:
+            next_index, breaks = skip_module_trivia(text, index)
+        except ValueError as error:
+            raise ValueError(f"{path}: {error}") from None
+        if breaks > 1 or next_index >= len(text) or text[next_index] != ".":
+            break
+        if text.startswith("..", next_index):
+            raise ValueError(f"{path}: malformed module declaration")
+        index = next_index + 1
+        try:
+            next_index, breaks = skip_module_trivia(text, index)
+        except ValueError as error:
+            raise ValueError(f"{path}: {error}") from None
+        if breaks > 1:
+            raise ValueError(f"{path}: malformed module declaration")
+        segment = MODULE_IDENTIFIER.match(text, next_index)
+        if not segment:
+            raise ValueError(f"{path}: malformed module declaration")
+        segments.append(segment.group(0))
+        index = segment.end()
+
+    try:
+        next_index, breaks = skip_module_trivia(text, index)
+    except ValueError as error:
+        raise ValueError(f"{path}: {error}") from None
+
+    part = MODULE_IDENTIFIER.match(text, next_index) if breaks <= 1 else None
+    if part and part.group(0) == "part":
+        if next_index == index:
+            raise ValueError(f"{path}: malformed module declaration")
+        index = part.end()
+        try:
+            next_index, breaks = skip_module_trivia(text, index)
+        except ValueError as error:
+            raise ValueError(f"{path}: {error}") from None
+        if next_index == index or breaks > 1:
+            raise ValueError(f"{path}: malformed module declaration")
+        part_name = MODULE_IDENTIFIER.match(text, next_index)
+        if not part_name:
+            raise ValueError(f"{path}: malformed module declaration")
+        index = part_name.end()
+        try:
+            next_index, breaks = skip_module_trivia(text, index)
+        except ValueError as error:
+            raise ValueError(f"{path}: {error}") from None
+
+    if next_index < len(text) and breaks == 0:
+        raise ValueError(f"{path}: malformed module declaration")
+
+    return ".".join(segments)
 
 
 def program_for(relative):
@@ -369,7 +469,7 @@ def read_cases(root):
             continue
         text = path.read_text(encoding="utf-8")
         clean = blank_noncode(text)
-        module = module_name(clean, relative)
+        module = module_name(text, relative)
         if program_root is not None:
             if module in MODULE_SUITES:
                 errors.append(
