@@ -11,14 +11,14 @@ const fn tint<T>(ink: T) -> i64 requires T in enum => 6
 
 const fn overlay<T>() -> i64 requires strip_null(T) == list<bool?> => 1
 
-const fn readout() -> i64 {
+const fn imprint_readout() -> i64 {
     let tag = imprint(Seal(label: "ok", serial: 8)) + tint(Ink.red)
     return tag + overlay<list<bool?>?>() + overlay<list<bool?>>()
 }
 
 /**
 Category, field and `strip_null` requirements admit the concrete struct, enum
-and nullable list arguments, and `readout()` returns 48.
+and nullable list arguments, and `imprint_readout()` returns 48.
 The inherited `label` field supplies the string field; removing the outer
 null from each overlay argument leaves `list<bool?>` with its nullable element.
 
@@ -29,5 +29,5 @@ Status:
     agreed
 */
 test category_field_and_strip_null_requirements_accept {
-    assert readout() == 48
+    assert imprint_readout() == 48
 }

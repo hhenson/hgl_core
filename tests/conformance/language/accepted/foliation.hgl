@@ -14,13 +14,13 @@ impl const fn stamp<const press: Print>(count: i64) -> i64
 const fn folio<T, const P: Print>(entry: T) -> i64
     requires T in {str, bool} && P in {.relief, .offset} => stamp(sheets(entry), press: P)
 
-const fn readout() -> i64 {
+const fn foliation_readout() -> i64 {
     return 100 * folio("elm", P: .offset) + folio(false, P: .relief)
 }
 
 /**
 Type and option memberships authorize the operator calls, and each instance
-selects its own candidate, so `readout()` returns 617.
+selects its own candidate, so `foliation_readout()` returns 617.
 The string/offset instance gives 6 and the bool/relief instance gives 17.
 
 Rules:
@@ -30,5 +30,5 @@ Status:
     agreed
 */
 test type_and_option_memberships_select_each_instance {
-    assert readout() == 617
+    assert foliation_readout() == 617
 }

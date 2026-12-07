@@ -7,7 +7,7 @@ const fn winding<Out, Piece, ...Xs>(items: ...Xs) -> list<Out>
 const fn splice<const displacement: f64, const origin: f64>() -> i64
     requires displacement == origin => 27
 
-const fn readout() -> i64 {
+const fn spindle_readout() -> i64 {
     let pins: dict<str, bool> = ["a": true]
     let winding_list = winding(14, pins)
     let verified: list<list<bool>> = winding_list
@@ -16,7 +16,7 @@ const fn readout() -> i64 {
 
 /**
 A positive conjunctive `any` binds `Piece = bool` from the dictionary, the
-next pass binds `Out = list<bool>`, and `readout()` returns 27.
+next pass binds `Out = list<bool>`, and `spindle_readout()` returns 27.
 The unannotated initializer therefore produces `list<list<bool>>` before the
 later annotation checks it; constant equality also admits `-0.0 == 0.0`.
 
@@ -27,5 +27,5 @@ Status:
     agreed
 */
 test positive_any_binds_piece_before_out {
-    assert readout() == 27
+    assert spindle_readout() == 27
 }
