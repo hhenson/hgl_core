@@ -2494,8 +2494,13 @@
     "GEN-18": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::missing_domain_metadata_leaves_negated_law_satisfied",
+          "conformance.language.accepted::property_clause_applies_commutative_to_both_named_domains"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::stock"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -2758,8 +2763,14 @@
     "GEN-9": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::missing_domain_metadata_leaves_negated_law_satisfied",
+          "conformance.language.accepted::property_clause_applies_commutative_to_both_named_domains",
+          "conformance.language.accepted::recorded_associative_law_preserves_explicit_f64_grouping"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::stock"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6019,12 +6030,10 @@
     "FN-10",
     "FN-19",
     "FN-20",
-    "GEN-9",
     "GEN-11",
     "GEN-12",
     "GEN-14",
     "GEN-15",
-    "GEN-18",
     "GEN-20",
     "NATIVE-1",
     "NATIVE-2",
@@ -6178,8 +6187,8 @@
   ],
   "suite_counts": {
     "core_conformance": 209,
-    "language_accepted": 15,
-    "language_rejected": 114,
+    "language_accepted": 18,
+    "language_rejected": 115,
     "runtime": 176,
     "runtime_realtime": 2
   }
