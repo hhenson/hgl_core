@@ -36,6 +36,10 @@ SUITE_DIRECTORIES = {
     "runtime_realtime": Path("tests/conformance/runtime/realtime"),
     "core_conformance": Path("tests/core_conformance"),
 }
+PROGRAM_DIRECTORIES = {
+    "accepted": Path("tests/conformance/language/accepted/programs"),
+    "rejected": Path("tests/conformance/language/rejected/programs"),
+}
 MAP_PATH = Path("tests/conformance/rule-map.json")
 RULE_HEAD = re.compile(r"^- \*\*([A-Z]+)-([0-9]+)\.\*\* \S", re.MULTILINE)
 RULE_ID = re.compile(r"^[A-Z][A-Z0-9]*-[0-9]+$")
@@ -322,11 +326,14 @@ def module_name(clean, path):
     return match.group(1)
 
 
-def suite_for(module, relative):
-    try:
-        return MODULE_SUITES[module]
-    except KeyError:
-        raise ValueError(f"{relative}: unknown conformance module {module}") from None
+def program_for(relative):
+    for kind, base in PROGRAM_DIRECTORIES.items():
+        if relative.is_relative_to(base):
+            rest = relative.relative_to(base).parts
+            if len(rest) < 2:
+                return kind, None
+            return kind, base / rest[0]
+    return None, None
 
 
 def preceding_annotations(text, doc):
@@ -339,19 +346,48 @@ def preceding_annotations(text, doc):
 def read_cases(root):
     cases = []
     errors = []
+    program_modules = {}
+    rejected_programs = {}
     files = sorted((root / "tests/conformance").rglob("*.hgl"))
     files += sorted((root / "tests/core_conformance").rglob("*.hgl"))
     for path in files:
         relative = path.relative_to(root)
+        program_kind, program_root = program_for(relative)
+        if program_kind is not None and program_root is None:
+            errors.append(
+                f"{relative}: program file must live under {PROGRAM_DIRECTORIES[program_kind]}/<id>/"
+            )
+            continue
         text = path.read_text(encoding="utf-8")
         clean = blank_noncode(text)
         module = module_name(clean, relative)
-        suite = suite_for(module, relative)
-        expected_directory = SUITE_DIRECTORIES[suite]
-        if relative.parent != expected_directory:
-            errors.append(
-                f"{relative}: module {module} requires directory {expected_directory}"
-            )
+        if program_root is not None:
+            if module in MODULE_SUITES:
+                errors.append(
+                    f"{relative}: program module {module} collides with fixed conformance module"
+                )
+                continue
+            owner = program_modules.get(module)
+            if owner is not None and owner != program_root:
+                errors.append(
+                    f"{relative}: fixture module {module} already belongs to {owner}"
+                )
+            else:
+                program_modules[module] = program_root
+            if program_kind == "rejected":
+                rejected_programs.setdefault(program_root, 0)
+            suite = None
+        else:
+            if module not in MODULE_SUITES:
+                errors.append(f"{relative}: unknown conformance module {module}")
+                continue
+            suite = MODULE_SUITES[module]
+            expected_directory = SUITE_DIRECTORIES[suite]
+            if relative.parent != expected_directory:
+                errors.append(
+                    f"{relative}: module {module} requires directory {expected_directory}"
+                )
+        allow_rejected = suite == "language_rejected" or program_kind == "rejected"
         all_declarations = declarations(text, clean)
         all_docs = docs(text, clean, all_declarations)
         by_declaration = {
@@ -379,8 +415,14 @@ def read_cases(root):
                         )
                 else:
                     rejected = True
-            if not is_test and not (suite == "language_rejected" and rejected):
+            if not is_test and not (allow_rejected and rejected):
                 continue
+            if program_root is None:
+                case_suite = suite
+            elif program_kind == "accepted":
+                case_suite = "language_accepted"
+            else:
+                case_suite = "language_rejected" if rejected else "language_accepted"
             name = f"{module}::{declaration.name}"
             if doc is None:
                 errors.append(f"{relative}:{declaration.line}: case {name} has no documentation")
@@ -397,7 +439,9 @@ def read_cases(root):
                 errors.append(
                     f"{relative}:{declaration.line}: rejected case {name} has no expect-error"
                 )
-            cases.append(Case(name, suite, declaration, rules, status, declaration_text))
+            if program_kind == "rejected" and case_suite == "language_rejected":
+                rejected_programs[program_root] += 1
+            cases.append(Case(name, case_suite, declaration, rules, status, declaration_text))
             file_cases.append(cases[-1])
 
         for doc in all_docs:
@@ -427,13 +471,16 @@ def read_cases(root):
                 and doc.end <= offset < case.declaration.start
             )
 
-        if suite == "language_rejected":
+        if allow_rejected:
             for match in EXPECT_ERROR.finditer(text):
-                if not any(owns_annotation(case, match.start()) for case in file_cases):
+                if not any(
+                    case.suite == "language_rejected" and owns_annotation(case, match.start())
+                    for case in file_cases
+                ):
                     errors.append(
                         f"{relative}:{line_at(text, match.start())}: expect-error has no documented case"
                     )
-        if suite == "language_accepted":
+        if suite == "language_accepted" or program_kind == "accepted":
             for match in RUN_STATEMENT.finditer(clean):
                 errors.append(
                     f"{relative}:{line_at(text, match.start())}: eval/run in language/accepted"
@@ -442,10 +489,11 @@ def read_cases(root):
                 errors.append(
                     f"{relative}:{line_at(text, match.start())}: expect-error in language/accepted"
                 )
-        if suite == "language_rejected":
+        if allow_rejected:
             for match in RUN_STATEMENT.finditer(clean):
                 if not any(
-                    case.declaration.start <= match.start() < case.declaration.end
+                    case.suite == "language_rejected"
+                    and case.declaration.start <= match.start() < case.declaration.end
                     for case in file_cases
                 ):
                     errors.append(
@@ -462,20 +510,25 @@ def read_cases(root):
                     f"{relative}:{line_at(text, match.start())}: run in the ordinary runtime pack"
                 )
         for case in file_cases:
-            if suite == "runtime_realtime" and case.declaration.kind != "integration_test":
+            if case.suite == "runtime_realtime" and case.declaration.kind != "integration_test":
                 errors.append(
                     f"{relative}:{case.declaration.line}: ordinary test in the real-time tier"
                 )
-            if suite != "runtime_realtime" and case.declaration.kind == "integration_test":
+            if case.suite != "runtime_realtime" and case.declaration.kind == "integration_test":
                 errors.append(
                     f"{relative}:{case.declaration.line}: integration_test outside runtime/realtime"
                 )
-            if suite == "runtime_realtime" and not re.search(
+            if case.suite == "runtime_realtime" and not re.search(
                 r"\brun\b", blank_noncode(case.text)
             ):
                 errors.append(
                     f"{relative}:{case.declaration.line}: real-time case has no run"
                 )
+    for program_root, count in sorted(rejected_programs.items()):
+        if count == 0:
+            errors.append(
+                f"{program_root}: rejected program has no annotated rejection owner"
+            )
     return cases, errors
 
 
