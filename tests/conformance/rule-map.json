@@ -2616,12 +2616,19 @@
           "core_conformance::explicit_getitem_selects_temporal_candidate_in_graph"
         ],
         "language_accepted": [
+          "cold.bell::handbell_calls_alias_qualified_plain_fn",
+          "cold.counter::exported_operator_accepts_candidates_across_modules",
+          "cold.register::proof",
+          "cold.register::reprint",
           "conformance.language.accepted::operator_generic_value_default_explicit_and_result_resolution",
           "conformance.language.accepted::operator_owns_public_names_order_roles_and_defaults",
           "conformance.language.accepted::operator_public_requirement_admits_matching_str_pair",
           "conformance.language.accepted::prelude_neg_candidate_and_const_braced_pack_operator"
         ],
         "language_rejected": [
+          "cold.bell::ring",
+          "cold.booth::fee",
+          "cold.press::use@13",
           "conformance.language.rejected::detour",
           "conformance.language.rejected::weekend"
         ],
@@ -2656,6 +2663,7 @@
           "conformance.language.accepted::type_and_option_memberships_select_each_instance"
         ],
         "language_rejected": [
+          "cold.bell::ring",
           "conformance.language.rejected::afternoon",
           "conformance.language.rejected::an_operator_with_a_temporal_candidate_outside_an_eval",
           "conformance.language.rejected::collection_without_part_conversion",
@@ -5230,7 +5238,10 @@
           "core_conformance.cmp_result_name_conversion::cmp_result_name_conversion_does_not_recurse",
           "core_conformance.cmp_result_ordering::cmp_result_user_order_does_not_recurse"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "cold.register::proof",
+          "cold.register::reprint"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -5796,7 +5807,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "cold.booth::fee"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -5882,8 +5895,15 @@
     "UNIT-2": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "cold.bell::handbell_calls_alias_qualified_plain_fn",
+          "cold.counter::exported_operator_accepts_candidates_across_modules",
+          "cold.register::proof",
+          "cold.register::reprint"
+        ],
+        "language_rejected": [
+          "cold.booth::fee"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -5893,8 +5913,12 @@
     "UNIT-3": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "cold.counter::exported_operator_accepts_candidates_across_modules"
+        ],
+        "language_rejected": [
+          "cold.press::use@13"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6077,9 +6101,6 @@
     "TYPE-8",
     "TYPE-10",
     "TYPE-13",
-    "UNIT-1",
-    "UNIT-2",
-    "UNIT-3",
     "UNIT-4",
     "UNIT-5",
     "UNIT-6",
@@ -6166,8 +6187,8 @@
   ],
   "suite_counts": {
     "core_conformance": 209,
-    "language_accepted": 14,
-    "language_rejected": 112,
+    "language_accepted": 18,
+    "language_rejected": 115,
     "runtime": 176,
     "runtime_realtime": 2
   }
