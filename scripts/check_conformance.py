@@ -56,6 +56,15 @@ LEADING_ATTRIBUTES = re.compile(
 )
 EXPECT_ERROR = re.compile(r"(?m)^[ \t]*# expect-error\(")
 RUN_STATEMENT = re.compile(r"\b(?:eval|run)\b")
+MODULE_IDENTIFIER = r"(?!_(?![A-Za-z0-9_]))[A-Za-z_][A-Za-z0-9_]*"
+MODULE_OPT_WS = r"(?:[ \t]|\\[ \t]*(?:\r\n|\r|\n))*"
+MODULE_GAP = rf"{MODULE_OPT_WS}(?:(?:\r\n|\r|\n){MODULE_OPT_WS})?"
+MODULE_DECLARATION = re.compile(
+    rf"\A\ufeff?\s*module(?=[ \t\\\r\n]){MODULE_GAP}"
+    rf"(?P<path>{MODULE_IDENTIFIER}(?:{MODULE_GAP}\.{MODULE_GAP}{MODULE_IDENTIFIER})*)"
+    rf"(?:{MODULE_GAP}part(?=[ \t\\\r\n]){MODULE_GAP}{MODULE_IDENTIFIER})?"
+    rf"{MODULE_OPT_WS}(?:\r\n|\r|\n|\Z)"
+)
 
 
 @dataclass
@@ -320,10 +329,10 @@ def docs(text, clean, all_declarations):
 
 
 def module_name(clean, path):
-    match = re.search(r"(?m)^module[ \t]+([A-Za-z_][A-Za-z0-9_.]*)", clean)
+    match = MODULE_DECLARATION.match(clean)
     if not match:
         raise ValueError(f"{path}: no module declaration")
-    return match.group(1)
+    return ".".join(re.findall(MODULE_IDENTIFIER, match.group("path")))
 
 
 def program_for(relative):
