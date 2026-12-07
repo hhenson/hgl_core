@@ -2782,7 +2782,18 @@
         "runtime_realtime": []
       },
       "source": "spec/indexing-and-members.md",
-      "status": "agreed"
+      "status": "mixed"
+    },
+    "IDX-7": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/indexing-and-members.md",
+      "status": "mixed"
     },
     "LEX-1": {
       "cases": {
@@ -6030,6 +6041,7 @@
     "CORE-8",
     "IDX-2",
     "IDX-5",
+    "IDX-7",
     "MAP-6",
     "RED-7",
     "SET-2",
