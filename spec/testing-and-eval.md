@@ -19,7 +19,12 @@ The remaining eval profile and pack mechanics are proposed.
   optional library. Shared fixtures have one source definition.
 - **CONF-3.** Each pack's cases form test-only modules assembled from parts:
   `conformance.language.accepted` and `conformance.language.rejected` for the
-  language pack, `conformance.runtime` for the runtime pack. An accepted case
+  language pack, `conformance.runtime` for the runtime pack, except where a
+  language-pack test requires multiple modules or module parts; each such
+  program keeps its own module roots, named parts, file-local imports, and
+  source paths under `language/accepted/programs/<id>/` or
+  `language/rejected/programs/<id>/`, with each fixture module and all its
+  parts owned by one program. An accepted case
   of the language pack holds no `eval` and no `run`; a rejected case may hold
   one, since its source is rejected before any run. The runtime pack's
   real-time tier is the module `conformance.runtime.realtime`; each of its
