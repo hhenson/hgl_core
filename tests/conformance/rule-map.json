@@ -1716,7 +1716,11 @@
           "core_conformance::lifted_value_getitem_reads_lookup_and_repeat"
         ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::aisle",
+          "conformance.language.rejected::section",
+          "conformance.language.rejected::shelf"
+        ],
         "runtime": [
           "conformance.runtime::an_atomic_quote_wakes_its_bid_projection",
           "conformance.runtime::changing_a_sibling_field_does_not_publish_a_bid",
@@ -2135,6 +2139,8 @@
           "conformance.language.rejected::designated_bid",
           "conformance.language.rejected::doubled_reference",
           "conformance.language.rejected::latest_price",
+          "conformance.language.rejected::manifest_ref_fn",
+          "conformance.language.rejected::manifest_ref_operator",
           "conformance.language.rejected::reference_delta"
         ],
         "runtime": [
@@ -2144,6 +2150,7 @@
           "conformance.runtime::a_ref_result_follows_the_element_it_designates",
           "conformance.runtime::a_relay_samples_its_ref_parameter_when_it_runs",
           "conformance.runtime::a_relay_subscribed_to_its_ref_parameter_follows_it",
+          "conformance.runtime::generic_ref_input_and_ref_result_bind_from_connection_type",
           "conformance.runtime::valid_of_a_ref_parameter_is_whether_a_reference_is_present"
         ],
         "runtime_realtime": []
@@ -2365,8 +2372,17 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_rejected": [
+          "conformance.language.rejected::aisle",
+          "conformance.language.rejected::drawer",
+          "conformance.language.rejected::manifest_ref_fn",
+          "conformance.language.rejected::manifest_ref_operator",
+          "conformance.language.rejected::section",
+          "conformance.language.rejected::shelf"
+        ],
+        "runtime": [
+          "conformance.runtime::generic_ref_input_and_ref_result_bind_from_connection_type"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
@@ -2518,7 +2534,9 @@
           "core_conformance::lifted_value_getitem_reads_lookup_and_repeat"
         ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::drawer"
+        ],
         "runtime": [
           "conformance.runtime::a_live_key_selection_is_valid_only_while_its_entry_exists",
           "conformance.runtime::switching_keys_follows_the_new_child"
@@ -2534,7 +2552,9 @@
         "language_accepted": [
           "conformance.language.accepted::a_nullable_place_leaves_a_bare_result_to_the_arguments"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::manifest_ref_fn"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -2671,8 +2691,10 @@
           "conformance.language.rejected::delta_nullable_dict_member_without_text",
           "conformance.language.rejected::delta_nullable_list_member_without_text",
           "conformance.language.rejected::detour",
+          "conformance.language.rejected::drawer",
           "conformance.language.rejected::empty_tuple_with_invalid_policy",
           "conformance.language.rejected::format_needs_conversion",
+          "conformance.language.rejected::manifest_ref_operator",
           "conformance.language.rejected::noon",
           "conformance.language.rejected::unwritten_part_nullable_text",
           "conformance.language.rejected::unwritten_part_text",
@@ -4954,6 +4976,7 @@
           "conformance.runtime::a_ref_result_follows_the_element_it_designates",
           "conformance.runtime::a_relay_samples_its_ref_parameter_when_it_runs",
           "conformance.runtime::a_relay_subscribed_to_its_ref_parameter_follows_it",
+          "conformance.runtime::generic_ref_input_and_ref_result_bind_from_connection_type",
           "conformance.runtime::switching_keys_follows_the_new_child",
           "conformance.runtime::valid_of_a_ref_parameter_is_whether_a_reference_is_present"
         ],
@@ -6030,7 +6053,6 @@
     "FN-10",
     "FN-19",
     "FN-20",
-    "GEN-11",
     "GEN-12",
     "GEN-14",
     "GEN-15",
@@ -6188,8 +6210,8 @@
   "suite_counts": {
     "core_conformance": 209,
     "language_accepted": 18,
-    "language_rejected": 115,
-    "runtime": 176,
+    "language_rejected": 121,
+    "runtime": 177,
     "runtime_realtime": 2
   }
 }
