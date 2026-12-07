@@ -1,17 +1,19 @@
 # Temporal addition and subtraction
 
-Status: agreed same-type identity handling (OPS-9). The HGL bodies are generic;
-native operations supply the ordinary value arithmetic. Runtime execution
-still needs a target adapter and eval runner.
+Status: TADD-1 through TADD-3 are agreed, including same-type identity handling
+(OPS-9). The HGL bodies are generic; native operations supply the ordinary value
+arithmetic. Runtime execution still needs a target adapter and eval runner.
 
-The `invalid` option is a const generic. `invalid: .identity` admits one valid
-operand. Omitting it keeps ordinary operator selection and lifting. These
-temporal candidates require the explicit option and `add_(T, T) -> T`, or
-`sub_(T, T) -> T` and `neg_(T) -> T`. They invent no identity value or conversion.
-
-Their guarded `when` clauses are in source order. The first satisfied condition
-runs its body; `return` exits the node's current evaluation. The final
-`valid([])` clause is reached only when neither operand is valid (TIME-3, FN-7).
+- **TADD-1.** The `invalid` option is a const generic. `invalid: .identity`
+  admits one valid operand. Omitting it keeps ordinary operator selection and
+  lifting.
+- **TADD-2.** These temporal candidates require the explicit option and
+  `add_(T, T) -> T`, or `sub_(T, T) -> T` and `neg_(T) -> T`. They invent no
+  identity value or conversion.
+- **TADD-3.** Their guarded `when` clauses are in source order. The first
+  satisfied condition runs its body; `return` exits the node's current
+  evaluation. The final `valid([])` clause is reached only when neither operand
+  is valid (TIME-3, FN-7).
 
 ## Wired example
 

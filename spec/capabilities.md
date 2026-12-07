@@ -29,7 +29,8 @@ datetime, `requires C in {Scheduler, Alarm} && W in {duration, datetime}`
 (the language's GEN-3, TIME-8), and takes no other candidate. Other
 candidates join `get`, `has`, and `put` as they are declared. Core's
 dictionary `get` has a two-argument read and a three-argument fallback
-form, `get(dictionary, key, fallback)` (the language's ERR-6).
+form, `get(dictionary, key, fallback)`
+([indexing and members](indexing-and-members.md), IDX-4).
 
 ## Agreed rules
 
@@ -86,9 +87,9 @@ form, `get(dictionary, key, fallback)` (the language's ERR-6).
   `schedule` in
   [`hgl/core/core.hgl`](https://github.com/hhenson/hgl_core/blob/main/hgl/core/core.hgl)
   check the failure, the
-  [scheduling cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/scheduled_wakes.hgl)
+  [scheduling cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/scheduled_wakes.hgl)
   the wall-clock option in simulation, and the
-  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/rejections/scheduled_wakes.hgl)
+  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/scheduled_wakes.hgl)
   the rejection.
 - **CAP-5.** An alarm is a cheaper scheduler: best effort, with nothing
   tracked, moved, or cancelled. `schedule(alarm, at)` asks for a wake, with
@@ -104,7 +105,7 @@ form, `get(dictionary, key, fallback)` (the language's ERR-6).
   string keys, each fixed when the graph is built (the language's FN-1).
   `get<V>(global_state, key)` returns `result<V, error>`. The call may specify
   V or infer it from its place. An absent key gives a failure, with code
-  `value.missing_key`, as a dictionary's does (the language's ERR-6). The place
+  `value.missing_key`, as a dictionary's does (IDX-4). The place
   takes the result, raises the failure when it needs the value, or takes
   null in the nullable form (ERR-15). When V itself is nullable, a stored
   null is a success.
@@ -112,13 +113,13 @@ form, `get(dictionary, key, fallback)` (the language's ERR-6).
   `put(global_state, key, value)` puts one there. A key keeps the type of
   its first value: a `put` of another type is rejected where the two are in
   one program, and fails otherwise, each with code `store.key_type` (the
-  language's TIME-8). Reading or writing the store wakes no node and is no temporal
+  language's TIME-12). Reading or writing the store wakes no node and is no temporal
   input, so it orders no two nodes: a `put` is seen by what is evaluated
   after it, and the language's TIME-2 leaves the order of two nodes of one
   rank undefined. What one of them sees of the other's `put` in the same
   cycle is undefined. The key `"run.output"` is the run's (CRUN-8): a
   program that names it is rejected, with code `store.reserved_key`.
-  Proposed, with the language's TIME-8: in source where the program's
+  Proposed, with the language's TIME-12: in source where the program's
   text fixes the key, when its graph is built where a computation does,
   and as the call that uses it is evaluated where a cycle of calls
   leaves the key to the run.

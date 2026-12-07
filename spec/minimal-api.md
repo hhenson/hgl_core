@@ -21,6 +21,8 @@ logger, scheduler, alarm, and global store, declared in
 operations.
 The [list operations](list-operations.md) `append` and `extend` are declared
 in `hgl/native/lists.hgl`.
+The [collection operations](collection-operations.md) `len`, `has` of a
+dictionary and of a set, and `remove` are not declared in `hgl/` yet.
 The [mapping and reduction contract](mapping.md) defines `map`, `reduce`,
 and the key-set operations; none is declared in `hgl/` yet.
 The [output contract](output.md) defines `write`, declared in

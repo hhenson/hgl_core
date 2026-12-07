@@ -1,78 +1,181 @@
-# Runtime conformance
+# Conformance
 
-Each named HGL test describes an observable runtime rule. The same source,
-stimulus and expected result apply to every backend. Build fixtures from
-ordinary HGL and the public operations of the mandatory core. Core operator
-semantics have their own [core conformance tests](../core_conformance/README.md).
+Core's shared executable cases form one test-only package of two packs, run and
+reported apart. Build fixtures from ordinary HGL and the public operations of
+the mandatory core. Core operator semantics have their own
+[core conformance tests](../core_conformance/README.md).
 
-## Reading a case
+| Pack | Validates | Modules | Directories |
+| --- | --- | --- | --- |
+| `conformance.language` | A compiler | `conformance.language.accepted`, `conformance.language.rejected` | `language/accepted/`, `language/rejected/` |
+| `conformance.runtime` | An engine | `conformance.runtime` | `runtime/` |
+| `conformance.runtime`, real-time tier | Host-clock behaviour | `conformance.runtime.realtime` | `runtime/realtime/` |
 
-Start with the documentation comment immediately above a test, then read
-its assertion. In a dense trace each column is one simulation step:
-`_` means silence, a repeated value means a new publication, and `null`
-means a published null. An invalidation is an action on an endpoint.
-A subscriber can wake for that action even though the endpoint has no
-value to forward.
+The language pack holds source a compiler must reject, with its catalogued
+code, and accepted programs whose result is fixed before any run. The runtime
+pack holds the observable behaviour of a run, written as `eval` traces. Its
+real-time tier holds integration tests for what only a run by the host clock
+shows. Production artifacts ship none of these modules.
 
-A separate probe input lets a test inspect an endpoint on an idle cycle.
-To observe which cycles woke a subscriber, have the subscriber publish a
-marker and leave the probe out of its subscriptions.
+## Sorting a case
+
+| The case | Pack and module |
+| --- | --- |
+| A declaration under `# expect-error(category, "code")` | Language, `conformance.language.rejected` |
+| A `test` with no `eval` and no `run`, whose result is fixed before any run | Language, `conformance.language.accepted` |
+| A `test` that holds an `eval` | `conformance.runtime` |
+| An `integration_test` (TST-17); only it may hold a `run` | Runtime, `conformance.runtime.realtime` |
+
+Read this table from the top: a rejected declaration stays in
+`language/rejected/` even when its rejected source holds an `eval` or `run`.
+The compiler rejects that source before any run. The coverage gates enforce
+the full rule:
+
+- `language/accepted/` holds neither `eval` nor `run`.
+- Under `language/rejected/`, an `eval` or `run` may stand only in a
+  declaration that holds `# expect-error`.
+- `runtime/` holds no `# expect-error`.
+
+A type, the candidate selected, an instance and a constant's value are results
+fixed before any run. A case's full name identifies its pack, for example
+`conformance.runtime::a_diamond_settles_before_its_join_runs`.
+
+One allowance keeps shared fixtures in one source definition (CONF-2): the
+four tests without `eval` in `runtime/fallible_reads.hgl` stay in the runtime
+pack beside the traces of ERR-5 and ERR-15. A coverage report lists these
+allowances rather than hiding them in the language count.
+
+## Reading a runtime case
+
+Start with the documentation comment immediately above a test, then read its
+assertion. In a dense trace each column is one simulation step: `_` means
+silence, a repeated value means a new publication, and `null` means a published
+null. An invalidation is an action on an endpoint. A subscriber can wake for
+that action even though the endpoint has no value to forward.
+
+A separate probe input lets a test inspect an endpoint on an idle cycle. To
+observe which cycles woke a subscriber, have the subscriber publish a marker
+and leave the probe out of its subscriptions.
 
 ## Where to start
 
-| Runtime behavior | Example |
+| Pack or behavior | Example |
 | --- | --- |
-| Validity, silence and invalidation | [Scalar endpoint observers](scalar_endpoints.hgl) |
-| Notifications and admission | [Input activity](input_activity.hgl) and [handler order](handler_order.hgl) |
-| Fan-in and logical time | [Graph cycles](graph_cycles.hgl) |
-| Node lifetime and shared state | [Run lifecycle](run_lifecycle.hgl) and [run-wide store](run_store.hgl) |
-| Lifted values, fields and collection updates | [Lifted inputs](lifted_inputs.hgl) and [collection ticks](collection_ticks.hgl) |
-| Window readiness, a value leaving a window of a duration, what arrived and what left, and a window recorded and replayed | [Window ticks](window_ticks.hgl) |
-| Branch selection and failure propagation | [Conditional graphs](conditional_graphs.hgl) and [captured failures](captured_failures.hgl) |
-| Wakes and source suspension | [Scheduling](scheduled_wakes.hgl) and [source timing](source_timing.hgl) |
-| What a reader of a reference observes, and what wakes a node holding one | [References](reference_ticks.hgl) |
-| Type queries | [Cold node and graph metadata](type_queries.hgl) |
-| Source rejections | [Collection children](rejections/collection_children.hgl), [references](rejections/references.hgl), [generic instances](rejections/generic_instances.hgl), [scheduled wakes](rejections/scheduled_wakes.hgl), [window reads](rejections/window_reads.hgl), [a test's value code](rejections/test_value_code.hgl), [delta constructors](rejections/delta_constructors.hgl) and [the run's configuration and the store's keys](rejections/run_configuration.hgl), [format strings](rejections/formatting.hgl), [collection conversion](rejections/structural_conversion.hgl), [enum conversion](rejections/enum_conversion.hgl), [type values](rejections/type_values.hgl), [duration remainder](rejections/duration_remainder.hgl) and [comparison defaults](rejections/comparison_defaults.hgl) |
+| Accepted generic resolution | [Generic resolution](language/accepted/generic_resolution.hgl) |
+| Source rejections | [Collection children](language/rejected/collection_children.hgl), [references](language/rejected/references.hgl), [generic instances](language/rejected/generic_instances.hgl), [scheduled wakes](language/rejected/scheduled_wakes.hgl), [window reads](language/rejected/window_reads.hgl), [a test's value code](language/rejected/test_value_code.hgl), [delta constructors](language/rejected/delta_constructors.hgl), [run configuration and store keys](language/rejected/run_configuration.hgl), [format strings](language/rejected/formatting.hgl), [collection conversion](language/rejected/structural_conversion.hgl), [enum conversion](language/rejected/enum_conversion.hgl), [type values](language/rejected/type_values.hgl), [numeric constants](language/rejected/numeric_constants.hgl), [duration remainder](language/rejected/duration_remainder.hgl) and [comparison defaults](language/rejected/comparison_defaults.hgl) |
+| Validity, silence and invalidation | [Scalar endpoint observers](runtime/scalar_endpoints.hgl) |
+| Notifications and admission | [Input activity](runtime/input_activity.hgl) and [handler order](runtime/handler_order.hgl) |
+| Fan-in and logical time | [Graph cycles](runtime/graph_cycles.hgl) |
+| Node lifetime and shared state | [Run lifecycle](runtime/run_lifecycle.hgl) and [run-wide store](runtime/run_store.hgl) |
+| Lifted values, fields and collection updates | [Lifted inputs](runtime/lifted_inputs.hgl) and [collection ticks](runtime/collection_ticks.hgl) |
+| Window readiness, a value leaving a window of a duration, what arrived and what left, and a window recorded and replayed | [Window ticks](runtime/window_ticks.hgl) |
+| Branch selection and failure propagation | [Conditional graphs](runtime/conditional_graphs.hgl) and [captured failures](runtime/captured_failures.hgl) |
+| Wakes and source suspension | [Scheduling](runtime/scheduled_wakes.hgl) and [source timing](runtime/source_timing.hgl) |
+| What a reader of a reference observes, and what wakes a node holding one | [References](runtime/reference_ticks.hgl) |
+| Type queries | [Cold node and graph metadata](runtime/type_queries.hgl) |
 
 ## Writing a case
 
-Use an HGL `/** ... */` documentation comment attached to each named test.
-Its first sentence states the observable rule. Explain a fixture or a
-deliberate gap in the input when that helps a reader predict the outcome.
-End the comment with `Rules:` and `Status:` sections, each with its
-contents on the next line indented four spaces (DOC-11).
+Use an HGL `/** ... */` documentation comment attached to each named test or
+rejected declaration. Its first sentence states the rule. Explain a fixture or
+a deliberate gap in the input when that helps a reader predict the outcome. End
+the comment with `Rules:` and `Status:` sections, each with its contents on the
+next line indented four spaces (DOC-11).
 
 - `Rules:` lists the applicable core or language rule IDs, separated by commas.
-- `Status:` is `agreed` or `proposed`. If a case depends on a proposed
-  profile, use `proposed` and name that dependency in the comment.
+- `Status:` is `agreed` or `proposed`. A case that names a wholly proposed rule
+  is `proposed`. For an agreed or mixed rule, use `proposed` when the asserted
+  sentence, profile, or diagnostic code is proposed and name that dependency in
+  the comment.
 
-The module and test name identify the case. A documentation tool can use
-the attached comment and the HGL assertion together. Keep the literal
-expected trace in the test so a change to a tick is visible in review.
-When existing backend tests describe the same observable behavior, choose
-one small example that distinguishes it.
+The [generated rule-to-case map](rule-map.json) lists every rule's cases in the
+language accepted/rejected, runtime, real-time, and core suites separately. It
+also lists rules named nowhere and runtime tests without `eval` or `run`.
+Regenerate it with `python3 -B scripts/check_conformance.py`; CI checks it with
+`--check`. The check reads the pinned language specification from
+`spec/hgl_spec`.
 
-A source rejection is a declaration of the `conformance.rejections` module,
-in `rejections/`. The language's `# expect-error(category, "code")`
-annotation stands alone on the line before the rejected one (TST-12), and
-the documentation comment is attached to the declaration. `hgl test`
-matches the rejection; other commands read the annotation as a comment
-(TST-14).
+The module and case name identify the case. A documentation tool can use the
+attached comment and the HGL declaration together. Keep the literal expected
+trace in a runtime test so a change to a tick is visible in review. When
+existing backend tests describe the same observable behavior, choose one small
+example that distinguishes it.
 
-## Running the cases
+A source rejection is a declaration of `conformance.language.rejected`. The
+language's `# expect-error(category, "code")` annotation stands alone on the
+line before the rejected one (TST-12), and the documentation comment is
+attached to the declaration. `hgl test` matches the rejection; other commands
+read the annotation as a comment (TST-14).
 
-From the core checkout, give the runner this checkout's core sources and
-the conformance module. For example, with the hgraph target installed:
+## Running the packs
+
+From the core checkout, use a compiler that supplies the matching core
+revision. Pass only the pack's test root: adding `hgl` would also select core
+documentation examples (TST-14, SDOC-9). Replace `NAME` with the target's name:
 
 ```sh
-hgl check hgl tests/conformance
-hgl test hgl tests/conformance --target hgraph
+# A compiler: the language pack.
+hgl check tests/conformance/language/accepted
+hgl test  tests/conformance/language --target NAME
+
+# An engine: the runtime pack.
+hgl check tests/conformance/runtime
+hgl test  tests/conformance/runtime --target NAME
 ```
 
-To run one case with its fixtures available, keep both source roots and add
-`--test conformance::a_diamond_settles_before_its_join_runs`.
+The runtime pack's check includes the real-time tier's files. Its normal test
+command runs every `eval` case and none of the tier's integration tests
+(TST-17), so the normal check never waits on the host clock.
 
-Report the core revision, compiler, backend and counts of cases passed,
-failed and not run. A missing target capability leaves the expectation
-in place. A backend failure can be narrowed down in its owning project;
-compiler and transpiler regression tests belong with the affected code.
+To run one runtime case, pass only the runtime pack's root and add
+`--test conformance.runtime::a_diamond_settles_before_its_join_runs`.
+
+To run a pack against this checkout's own `hgl/` for a change that no compiler
+holds yet, pass `hgl` as a root as well and select the pack's cases with
+`--test-path` so core documentation examples (TST-14, SDOC-9) stay out of the
+totals:
+
+```sh
+hgl test hgl tests/conformance/language --target NAME --test-path tests/conformance/language
+hgl test hgl tests/conformance/runtime  --target NAME --test-path tests/conformance/runtime
+```
+
+## Real-time tier
+
+`runtime/realtime/` holds the module `conformance.runtime.realtime`. Each case
+is an `integration_test` with an `@timeout` and one `run` or more. No other
+case of either pack is an integration test, and no ordinary `test` belongs to
+this tier. What a simulation can show stays in the runtime pack; the tier is
+only for a rule that speaks of the host clock, outside events or an adaptor.
+
+Run the tier only when asked for, through its path-gated integration step or
+directly:
+
+```sh
+hgl test tests/conformance/runtime/realtime --target NAME --integration-only
+```
+
+A case asserts only what holds on a slow host:
+
+- Allowed: values and their order; a count where the program ends itself;
+  "not sooner than" against the trace's own instants; a count between two
+  bounds where the configuration's end cuts the run.
+- Not allowed: "not later than", an exact instant, or a count that depends on
+  how late a cycle ran. A case that fails on a loaded host is a defect of the
+  case; fix its assertion rather than lengthening its timeout.
+
+A run is 2s or shorter and the whole tier stays under a minute.
+
+Report the pack, core revision, compiler and, for the runtime pack, engine,
+with that pack's counts of cases passed, failed and not run. Never add the two
+packs' counts together. Report the tier on its own line, with the host:
+
+```text
+real-time tier: N passed, F failed, K not run
+```
+
+If it was not run, report `real-time tier: not run`. Never add its counts to
+the runtime pack's `eval` counts. A conformance claim for an engine says which.
+A missing target capability leaves the expectation in place. An engine failure
+can be narrowed down in its owning project; compiler and transpiler regression
+tests belong with the affected code.

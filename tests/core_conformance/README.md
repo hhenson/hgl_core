@@ -10,6 +10,7 @@ source is `hgl/`.
 | Part | What it checks |
 | --- | --- |
 | `scalar_operator_wrappers` | Operand order, numeric precision, tolerance options, special values and text repeated a count |
+| `numeric_constants` | Folded numeric constants against required constants and node evaluation, including special values and failures |
 | `read_identities` | Exported `getitem_` and `getattr_` identities with test-local value, temporal, lifted, failure, and growing-list cases |
 | `duration_remainder` | Remainder of two durations, signs, identity, least duration and `zero` policies |
 | `scalar_ordering` | Unsigned octet order, text code points, Boolean order, signed durations and OPS-12 comparison defaults |
@@ -34,8 +35,10 @@ source is `hgl/`.
 | `tenors` | Tenor arithmetic, text, calendar extension and rolling rules |
 | `zoned_datetimes` | A duration added to a zoned datetime, and equality by instant and zone or as UTC |
 
-Run `hgl test hgl tests/core_conformance --target hgraph` from the core checkout
-with that target installed. Shared runtime observations live in
+Run `hgl test hgl tests/core_conformance --target hgraph --test-path tests/core_conformance`
+from the core checkout with that target installed; omitting `--test-path` also
+runs core documentation examples (TST-14, SDOC-9) and counts them with the
+suite. Shared runtime observations live in
 [the conformance suite](../conformance/README.md). The output cases describe
 the expected stream bytes for an external harness, as do the diagnostic
 cases. A trace assertion in those cases observes the publications.

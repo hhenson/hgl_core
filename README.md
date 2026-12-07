@@ -1,7 +1,8 @@
 # HGL core
 
 The mandatory API and runtime contract for HGL. Core owns its declarations,
-portable implementations, required native support, and runtime conformance.
+portable implementations, required native support, and language and runtime
+conformance.
 
 - [Foundation charter](spec/foundation.md)
 - [Minimal API inventory](spec/minimal-api.md)
@@ -12,6 +13,7 @@ portable implementations, required native support, and runtime conformance.
 - [Scalar temporal endpoints](spec/temporal-endpoints.md)
 - [Capabilities](spec/capabilities.md)
 - [List operations](spec/list-operations.md)
+- [Collection operations](spec/collection-operations.md)
 - [Indexing and members](spec/indexing-and-members.md)
 - [Compound assignment](spec/compound-assignment.md)
 - [Mapping and reduction](spec/mapping.md)
@@ -33,14 +35,15 @@ portable implementations, required native support, and runtime conformance.
 | `hgl/native/` | Runtime native declarations in HGL |
 | `hgl/core/` | Core HGL bodies and required native implementation parts |
 | `native/<target>/` | Target source only where a native implementation requires it |
-| `tests/conformance/` | Shared runtime cases, fixtures, and expected results |
+| `tests/conformance/` | Shared language and runtime packs, fixtures, and expected results |
 | `tests/core_conformance/` | Tests that core's own code conforms to core's contract; test code only |
 | `scripts/` | Core validation checks, baselines, and self-tests; not part of core |
 
-[The runtime suite](tests/conformance/README.md) documents observable behavior
-with HGL programs and tick traces. `hgl/core/core.hgl` is the mandatory
-module, `core`: the comparison outcome, the option enums, the run's
-named times and the symbol operators, with HGL wrappers for commutative
+[The conformance package](tests/conformance/README.md) has a language pack for
+compilers and a runtime pack for engines, with HGL programs and tick traces.
+`hgl/core/core.hgl` is the mandatory module, `core`: the comparison outcome,
+the option enums, the run's named times and the symbol operators, with HGL
+wrappers for commutative
 pairs in reverse operand order.
 Generic temporal candidates handle same-type addition/subtraction with an
 explicit `invalid` input policy (OPS-9).
@@ -59,6 +62,24 @@ scalar wrappers, identity arithmetic, list operations and tenors.
 A target adapter and eval runner are needed to run the shared expectations.
 
 ## Validation
+
+Initialize the pinned language specification with
+`git submodule update --init spec/hgl_spec`.
+
+Run `python3 -B scripts/check_conformance.py` to validate every conformance
+case and generate [the rule-to-case map](tests/conformance/rule-map.json). CI
+runs `python3 -B scripts/check_conformance.py --check` and rejects unknown rule
+IDs, invalid metadata, misplaced cases, and a stale map. Run its regression
+suite with `python3 -B scripts/test_check_conformance.py`.
+
+Run `python3 scripts/check_rule_heads.py` to require the specification's
+(WRITE-3) `- **ID.**` rule-head form throughout `spec/`. The check and its tests
+are kept byte for byte with `scripts/check_rule_heads.py` and
+`scripts/test_check_rule_heads.py` in hgl_spec. These copies are from commit
+`50df122fe6690350ddc5fd89be7a4ed402971fd0`; their SHA-256 values are
+`7c8a86af2df28834d653593a791eba381a0c98051a65bd0e29edcddb6e833c39` and
+`7b7d75b589816626efd3396dcee6c2156c070b68ba92ceed6b01d6328db3c300`.
+Run the tests with `python3 scripts/test_check_rule_heads.py`.
 
 Run `python3 scripts/check_core_bodies.py` (with `hgl` on `PATH` or `--hgl`) to
 audit core HGL bodies in `hgl/` for exported-operator calls that a concrete
