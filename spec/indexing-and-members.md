@@ -1,8 +1,8 @@
 # Indexing and members
 
-Status: IDX-1 through IDX-7 are agreed, with three proposals: the `list.index`
-rejection code in IDX-6 (GEN-21), the write option's name, kind and values
-(GEN-26), and the write parameter names used in the illustration (GEN-27).
+Status: IDX-1 through IDX-7 are agreed, with two proposals: the `list.index`
+fixed-list read and write rejection code in IDX-6 and IDX-7 (GEN-21), and the
+write option's name, kind and values (GEN-26).
 `hgl/` exports `getitem_` and `getattr_`, and does not yet declare core's
 candidates for the language's own types or the write identities (`setitem_`
 and `setattr_`).
@@ -17,16 +17,16 @@ that brackets are a dictionary's strict read and how a result takes its form
 from its place (ERR-6, ERR-15), and how temporal reads follow dynamic
 selections (TIME-10). This contract defines core's two exported read
 identities and their read obligations, what `get` reads of a dictionary
-(IDX-4), and core's structural dictionary and list candidates, including
-nested and atomic writes (IDX-7); [capabilities](capabilities.md) names the
-operator.
+(IDX-4), and core's structural dictionary/list writes, nested missing-entry
+and atomic member writes, and list-write option (IDX-7);
+[capabilities](capabilities.md) names the operator.
 
 | Syntax | Identity | Contract |
 | --- | --- | --- |
 | `x[k]` | `getitem_(x, k)` | Element or value at index or key `k` |
 | `x.name` | `getattr_(x, "name")` | Member `name` (`const name: str`) of `x` |
-| `x[k] = v` | `setitem_(x, k, v)` | Write at index or key `k`; IDX-7 in composition |
-| `x.name = v` | `setattr_(x, "name", v)` | Write member `name`; GEN-20 and GEN-21 |
+| `x[k] = v` | `setitem_(x, k, v)` | Write at index or key `k` (GEN-20, GEN-21); IDX-7 for structural dictionary/list and atomic writes, and the value/temporal list-write option |
+| `x.name = v` | `setattr_(x, "name", v)` | Write member `name` (GEN-20, GEN-21); IDX-7 for nested missing-entry and atomic member writes |
 
 Exported declarations in `hgl/core/core.hgl`:
 
@@ -93,18 +93,24 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   structural candidates select a child connection without creating a node
   for a constant struct field, tuple index, in-bounds `list<V, N>` index,
   or non-negative constant `list<V>` index (EXPR-7, GEN-19, GEN-21). Core's
-  temporal candidate for a `dict<K, V>` or growing `list<V>` with a
-  connection key or index (or a negative constant index on a growing
-  `list<V>`) follows the selected child connection (TIME-10): a read at a
-  key a dictionary has not, or a constant index a growing list has not, or
-  where the key is not valid, is not valid until that child exists and is
-  then that child's; on `list<V, N>` a connection index outside bounds fails
-  the reading node with `value.index_out_of_range` (ERR-7), and a constant
-  index outside `list<V, N>` or `atomic<list<V, N>>` rejects where compiled
-  (GEN-21). Proposed: the rejection's code, `list.index` (GEN-21). A lifted
-  value candidate fails its node in a cycle where the value read fails
-  (GEN-21).
-- **IDX-7.** Structural dictionary and list writes. IDX-6 gives the
+  temporal candidate for a `dict<K, V>`, growing `list<V>` or fixed
+  `list<V, N>` with a connection key or index follows the child the current
+  key or index selects, and moves to another when it ticks (TIME-10). Where
+  the key or index is not valid, the read is not valid and does not fail. A
+  key a dictionary has not, or an index a growing list has not, constant or a
+  connection, makes the read not valid until that child exists, and is then
+  that child's; on a growing list, an out-of-range index of either kind does
+  not fail.
+  A temporal list index below zero, constant or a connection, counts from the
+  end of the list as it then is (EXPR-7, GEN-21): a constant one of a growing
+  list is followed as a connection is. On `list<V, N>` a connection index
+  outside bounds fails the reading node with `value.index_out_of_range`
+  (ERR-7), and a constant index outside `list<V, N>` or
+  `atomic<list<V, N>>` rejects where compiled (GEN-21). Proposed: the
+  rejection's code, `list.index` (GEN-21). A lifted value candidate fails its
+  node in a cycle where the value read fails (GEN-21).
+- **IDX-7.** Structural dictionary/list writes, nested and atomic member
+  writes, and the list-write option. IDX-6 gives the
   corresponding reads: a structural read follows the selected child, while a
   lifted atomic read computes from the whole payload. GEN-5 selects a write
   candidate. GEN-20 and GEN-21 own the graph-place contract and rebinding
@@ -221,7 +227,8 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   of `setitem_` for a list declare (GEN-20c, condition 1), its name, `outside`,
   its kind (GEN-6), and its values, `.fail`, the default, and `.skip`, which
   core's declaration settles (GEN-26). A constant index outside a fixed-size
-  list still rejects where it is compiled.
+  list still rejects where it is compiled. Proposed: the fixed-list write
+  rejection has code `list.index`, as the read does (IDX-6, GEN-21).
 
 ## Examples
 
@@ -264,9 +271,10 @@ Core's [dictionary read cases](../tests/core_conformance/dictionary_get.hgl)
 and the [rejections](../tests/conformance/language/rejected/dictionary_get.hgl)
 observe the rule.
 
-Accepted illustration, bounded fragment (IDX-7); the parameter names of
-`setitem_` (GEN-27) and the option's name, kind and values (GEN-26) are
-proposed. Conformance is planned under WRITE-11; no execution is claimed:
+Accepted illustration, bounded fragment (IDX-7); the option's name, kind and
+values are proposed (GEN-26). The `setitem_` call is positional and writes no
+candidate parameter names from GEN-27. Conformance is planned under WRITE-11;
+no execution is claimed:
 
 ```hgl
 struct Quote {
@@ -306,9 +314,13 @@ For `book` holding `{"a": 1.0}`, `symbol` ticking `"a"` then `"b"` and
 `{"a": 1.0, "b": 9.0}`: moving the key restores the original entry at `"a"`.
 For `row` holding `[1.0, 2.0]`, `price` holding `9.0` and `at` ticking 5 and
 then 3, `placed` gives six positions and then four: the fifth and sixth are
-removed. The first result is `[1.0, 2.0, _, _, _, 9.0]` and the second
-`[1.0, 2.0, _, 9.0]`, where `_` is a position that holds no value, not a
-published null. Until `price` is valid, `placed` gives `[1.0, 2.0]`. Given a
+removed. The first result has `1.0` and `2.0` in its first two positions,
+three positions that are not valid, and `9.0` in its sixth. The second has
+`1.0` and `2.0`, one position that is not valid, and `9.0` in its fourth.
+Each gap holds no value, not a published null: `valid` of that child is false,
+while a whole `list<f64>` read gives NaN there (TIME-1, END-8), as the
+[existing executable gap case](../tests/conformance/runtime/collection_ticks.hgl)
+observes. Until `price` is valid, `placed` gives `[1.0, 2.0]`. Given a
 `list<f64, 2>` for `row`, it gives the same results: the parameter is a
 `list<f64>` in `placed`.
 
@@ -323,7 +335,7 @@ constructed from `bid` alone. With `ask: f64?` in its place it gives
 `quote` that held a payload ceases to be valid. This atomic write copies an
 existing payload or constructs a whole one; it does not follow a child.
 
-Deliberate source rejection: a constant index outside an `atomic<list<V, N>>`
-rejects where compiled whatever option the call gives (IDX-7); the proposed
-code of the corresponding fixed-list read, structural or atomic, is
-`list.index` (IDX-6).
+Deliberate source rejection: a constant index outside a fixed-size list,
+structural or atomic, rejects where compiled whatever option the call gives
+(IDX-7). Proposed: `list.index` is the code of this fixed-list write
+rejection, as of the corresponding read (IDX-6, GEN-21).
