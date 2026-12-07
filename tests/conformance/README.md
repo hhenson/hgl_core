@@ -7,7 +7,7 @@ the mandatory core. Core operator semantics have their own
 
 | Pack | Validates | Modules | Directories |
 | --- | --- | --- | --- |
-| `conformance.language` | A compiler | `conformance.language.accepted`, `conformance.language.rejected` | `language/accepted/`, `language/rejected/` |
+| `conformance.language` | A compiler | `conformance.language.accepted`, `conformance.language.rejected`, and per-program fixture modules | `language/accepted/`, `language/rejected/`, and `language/{accepted,rejected}/programs/<id>/` |
 | `conformance.runtime` | An engine | `conformance.runtime` | `runtime/` |
 | `conformance.runtime`, real-time tier | Host-clock behaviour | `conformance.runtime.realtime` | `runtime/realtime/` |
 
@@ -44,6 +44,31 @@ One allowance keeps shared fixtures in one source definition (CONF-2): the
 four tests without `eval` in `runtime/fallible_reads.hgl` stay in the runtime
 pack beside the traces of ERR-5 and ERR-15. A coverage report lists these
 allowances rather than hiding them in the language count.
+
+### Multi-module language programs
+
+When a language-pack case tests imports, visibility, or named module parts
+across files, place one complete program per directory under:
+
+- `language/accepted/programs/<id>/` when the whole program must pass
+  `hgl check` (no `# expect-error`);
+- `language/rejected/programs/<id>/` when the program has at least one
+  `# expect-error` owner, including mixed programs that keep a surviving
+  ordinary `test` alongside an annotated rejection.
+
+Each program keeps its own module roots, named parts, file-local imports, and
+source paths, and must work from its own root with core. Every fixture module
+and all its parts belong to one program (single source per shared provider,
+CONF-2) and cannot reuse a fixed pack module name. Documented ordinary `test`
+declarations map to `language_accepted` and documented `# expect-error` owners
+map to `language_rejected` using their actual `module::declaration` name;
+providers contribute zero cases. The placement gates still hold: no
+`# expect-error` in `accepted/programs/`, at least one `# expect-error` owner
+per `rejected/programs/<id>/`, no `eval` or `run` in `accepted/programs/` or
+outside a rejected declaration in `rejected/programs/` (including surviving
+tests in a mixed program), and no `integration_test` outside
+`runtime/realtime/`. Two-pack reporting and the opt-in real-time tier are
+unchanged.
 
 ## Reading a runtime case
 
@@ -104,7 +129,8 @@ trace in a runtime test so a change to a tick is visible in review. When
 existing backend tests describe the same observable behavior, choose one small
 example that distinguishes it.
 
-A source rejection is a declaration of `conformance.language.rejected`. The
+A source rejection is a declaration of `conformance.language.rejected` (or an
+annotated declaration in `language/rejected/programs/<id>/`). The
 language's `# expect-error(category, "code")` annotation stands alone on the
 line before the rejected one (TST-12), and the documentation comment is
 attached to the declaration. `hgl test` matches the rejection; other commands
