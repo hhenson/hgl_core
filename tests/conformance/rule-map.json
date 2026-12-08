@@ -2458,8 +2458,21 @@
     "GEN-14": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::explicit_operator_arguments_and_spaced_comparison",
+          "conformance.language.accepted::nested_closers_and_comparison_arguments",
+          "conformance.language.accepted::open_slot_uses_descriptor_type_when_no_value_is_in_scope",
+          "conformance.language.accepted::type_pack_and_value_slot_resolve_type_by_kind"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::eastern",
+          "conformance.language.rejected::entry",
+          "conformance.language.rejected::manifest",
+          "conformance.language.rejected::measure_gauge",
+          "conformance.language.rejected::notice",
+          "conformance.language.rejected::previous",
+          "conformance.language.rejected::queue"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6107,7 +6120,6 @@
     "FN-10",
     "FN-19",
     "FN-20",
-    "GEN-14",
     "GEN-15",
     "GEN-20",
     "NATIVE-1",
@@ -6262,8 +6274,8 @@
   ],
   "suite_counts": {
     "core_conformance": 209,
-    "language_accepted": 27,
-    "language_rejected": 131,
+    "language_accepted": 31,
+    "language_rejected": 138,
     "runtime": 177,
     "runtime_realtime": 2
   }
