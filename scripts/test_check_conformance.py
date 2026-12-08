@@ -726,6 +726,508 @@ const BROKEN: i64 = 1
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_multi_module_programs_accepted_sibling_part_and_mixed(self):
+        # 1. Accepted two-module program (provider contributes zero cases).
+        self.write(
+            "language/accepted/programs/bindery/bindery.hgl",
+            "cold.bindery",
+            "export operator stamp(page: i64) -> i64\n"
+            "impl const fn stamp(n: i64) -> i64 => 3 * n\n",
+        )
+        self.write(
+            "language/accepted/programs/bindery/sub/register.hgl",
+            "cold.register",
+            "use cold.bindery as library\n\n"
+            + case(
+                "cold.register",
+                "test",
+                "proof",
+                "AAA-1",
+                "    assert library::stamp(4) == 12\n",
+            ),
+        )
+
+        # 2. Rejected sibling-part program (provider and root part contribute zero cases).
+        self.write(
+            "language/rejected/programs/booth/tables.hgl",
+            "cold.tables",
+            "export operator fee<T>(item: T) -> i64\n"
+            "impl const fn fee(n: i64) -> i64 => n\n",
+        )
+        self.write(
+            "language/rejected/programs/booth/booth.hgl",
+            "cold.booth",
+            "use cold.tables::{fee}\n"
+            "const fn posted() -> i64 => fee(9)\n",
+        )
+        self.write(
+            "language/rejected/programs/booth/east.hgl",
+            "cold.booth part east",
+            "use cold.tables as rates\n\n"
+            "# An alias import binds no operator name in a sibling part.\n"
+            "#\n"
+            "# Rules:\n"
+            "#     AAA-2\n"
+            "#\n"
+            "# Status:\n"
+            "#     agreed\n"
+            '# expect-error(operator, "impl.unknown_operator")\n'
+            "impl const fn fee(s: str) -> i64 => 3\n",
+        )
+
+        # 3. Mixed program (two providers contribute zero cases; one file holds
+        #    both a surviving accepted test and an annotated rejection).
+        self.write(
+            "language/rejected/programs/bell/calendar.hgl",
+            "cold.calendar",
+            "export operator chime_for<T>(event: T) -> i64\n"
+            "impl const fn chime_for(event: i64) -> i64 => event\n",
+        )
+        self.write(
+            "language/rejected/programs/bell/whistle.hgl",
+            "cold.whistle",
+            "export const fn chime_for(event: bool) -> i64 => if event { 1 } else { 0 }\n",
+        )
+        self.write(
+            "language/rejected/programs/bell/bell.hgl",
+            "cold.bell",
+            "use cold.calendar::{chime_for}\n"
+            "use cold.whistle as manual\n\n"
+            + case(
+                "cold.bell",
+                "test",
+                "handbell",
+                "AAA-1",
+                "    assert manual::chime_for(true) == 1\n",
+            )
+            + "\n"
+            + documented(
+                "const fn ring() -> i64 =>\n"
+                '    # expect-error(operator, "operator.no_candidate")\n'
+                "    chime_for(true)",
+                "BBB-1",
+            ),
+        )
+
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        document = json.loads(
+            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            document["suite_counts"],
+            {
+                "language_accepted": 2,
+                "language_rejected": 2,
+                "runtime": 1,
+                "runtime_realtime": 0,
+                "core_conformance": 0,
+            },
+        )
+        self.assertEqual(
+            document["rules"]["AAA-1"]["cases"]["language_accepted"],
+            ["cold.bell::handbell", "cold.register::proof"],
+        )
+        self.assertEqual(
+            document["rules"]["AAA-2"]["cases"]["language_rejected"],
+            ["cold.booth::fee"],
+        )
+        self.assertEqual(
+            document["rules"]["BBB-1"]["cases"]["language_rejected"],
+            ["cold.bell::ring"],
+        )
+        all_mapped = [
+            name
+            for entry in document["rules"].values()
+            for bucket in entry["cases"].values()
+            for name in bucket
+        ]
+        for provider_module in (
+            "cold.bindery::",
+            "cold.tables::",
+            "cold.calendar::",
+            "cold.whistle::",
+            "cold.booth::posted",
+        ):
+            self.assertFalse(
+                any(name.startswith(provider_module) for name in all_mapped),
+                f"provider leaked into map: {provider_module}",
+            )
+        self.assertEqual(self.invoke(check=True).returncode, 0)
+
+    def test_program_placement_and_ownership_gates(self):
+        with self.subTest("file directly inside accepted/programs without id"):
+            path = self.write(
+                "language/accepted/programs/orphan.hgl",
+                "cold.orphan",
+                case("cold.orphan", "test", "orphan", "AAA-1", "    assert true\n"),
+            )
+            self.assert_rejected(self.invoke(), "program file must live under")
+            path.unlink()
+
+        with self.subTest("file directly inside rejected/programs without id"):
+            path = self.write(
+                "language/rejected/programs/orphan.hgl",
+                "cold.orphan",
+                rejected("cold.orphan", "orphan"),
+            )
+            self.assert_rejected(self.invoke(), "program file must live under")
+            path.unlink()
+
+        with self.subTest("custom module in invalid nested directory under language/accepted"):
+            path = self.write(
+                "language/accepted/other/custom.hgl",
+                "cold.custom",
+                case("cold.custom", "test", "custom", "AAA-1", "    assert true\n"),
+            )
+            self.assert_rejected(self.invoke(), "unknown conformance module cold.custom")
+            path.unlink()
+
+        with self.subTest("fixed module in invalid nested directory under language/accepted"):
+            path = self.write(
+                "language/accepted/other/fixed.hgl",
+                "conformance.language.accepted",
+                case(
+                    "conformance.language.accepted",
+                    "test",
+                    "fixed",
+                    "AAA-1",
+                    "    assert true\n",
+                ),
+            )
+            self.assert_rejected(self.invoke(), "requires directory")
+            path.unlink()
+
+        with self.subTest("programs directory is rejected under runtime"):
+            path = self.write(
+                "runtime/programs/p1/a.hgl",
+                "cold.runtime_prog",
+                case("cold.runtime_prog", "test", "a", "AAA-1", "    assert eval entry() == [1]\n"),
+            )
+            self.assert_rejected(self.invoke(), "unknown conformance module cold.runtime_prog")
+            path.unlink()
+
+        with self.subTest("programs directory is rejected under core_conformance"):
+            path = self.root / "tests/core_conformance/programs/p1/a.hgl"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                "module cold.core_prog\n\n"
+                + case("cold.core_prog", "test", "a", "AAA-1", "    assert true\n"),
+                encoding="utf-8",
+            )
+            self.assert_rejected(self.invoke(), "unknown conformance module cold.core_prog")
+            path.unlink()
+
+        with self.subTest("program module colliding with fixed pack module"):
+            path = self.write(
+                "language/accepted/programs/collision/a.hgl",
+                "conformance.language.accepted",
+                case(
+                    "conformance.language.accepted",
+                    "test",
+                    "a",
+                    "AAA-1",
+                    "    assert true\n",
+                ),
+            )
+            self.assert_rejected(self.invoke(), "collides with fixed conformance module")
+            path.unlink()
+
+        with self.subTest("expect-error inside accepted program"):
+            path = self.write(
+                "language/accepted/programs/bad_accepted/a.hgl",
+                "cold.bad_accepted",
+                rejected("cold.bad_accepted", "bad_case"),
+            )
+            self.assert_rejected(self.invoke(), "expect-error in language/accepted")
+            path.unlink()
+
+        with self.subTest("rejected program with no annotated owner (provider only)"):
+            path = self.write(
+                "language/rejected/programs/no_owner/lib.hgl",
+                "cold.no_owner",
+                "export const fn helper() -> i64 => 1\n",
+            )
+            self.assert_rejected(
+                self.invoke(), "rejected program has no annotated rejection owner"
+            )
+            path.unlink()
+
+        with self.subTest("rejected program with surviving test only and no annotated owner"):
+            path = self.write(
+                "language/rejected/programs/surviving_only/main.hgl",
+                "cold.surviving_only",
+                case("cold.surviving_only", "test", "ok", "AAA-1", "    assert true\n"),
+            )
+            self.assert_rejected(
+                self.invoke(), "rejected program has no annotated rejection owner"
+            )
+            path.unlink()
+
+        with self.subTest("fixture module assigned to two programs"):
+            first = self.write(
+                "language/accepted/programs/p1/shared.hgl",
+                "cold.shared",
+                case("cold.shared", "test", "a", "AAA-1", "    assert true\n"),
+            )
+            second = self.write(
+                "language/accepted/programs/p2/shared.hgl",
+                "cold.shared",
+                case("cold.shared", "test", "b", "AAA-1", "    assert true\n"),
+            )
+            self.assert_rejected(self.invoke(), "fixture module cold.shared already belongs to")
+            first.unlink()
+            second.unlink()
+
+        with self.subTest("named part of a fixture module assigned to a second program"):
+            first = self.write(
+                "language/accepted/programs/same_id/root.hgl",
+                "cold.split",
+                case("cold.split", "test", "a", "AAA-1", "    assert true\n"),
+            )
+            second = self.write(
+                "language/rejected/programs/same_id/part.hgl",
+                "cold.split part extra",
+                rejected("cold.split", "broken"),
+            )
+            self.assert_rejected(self.invoke(), "fixture module cold.split already belongs to")
+            first.unlink()
+            second.unlink()
+
+    def test_program_preserves_eval_integration_and_doc_gates(self):
+        with self.subTest("eval in accepted program"):
+            path = self.write(
+                "language/accepted/programs/eval_acc/a.hgl",
+                "cold.eval_acc",
+                case("cold.eval_acc", "test", "a", "AAA-1", "    assert eval entry() == [1]\n"),
+            )
+            self.assert_rejected(self.invoke(), "eval/run in language/accepted")
+            path.unlink()
+
+        with self.subTest("eval in surviving test of mixed program"):
+            path = self.write(
+                "language/rejected/programs/eval_mixed/a.hgl",
+                "cold.eval_mixed",
+                case("cold.eval_mixed", "test", "surviving", "AAA-1", "    assert eval entry() == [1]\n")
+                + "\n"
+                + rejected("cold.eval_mixed", "broken"),
+            )
+            self.assert_rejected(self.invoke(), "eval/run outside a rejected declaration")
+            path.unlink()
+
+        with self.subTest("eval inside rejected declaration of rejected program is allowed"):
+            path = self.write(
+                "language/rejected/programs/eval_rej/a.hgl",
+                "cold.eval_rej",
+                rejected("cold.eval_rej", "broken", body="    let seen = eval entry()\n"),
+            )
+            self.assertEqual(self.invoke().returncode, 0)
+            path.unlink()
+
+        with self.subTest("integration_test inside accepted program"):
+            path = self.write(
+                "language/accepted/programs/rt_acc/a.hgl",
+                "cold.rt_acc",
+                case("cold.rt_acc", "integration_test", "a", "AAA-1", "    assert true\n"),
+            )
+            self.assert_rejected(self.invoke(), "integration_test outside runtime/realtime")
+            path.unlink()
+
+        with self.subTest("integration_test inside rejected program"):
+            path = self.write(
+                "language/rejected/programs/rt_rej/a.hgl",
+                "cold.rt_rej",
+                case(
+                    "cold.rt_rej",
+                    "integration_test",
+                    "a",
+                    "AAA-1",
+                    '    # expect-error(type, "test.rejection")\n    assert true\n',
+                ),
+            )
+            self.assert_rejected(self.invoke(), "integration_test outside runtime/realtime")
+            path.unlink()
+
+        with self.subTest("Rules/Status attached to a provider declaration"):
+            path = self.write(
+                "language/accepted/programs/doc_provider/lib.hgl",
+                "cold.doc_provider",
+                documented("export const fn helper() -> i64 => 1"),
+            )
+            self.assert_rejected(self.invoke(), "Rules:/Status: is attached to a non-case")
+            path.unlink()
+
+        with self.subTest("undocumented surviving test in mixed program"):
+            path = self.write(
+                "language/rejected/programs/undoc_mixed/a.hgl",
+                "cold.undoc_mixed",
+                "test missing_doc { assert true }\n\n"
+                + rejected("cold.undoc_mixed", "broken"),
+            )
+            self.assert_rejected(self.invoke(), "has no documentation")
+            path.unlink()
+
+        with self.subTest("duplicate case across parts of same module"):
+            first = self.write(
+                "language/accepted/programs/dup_parts/a.hgl",
+                "cold.dup",
+                case("cold.dup", "test", "same", "AAA-1", "    assert true\n"),
+            )
+            second = self.write(
+                "language/accepted/programs/dup_parts/b.hgl",
+                "cold.dup part extra",
+                case("cold.dup", "test", "same", "AAA-1", "    assert true\n"),
+            )
+            self.assert_rejected(self.invoke(), "duplicate case name cold.dup::same")
+            first.unlink()
+            second.unlink()
+
+    def test_canonical_module_path_checks_ownership_collision_and_case_identity(self):
+        with self.subTest("spaced dotted split-part collides across programs"):
+            first = self.write(
+                "language/accepted/programs/p_a/root.hgl",
+                "cold.shared",
+                case("cold.shared", "test", "first", "AAA-1", "    assert true\n"),
+            )
+            second = self.write(
+                "language/accepted/programs/p_b/east.hgl",
+                "cold . shared part east",
+                case("cold.shared", "test", "second", "AAA-1", "    assert true\n"),
+            )
+            self.assert_rejected(
+                self.invoke(), "fixture module cold.shared already belongs to"
+            )
+            first.unlink()
+            second.unlink()
+
+        with self.subTest("spaced dotted fixed pack module collides in programs"):
+            path = self.write(
+                "language/accepted/programs/spaced_fixed/a.hgl",
+                "conformance . language . accepted",
+                case(
+                    "conformance.language.accepted",
+                    "test",
+                    "a",
+                    "AAA-1",
+                    "    assert true\n",
+                ),
+            )
+            self.assert_rejected(
+                self.invoke(),
+                "program module conformance.language.accepted collides with fixed conformance module",
+            )
+            path.unlink()
+
+        with self.subTest("spaced dotted module path maps surviving mixed test under canonical name"):
+            provider = self.write(
+                "language/rejected/programs/spaced_mixed/root.hgl",
+                "cold . spaced",
+                "export const fn helper() -> i64 => 1\n",
+            )
+            part = self.write(
+                "language/rejected/programs/spaced_mixed/east.hgl",
+                "cold . spaced part east",
+                case("cold.spaced", "test", "second", "AAA-1", "    assert helper() == 1\n")
+                + "\n"
+                + rejected("cold.spaced", "broken", rules="AAA-2"),
+            )
+            result = self.invoke()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            document = json.loads(
+                (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(document["suite_counts"]["language_accepted"], 1)
+            self.assertEqual(document["suite_counts"]["language_rejected"], 1)
+            self.assertEqual(
+                document["rules"]["AAA-1"]["cases"]["language_accepted"],
+                ["cold.spaced::second"],
+            )
+            self.assertEqual(
+                document["rules"]["AAA-2"]["cases"]["language_rejected"],
+                ["cold.spaced::broken"],
+            )
+            self.assertEqual(self.invoke(check=True).returncode, 0)
+            provider.unlink()
+            part.unlink()
+
+        with self.subTest("multiline block comment split-part collides across programs"):
+            first = self.write(
+                "language/accepted/programs/p_mc_a/root.hgl",
+                "cold.shared",
+                case("cold.shared", "test", "first", "AAA-1", "    assert true\n"),
+            )
+            second = self.write(
+                "language/accepted/programs/p_mc_b/east.hgl",
+                "cold /* one\n two\n three */ . shared part east",
+                case("cold.shared", "test", "second", "AAA-1", "    assert true\n"),
+            )
+            self.assert_rejected(
+                self.invoke(), "fixture module cold.shared already belongs to"
+            )
+            first.unlink()
+            second.unlink()
+
+        with self.subTest("multiline block comment fixed pack module collides in programs"):
+            path = self.write(
+                "language/accepted/programs/mc_fixed/a.hgl",
+                "conformance /* one\n two\n three */ . language.accepted",
+                case(
+                    "conformance.language.accepted",
+                    "test",
+                    "third",
+                    "AAA-1",
+                    "    assert true\n",
+                ),
+            )
+            self.assert_rejected(
+                self.invoke(),
+                "program module conformance.language.accepted collides with fixed conformance module",
+            )
+            path.unlink()
+
+        with self.subTest("multiline block comment in mixed program maps canonical case names"):
+            provider = self.write(
+                "language/rejected/programs/mc_mixed/root.hgl",
+                "cold.multi",
+                "export const fn helper() -> i64 => 1\n",
+            )
+            part = self.write(
+                "language/rejected/programs/mc_mixed/east.hgl",
+                "cold /* one\n two\n three */ . multi part east",
+                case("cold.multi", "test", "second", "AAA-1", "    assert helper() == 1\n")
+                + "\n"
+                + rejected("cold.multi", "broken", rules="AAA-2"),
+            )
+            result = self.invoke()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            document = json.loads(
+                (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(document["suite_counts"]["language_accepted"], 1)
+            self.assertEqual(document["suite_counts"]["language_rejected"], 1)
+            self.assertEqual(
+                document["rules"]["AAA-1"]["cases"]["language_accepted"],
+                ["cold.multi::second"],
+            )
+            self.assertEqual(
+                document["rules"]["AAA-2"]["cases"]["language_rejected"],
+                ["cold.multi::broken"],
+            )
+            self.assertEqual(self.invoke(check=True).returncode, 0)
+            provider.unlink()
+            part.unlink()
+
+        with self.subTest("comment and line-continued dotted module path canonicalizes"):
+            for text in (
+                "/* header */ module cold/* c */.\n    shared \\\n    part east\n",
+                "module cold /* one\n two\n three */ . /* four\n five\n six */ shared /* seven\n eight\n nine */ part east\n",
+                "module cold /* one\n two */ \\\n . shared\n",
+            ):
+                self.assertEqual(
+                    check_conformance.module_name(text, Path("example.hgl")),
+                    "cold.shared",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
