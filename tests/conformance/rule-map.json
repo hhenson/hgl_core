@@ -2482,8 +2482,20 @@
     "GEN-15": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::conjunction_groups_before_disjunction_in_requires",
+          "conformance.language.accepted::conjunctive_equalities_bind_in_reverse_source_order",
+          "conformance.language.accepted::equality_outside_disjunction_binds_a_constant",
+          "conformance.language.accepted::grouped_candidate_requirement_admits_only_the_second_candidate",
+          "conformance.language.accepted::result_place_resolves_type_tested_under_double_negation"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::caption",
+          "conformance.language.rejected::columns",
+          "conformance.language.rejected::extent",
+          "conformance.language.rejected::signal_mark",
+          "conformance.language.rejected::station"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -2601,12 +2613,14 @@
         "language_rejected": [
           "conformance.language.rejected::Nursery",
           "conformance.language.rejected::automatic",
+          "conformance.language.rejected::extent",
           "conformance.language.rejected::gate",
           "conformance.language.rejected::ledger",
           "conformance.language.rejected::level",
           "conformance.language.rejected::manifest_ref_fn",
           "conformance.language.rejected::manual",
-          "conformance.language.rejected::quota"
+          "conformance.language.rejected::quota",
+          "conformance.language.rejected::signal_mark"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -2664,6 +2678,7 @@
         "language_rejected": [
           "conformance.language.rejected::Dispatch",
           "conformance.language.rejected::afternoon",
+          "conformance.language.rejected::columns",
           "conformance.language.rejected::desk",
           "conformance.language.rejected::evening",
           "conformance.language.rejected::labels",
@@ -2737,6 +2752,7 @@
         "language_accepted": [
           "conformance.language.accepted::a_later_repeated_variable_mismatch_eliminates_a_candidate",
           "conformance.language.accepted::fixed_size_list_element_specificity_selects_the_bool_candidate",
+          "conformance.language.accepted::grouped_candidate_requirement_admits_only_the_second_candidate",
           "conformance.language.accepted::operator_public_requirement_admits_matching_str_pair",
           "conformance.language.accepted::type_and_option_memberships_select_each_instance"
         ],
@@ -2758,6 +2774,7 @@
           "conformance.language.rejected::manifest_ref_operator",
           "conformance.language.rejected::morning",
           "conformance.language.rejected::noon",
+          "conformance.language.rejected::station",
           "conformance.language.rejected::unwritten_part_nullable_text",
           "conformance.language.rejected::unwritten_part_text",
           "conformance.language.rejected::weekend"
@@ -6120,7 +6137,6 @@
     "FN-10",
     "FN-19",
     "FN-20",
-    "GEN-15",
     "GEN-20",
     "NATIVE-1",
     "NATIVE-2",
@@ -6274,8 +6290,8 @@
   ],
   "suite_counts": {
     "core_conformance": 209,
-    "language_accepted": 31,
-    "language_rejected": 138,
+    "language_accepted": 36,
+    "language_rejected": 143,
     "runtime": 177,
     "runtime_realtime": 2
   }
