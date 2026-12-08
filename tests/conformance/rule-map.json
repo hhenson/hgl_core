@@ -1510,7 +1510,9 @@
         "core_conformance": [
           "core_conformance::zoned_datetimes_compared_as_utc_are_equal_by_instant"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::generic_values_given_by_name_and_in_brackets"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -2368,6 +2370,7 @@
           "conformance.language.accepted::requires_equality_and_positive_any_bind_bare_results_in_nullable_places"
         ],
         "language_rejected": [
+          "conformance.language.rejected::dispatch_bundle",
           "conformance.language.rejected::tuple_without_part_conversion"
         ],
         "runtime": [],
@@ -2577,11 +2580,13 @@
         "language_accepted": [
           "conformance.language.accepted::a_later_repeated_variable_mismatch_eliminates_a_candidate",
           "conformance.language.accepted::a_nullable_place_leaves_a_bare_result_to_the_arguments",
+          "conformance.language.accepted::argument_and_requirement_bind_before_generic_defaults",
           "conformance.language.accepted::declared_order_binds_reordered_named_arguments",
           "conformance.language.accepted::non_nullable_place_binds_bare_result_before_named_arguments",
           "conformance.language.accepted::written_nullable_argument_and_error_message_projection_bind_bare_result"
         ],
         "language_rejected": [
+          "conformance.language.rejected::Nursery",
           "conformance.language.rejected::automatic",
           "conformance.language.rejected::gate",
           "conformance.language.rejected::ledger",
@@ -2633,6 +2638,7 @@
         ],
         "language_accepted": [
           "conformance.language.accepted::a_nullable_place_leaves_a_bare_result_to_the_arguments",
+          "conformance.language.accepted::argument_and_requirement_bind_before_generic_defaults",
           "conformance.language.accepted::category_field_and_strip_null_requirements_accept",
           "conformance.language.accepted::enum_type_argument_satisfies_struct_requirement",
           "conformance.language.accepted::named_operator_requirement_admits_morning",
@@ -2812,12 +2818,17 @@
           "core_conformance::const_subtraction_matches_runtime"
         ],
         "language_accepted": [
+          "conformance.language.accepted::argument_and_requirement_bind_before_generic_defaults",
           "conformance.language.accepted::enum_type_argument_satisfies_struct_requirement",
-          "conformance.language.accepted::operator_generic_value_default_explicit_and_result_resolution"
+          "conformance.language.accepted::generic_values_given_by_name_and_in_brackets",
+          "conformance.language.accepted::operator_generic_value_default_explicit_and_result_resolution",
+          "conformance.language.accepted::written_result_and_inferred_input"
         ],
         "language_rejected": [
           "conformance.language.rejected::Dispatch",
-          "conformance.language.rejected::desk"
+          "conformance.language.rejected::Nursery",
+          "conformance.language.rejected::desk",
+          "conformance.language.rejected::dispatch_bundle"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -6251,8 +6262,8 @@
   ],
   "suite_counts": {
     "core_conformance": 209,
-    "language_accepted": 24,
-    "language_rejected": 129,
+    "language_accepted": 27,
+    "language_rejected": 131,
     "runtime": 177,
     "runtime_realtime": 2
   }
