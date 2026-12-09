@@ -2125,6 +2125,7 @@ declares a value `compare_`, `==` reads that outcome and not the fields.
 | Two `tenor` | They are of one form and their counts are equal, however each is written: `1Y` is `12M`, `1M` is not `30D`, `0B` is not `0D` |
 | Two `zoned_datetime` | Their instants and their zone names both are; with `utc: true`, their instants are |
 | Two structs with no declared `eq_` or `compare_` | They are of one struct with the same generic arguments, and each field is equal as `==` of its type has it |
+| Two values typed as one abstract struct | They hold one concrete struct with the same generic arguments, and `compare_` gives `equivalent` for them (OPS-14) |
 | Two lists, or two tuples | They are of one length and each position is equal |
 | Two dictionaries | They have the same keys and each value is equal |
 | Two sets | They have the same members |
@@ -2237,13 +2238,27 @@ Examples:
     ~~~
 
     ~~~hgl
+    abstract struct Figure {}
+
+    struct Tagged<T> : Figure {
+        tag: T
+    }
+
+    const fn alike(lhs: Figure, rhs: Figure) -> bool => lhs == rhs
+
+    assert alike(Tagged(tag: 1), Tagged(tag: 1))
+    assert !alike(Tagged(tag: 1), Tagged(tag: 2))
+    assert !alike(Tagged(tag: 1), Tagged(tag: 1.0))
+    ~~~
+
+    ~~~hgl
     const fn equal_with_tolerance(tolerance: f64) -> bool => 1.0 =={abs: tolerance} 1.0
     assert raises("numeric.invalid_tolerance") { equal_with_tolerance(-0.5) }
     ~~~
 
 Rules:
     OPS-1, OPS-2, OPS-12, NUM-2, NUM-4, NUM-5, NUM-7, NUM-8, NUM-11, EXPR-10,
-    EXPR-14, TYPE-2, TYPE-3, TYPE-17, ERR-15, FN-6, FN-11, FN-12
+    EXPR-14, TYPE-2, TYPE-3, TYPE-17, ERR-15, FN-6, FN-11, FN-12, OPS-14
 */
 export operator eq_<L, R>(lhs: L, rhs: R) -> bool
 
@@ -2332,7 +2347,8 @@ OPS-12's defaults supply all four; a temporal-only `compare_` gives no
 default. Any pair with neither a built-in candidate, a direct program
 candidate, nor a value `compare_` candidate is rejected where it is
 written (`operator.no_candidate`): core declares no order of its own for
-the zoned types, collections, or structs. Under OPS-12's defaults, each
+the zoned types, collections, or concrete structs. Two values typed as one
+abstract struct are ordered by core's `compare_` (OPS-14). Under OPS-12's defaults, each
 of `<`, `<=`, `>` and `>=` gives `true` for the outcomes of `compare_`
 that `compare_`'s table shows, so a NaN, two tenors that are not
 ordered, or any other `unordered` outcome makes all four false.
@@ -2344,6 +2360,7 @@ ordered, or any other `unordered` outcome makes all four false.
 | Two of one type among `date`, `time`, `datetime`, `civil_datetime` and `duration`, two `str`, or two `bool` | Their type's order |
 | Two `bytes` | Lexicographically by unsigned octets |
 | Two `tenor` | Count by count: one is below another of its form where no count of it is greater and one is less. Two of different forms, or where one count is less and another greater, are unordered |
+| Two values typed as one abstract struct | Where `compare_(lhs, rhs)` is `CmpResult.less`: they hold one concrete struct and its first field that is not `equivalent` is below (OPS-14) |
 | Any pair with a program-declared direct `lt_` or value `compare_` | As the direct candidate says, or where `compare_(lhs, rhs)` is `CmpResult.less` (OPS-12) |
 
 Type Args:
@@ -2390,7 +2407,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-1, OPS-2, OPS-12, NUM-2, NUM-5, NUM-6, TEN-3, EXPR-1, TYPE-1, TYPE-2, FN-6, FN-11
+    OPS-1, OPS-2, OPS-12, OPS-14, NUM-2, NUM-5, NUM-6, TEN-3, EXPR-1, TYPE-1, TYPE-2, FN-6, FN-11
 */
 export operator lt_<L, R>(lhs: L, rhs: R) -> bool
 
@@ -2586,6 +2603,18 @@ enum, not a `bool` or a number: it is compared with a member,
 `(a <=> b) == .less`, and is no condition of an `if`. A tolerance does
 not configure it.
 
+Core also compares two values typed as one abstract struct, at run
+time, and asks nothing of the fields. Two that hold different concrete
+structs, or one generic struct with different arguments, are
+`unordered`. Two that hold one concrete struct compare field by field,
+a parent's fields first, and give the first outcome that is not
+`equivalent`. Each field compares by its own `<=>`, whatever `compare_`
+or `eq_` the struct itself declares. A field whose type has no value
+candidate of `compare_` counts by its `==`: `equivalent` where the two
+are equal, `unordered` where not. Two values typed as one concrete
+struct do not take this candidate. A more specific candidate a program
+declares for the parent is selected in its place.
+
 Under OPS-12, declaring a value candidate of `compare_` alone gives all
 six Boolean comparisons (a temporal-only candidate gives no defaults);
 core's default candidates are true for the outcomes this table shows:
@@ -2642,8 +2671,33 @@ Examples:
     assert eval order(left: [1.0, 3.0], right: [2.0, _]) == [CmpResult.less, .greater]
     ~~~
 
+    ~~~hgl
+    abstract struct Leg {}
+
+    struct Fixed : Leg {
+        rate: f64
+    }
+
+    struct Timed : Leg {
+        rank: i64
+        at: zoned_datetime
+    }
+
+    const fn leg_order(lhs: Leg, rhs: Leg) -> CmpResult => lhs <=> rhs
+
+    let low = Fixed(rate: 1.0)
+    let london = Timed(rank: 1, at: @2026-09-03T09:30+01:00[Europe/London])
+    let utc = Timed(rank: 1, at: @2026-09-03T08:30+00:00[UTC])
+    assert leg_order(low, Fixed(rate: 2.0)) == .less
+    assert leg_order(low, london) == .unordered
+    assert leg_order(london, london) == .equivalent
+    assert leg_order(london, utc) == .unordered
+    assert leg_order(london, Timed(rank: 2, at: utc.at)) == .less
+    ~~~
+
 Rules:
-    OPS-1, OPS-2, OPS-3, OPS-12, NUM-5, NUM-6, NUM-7, TEN-3, EXPR-11, TYPE-1, FN-6, FN-11
+    OPS-1, OPS-2, OPS-3, OPS-12, OPS-14, NUM-5, NUM-6, NUM-7, TEN-3, EXPR-11, TYPE-1, TYPE-3,
+    GEN-3, FN-6, FN-11
 */
 export operator compare_<L, R>(lhs: L, rhs: R) -> CmpResult
 
