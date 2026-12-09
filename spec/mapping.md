@@ -81,10 +81,9 @@ impl fn map<const N: i64, ...Ps, ...As, const key: str = "key">{
 }
 
 # One argument at one position: its entry where it is split, itself where
-# it is whole. The candidates are selected by type. Not exported.
+# it is whole, a function included (FN-17). The selection is built in: a
+# compiler selects it by type and gives no candidate. Not exported.
 operator at_position<P, A>(arg: A, const at: i64) -> P
-impl fn at_position<P, N>(arg: list<P, N>, const at: i64) -> P => arg[at]
-impl fn at_position<P>(arg: P, const at: i64) -> P => arg
 
 # The operator: a function of what is accumulated and a member.
 export operator reduce<L, R, C,
@@ -245,7 +244,10 @@ native impl fn difference<T>(a: set<T>, b: set<T>) -> set<T>
 
 The candidates over lists of a fixed size are written in HGL, and the
 rest are native. `at_position` is core's own: an operator is private unless
-exported (the language's UNIT-3).
+exported (the language's UNIT-3). It has no candidate: a compiler selects
+it by type, giving an argument of type `P` whole and one of type
+`list<P, N>` its entry at `at` (MAP-2). No candidate could give a whole
+function, which a candidate would take as a value and return (FN-17).
 
 ## Rules
 
@@ -271,7 +273,11 @@ exported (the language's UNIT-3).
   choice contradicts the call's known types, the best compatible choice
   may pass a collection whole. At least one argument still splits (MAP-3).
   A caller can also select a whole argument directly by writing the
-  function's generic arguments.
+  function's generic arguments. For a fixed-size list, each position
+  selects from the forwarded arguments. A split argument supplies its
+  entry at that position. A whole argument supplies the original
+  argument, including a function for a child parameter that takes it
+  (FN-17).
 - **MAP-3.** At least one argument is split, which each candidate's `any`
   requires. A call in which every argument is whole has no candidate,
   with `keys` given or not.

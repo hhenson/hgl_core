@@ -2204,6 +2204,8 @@
         ],
         "language_rejected": [
           "conformance.language.rejected::callback_local_is_not_a_parameter_key",
+          "conformance.language.rejected::map_resultless_whole_function_of_another_signature",
+          "conformance.language.rejected::map_whole_function_of_another_signature",
           "conformance.language.rejected::mixed_membership_rejects_a_callback_match_one_listed_type_misses"
         ],
         "runtime": [],
@@ -3690,6 +3692,7 @@
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::map_resultless_as_value",
+          "conformance.language.rejected::map_resultless_whole_function_of_another_signature",
           "conformance.language.rejected::map_resultless_without_a_split"
         ],
         "runtime": [],
@@ -3714,7 +3717,10 @@
           "core_conformance::keyed_outer_join_keeps_children_across_changes_to_one_input"
         ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::map_resultless_whole_function_of_another_signature",
+          "conformance.language.rejected::map_whole_function_of_another_signature"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6366,7 +6372,7 @@
   "suite_counts": {
     "core_conformance": 211,
     "language_accepted": 48,
-    "language_rejected": 157,
+    "language_rejected": 159,
     "runtime": 184,
     "runtime_realtime": 2
   }
