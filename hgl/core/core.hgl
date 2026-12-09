@@ -75,7 +75,7 @@ export enum CmpResult {
     */
     greater,
     /**
-    The operands have no order: a number compared with a NaN, two tenors of which neither is less than or equal to the other, or two values typed as one abstract struct that hold different structs or a pair of fields with no order.
+    The operands have no order: a number compared with a NaN, two tenors of which neither is less than or equal to the other, or two values typed as one abstract struct that hold different structs, or one struct whose first pair of fields that is not `equivalent` is unordered.
 
     Rules:
         OPS-3, OPS-14, NUM-6, TEN-3
