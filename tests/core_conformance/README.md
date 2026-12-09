@@ -14,6 +14,7 @@ source is `hgl/`.
 | `read_identities` | Exported `getitem_` and `getattr_` identities with test-local value, temporal, lifted, failure, and growing-list cases |
 | `duration_remainder` | Remainder of two durations, signs, identity, least duration and `zero` policies |
 | `scalar_ordering` | Unsigned octet order, text code points, Boolean order, signed durations and OPS-12 comparison defaults |
+| `parent_order` | Two values typed as one abstract struct: field order, different structs and generic arguments, nested parents, a program's candidate for the parent, OPS-12's defaults over the outcome, and a concrete struct's structural `==` |
 | `cmp_result_ordering` | Isolated module (`core_conformance.cmp_result_ordering`) checking OPS-12 defaults with a test-scoped user order on `CmpResult` |
 | `cmp_result_name_conversion` | Isolated module (`core_conformance.cmp_result_name_conversion`) checking OPS-12 defaults with a test-scoped string-based `convert(CmpResult) -> i64` |
 | `cmp_result_constant_conversion` | Isolated module (`core_conformance.cmp_result_constant_conversion`) checking OPS-12 defaults with a test-scoped constant `convert(CmpResult) -> i64` |
