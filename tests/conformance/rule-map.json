@@ -1039,12 +1039,15 @@
           "conformance.language.rejected::arrival_read_plainly"
         ],
         "runtime": [
+          "conformance.runtime::a_dynamic_removal_must_be_within_fixed_list_bounds",
           "conformance.runtime::a_fixed_list_delta_reports_the_position_in_updated",
           "conformance.runtime::a_growing_list_keeps_its_vacant_positions",
+          "conformance.runtime::a_list_delta_reports_its_size_and_dropped_positions",
           "conformance.runtime::a_negative_size_reduces_the_list_by_that_count",
           "conformance.runtime::a_nullable_child_delta_read_observes_only_the_current_cycle",
           "conformance.runtime::a_nullable_duration_window_delta_shows_arrivals_and_exits",
           "conformance.runtime::a_published_null_has_a_delta",
+          "conformance.runtime::a_struct_field_can_be_left_alone_or_publish_null",
           "conformance.runtime::a_window_of_a_duration_has_no_delta_where_a_value_only_leaves",
           "conformance.runtime::an_arrival_at_a_full_window_of_ticks_pushes_out_its_oldest_value",
           "conformance.runtime::an_empty_dictionary_delta_ticks_only_where_it_makes_the_dictionary_valid",
@@ -1054,6 +1057,7 @@
           "conformance.runtime::an_entry_at_or_past_the_size_written_with_it_fails",
           "conformance.runtime::an_entry_past_a_fixed_lists_end_fails",
           "conformance.runtime::an_entry_past_a_gap_leaves_the_positions_between_not_valid",
+          "conformance.runtime::only_the_first_removal_of_a_present_key_ticks",
           "conformance.runtime::reducing_a_list_past_its_length_leaves_it_empty",
           "conformance.runtime::removing_a_position_that_never_held_a_value_is_ignored",
           "conformance.runtime::removing_an_absent_key_is_ignored",
@@ -1662,7 +1666,9 @@
           "core_conformance::an_assignment_outside_a_list_is_an_error"
         ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::seal"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -1726,6 +1732,7 @@
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::aisle",
+          "conformance.language.rejected::pages",
           "conformance.language.rejected::section",
           "conformance.language.rejected::shelf"
         ],
@@ -5244,12 +5251,14 @@
         ],
         "runtime": [
           "conformance.runtime::a_growing_list_keeps_its_vacant_positions",
+          "conformance.runtime::a_list_delta_reports_its_size_and_dropped_positions",
           "conformance.runtime::a_negative_size_reduces_the_list_by_that_count",
           "conformance.runtime::a_removed_key_is_absent_until_added_again",
           "conformance.runtime::a_retained_list_is_independent_of_later_input_changes",
           "conformance.runtime::a_set_given_the_members_it_holds_is_no_tick",
           "conformance.runtime::a_size_only_delta_shrinks_the_list",
           "conformance.runtime::a_struct_delta_keeps_the_final_write_to_each_field",
+          "conformance.runtime::a_struct_field_can_be_left_alone_or_publish_null",
           "conformance.runtime::a_whole_dictionary_is_a_trace_cell",
           "conformance.runtime::a_whole_set_replaces_the_previous_members",
           "conformance.runtime::a_whole_struct_is_a_trace_cell",
@@ -5263,6 +5272,7 @@
           "conformance.runtime::an_entry_after_the_last_position_extends_the_list",
           "conformance.runtime::lifted_nullable_binds_null_on_a_trigger",
           "conformance.runtime::lifting_observes_the_complete_list_including_empty",
+          "conformance.runtime::only_the_first_removal_of_a_present_key_ticks",
           "conformance.runtime::publication_establishes_validity",
           "conformance.runtime::published_null_takes_precedence_over_a_default",
           "conformance.runtime::removing_only_a_position_that_holds_no_value_is_no_tick",
@@ -5591,7 +5601,9 @@
     "TYPE-11": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::nullable_window_deltas_carry_scalar_and_composite_arrivals"
+        ],
         "language_rejected": [
           "conformance.language.rejected::arrival_read_plainly",
           "conformance.language.rejected::departure_read_as_nullable",
@@ -5690,11 +5702,23 @@
           "core_conformance::keyed_map_keeps_nested_result_deltas",
           "core_conformance::ordinary_type_field"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_dictionary_delta_accepts_a_bare_atomic_payload",
+          "conformance.language.accepted::a_set_delta_can_be_constructed_with_distinct_dynamic_members",
+          "conformance.language.accepted::nullable_window_deltas_carry_scalar_and_composite_arrivals",
+          "conformance.language.accepted::set_deltas_can_be_stored_and_used_to_build_a_tuple_delta"
+        ],
         "language_rejected": [
+          "conformance.language.rejected::channel",
+          "conformance.language.rejected::chart",
           "conformance.language.rejected::delta_member_without_text",
           "conformance.language.rejected::delta_nullable_dict_member_without_text",
           "conformance.language.rejected::delta_nullable_list_member_without_text",
+          "conformance.language.rejected::hatch",
+          "conformance.language.rejected::ink",
+          "conformance.language.rejected::nets",
+          "conformance.language.rejected::pages",
+          "conformance.language.rejected::pier",
           "conformance.language.rejected::reject_dict_delta",
           "conformance.language.rejected::reject_generic_delta",
           "conformance.language.rejected::reject_list_delta",
@@ -5703,20 +5727,28 @@
           "conformance.language.rejected::reject_struct_delta",
           "conformance.language.rejected::reject_tuple_delta",
           "conformance.language.rejected::reject_type_delta",
+          "conformance.language.rejected::repeat",
           "conformance.language.rejected::scalar_delta_constructed",
+          "conformance.language.rejected::seal",
+          "conformance.language.rejected::spool",
+          "conformance.language.rejected::whistle",
           "conformance.language.rejected::window_delta_constructed"
         ],
         "runtime": [
+          "conformance.runtime::a_dynamic_removal_must_be_within_fixed_list_bounds",
           "conformance.runtime::a_fixed_list_delta_reports_the_position_in_updated",
           "conformance.runtime::a_growing_list_keeps_its_vacant_positions",
+          "conformance.runtime::a_list_delta_reports_its_size_and_dropped_positions",
           "conformance.runtime::a_live_key_selection_is_valid_only_while_its_entry_exists",
           "conformance.runtime::a_negative_size_reduces_the_list_by_that_count",
           "conformance.runtime::a_nullable_child_delta_read_observes_only_the_current_cycle",
           "conformance.runtime::a_nullable_duration_window_delta_shows_arrivals_and_exits",
+          "conformance.runtime::a_published_null_has_a_delta",
           "conformance.runtime::a_removed_key_is_absent_until_added_again",
           "conformance.runtime::a_set_delta_changes_only_the_named_members",
           "conformance.runtime::a_size_only_delta_shrinks_the_list",
           "conformance.runtime::a_struct_delta_keeps_the_final_write_to_each_field",
+          "conformance.runtime::a_struct_field_can_be_left_alone_or_publish_null",
           "conformance.runtime::a_whole_f64_list_reads_nan_in_a_gap",
           "conformance.runtime::a_whole_i64_list_with_a_gap_fails",
           "conformance.runtime::a_whole_list_with_a_gap_reads_as_null",
@@ -5729,6 +5761,7 @@
           "conformance.runtime::changing_a_sibling_field_does_not_publish_a_bid",
           "conformance.runtime::fixed_list_children_become_readable_independently",
           "conformance.runtime::mixed_replay",
+          "conformance.runtime::only_the_first_removal_of_a_present_key_ticks",
           "conformance.runtime::reducing_a_list_past_its_length_leaves_it_empty",
           "conformance.runtime::removing_a_position_that_never_held_a_value_is_ignored",
           "conformance.runtime::removing_an_absent_key_is_ignored",
@@ -6290,9 +6323,9 @@
   ],
   "suite_counts": {
     "core_conformance": 209,
-    "language_accepted": 36,
-    "language_rejected": 143,
-    "runtime": 177,
+    "language_accepted": 40,
+    "language_rejected": 154,
+    "runtime": 181,
     "runtime_realtime": 2
   }
 }
