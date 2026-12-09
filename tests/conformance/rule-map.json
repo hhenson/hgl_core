@@ -709,7 +709,11 @@
     "CTRL-15": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::pack_membership_in_a_conjunction_bypasses_in_operator",
+          "conformance.language.accepted::reflected_named_pack_uses_each_calls_names",
+          "conformance.language.accepted::reflected_pack_keeps_remaining_parameter_order"
+        ],
         "language_rejected": [],
         "runtime": [
           "conformance.runtime::a_switch_forwards_the_selected_connection"
@@ -722,9 +726,13 @@
     "CTRL-16": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::membership_guards_lookup_of_a_defaulted_argument"
+        ],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::positional_pack_membership_stays_fixed_across_ticks"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/control-flow-and-sources.md",
@@ -1652,7 +1660,9 @@
     "EXPR-21": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::pack_membership_in_a_conjunction_bypasses_in_operator"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -2183,8 +2193,12 @@
           "core_conformance::keyed_map_calls_a_selected_operator",
           "core_conformance::keyed_map_passes_lexical_captures"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::pack_membership_is_an_inferred_local",
+          "conformance.language.accepted::reflected_pack_keeps_remaining_parameter_order"
+        ],
         "language_rejected": [
+          "conformance.language.rejected::callback_local_is_not_a_parameter_key",
           "conformance.language.rejected::mixed_membership_rejects_a_callback_match_one_listed_type_misses"
         ],
         "runtime": [],
@@ -2333,10 +2347,16 @@
           "core_conformance::join_positional_strings"
         ],
         "language_accepted": [
-          "conformance.language.accepted::prelude_neg_candidate_and_const_braced_pack_operator"
+          "conformance.language.accepted::membership_guards_lookup_of_a_defaulted_argument",
+          "conformance.language.accepted::pack_membership_is_a_function_result",
+          "conformance.language.accepted::prelude_neg_candidate_and_const_braced_pack_operator",
+          "conformance.language.accepted::reflected_named_pack_uses_each_calls_names",
+          "conformance.language.accepted::reflected_positional_tail_has_zero_based_keys"
         ],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::positional_pack_membership_stays_fixed_across_ticks"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/functions-and-phases.md",
@@ -2559,9 +2579,24 @@
         "core_conformance": [
           "core_conformance::reflected_enum_destination"
         ],
-        "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_accepted": [
+          "conformance.language.accepted::membership_guards_lookup_of_a_defaulted_argument",
+          "conformance.language.accepted::pack_membership_in_a_conjunction_bypasses_in_operator",
+          "conformance.language.accepted::pack_membership_is_a_function_result",
+          "conformance.language.accepted::pack_membership_is_an_inferred_local",
+          "conformance.language.accepted::reflected_member_supplies_parameter_result_and_type_argument",
+          "conformance.language.accepted::reflected_named_pack_uses_each_calls_names",
+          "conformance.language.accepted::reflected_pack_keeps_remaining_parameter_order",
+          "conformance.language.accepted::reflected_positional_tail_has_zero_based_keys"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::callback_local_is_not_a_parameter_key",
+          "conformance.language.rejected::ordinary_addition_declares_no_associative_law",
+          "conformance.language.rejected::supplied_argument_has_wrong_reflected_type"
+        ],
+        "runtime": [
+          "conformance.runtime::positional_pack_membership_stays_fixed_across_ticks"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
@@ -2575,6 +2610,7 @@
           "conformance.language.accepted::property_clause_applies_commutative_to_both_named_domains"
         ],
         "language_rejected": [
+          "conformance.language.rejected::ordinary_addition_declares_no_associative_law",
           "conformance.language.rejected::stock"
         ],
         "runtime": [],
@@ -2679,6 +2715,7 @@
           "conformance.language.accepted::operator_public_requirement_admits_matching_str_pair",
           "conformance.language.accepted::option_membership_admits_both_integer_plate_faces",
           "conformance.language.accepted::positive_any_binds_piece_before_out",
+          "conformance.language.accepted::reflected_positional_tail_has_zero_based_keys",
           "conformance.language.accepted::requires_equality_and_positive_any_bind_bare_results_in_nullable_places",
           "conformance.language.accepted::type_and_option_memberships_select_each_instance"
         ],
@@ -2693,9 +2730,11 @@
           "conformance.language.rejected::mixed_membership_rejects_a_result_conversion_one_listed_type_misses",
           "conformance.language.rejected::noon",
           "conformance.language.rejected::option_membership_rejects_a_missing_string_front_candidate",
+          "conformance.language.rejected::ordinary_addition_declares_no_associative_law",
           "conformance.language.rejected::quota",
           "conformance.language.rejected::release",
           "conformance.language.rejected::result_with_unwritten_error_requirement",
+          "conformance.language.rejected::supplied_argument_has_wrong_reflected_type",
           "conformance.language.rejected::vault",
           "conformance.language.rejected::volume",
           "conformance.language.rejected::weekend"
@@ -6142,7 +6181,6 @@
     "CTRL-9",
     "CTRL-10",
     "CTRL-11",
-    "CTRL-16",
     "SOURCE-1",
     "ERR-1",
     "ERR-3",
@@ -6162,7 +6200,6 @@
     "EXPR-18",
     "EXPR-19",
     "EXPR-20",
-    "EXPR-21",
     "FN-1",
     "FN-2",
     "FN-4",
@@ -6323,9 +6360,9 @@
   ],
   "suite_counts": {
     "core_conformance": 209,
-    "language_accepted": 40,
-    "language_rejected": 154,
-    "runtime": 181,
+    "language_accepted": 48,
+    "language_rejected": 157,
+    "runtime": 182,
     "runtime_realtime": 2
   }
 }
