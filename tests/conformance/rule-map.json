@@ -1673,6 +1673,7 @@
     "EXPR-3": {
       "cases": {
         "core_conformance": [
+          "core_conformance::an_assignment_below_zero_counts_from_the_end",
           "core_conformance::an_assignment_outside_a_list_is_an_error"
         ],
         "language_accepted": [],
@@ -1733,8 +1734,8 @@
     "EXPR-7": {
       "cases": {
         "core_conformance": [
+          "core_conformance::a_read_below_zero_counts_from_the_end",
           "core_conformance::a_read_outside_a_list_is_an_error",
-          "core_conformance::an_assignment_outside_a_list_is_an_error",
           "core_conformance::growing_list_index_projects_constant_nonnegative_slot",
           "core_conformance::lifted_value_getitem_failures_raise_expected_codes",
           "core_conformance::lifted_value_getitem_reads_lookup_and_repeat"
@@ -1747,6 +1748,8 @@
           "conformance.language.rejected::shelf"
         ],
         "runtime": [
+          "conformance.runtime::a_lifted_read_of_a_fixed_list_can_select_its_last_entry",
+          "conformance.runtime::a_ticking_negative_index_reads_from_the_end",
           "conformance.runtime::an_atomic_quote_wakes_its_bid_projection",
           "conformance.runtime::changing_a_sibling_field_does_not_publish_a_bid",
           "conformance.runtime::fixed_list_children_become_readable_independently"
@@ -2074,7 +2077,9 @@
         "runtime": [
           "conformance.runtime::a_default_does_not_stand_for_a_window_below_its_minimum",
           "conformance.runtime::a_lifted_default_returns_after_invalidation",
+          "conformance.runtime::a_lifted_read_of_a_fixed_list_can_select_its_last_entry",
           "conformance.runtime::a_null_read_fails_with_value_null",
+          "conformance.runtime::a_ticking_negative_index_reads_from_the_end",
           "conformance.runtime::fixed_list_children_become_readable_independently",
           "conformance.runtime::lifted_default_gives_way_to_a_publication",
           "conformance.runtime::lifted_default_still_requires_other_inputs",
@@ -6359,10 +6364,10 @@
     "conformance.runtime::a_value_place_selects_the_result_form"
   ],
   "suite_counts": {
-    "core_conformance": 209,
+    "core_conformance": 211,
     "language_accepted": 48,
     "language_rejected": 157,
-    "runtime": 182,
+    "runtime": 184,
     "runtime_realtime": 2
   }
 }
