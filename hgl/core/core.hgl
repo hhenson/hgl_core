@@ -16,10 +16,11 @@ The outcome of a full comparison, `a <=> b`: less, equivalent, greater or unorde
 
 `compare_`, which `<=>` stands for, returns one; `<`, `<=`, `>`, `>=`,
 `==` and `!=` return a bool. Of core's own candidates, only a numeric
-comparison and a tenor's give `unordered`; a candidate a program declares
-may. An outcome has no implicit bool or numeric conversion. Compare it
-with a member, `(a <=> b) == CmpResult.less`. An explicit `convert<i64>`
-gives the member's number.
+comparison, a tenor's and that of two values typed as one abstract struct
+give `unordered`; a candidate a program declares may. An outcome has no
+implicit bool or numeric conversion. Compare it with a member,
+`(a <=> b) == CmpResult.less`. An explicit `convert<i64>` gives the
+member's number.
 
 Under OPS-12, core's default candidates of the six Boolean comparisons
 read the outcome as this table shows:
@@ -49,7 +50,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-2, OPS-3, OPS-6, OPS-12, NUM-6, TEN-3, TYPE-7
+    OPS-2, OPS-3, OPS-6, OPS-12, OPS-14, NUM-6, TEN-3, TYPE-7
 */
 export enum CmpResult {
     /**
@@ -74,10 +75,10 @@ export enum CmpResult {
     */
     greater,
     /**
-    The operands have no order: a number compared with a NaN, or two tenors of which neither is less than or equal to the other.
+    The operands have no order: a number compared with a NaN, two tenors of which neither is less than or equal to the other, or two values typed as one abstract struct that hold different structs or a pair of fields with no order.
 
     Rules:
-        OPS-3, NUM-6, TEN-3
+        OPS-3, OPS-14, NUM-6, TEN-3
     */
     unordered,
 }
@@ -2124,8 +2125,8 @@ declares a value `compare_`, `==` reads that outcome and not the fields.
 | Two of one type among `str`, `bool`, `bytes`, `date`, `time`, `datetime`, `civil_datetime` and `duration` | They are the same value |
 | Two `tenor` | They are of one form and their counts are equal, however each is written: `1Y` is `12M`, `1M` is not `30D`, `0B` is not `0D` |
 | Two `zoned_datetime` | Their instants and their zone names both are; with `utc: true`, their instants are |
-| Two structs with no declared `eq_` or `compare_` | They are of one struct with the same generic arguments, and each field is equal as `==` of its type has it |
-| Two values typed as one abstract struct | They hold one concrete struct with the same generic arguments, and `compare_` gives `equivalent` for them (OPS-14) |
+| Two concrete structs with no declared `eq_` or `compare_` | They are of one struct with the same generic arguments, and each field is equal as `==` of its type has it |
+| Two values typed as one abstract struct with no program-declared `eq_` or `compare_` for it | They hold one concrete struct with the same generic arguments, and core's `compare_` gives `equivalent` for them (OPS-14) |
 | Two lists, or two tuples | They are of one length and each position is equal |
 | Two dictionaries | They have the same keys and each value is equal |
 | Two sets | They have the same members |
@@ -2340,16 +2341,16 @@ export operator ne_<L, R>(lhs: L, rhs: R) -> bool
 Whether the left operand is below the right: `a < b` is `lt_(a, b)`.
 
 Core's built-in ordering covers two values of one ordered scalar or
-`tenor` type, and an `i64` with an `f64` in either order. A program may
-declare a direct candidate of `<`, `<=`, `>` or `>=` for any pair, or
-declare a value candidate of `compare_` (same-type or mixed-type) so
-OPS-12's defaults supply all four; a temporal-only `compare_` gives no
-default. Any pair with neither a built-in candidate, a direct program
-candidate, nor a value `compare_` candidate is rejected where it is
-written (`operator.no_candidate`): core declares no order of its own for
-the zoned types, collections, or concrete structs. Two values typed as one
-abstract struct are ordered by core's `compare_` (OPS-14). Under OPS-12's defaults, each
-of `<`, `<=`, `>` and `>=` gives `true` for the outcomes of `compare_`
+`tenor` type, an `i64` with an `f64` in either order, and two values
+typed as one abstract struct (OPS-14). A program may declare a direct
+candidate of `<`, `<=`, `>` or `>=` for any pair, or declare a value
+candidate of `compare_` (same-type or mixed-type) so OPS-12's defaults
+supply all four; a temporal-only `compare_` gives no default. Any pair
+with neither a built-in candidate, a direct program candidate, nor a
+value `compare_` candidate is rejected where it is written
+(`operator.no_candidate`): core declares no order of its own for the
+zoned types, collections, or concrete structs. Under OPS-12's defaults,
+each of `<`, `<=`, `>` and `>=` gives `true` for the outcomes of `compare_`
 that `compare_`'s table shows, so a NaN, two tenors that are not
 ordered, or any other `unordered` outcome makes all four false.
 `a < b < c` is no range test: it compares the `bool` of `a < b` with `c`.
@@ -2360,7 +2361,7 @@ ordered, or any other `unordered` outcome makes all four false.
 | Two of one type among `date`, `time`, `datetime`, `civil_datetime` and `duration`, two `str`, or two `bool` | Their type's order |
 | Two `bytes` | Lexicographically by unsigned octets |
 | Two `tenor` | Count by count: one is below another of its form where no count of it is greater and one is less. Two of different forms, or where one count is less and another greater, are unordered |
-| Two values typed as one abstract struct | Where `compare_(lhs, rhs)` is `CmpResult.less`: they hold one concrete struct and its first field that is not `equivalent` is below (OPS-14) |
+| Two values typed as one abstract struct with no program-declared `lt_` or `compare_` for it | Where core's `compare_(lhs, rhs)` is `CmpResult.less`: they hold one concrete struct with the same generic arguments, and its first field that is not `equivalent` is below (OPS-14) |
 | Any pair with a program-declared direct `lt_` or value `compare_` | As the direct candidate says, or where `compare_(lhs, rhs)` is `CmpResult.less` (OPS-12) |
 
 Type Args:
@@ -2417,9 +2418,10 @@ Whether the left operand is below or equal to the right: `a <= b` is
 
 Core's built-in ordering covers two values of one ordered type (`i64`,
 `f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
-`civil_datetime`, `duration` or `tenor`) or an `i64` and an `f64` in
-either order, ordered as `lt_`'s table says; tenors are only partly
-ordered. A program may declare a direct candidate of `le_` for any pair,
+`civil_datetime`, `duration` or `tenor`), an `i64` and an `f64` in
+either order, and two values typed as one abstract struct (OPS-14),
+ordered as `lt_`'s table says; tenors and abstract structs are only
+partly ordered. A program may declare a direct candidate of `le_` for any pair,
 or a value candidate of `compare_` (same-type or mixed-type) so OPS-12's
 default applies; a temporal-only `compare_` gives no default. Any pair
 with none of these is rejected where it is written
@@ -2466,7 +2468,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-1, OPS-2, OPS-12, NUM-2, NUM-5, NUM-6, TEN-3, TYPE-1, FN-6, FN-11
+    OPS-1, OPS-2, OPS-12, OPS-14, NUM-2, NUM-5, NUM-6, TEN-3, TYPE-1, FN-6, FN-11
 */
 export operator le_<L, R>(lhs: L, rhs: R) -> bool
 
@@ -2475,9 +2477,10 @@ Whether the left operand is above the right: `a > b` is `gt_(a, b)`.
 
 Core's built-in ordering covers two values of one ordered type (`i64`,
 `f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
-`civil_datetime`, `duration` or `tenor`) or an `i64` and an `f64` in
-either order, ordered as `lt_`'s table says; tenors are only partly
-ordered. A program may declare a direct candidate of `gt_` for any pair,
+`civil_datetime`, `duration` or `tenor`), an `i64` and an `f64` in
+either order, and two values typed as one abstract struct (OPS-14),
+ordered as `lt_`'s table says; tenors and abstract structs are only
+partly ordered. A program may declare a direct candidate of `gt_` for any pair,
 or a value candidate of `compare_` (same-type or mixed-type) so OPS-12's
 default applies; a temporal-only `compare_` gives no default. Any pair
 with none of these is rejected where it is written
@@ -2522,7 +2525,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-1, OPS-2, OPS-12, NUM-2, NUM-5, NUM-6, TEN-3, TYPE-1, FN-6, FN-11
+    OPS-1, OPS-2, OPS-12, OPS-14, NUM-2, NUM-5, NUM-6, TEN-3, TYPE-1, FN-6, FN-11
 */
 export operator gt_<L, R>(lhs: L, rhs: R) -> bool
 
@@ -2532,9 +2535,10 @@ Whether the left operand is above or equal to the right: `a >= b` is
 
 Core's built-in ordering covers two values of one ordered type (`i64`,
 `f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
-`civil_datetime`, `duration` or `tenor`) or an `i64` and an `f64` in
-either order, ordered as `lt_`'s table says; tenors are only partly
-ordered. A program may declare a direct candidate of `ge_` for any pair,
+`civil_datetime`, `duration` or `tenor`), an `i64` and an `f64` in
+either order, and two values typed as one abstract struct (OPS-14),
+ordered as `lt_`'s table says; tenors and abstract structs are only
+partly ordered. A program may declare a direct candidate of `ge_` for any pair,
 or a value candidate of `compare_` (same-type or mixed-type) so OPS-12's
 default applies; a temporal-only `compare_` gives no default. Any pair
 with none of these is rejected where it is written
@@ -2581,7 +2585,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-1, OPS-2, OPS-12, NUM-2, NUM-5, NUM-6, TEN-3, TYPE-1, FN-6, FN-11
+    OPS-1, OPS-2, OPS-12, OPS-14, NUM-2, NUM-5, NUM-6, TEN-3, TYPE-1, FN-6, FN-11
 */
 export operator ge_<L, R>(lhs: L, rhs: R) -> bool
 
@@ -2597,7 +2601,8 @@ ordered. A program may declare `compare_` for other types or mixed-type
 pairs; any pair with no candidate is rejected where it is written
 (`operator.no_candidate`). Of core's
 own candidates, a NaN on either side gives `unordered`, and so do two
-tenors that are not ordered; a candidate a program declares may give
+tenors that are not ordered and two values typed as one abstract struct
+as the next paragraph says; a candidate a program declares may give
 `unordered` too. `0.0` and `-0.0` are `equivalent`. The outcome is an
 enum, not a `bool` or a number: it is compared with a member,
 `(a <=> b) == .less`, and is no condition of an `if`. A tolerance does
