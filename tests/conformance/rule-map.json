@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 145,
+  "cases_with_more_than_three_rules": 146,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "cd1cd4d5a19b6b84b5f813cba11d4a5fa90ddb8c",
   "rules": {
@@ -708,7 +708,9 @@
     },
     "CTRL-15": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::inherited_fields_compare_first"
+        ],
         "language_accepted": [
           "conformance.language.accepted::pack_membership_in_a_conjunction_bypasses_in_operator",
           "conformance.language.accepted::reflected_named_pack_uses_each_calls_names",
@@ -2717,9 +2719,11 @@
     "GEN-3": {
       "cases": {
         "core_conformance": [
+          "core_conformance::a_concrete_struct_keeps_structural_equality",
           "core_conformance::enum_name_and_number",
           "core_conformance::fixed_map_selects_compatible_callback_arguments",
-          "core_conformance::reflected_enum_destination"
+          "core_conformance::reflected_enum_destination",
+          "core_conformance::values_typed_as_one_abstract_struct_compare_by_the_struct_each_holds"
         ],
         "language_accepted": [
           "conformance.language.accepted::a_nullable_place_leaves_a_bare_result_to_the_arguments",
@@ -2738,6 +2742,7 @@
           "conformance.language.rejected::Dispatch",
           "conformance.language.rejected::afternoon",
           "conformance.language.rejected::columns",
+          "conformance.language.rejected::concrete_struct_with_an_unordered_field_has_no_order",
           "conformance.language.rejected::desk",
           "conformance.language.rejected::evening",
           "conformance.language.rejected::labels",
@@ -2793,6 +2798,8 @@
     "GEN-5": {
       "cases": {
         "core_conformance": [
+          "core_conformance::a_program_compare_for_the_parent_is_selected",
+          "core_conformance::a_struct_own_compare_is_not_used_through_the_parent",
           "core_conformance::accepted_cases_run_on_cpp",
           "core_conformance::collection_conversion_preserves_selection",
           "core_conformance::collection_conversions_compose",
@@ -4085,6 +4092,7 @@
     "NUM-5": {
       "cases": {
         "core_conformance": [
+          "core_conformance::a_field_through_the_parent_compares_by_its_own_order",
           "core_conformance::const_equality_matches_runtime",
           "core_conformance::const_full_comparison_matches_runtime",
           "core_conformance::const_greater_than_matches_runtime",
@@ -4106,6 +4114,7 @@
     "NUM-6": {
       "cases": {
         "core_conformance": [
+          "core_conformance::a_field_through_the_parent_compares_by_its_own_order",
           "core_conformance::const_full_comparison_matches_runtime",
           "core_conformance::const_greater_than_matches_runtime",
           "core_conformance::const_greater_than_or_equal_matches_runtime",
@@ -4241,10 +4250,12 @@
           "core_conformance::full_comparison_gives_the_boolean_comparisons",
           "core_conformance::lifted_comparison_defaults_in_a_graph",
           "core_conformance::mixed_type_and_eq_only_defaults",
+          "core_conformance::the_comparisons_read_the_parent_outcome",
           "core_conformance::unordered_outcome_is_only_unequal"
         ],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::concrete_struct_with_an_unordered_field_has_no_order",
           "conformance.language.rejected::custom_eq_option_does_not_configure_ne",
           "conformance.language.rejected::eq_only_struct_has_no_order",
           "conformance.language.rejected::temporal_compare_alone_gives_no_default",
@@ -4277,9 +4288,21 @@
     },
     "OPS-14": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::a_concrete_struct_keeps_structural_equality",
+          "core_conformance::a_field_through_the_parent_compares_by_its_own_order",
+          "core_conformance::a_field_typed_as_an_abstract_struct_compares_again",
+          "core_conformance::a_program_compare_for_the_parent_is_selected",
+          "core_conformance::a_struct_own_compare_is_not_used_through_the_parent",
+          "core_conformance::inherited_fields_compare_first",
+          "core_conformance::one_generic_struct_with_different_arguments_is_unordered",
+          "core_conformance::the_comparisons_read_the_parent_outcome",
+          "core_conformance::values_typed_as_one_abstract_struct_compare_by_the_struct_each_holds"
+        ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::concrete_struct_with_an_unordered_field_has_no_order"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4289,6 +4312,7 @@
     "OPS-2": {
       "cases": {
         "core_conformance": [
+          "core_conformance::a_concrete_struct_keeps_structural_equality",
           "core_conformance::bytes_use_unsigned_octet_order",
           "core_conformance::contextual_literals_with_comparison_defaults",
           "core_conformance::text_boolean_and_duration_order",
@@ -4313,7 +4337,8 @@
           "core_conformance::bytes_use_unsigned_octet_order",
           "core_conformance::const_full_comparison_matches_runtime",
           "core_conformance::full_comparison_gives_the_boolean_comparisons",
-          "core_conformance::mixed_type_and_eq_only_defaults"
+          "core_conformance::mixed_type_and_eq_only_defaults",
+          "core_conformance::values_typed_as_one_abstract_struct_compare_by_the_struct_each_holds"
         ],
         "language_accepted": [],
         "language_rejected": [],
@@ -5898,7 +5923,10 @@
     },
     "TYPE-3": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::one_generic_struct_with_different_arguments_is_unordered",
+          "core_conformance::values_typed_as_one_abstract_struct_compare_by_the_struct_each_holds"
+        ],
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [],
@@ -6283,7 +6311,6 @@
     "TST-13",
     "TST-14",
     "TST-15",
-    "TYPE-3",
     "TYPE-4",
     "TYPE-6",
     "TYPE-8",
@@ -6333,7 +6360,6 @@
     "SET-3",
     "NUM-7",
     "OPS-5",
-    "OPS-14",
     "TADD-1",
     "TADD-2",
     "TADD-3",
@@ -6374,9 +6400,9 @@
     "conformance.runtime::a_value_place_selects_the_result_form"
   ],
   "suite_counts": {
-    "core_conformance": 211,
+    "core_conformance": 220,
     "language_accepted": 53,
-    "language_rejected": 162,
+    "language_rejected": 163,
     "runtime": 184,
     "runtime_realtime": 2
   }
