@@ -2709,6 +2709,7 @@
     "GEN-3": {
       "cases": {
         "core_conformance": [
+          "core_conformance::a_concrete_struct_keeps_structural_equality",
           "core_conformance::enum_name_and_number",
           "core_conformance::fixed_map_selects_compatible_callback_arguments",
           "core_conformance::reflected_enum_destination",
@@ -4278,6 +4279,7 @@
     "OPS-14": {
       "cases": {
         "core_conformance": [
+          "core_conformance::a_concrete_struct_keeps_structural_equality",
           "core_conformance::a_field_through_the_parent_compares_by_its_own_order",
           "core_conformance::a_field_typed_as_an_abstract_struct_compares_again",
           "core_conformance::a_program_compare_for_the_parent_is_selected",
@@ -4300,6 +4302,7 @@
     "OPS-2": {
       "cases": {
         "core_conformance": [
+          "core_conformance::a_concrete_struct_keeps_structural_equality",
           "core_conformance::bytes_use_unsigned_octet_order",
           "core_conformance::contextual_literals_with_comparison_defaults",
           "core_conformance::text_boolean_and_duration_order",
@@ -6387,7 +6390,7 @@
     "conformance.runtime::a_value_place_selects_the_result_form"
   ],
   "suite_counts": {
-    "core_conformance": 219,
+    "core_conformance": 220,
     "language_accepted": 48,
     "language_rejected": 158,
     "runtime": 184,

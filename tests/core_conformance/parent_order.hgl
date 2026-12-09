@@ -180,6 +180,25 @@ test a_program_compare_for_the_parent_is_selected {
 }
 
 /**
+Two values typed as one concrete struct do not take the parent's candidate: a
+`Timed`, whose `at` has no `compare_`, keeps OPS-2's structural `==`, field by
+field.
+
+Rules:
+    OPS-14, OPS-2, GEN-3
+
+Status:
+    agreed
+*/
+test a_concrete_struct_keeps_structural_equality {
+    let london = Timed(rank: 1, at: @2026-09-03T09:30+01:00[Europe/London])
+    let utc = Timed(rank: 1, at: @2026-09-03T08:30+00:00[UTC])
+    assert london == london
+    assert london != utc
+    assert london != Timed(rank: 2, at: london.at)
+}
+
+/**
 OPS-12's defaults read the outcome of core's candidate for the parent: `==` is
 true only for one struct with equal fields, and `<` only for `less`.
 
