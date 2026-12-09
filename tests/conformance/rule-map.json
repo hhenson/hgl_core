@@ -2613,12 +2613,22 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
+          "conformance.language.accepted::given_option_overrides_a_law_default_both_ways",
+          "conformance.language.accepted::law_defaults_read_the_domain_of_each_function_type",
           "conformance.language.accepted::missing_domain_metadata_leaves_negated_law_satisfied",
-          "conformance.language.accepted::property_clause_applies_commutative_to_both_named_domains"
+          "conformance.language.accepted::negated_law_candidate_survives_and_keeps_operand_order",
+          "conformance.language.accepted::property_clause_applies_commutative_to_both_named_domains",
+          "conformance.language.accepted::wrapper_forwards_its_own_law_option_explicitly",
+          "conformance.language.accepted::wrapper_stating_the_law_forwards_a_lawful_callback"
         ],
         "language_rejected": [
+          "conformance.language.rejected::border",
+          "conformance.language.rejected::cards_entry",
+          "conformance.language.rejected::drawers_drawer",
           "conformance.language.rejected::ordinary_addition_declares_no_associative_law",
-          "conformance.language.rejected::stock"
+          "conformance.language.rejected::page",
+          "conformance.language.rejected::stock",
+          "conformance.language.rejected::trays_entry"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -6391,8 +6401,8 @@
   ],
   "suite_counts": {
     "core_conformance": 220,
-    "language_accepted": 48,
-    "language_rejected": 158,
+    "language_accepted": 53,
+    "language_rejected": 163,
     "runtime": 184,
     "runtime_realtime": 2
   }
