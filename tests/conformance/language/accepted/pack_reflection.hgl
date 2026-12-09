@@ -52,7 +52,7 @@ test reflected_positional_tail_has_zero_based_keys {
     assert marks(pulse, "x", 21, 34) + "/" + marks(pulse, "x") == "HAB/H"
 }
 
-const fn collect<...Fs>(fields: ...{Fs}) -> bool => true
+const fn collect_fields<...Fs>(fields: ...{Fs}) -> bool => true
 
 const fn cost<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, xs: ...{As for f}) -> i64 {
     var n = 0
@@ -75,15 +75,17 @@ Status:
     agreed
 */
 test reflected_named_pack_uses_each_calls_names {
-    assert cost(collect, north: 3, south: "bay") + cost(collect, east: 4, north: false) == 17
+    let coastal_fields = cost(collect_fields, north: 3, south: "bay")
+    let inland_fields = cost(collect_fields, east: 4, north: false)
+    assert coastal_fields + inland_fields == 17
 }
 
-const channel: str = "depth"
+const depth_key: str = "depth"
 const fn sounding(depth: i64, port: str) -> str => port
 const fn preserve<T>(x: T) -> T => x
 
-const fn samples<...Ps>(f: const fn(...{Ps}) -> str, xs: list<Ps[channel]>) -> list<Ps[channel]> =>
-    preserve<list<Ps[channel]>>(xs)
+const fn samples<...Ps>(f: const fn(...{Ps}) -> str, xs: list<Ps[depth_key]>) -> list<Ps[depth_key]> =>
+    preserve<list<Ps[depth_key]>>(xs)
 const fn chart() -> list<i64> => samples(sounding, [7, 11])
 
 /**
