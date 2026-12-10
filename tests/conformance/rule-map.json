@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 146,
+  "cases_with_more_than_three_rules": 148,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "cd1cd4d5a19b6b84b5f813cba11d4a5fa90ddb8c",
   "rules": {
@@ -987,6 +987,8 @@
           "conformance.language.rejected::latest_price"
         ],
         "runtime": [
+          "conformance.runtime::a_designated_key_follows_later_membership",
+          "conformance.runtime::a_key_change_alone_does_not_change_the_selected_endpoint",
           "conformance.runtime::a_reader_is_not_valid_while_its_target_holds_no_value",
           "conformance.runtime::a_reader_is_undisturbed_by_a_designation_given_again",
           "conformance.runtime::a_reader_waits_for_a_target_that_has_not_published",
@@ -994,6 +996,8 @@
           "conformance.runtime::a_ref_result_follows_the_element_it_designates",
           "conformance.runtime::a_relay_samples_its_ref_parameter_when_it_runs",
           "conformance.runtime::a_relay_subscribed_to_its_ref_parameter_follows_it",
+          "conformance.runtime::a_struct_field_can_be_designated",
+          "conformance.runtime::rebinding_an_alarm_nodes_input_does_not_run_the_handler_again",
           "conformance.runtime::valid_of_a_ref_parameter_is_whether_a_reference_is_present"
         ],
         "runtime_realtime": []
@@ -1102,9 +1106,13 @@
           "conformance.runtime::an_empty_dictionary_delta_ticks_only_where_it_makes_the_dictionary_valid",
           "conformance.runtime::an_empty_list_delta_ticks_only_where_it_makes_the_list_valid",
           "conformance.runtime::an_empty_set_delta_ticks_only_where_it_makes_the_set_valid",
+          "conformance.runtime::dictionary_key_moves_to_invalid",
+          "conformance.runtime::growing_list_position_becomes_invalid",
           "conformance.runtime::named_inputs_and_conjoined_guards_match_different_ticks",
+          "conformance.runtime::nested_dictionary_key_moves_to_invalid",
           "conformance.runtime::passive_invalidation_is_visible_on_the_next_sample",
           "conformance.runtime::publish_invalidate_recover",
+          "conformance.runtime::selector_moves_to_invalid",
           "conformance.runtime::the_last_write_decides_validity"
         ],
         "runtime_realtime": []
@@ -2177,13 +2185,23 @@
           "conformance.language.rejected::reference_delta"
         ],
         "runtime": [
+          "conformance.runtime::a_child_of_a_ref_input_is_designated",
+          "conformance.runtime::a_designated_key_follows_later_membership",
+          "conformance.runtime::a_growing_list_position_is_designated",
+          "conformance.runtime::a_growing_list_position_is_followed_as_the_list_grows",
+          "conformance.runtime::a_key_change_alone_does_not_change_the_selected_endpoint",
           "conformance.runtime::a_reader_is_undisturbed_by_a_designation_given_again",
           "conformance.runtime::a_reader_waits_for_a_target_that_has_not_published",
           "conformance.runtime::a_ref_parameter_does_not_wake_its_node_for_its_target",
           "conformance.runtime::a_ref_result_follows_the_element_it_designates",
           "conformance.runtime::a_relay_samples_its_ref_parameter_when_it_runs",
           "conformance.runtime::a_relay_subscribed_to_its_ref_parameter_follows_it",
+          "conformance.runtime::a_selection_on_a_rebinding_wake_is_the_only_designation_published",
+          "conformance.runtime::a_struct_field_can_be_designated",
+          "conformance.runtime::a_timer_can_designate_an_ordinary_input",
+          "conformance.runtime::a_tuple_position_is_designated",
           "conformance.runtime::generic_ref_input_and_ref_result_bind_from_connection_type",
+          "conformance.runtime::rebinding_an_alarm_nodes_input_does_not_run_the_handler_again",
           "conformance.runtime::valid_of_a_ref_parameter_is_whether_a_reference_is_present"
         ],
         "runtime_realtime": []
@@ -5144,6 +5162,11 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_child_of_a_ref_input_is_designated",
+          "conformance.runtime::a_designated_key_follows_later_membership",
+          "conformance.runtime::a_growing_list_position_is_designated",
+          "conformance.runtime::a_growing_list_position_is_followed_as_the_list_grows",
+          "conformance.runtime::a_key_change_alone_does_not_change_the_selected_endpoint",
           "conformance.runtime::a_live_key_selection_is_valid_only_while_its_entry_exists",
           "conformance.runtime::a_reader_is_not_valid_while_its_target_holds_no_value",
           "conformance.runtime::a_reader_is_undisturbed_by_a_designation_given_again",
@@ -5152,7 +5175,16 @@
           "conformance.runtime::a_ref_result_follows_the_element_it_designates",
           "conformance.runtime::a_relay_samples_its_ref_parameter_when_it_runs",
           "conformance.runtime::a_relay_subscribed_to_its_ref_parameter_follows_it",
+          "conformance.runtime::a_selection_on_a_rebinding_wake_is_the_only_designation_published",
+          "conformance.runtime::a_struct_field_can_be_designated",
+          "conformance.runtime::a_timer_can_designate_an_ordinary_input",
+          "conformance.runtime::a_tuple_position_is_designated",
+          "conformance.runtime::dictionary_key_moves_to_invalid",
           "conformance.runtime::generic_ref_input_and_ref_result_bind_from_connection_type",
+          "conformance.runtime::growing_list_position_becomes_invalid",
+          "conformance.runtime::nested_dictionary_key_moves_to_invalid",
+          "conformance.runtime::rebinding_an_alarm_nodes_input_does_not_run_the_handler_again",
+          "conformance.runtime::selector_moves_to_invalid",
           "conformance.runtime::switching_keys_follows_the_new_child",
           "conformance.runtime::valid_of_a_ref_parameter_is_whether_a_reference_is_present"
         ],
@@ -5409,9 +5441,11 @@
           "conformance.runtime::a_manual_wake_still_checks_the_only_handlers_guard",
           "conformance.runtime::a_scheduler_wake_can_coincide_with_an_input",
           "conformance.runtime::a_shared_output_keeps_its_other_subscribers",
+          "conformance.runtime::a_struct_field_can_be_designated",
           "conformance.runtime::a_struct_is_all_valid_once_every_field_is",
           "conformance.runtime::a_struct_is_valid_once_one_field_is",
           "conformance.runtime::a_struct_with_an_optional_field_is_all_valid_and_read_whole",
+          "conformance.runtime::a_timer_can_designate_an_ordinary_input",
           "conformance.runtime::a_tuple_is_valid_once_one_position_is_and_all_valid_once_both_are",
           "conformance.runtime::a_wake_stays_due_after_a_reset_inside_it",
           "conformance.runtime::a_whole_dictionary_is_a_trace_cell",
@@ -5424,6 +5458,7 @@
           "conformance.runtime::an_entry_past_a_gap_leaves_the_positions_between_not_valid",
           "conformance.runtime::an_input_tick_alone_is_not_a_scheduler_wake",
           "conformance.runtime::passivation_changes_wakes_and_preserves_data",
+          "conformance.runtime::rebinding_an_alarm_nodes_input_does_not_run_the_handler_again",
           "conformance.runtime::reducing_a_list_past_its_length_leaves_it_empty",
           "conformance.runtime::removing_a_position_that_never_held_a_value_is_ignored"
         ],
@@ -6409,7 +6444,7 @@
     "core_conformance": 220,
     "language_accepted": 53,
     "language_rejected": 165,
-    "runtime": 184,
+    "runtime": 198,
     "runtime_realtime": 2
   }
 }
