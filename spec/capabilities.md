@@ -96,7 +96,10 @@ form, `get(dictionary, key, fallback)`
   `at` a `duration` or a `datetime`; asking again keeps the earliest. It has
   no property, no tag, no wall clock, and no cancellation. A node injects it
   in place of `scheduler`, with temporal inputs or none. It keeps no record
-  of a wake: the language tells one from the node's inputs (TIME-9). What
+  of a wake: the language tells one from the inputs that wake the node
+  (TIME-9, TIME-11). An active input wakes it by a tick or by turning
+  invalid, and that evaluation is the input's, the alarm due or not; a
+  passive input wakes nothing, and its tick is not counted (TIME-3). What
   may be asked of it is what CAP-4 says may be asked of the scheduler,
   alike: a `duration` more than zero, or zero in `start`, which asks for a
   wake at the start, the node's first evaluation; a `datetime` before the
