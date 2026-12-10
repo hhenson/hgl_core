@@ -1,7 +1,8 @@
 # Scalar operators and conversion
 
 Status: OPS-12, OPS-13 and OPS-14 are agreed; `hgl/` declares OPS-12's
-default candidates and does not yet declare OPS-14's candidates. Agreed operator
+default candidates and OPS-14's candidate for two values typed as one abstract
+struct; it does not yet declare OPS-14's other candidates. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the
 domains of the conversion operator, what each conversion yields, its
@@ -464,7 +465,9 @@ Deliberate source rejection, `operator.no_candidate`: `<` of two
 two is OPS-2's.
 
 Accepted illustration of the order of two values seen through an abstract
-struct (OPS-14), a fragment; conformance planned:
+struct (OPS-14), a fragment. `order` is covered by
+`core_conformance::values_typed_as_one_abstract_struct_compare_by_the_struct_each_holds`;
+`pair_below` waits on the tuple candidate:
 
 ```hgl
 abstract struct Leg {}
@@ -496,7 +499,8 @@ test parent_order {
 ```
 
 Deliberate source rejection, `operator.no_candidate`: `london < utc`, two
-values typed as `Timed`, whose `at` has no `compare_`.
+values typed as `Timed`, whose `at` has no `compare_`
+(`conformance.language.rejected::concrete_struct_with_an_unordered_field_has_no_order`).
 
 Accepted expression fragments for OPS-8, with `price` an `f64` in scope:
 

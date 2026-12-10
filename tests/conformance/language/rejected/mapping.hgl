@@ -18,6 +18,51 @@ fn keyed_map_with_a_wrong_key_type(items: dict<i64, i64>) -> dict<i64, i64> {
     return map(keyed_callback_with_text_key, items)
 }
 
+const fn mapping_rejection_twice(x: i64) -> i64 => x * 2
+const fn mapping_rejection_halve(x: f64) -> f64 => x / 2.0
+fn mapping_rejection_stepped(member: i64, step: fn(i64) -> i64) -> i64 => step(member)
+fn mapping_rejection_noted(member: i64, step: fn(i64) -> i64) { let seen = step(member) }
+
+# The fixed-size forms give a whole function to the function parameter of
+# every child. These fixtures check, in contrast to the rejections below.
+fn map_whole_function(items: list<i64, 3>) -> list<i64, 3> =>
+    map(mapping_rejection_stepped, items, mapping_rejection_twice)
+fn map_whole_named_function(items: list<i64, 3>) -> list<i64, 3> =>
+    map(mapping_rejection_stepped, items, step: mapping_rejection_twice)
+fn map_resultless_whole_function(items: list<i64, 3>) {
+    map(mapping_rejection_noted, items, mapping_rejection_twice)
+}
+
+/**
+A whole function reaching a child's function parameter is held to that
+parameter's function type.
+
+Rules:
+    MAP-2, FN-17
+
+Status:
+    agreed
+*/
+fn map_whole_function_of_another_signature(items: list<i64, 3>) -> list<i64, 3> {
+    # expect-error(type, "type.mismatch")
+    return map(mapping_rejection_stepped, items, mapping_rejection_halve)
+}
+
+/**
+A resultless fixed-size map holds a whole function to its child's
+function parameter as well.
+
+Rules:
+    MAP-2, MAP-10, FN-17
+
+Status:
+    agreed
+*/
+fn map_resultless_whole_function_of_another_signature(items: list<i64, 3>) {
+    # expect-error(type, "type.mismatch")
+    map(mapping_rejection_noted, items, mapping_rejection_halve)
+}
+
 const fn reduction_rejection_step(accumulated: i64, item: i64) -> i64 =>
     accumulated * 10 + item
 

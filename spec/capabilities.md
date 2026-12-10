@@ -113,13 +113,13 @@ form, `get(dictionary, key, fallback)`
   `put(global_state, key, value)` puts one there. A key keeps the type of
   its first value: a `put` of another type is rejected where the two are in
   one program, and fails otherwise, each with code `store.key_type` (the
-  language's TIME-8). Reading or writing the store wakes no node and is no temporal
+  language's TIME-12). Reading or writing the store wakes no node and is no temporal
   input, so it orders no two nodes: a `put` is seen by what is evaluated
   after it, and the language's TIME-2 leaves the order of two nodes of one
   rank undefined. What one of them sees of the other's `put` in the same
   cycle is undefined. The key `"run.output"` is the run's (CRUN-8): a
   program that names it is rejected, with code `store.reserved_key`.
-  Proposed, with the language's TIME-8: in source where the program's
+  Proposed, with the language's TIME-12: in source where the program's
   text fixes the key, when its graph is built where a computation does,
   and as the call that uses it is evaluated where a cycle of calls
   leaves the key to the run.

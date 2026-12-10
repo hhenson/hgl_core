@@ -7,7 +7,7 @@ the mandatory core. Core operator semantics have their own
 
 | Pack | Validates | Modules | Directories |
 | --- | --- | --- | --- |
-| `conformance.language` | A compiler | `conformance.language.accepted`, `conformance.language.rejected` | `language/accepted/`, `language/rejected/` |
+| `conformance.language` | A compiler | `conformance.language.accepted`, `conformance.language.rejected`, and per-program fixture modules | `language/accepted/`, `language/rejected/`, and `language/{accepted,rejected}/programs/<id>/` |
 | `conformance.runtime` | An engine | `conformance.runtime` | `runtime/` |
 | `conformance.runtime`, real-time tier | Host-clock behaviour | `conformance.runtime.realtime` | `runtime/realtime/` |
 
@@ -45,6 +45,31 @@ four tests without `eval` in `runtime/fallible_reads.hgl` stay in the runtime
 pack beside the traces of ERR-5 and ERR-15. A coverage report lists these
 allowances rather than hiding them in the language count.
 
+### Multi-module language programs
+
+When a language-pack case tests imports, visibility, or named module parts
+across files, place one complete program per directory under:
+
+- `language/accepted/programs/<id>/` when the whole program must pass
+  `hgl check` (no `# expect-error`);
+- `language/rejected/programs/<id>/` when the program has at least one
+  `# expect-error` owner, including mixed programs that keep a surviving
+  ordinary `test` alongside an annotated rejection.
+
+Each program keeps its own module roots, named parts, file-local imports, and
+source paths, and must work from its own root with core. Every fixture module
+and all its parts belong to one program (single source per shared provider,
+CONF-2) and cannot reuse a fixed pack module name. Documented ordinary `test`
+declarations map to `language_accepted` and documented `# expect-error` owners
+map to `language_rejected` using their actual `module::declaration` name;
+providers contribute zero cases. The placement gates still hold: no
+`# expect-error` in `accepted/programs/`, at least one `# expect-error` owner
+per `rejected/programs/<id>/`, no `eval` or `run` in `accepted/programs/` or
+outside a rejected declaration in `rejected/programs/` (including surviving
+tests in a mixed program), and no `integration_test` outside
+`runtime/realtime/`. Two-pack reporting and the opt-in real-time tier are
+unchanged.
+
 ## Reading a runtime case
 
 Start with the documentation comment immediately above a test, then read its
@@ -62,8 +87,14 @@ and leave the probe out of its subscriptions.
 | Pack or behavior | Example |
 | --- | --- |
 | Accepted generic resolution | [Generic resolution](language/accepted/generic_resolution.hgl) |
-| A type pack among type arguments | [Pack expansion](language/accepted/pack_expansion.hgl) |
-| Source rejections | [Collection children](language/rejected/collection_children.hgl), [references](language/rejected/references.hgl), [generic instances](language/rejected/generic_instances.hgl), [scheduled wakes](language/rejected/scheduled_wakes.hgl), [window reads](language/rejected/window_reads.hgl), [a test's value code](language/rejected/test_value_code.hgl), [delta constructors](language/rejected/delta_constructors.hgl), [run configuration and store keys](language/rejected/run_configuration.hgl), [format strings](language/rejected/formatting.hgl), [collection conversion](language/rejected/structural_conversion.hgl), [enum conversion](language/rejected/enum_conversion.hgl), [type values](language/rejected/type_values.hgl), [numeric constants](language/rejected/numeric_constants.hgl), [duration remainder](language/rejected/duration_remainder.hgl), [comparison defaults](language/rejected/comparison_defaults.hgl) and [pack expansion](language/rejected/pack_expansion.hgl) |
+| Generic requirements | [Categories and null stripping](language/accepted/imprints.hgl), [bindings](language/accepted/spindles.hgl), [candidate selection](language/accepted/foliation.hgl) and [declaration rejections](language/rejected/casting.hgl) |
+| Candidate specificity and declared-order binding | [List components](language/accepted/parcels.hgl), [named arguments](language/accepted/stations.hgl), [candidate admission](language/accepted/crossings.hgl), [crossed specificity](language/rejected/routes.hgl), [ref marks](language/rejected/lamps.hgl), [argument mismatch](language/rejected/shelves.hgl) and [no surviving candidate](language/rejected/badges.hgl) |
+| Operator identity and signatures | [Public names and defaults](language/accepted/labels.hgl), [generic value defaults](language/accepted/tiles.hgl), [prelude and pack candidates](language/accepted/gauge.hgl), [public requirements](language/accepted/dispatch.hgl) and [call rejections](language/rejected/dispatch.hgl) |
+| Multi-module operator identity and visibility | [Test-local identity](language/accepted/programs/bindery/register.hgl), [cross-module candidates](language/accepted/programs/slips/counter.hgl), [part-local imports](language/rejected/programs/booth/east.hgl), [private operators](language/rejected/programs/press/press.hgl) and [plain function vs operator](language/rejected/programs/bell/bell.hgl) |
+| Recorded operator laws | [Multi-domain and law predicates](language/accepted/ballot.hgl), [explicit grouping](language/accepted/ledger.hgl), [missing-domain negation](language/accepted/bundles.hgl), [law defaults and forwarding](language/accepted/law_defaults.hgl), [unmet law calls](language/rejected/counts.hgl) and [law admission and declaration-site rejections](language/rejected/law_defaults.hgl) |
+| Generic references and projections | [Single-arrival ref trace](runtime/generic_references.hgl), [ref binding rejections](language/rejected/generic_references.hgl) and [projection rejections](language/rejected/projections.hgl) |
+| Requested and written generic results | [Place-first named arguments](language/accepted/balance.hgl), [written nullable and error projection](language/accepted/envelope.hgl), [requires-bound nullable places](language/accepted/tokens.hgl), [declared-order mismatch](language/rejected/balance.hgl), [unresolved membership](language/rejected/quota.hgl) and [written vs operator output rejections](language/rejected/gauges.hgl) |
+| Source rejections | [Collection children](language/rejected/collection_children.hgl), [references](language/rejected/references.hgl), [generic instances](language/rejected/generic_instances.hgl), [scheduled wakes](language/rejected/scheduled_wakes.hgl), [window reads](language/rejected/window_reads.hgl), [a test's value code](language/rejected/test_value_code.hgl), [delta constructors](language/rejected/delta_constructors.hgl), [run configuration and store keys](language/rejected/run_configuration.hgl), [format strings](language/rejected/formatting.hgl), [collection conversion](language/rejected/structural_conversion.hgl), [enum conversion](language/rejected/enum_conversion.hgl), [type values](language/rejected/type_values.hgl), [numeric constants](language/rejected/numeric_constants.hgl), [duration remainder](language/rejected/duration_remainder.hgl) and [comparison defaults](language/rejected/comparison_defaults.hgl) |
 | Validity, silence and invalidation | [Scalar endpoint observers](runtime/scalar_endpoints.hgl) |
 | Notifications and admission | [Input activity](runtime/input_activity.hgl) and [handler order](runtime/handler_order.hgl) |
 | Fan-in and logical time | [Graph cycles](runtime/graph_cycles.hgl) |
@@ -84,8 +115,17 @@ the comment with `Rules:` and `Status:` sections, each with its contents on the
 next line indented four spaces (DOC-11).
 
 - `Rules:` lists the applicable core or language rule IDs, separated by commas.
-- `Status:` is `agreed` or `proposed`. If a case depends on a proposed profile,
-  use `proposed` and name that dependency in the comment.
+- `Status:` is `agreed` or `proposed`. A case that names a wholly proposed rule
+  is `proposed`. For an agreed or mixed rule, use `proposed` when the asserted
+  sentence, profile, or diagnostic code is proposed and name that dependency in
+  the comment.
+
+The [generated rule-to-case map](rule-map.json) lists every rule's cases in the
+language accepted/rejected, runtime, real-time, and core suites separately. It
+also lists rules named nowhere and runtime tests without `eval` or `run`.
+Regenerate it with `python3 -B scripts/check_conformance.py`; CI checks it with
+`--check`. The check reads the pinned language specification from
+`spec/hgl_spec`.
 
 The module and case name identify the case. A documentation tool can use the
 attached comment and the HGL declaration together. Keep the literal expected
@@ -93,10 +133,12 @@ trace in a runtime test so a change to a tick is visible in review. When
 existing backend tests describe the same observable behavior, choose one small
 example that distinguishes it.
 
-A source rejection is a declaration of `conformance.language.rejected`. The
+A source rejection is a declaration of `conformance.language.rejected` (or an
+annotated declaration in `language/rejected/programs/<id>/`). The
 language's `# expect-error(category, "code")` annotation stands alone on the
-line before the rejected one (TST-12), and the documentation comment is
-attached to the declaration. `hgl test` matches the rejection; other commands
+line before the rejected one (TST-12); when the rejected line is the first line
+of a documented declaration, the annotation stands before the documentation
+comment. The documentation comment is attached to the declaration. `hgl test` matches the rejection; other commands
 read the annotation as a comment (TST-14).
 
 ## Running the packs
@@ -121,6 +163,16 @@ command runs every `eval` case and none of the tier's integration tests
 
 To run one runtime case, pass only the runtime pack's root and add
 `--test conformance.runtime::a_diamond_settles_before_its_join_runs`.
+
+To run a pack against this checkout's own `hgl/` for a change that no compiler
+holds yet, pass `hgl` as a root as well and select the pack's cases with
+`--test-path` so core documentation examples (TST-14, SDOC-9) stay out of the
+totals:
+
+```sh
+hgl test hgl tests/conformance/language --target NAME --test-path tests/conformance/language
+hgl test hgl tests/conformance/runtime  --target NAME --test-path tests/conformance/runtime
+```
 
 ## Real-time tier
 

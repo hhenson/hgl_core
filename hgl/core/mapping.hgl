@@ -173,10 +173,9 @@ impl fn map<const N: i64, ...Ps, ...As, const key: str = "key">{
 }
 
 # One argument at one position: its entry where it is split, itself where
-# it is whole. The candidates are selected by type. Not exported.
+# it is whole, a function included (FN-17). The selection is built in: a
+# compiler selects it by type and gives no candidate. Not exported.
 operator at_position<P, A>(arg: A, const at: i64) -> P
-impl fn at_position<P, N>(arg: list<P, N>, const at: i64) -> P => arg[at]
-impl fn at_position<P>(arg: P, const at: i64) -> P => arg
 
 /**
 Combine a collection's valid members into one value.
