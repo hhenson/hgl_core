@@ -164,7 +164,8 @@
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::reading_read_as_another_type",
-          "conformance.language.rejected::reading_stored_twice"
+          "conformance.language.rejected::reading_stored_twice",
+          "conformance.language.rejected::writing_to_the_runs_reserved_key"
         ],
         "runtime": [
           "conformance.runtime::a_failed_run_leaves_no_store_for_the_next_run",
@@ -5208,7 +5209,11 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::reading_read_as_another_type",
+          "conformance.language.rejected::reading_stored_twice",
+          "conformance.language.rejected::writing_to_the_runs_reserved_key"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6350,7 +6355,6 @@
     "LEX-26",
     "LEX-27",
     "TIME-11",
-    "TIME-12",
     "TST-2",
     "TST-4",
     "TST-7",
@@ -6452,7 +6456,7 @@
   "suite_counts": {
     "core_conformance": 220,
     "language_accepted": 53,
-    "language_rejected": 165,
+    "language_rejected": 166,
     "runtime": 202,
     "runtime_realtime": 2
   }
