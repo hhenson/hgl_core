@@ -3559,7 +3559,7 @@ impl const fn ra_cguard<T>(x: T) -> bool requires T != i64 => true
                         encoding="utf-8",
                     )
                     run = subprocess.run(
-                        [self.hgl_bin, "test", "--target", "cpp", "--test",
+                        [self.hgl_bin, "test", "--target", "hgraph", "--test",
                          f"probe_ra_5781_eq_{tag}::t", str(mut_core), str(prog)],
                         capture_output=True,
                         text=True,
