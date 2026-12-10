@@ -3206,8 +3206,9 @@ candidates a program declares for its own types. The member name is a
 constant `str`. An assignment into a field, `x.name = v`, calls
 `setattr_` rather than `getattr_`, and an `error`'s fields are
 read-only. Properties of a capability, a native type, or a `delta<T>`,
-`.value` and `.error` of a `result` or `capture`, and a collection's
-child in a hook (`quote.bid`) take no candidate.
+`.value` and `.error` of a `result` or `capture`, and a child of a type
+with children (the language's TIME-9) in a hook (`quote.bid`) take no
+candidate.
 
 | Value | Member | Result |
 | --- | --- | --- |
