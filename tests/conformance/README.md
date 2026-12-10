@@ -140,6 +140,10 @@ line before the rejected one (TST-12), and the documentation comment is
 attached to the declaration. `hgl test` matches the rejection; other commands
 read the annotation as a comment (TST-14).
 
+A `use` line takes no documentation comment (SDOC-1). A rejected `use` keeps
+its first sentence and its `Rules:` and `Status:` sections (DOC-11) in ordinary
+`#` comments, written before its annotation (TST-12).
+
 ## Running the packs
 
 From the core checkout, use a compiler that supplies the matching core
