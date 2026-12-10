@@ -5370,6 +5370,7 @@
           "conformance.runtime::a_growing_list_keeps_its_vacant_positions",
           "conformance.runtime::a_list_delta_reports_its_size_and_dropped_positions",
           "conformance.runtime::a_negative_size_reduces_the_list_by_that_count",
+          "conformance.runtime::a_published_empty_fixed_list_satisfies_its_parents_all_valid",
           "conformance.runtime::a_removed_key_is_absent_until_added_again",
           "conformance.runtime::a_retained_list_is_independent_of_later_input_changes",
           "conformance.runtime::a_set_given_the_members_it_holds_is_no_tick",
@@ -5377,12 +5378,14 @@
           "conformance.runtime::a_struct_delta_keeps_the_final_write_to_each_field",
           "conformance.runtime::a_struct_field_can_be_left_alone_or_publish_null",
           "conformance.runtime::a_whole_dictionary_is_a_trace_cell",
+          "conformance.runtime::a_whole_empty_fixed_list_publishes_once",
           "conformance.runtime::a_whole_set_replaces_the_previous_members",
           "conformance.runtime::a_whole_struct_is_a_trace_cell",
           "conformance.runtime::a_zero_duration_in_start_wakes_the_alarm_at_the_first_evaluation",
           "conformance.runtime::a_zero_duration_in_start_wakes_the_first_evaluation",
           "conformance.runtime::an_empty_dictionary_delta_ticks_only_where_it_makes_the_dictionary_valid",
           "conformance.runtime::an_empty_dictionary_given_to_an_empty_dictionary_is_no_tick",
+          "conformance.runtime::an_empty_fixed_list_delta_publishes_and_wakes_its_reader_once",
           "conformance.runtime::an_empty_list_delta_ticks_only_where_it_makes_the_list_valid",
           "conformance.runtime::an_empty_list_given_to_an_empty_list_is_no_tick",
           "conformance.runtime::an_empty_set_delta_ticks_only_where_it_makes_the_set_valid",
@@ -5395,7 +5398,8 @@
           "conformance.runtime::removing_only_a_position_that_holds_no_value_is_no_tick",
           "conformance.runtime::removing_only_an_absent_key_is_no_tick",
           "conformance.runtime::removing_only_an_absent_member_is_no_tick",
-          "conformance.runtime::stop_can_distinguish_input_and_output_publication_times"
+          "conformance.runtime::stop_can_distinguish_input_and_output_publication_times",
+          "conformance.runtime::the_first_empty_fixed_list_input_wakes_its_reader"
         ],
         "runtime_realtime": []
       },
@@ -5439,6 +5443,7 @@
           "conformance.runtime::a_fixed_list_is_valid_once_one_position_is",
           "conformance.runtime::a_growing_list_keeps_its_vacant_positions",
           "conformance.runtime::a_manual_wake_still_checks_the_only_handlers_guard",
+          "conformance.runtime::a_published_empty_fixed_list_satisfies_its_parents_all_valid",
           "conformance.runtime::a_scheduler_wake_can_coincide_with_an_input",
           "conformance.runtime::a_shared_output_keeps_its_other_subscribers",
           "conformance.runtime::a_struct_field_can_be_designated",
@@ -5449,18 +5454,21 @@
           "conformance.runtime::a_tuple_is_valid_once_one_position_is_and_all_valid_once_both_are",
           "conformance.runtime::a_wake_stays_due_after_a_reset_inside_it",
           "conformance.runtime::a_whole_dictionary_is_a_trace_cell",
+          "conformance.runtime::a_whole_empty_fixed_list_publishes_once",
           "conformance.runtime::a_whole_struct_is_a_trace_cell",
           "conformance.runtime::a_window_is_valid_before_its_minimum_and_all_valid_at_it",
           "conformance.runtime::a_window_of_a_duration_falls_back_under_its_minimum",
           "conformance.runtime::activity_belongs_to_the_binding",
           "conformance.runtime::an_active_only_handler_queries_its_input",
           "conformance.runtime::an_alarm_cannot_hide_an_input_tick",
+          "conformance.runtime::an_empty_fixed_list_delta_publishes_and_wakes_its_reader_once",
           "conformance.runtime::an_entry_past_a_gap_leaves_the_positions_between_not_valid",
           "conformance.runtime::an_input_tick_alone_is_not_a_scheduler_wake",
           "conformance.runtime::passivation_changes_wakes_and_preserves_data",
           "conformance.runtime::rebinding_an_alarm_nodes_input_does_not_run_the_handler_again",
           "conformance.runtime::reducing_a_list_past_its_length_leaves_it_empty",
-          "conformance.runtime::removing_a_position_that_never_held_a_value_is_ignored"
+          "conformance.runtime::removing_a_position_that_never_held_a_value_is_ignored",
+          "conformance.runtime::the_first_empty_fixed_list_input_wakes_its_reader"
         ],
         "runtime_realtime": []
       },
@@ -5874,6 +5882,7 @@
           "conformance.runtime::a_whole_list_with_a_gap_reads_as_null",
           "conformance.runtime::a_window_of_a_duration_has_no_delta_where_a_value_only_leaves",
           "conformance.runtime::an_arrival_at_a_full_window_of_ticks_pushes_out_its_oldest_value",
+          "conformance.runtime::an_empty_fixed_list_delta_publishes_and_wakes_its_reader_once",
           "conformance.runtime::an_entry_after_the_last_position_extends_the_list",
           "conformance.runtime::an_entry_at_or_past_the_size_written_with_it_fails",
           "conformance.runtime::an_entry_past_a_fixed_lists_end_fails",
@@ -6444,7 +6453,7 @@
     "core_conformance": 220,
     "language_accepted": 53,
     "language_rejected": 165,
-    "runtime": 198,
+    "runtime": 202,
     "runtime_realtime": 2
   }
 }
