@@ -139,16 +139,20 @@ selectors follow the language contract rather than this one-endpoint table.
   invalidation. While valid, it returns the retained publication's UTC
   evaluation time. Silence preserves that time and an equal publication
   supplies its own time. A publication with a null payload has a timestamp.
-- **END-7.** `valid(x)` of a list, a tuple, a struct or a dictionary returns true
-  where any element, field or entry is valid, and for a published empty
-  list or dictionary, which has none. `all_valid(x)` returns true
-  where every one is valid by its own `valid`, one level deep, but for an
-  optional child, whose type is `T?` or a field the language's TYPE-4 makes
-  optional, which it does not ask: for a list of lists, each contained list
-  is present and has a valid element or is a published empty list. It
-  returns true for a valid empty collection. `all_valid(x)` of a
-  collection that is not valid returns false. It takes only these
-  collections and a window (END-9; the language's TIME-9).
+- **END-7.** `valid(x)` of a type with children returns true where any element,
+  field or entry is valid. One that has no child is valid once published,
+  including an empty list or dictionary, `tuple<>`, a struct with no field
+  and `list<V, 0>`. For one that has no child, publication while invalid
+  makes it valid and modified, whether before its first publication or after
+  invalidation; a repeat while valid is no tick (END-3, END-4; the
+  language's TIME-7). `all_valid(x)` returns true where every child is valid
+  by its own `valid`, one level deep, but for an optional child, whose type
+  is `T?` or a field the language's TYPE-4 makes optional, which it does not
+  ask: for a list of lists, each contained list is present and has a valid
+  element or is a published empty list. It returns true for a valid one that
+  has no child. `all_valid(x)` of a type with children that is not valid
+  returns false. It takes only a type with children and a window (END-9; the
+  language's TIME-9).
   The [collection validity cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/collection_ticks.hgl)
   check a fixed list, a tuple and a struct, and a struct with an optional
   field.
