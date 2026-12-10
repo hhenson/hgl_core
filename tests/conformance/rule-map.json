@@ -1290,7 +1290,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::ok"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -2174,6 +2176,7 @@
           "conformance.language.rejected::latest_price",
           "conformance.language.rejected::manifest_ref_fn",
           "conformance.language.rejected::manifest_ref_operator",
+          "conformance.language.rejected::marked_value_parameter",
           "conformance.language.rejected::reference_delta"
         ],
         "runtime": [
@@ -2407,7 +2410,9 @@
         ],
         "language_rejected": [
           "conformance.language.rejected::dispatch_bundle",
-          "conformance.language.rejected::tuple_without_part_conversion"
+          "conformance.language.rejected::parameter_field_types_name",
+          "conformance.language.rejected::tuple_without_part_conversion",
+          "conformance.language.rejected::unbound_field_types_name"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -3105,7 +3110,11 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::FRACTION_BEFORE_LAST_UNIT",
+          "conformance.language.rejected::MINUTES_BEFORE_HOURS",
+          "conformance.language.rejected::SEPARATED_DIGITS_UNITS_OUT_OF_ORDER"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3160,7 +3169,20 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::DOUBLED_SEPARATOR",
+          "conformance.language.rejected::DURATION_AND_TENOR_UNITS",
+          "conformance.language.rejected::EXPONENT_WITH_UNIT",
+          "conformance.language.rejected::FRACTIONAL_TENOR",
+          "conformance.language.rejected::FRACTION_BEFORE_LAST_UNIT",
+          "conformance.language.rejected::LETTER_AFTER_UNIT",
+          "conformance.language.rejected::MINUTES_BEFORE_HOURS",
+          "conformance.language.rejected::REPEATED_TENOR_UNIT",
+          "conformance.language.rejected::SEPARATED_DIGITS_UNITS_OUT_OF_ORDER",
+          "conformance.language.rejected::SEPARATED_FRACTIONAL_TENOR",
+          "conformance.language.rejected::SEPARATOR_BEFORE_UNIT",
+          "conformance.language.rejected::UNKNOWN_UNIT"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3215,7 +3237,10 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::DOUBLED_SEPARATOR",
+          "conformance.language.rejected::SEPARATOR_BEFORE_UNIT"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3283,7 +3308,11 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::FRACTIONAL_TENOR",
+          "conformance.language.rejected::REPEATED_TENOR_UNIT",
+          "conformance.language.rejected::SEPARATED_FRACTIONAL_TENOR"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3360,7 +3389,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::EXPONENT_WITH_UNIT"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3371,7 +3402,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::reserved_parameter_name"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6234,7 +6267,6 @@
     "ERR-1",
     "ERR-3",
     "ERR-11",
-    "ERR-13",
     "ERR-16",
     "ERR-10",
     "EXPR-1",
@@ -6284,23 +6316,17 @@
     "LEX-5",
     "LEX-6",
     "LEX-7",
-    "LEX-8",
     "LEX-15",
-    "LEX-9",
     "LEX-10",
     "LEX-11",
     "LEX-12",
-    "LEX-13",
-    "LEX-28",
     "LEX-14",
     "LEX-29",
     "LEX-16",
     "LEX-17",
-    "LEX-18",
     "LEX-19",
     "LEX-20",
     "LEX-21",
-    "LEX-22",
     "LEX-23",
     "LEX-25",
     "LEX-26",
@@ -6408,7 +6434,7 @@
   "suite_counts": {
     "core_conformance": 220,
     "language_accepted": 53,
-    "language_rejected": 165,
+    "language_rejected": 182,
     "runtime": 184,
     "runtime_realtime": 2
   }
