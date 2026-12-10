@@ -136,8 +136,9 @@ example that distinguishes it.
 A source rejection is a declaration of `conformance.language.rejected` (or an
 annotated declaration in `language/rejected/programs/<id>/`). The
 language's `# expect-error(category, "code")` annotation stands alone on the
-line before the rejected one (TST-12), and the documentation comment is
-attached to the declaration. `hgl test` matches the rejection; other commands
+line before the rejected one (TST-12); when the rejected line is the first line
+of a documented declaration, the annotation stands before the documentation
+comment. The documentation comment is attached to the declaration. `hgl test` matches the rejection; other commands
 read the annotation as a comment (TST-14).
 
 ## Running the packs
