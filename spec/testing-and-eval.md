@@ -61,8 +61,8 @@ The remaining eval profile and pack mechanics are proposed.
   its arrivals, each at its time: the replayed window's own count or age
   takes each value out, and so it holds what the recorded one held
   (END-9).
-- **CEVAL-4.** Record starts with an empty recording. Each publication of
-  its input adds a tuple of the evaluation time and an independently
+- **CEVAL-4.** On a fresh run the recording starts empty. Each publication
+  of its input adds a tuple of the evaluation time and an independently
   retained delta. A cycle in which a value only leaves a window of a
   duration has no delta, and adds none: `record` reads the delta where a
   `result` is taken (END-3). Later writes leave earlier tuples intact. At
