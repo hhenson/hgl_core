@@ -1833,6 +1833,7 @@
         ],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::format_borrowed_price_with_wrong_specifier",
           "conformance.language.rejected::format_missing_argument",
           "conformance.language.rejected::format_needs_constant_text",
           "conformance.language.rejected::format_specializes_pattern",
@@ -1864,6 +1865,7 @@
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::empty_tuple_with_format_specifier",
+          "conformance.language.rejected::format_borrowed_price_with_wrong_specifier",
           "conformance.language.rejected::format_chrono_with_alternate_form",
           "conformance.language.rejected::format_chrono_with_sign",
           "conformance.language.rejected::format_chrono_with_type_letter",
@@ -2021,7 +2023,9 @@
           "core_conformance::graph_quote_ticks"
         ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::format_borrowed_price_with_wrong_specifier"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6452,7 +6456,7 @@
   "suite_counts": {
     "core_conformance": 220,
     "language_accepted": 53,
-    "language_rejected": 165,
+    "language_rejected": 166,
     "runtime": 202,
     "runtime_realtime": 2
   }
