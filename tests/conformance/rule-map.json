@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 148,
+  "cases_with_more_than_three_rules": 149,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "cd1cd4d5a19b6b84b5f813cba11d4a5fa90ddb8c",
   "rules": {
@@ -5667,8 +5667,14 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_rejected": [
+          "conformance.language.rejected::a_timed_trace_placeholder",
+          "conformance.language.rejected::decreasing_constant_timed_trace_keys",
+          "conformance.language.rejected::dense_input_with_a_timed_expectation"
+        ],
+        "runtime": [
+          "conformance.runtime::a_simulation_resumes_at_each_scheduled_time"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/tests-and-eval.md",
@@ -6353,7 +6359,6 @@
     "TIME-12",
     "TST-2",
     "TST-4",
-    "TST-7",
     "TST-8",
     "TST-10",
     "TST-11",
@@ -6452,7 +6457,7 @@
   "suite_counts": {
     "core_conformance": 220,
     "language_accepted": 53,
-    "language_rejected": 165,
+    "language_rejected": 168,
     "runtime": 202,
     "runtime_realtime": 2
   }
