@@ -387,9 +387,18 @@ What an endpoint ticked in this cycle: a `delta<T>`.
 | A collection | the change of this cycle; for a list, also its new size where it moves |
 | A window | the value that arrived; for `rolling_window<f64?, 3>` a `delta<f64?>`, which tells a null that arrived from none |
 
-An endpoint that does not tick in the cycle has no delta, and nor does
-a window of a duration in a cycle in which a value only leaves it. The
-place the read stands in chooses what such a read gives:
+At the start of a branch while the program runs, an input bound to an
+endpoint that is already valid has an initial delta, whether or not that
+endpoint publishes in the cycle (the language's CTRL-2). For a non-window
+input that holds a value, it is the delta from holding nothing to the value
+held: the whole value where that can be read, otherwise the valid children,
+with nothing removed. A window of either kind is modified but has no delta, even where a
+value arrives in that cycle; a window child contributes no update to its
+parent's delta.
+
+Outside this activation, an endpoint that does not tick in the cycle has no
+delta, and nor does a window of a duration in a cycle in which a value only
+leaves it. The place the read stands in chooses what such a read gives:
 
 | Place | With a delta | With none |
 | --- | --- | --- |
@@ -399,10 +408,11 @@ place the read stands in chooses what such a read gives:
 
 A window of a duration takes the second and third places only, and a
 `delta<T>` place rejects its read with `payload.unguarded`. A window's
-delta is read before the window is all valid as after. Only a window
-of a duration can tick without a delta, so an endpoint of any other type
-that is modified gives `ok` in the `result` place. The value that left a
-window is `removed_value`.
+delta is read before the window is all valid as after. Both window kinds
+tick without a delta at branch activation. Away from activation only a
+window of a duration can do so, so an endpoint of any other type that is
+modified gives `ok` in the `result` place. The value that left a window is
+`removed_value`.
 
 A `ref` parameter, a child of one, and `out` of a `ref` result are not
 given to `delta_value`: the read rejects with `ref.read` (the language's
@@ -490,7 +500,7 @@ Examples:
     ~~~
 
 Rules:
-    END-3, END-9, END-10, TYPE-11, TYPE-16, ERR-14, ERR-15, TIME-1, TIME-4, TIME-5, FN-16
+    END-2, END-3, END-9, END-10, TYPE-11, TYPE-16, ERR-14, ERR-15, TIME-1, TIME-4, TIME-5, FN-16, CTRL-2
 */
 export native const fn delta_value<T>(input: endpoint<T>) -> delta<T>
 
@@ -589,9 +599,12 @@ export native const fn removed_value<V, Max, Min>(input: endpoint<rolling_window
 When the value an endpoint holds was published: its UTC evaluation time, or null while the endpoint is not valid.
 
 While the endpoint is valid the time is that of the publication it
-holds. A cycle in which it does not tick keeps the time, and a tick of
-an equal value, or of a null, gives its own. A delta that names no
-change, given to a valid endpoint, moves no `last_modified`. While the
+holds. A cycle in which it does not tick otherwise keeps the time, and a
+tick of an equal value, or of a null, gives its own. At the start of a
+branch while the program runs, an input bound to an endpoint that is already
+valid instead reports that activation cycle's evaluation time, whether or
+not the endpoint publishes then (the language's CTRL-2). A delta that names
+no change, given to a valid endpoint, moves no `last_modified`. While the
 endpoint is not valid, before its first tick and after an invalidation,
 the time is null.
 
@@ -643,7 +656,7 @@ Examples:
     ~~~
 
 Rules:
-    END-5, END-6, TIME-5, TIME-10
+    END-2, END-5, END-6, TIME-5, TIME-10, CTRL-2
 */
 export native const fn last_modified<T>(input: endpoint<T>) -> datetime?
 
