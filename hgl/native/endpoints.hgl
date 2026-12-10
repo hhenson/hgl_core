@@ -388,14 +388,14 @@ What an endpoint ticked in this cycle: a `delta<T>`.
 | A collection | the change of this cycle; for a list, also its new size where it moves |
 | A window | the value that arrived; for `rolling_window<f64?, 3>` a `delta<f64?>`, which tells a null that arrived from none |
 
-At the start of a branch while the program runs, an input bound to an
-endpoint that is already valid has an initial delta, whether or not that
-endpoint publishes in the cycle (the language's CTRL-2). For a non-window
-input that holds a value, it is the delta from holding nothing to the value
-held: the whole value where that can be read, otherwise the valid children,
-with nothing removed. A window of either kind is modified but has no delta, even where a
-value arrives in that cycle; a window child contributes no update to its
-parent's delta.
+At the start of a branch while the program runs, an input other than a
+`signal`, bound to an endpoint that is already valid, has an initial delta,
+whether or not that endpoint publishes in the cycle (the language's CTRL-2).
+For a non-window input that holds a value, it is the delta from holding
+nothing to the value held: the whole value where that can be read, otherwise
+the valid children, with nothing removed. A window of either kind is modified
+but has no delta, even where a value arrives in that cycle; a window child
+contributes no update to its parent's delta.
 
 Outside this activation, an endpoint that does not tick in the cycle has no
 delta, and nor does a window of a duration in a cycle in which a value only
@@ -602,10 +602,11 @@ When the value an endpoint holds was published: its UTC evaluation time, or null
 While the endpoint is valid the time is that of the publication it
 holds. A cycle in which it does not tick otherwise keeps the time, and a
 tick of an equal value, or of a null, gives its own. At the start of a
-branch while the program runs, an input bound to an endpoint that is already
-valid instead reports that activation cycle's evaluation time, whether or
-not the endpoint publishes then (the language's CTRL-2). A delta that names
-no change, given to a valid endpoint, moves no `last_modified`. While the
+branch while the program runs, an input other than a `signal`, bound to an
+endpoint that is already valid, instead reports that activation cycle's
+evaluation time, whether or not the endpoint publishes then (the language's
+CTRL-2). A delta that names no change, given to a valid endpoint, moves no
+`last_modified`. While the
 endpoint is not valid, before its first tick and after an invalidation,
 the time is null.
 

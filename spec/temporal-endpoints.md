@@ -101,14 +101,14 @@ selectors follow the language contract rather than this one-endpoint table.
   check a list and a set, and the
   [dictionary cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/dictionary_ticks.hgl)
   a dictionary.
-  At the start of a branch while the program runs, an input bound to an
-  endpoint that is already valid has an initial delta, whether or not that
-  endpoint publishes in the cycle (END-2; the language's CTRL-2). For a
-  non-window input that holds a value, it is the delta from holding nothing
-  to the value held: the whole value where that can be read, otherwise the
-  valid children, with nothing removed. A window of either kind is modified but has no delta,
-  even where a value arrives in that cycle; a window child contributes no
-  update to its parent's delta. Outside this activation, an endpoint that
+  At the start of a branch while the program runs, an input other than a
+  `signal`, bound to an endpoint that is already valid, has an initial delta,
+  whether or not that endpoint publishes in the cycle (END-2; the language's
+  CTRL-2). For a non-window input that holds a value, it is the delta from
+  holding nothing to the value held: the whole value where that can be read,
+  otherwise the valid children, with nothing removed. A window of either kind
+  is modified but has no delta, even where a value arrives in that cycle; a
+  window child contributes no update to its parent's delta. Outside this activation, an endpoint that
   does not tick in the cycle has no delta. An
   admitted `delta_value(x)` takes its form from its place (ERR-14, ERR-15).
   A `delta<T>` place gives the delta or fails with `value.unset_read`.
@@ -148,10 +148,10 @@ selectors follow the language contract rather than this one-endpoint table.
   invalidation. While valid, it returns the retained publication's UTC
   evaluation time. Silence preserves that time and an equal publication
   supplies its own time. At the start of a branch while the program runs, an
-  input bound to an endpoint that is already valid instead returns that
-  activation cycle's evaluation time, whether or not the endpoint publishes
-  then (END-2; the language's CTRL-2). A publication with a null payload has
-  a timestamp.
+  input other than a `signal`, bound to an endpoint that is already valid,
+  instead returns that activation cycle's evaluation time, whether or not the
+  endpoint publishes then (END-2; the language's CTRL-2). A publication with a
+  null payload has a timestamp.
 - **END-7.** `valid(x)` of a type with children returns true where any element,
   field or entry is valid. One that has no child is valid once published,
   including an empty list or dictionary, `tuple<>`, a struct with no field
