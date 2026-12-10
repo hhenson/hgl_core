@@ -44,8 +44,8 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   neither identity (GEN-20). Nor does an ordinary-value place of the
   language's own types passed to a `var` parameter (FN-15), an implied member,
   or a qualified name (GEN-19).
-- **IDX-2.** Reads that take no candidate. In a hook, a collection's child
-  (`parts[i]`, `quote.bid`, including a `ref` parameter's child) is an
+- **IDX-2.** Reads that take no candidate. In a hook, a child of a type
+  with children (`parts[i]`, `quote.bid`, including a `ref` parameter's child) is an
   endpoint and makes no call (ERR-14, TIME-9, FN-16). A property of a
   capability (CAP-1, TIME-8), a native type (NATIVE-6), or a `delta<T>`
   (TYPE-16), and `.value` and `.error` of a `result` (ERR-3) or `capture`

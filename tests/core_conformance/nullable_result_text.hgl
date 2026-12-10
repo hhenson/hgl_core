@@ -27,19 +27,19 @@ Status:
     agreed
 */
 test result_text_writes_each_side {
-    let whole: result<i64, error> = ok(3)
+    let success: result<i64, error> = ok(3)
     let coded: result<i64, error> = err(error(message: "bad", code: "convert.invalid"))
     let failed: result<i64, error> = err(error(message: "bad"))
     let words: result<str, error> = ok("a")
     let absent: result<i64?, error> = ok(null)
     let named: result<i64, str> = err("no")
-    assert convert<str>(whole) == "ok(3)"
+    assert convert<str>(success) == "ok(3)"
     assert convert<str>(coded) == "err(error(message: \"bad\", code: \"convert.invalid\"))"
     assert convert<str>(failed) == "err(error(message: \"bad\"))"
     assert convert<str>(words) == "ok(\"a\")"
     assert convert<str>(absent) == "ok(null)"
     assert convert<str>(named) == "err(\"no\")"
-    assert format("{}", whole) == "ok(3)"
+    assert format("{}", success) == "ok(3)"
     assert format("{}", coded) == "err(error(message: \"bad\", code: \"convert.invalid\"))"
 }
 
@@ -129,8 +129,8 @@ test result_from_a_call_writes_ok {
     let failed = checked("bad")
     assert format("{}", failed) == convert<str>(failed)
     assert convert<str>(failed) != "bad"
-    let order: result<TextOrder, error> = ok(TextOrder(number: 9))
-    assert convert<str>(order) == "ok(order 9)"
+    let text_order: result<TextOrder, error> = ok(TextOrder(number: 9))
+    assert convert<str>(text_order) == "ok(order 9)"
 }
 
 /**

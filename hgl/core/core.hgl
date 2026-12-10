@@ -3124,8 +3124,8 @@ Read an element or entry by index or key: `x[k]` is `getitem_(x, k)`.
 Core's read contract covers lists, ordinary tuples, and dictionaries,
 alongside candidates a program declares for its own types. An assignment
 into a place, `x[k] = v`, calls `setitem_` rather than `getitem_`. In a
-hook, a collection's child such as `parts[i]` is an endpoint and makes
-no call, and `get` provides fallback and `result` dictionary reads.
+hook, a child of a type with children (the language's TIME-9) such as
+`parts[i]` is an endpoint and makes no call, and `get` provides fallback and `result` dictionary reads.
 
 | Container | Key | Result |
 | --- | --- | --- |
