@@ -89,8 +89,13 @@ selectors follow the language contract rather than this one-endpoint table.
   whole then publishes a valid empty list with the dropped positions in
   `removed`. Where the endpoint is already valid a delta that names no
   change is no publication (END-5). Such a delta of a struct, a tuple or a
-  `list<V, N>` sets no child and changes no validity (END-7): it is never
-  a tick. A delta whose every entry is a removal ignored as above names no
+  `list<V, N>` that has a child sets no child and changes no validity
+  (END-7): it is never a tick. One that has no child, `tuple<>`, a struct
+  with no field or a `list<V, 0>`, is as an empty collection is: its value
+  given whole, or its delta, makes it valid and modified where it is not
+  valid, and is no tick where it is (the language's TIME-7, TIME-9).
+  `delta<tuple<>>` is `tuple<>` (TYPE-16): `()` is the value and its delta
+  alike. A delta whose every entry is a removal ignored as above names no
   change too, and ticks only where it makes the endpoint valid. The
   [collection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/collection_ticks.hgl)
   check a list and a set, and the
