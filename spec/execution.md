@@ -56,9 +56,12 @@ ends, and what it gives back.
   A run whose start or end lies outside them is an HGL error with code
   `run.bounds`.
 - **CRUN-4.** In simulation a cycle runs at the next scheduled time without
-  waiting, and the run ends when nothing is scheduled before its `end`. The
-  same entry, arguments and configuration give the same cycles and the same
-  publications, where no node reads the host clock.
+  waiting, and the run ends when nothing is scheduled before its `end`. A
+  time is scheduled while something is due at it. A withdrawn wake does
+  not schedule its time: that time is scheduled only where something else
+  is due at it (CAP-4). The same entry, arguments and configuration give
+  the same cycles and the same publications, where no node reads the host
+  clock.
 - **CRUN-5.** In real time a cycle runs when the host clock reaches its
   scheduled time, and at once when that time has passed.
 - **CRUN-6.** However a run ends, every node that started is stopped, in the

@@ -2,6 +2,7 @@
 """Regression tests for the conformance rule map and its gates."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -140,6 +141,27 @@ class ConformanceCheckTest(unittest.TestCase):
         self.assertIn("language pack, rejected:", result.stdout)
         self.assertIn("runtime pack, eval cases:", result.stdout)
         self.assertIn("core_conformance:", result.stdout)
+
+    def test_accepted_spec_fragments_compile_with_available_compiler(self):
+        hgl = os.environ.get("HGL_BIN") or shutil.which("hgl")
+        if hgl is None:
+            self.skipTest("`hgl` compiler binary not found; set HGL_BIN or add `hgl` to PATH")
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(SCRIPTS / "check_spec_accepted.py"),
+                "--repo-root",
+                str(REPO_ROOT),
+                "--hgl",
+                hgl,
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("accepted spec fragments:", result.stdout)
 
     def test_five_counts_and_value_only_allowance_are_separate(self):
         self.write(
