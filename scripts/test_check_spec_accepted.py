@@ -89,44 +89,44 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         entries = check_spec_accepted.load_manifest(SCRIPTS / "spec_accepted_fragments.json")
         self.assertEqual(len(fragments), 25)
         self.assertEqual(
-            {fragment.location for fragment in fragments} & entries.keys(),
+            {fragment.key for fragment in fragments} & entries.keys(),
             set(entries),
         )
         self.assertEqual(check_spec_accepted.manifest_errors(fragments, entries), [])
         self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 6)
         self.assertEqual(sum(entry.scope is not None for entry in entries.values()), 7)
-        self.assertIn("hgl_core#185", entries["spec/indexing-and-members.md:279"].unsupported)
+        self.assertIn("hgl_core#185", entries["spec/indexing-and-members.md#3"].unsupported)
         self.assertEqual(
-            entries["spec/indexing-and-members.md:279"].diagnostics,
-            (check_spec_accepted.ExpectedDiagnostic("name.unknown", 307),),
+            entries["spec/indexing-and-members.md#3"].diagnostics,
+            (check_spec_accepted.ExpectedDiagnostic("name.unknown", 28),),
         )
-        self.assertIn("hgl_core#198", entries["spec/scalar-operators.md:474"].unsupported)
+        self.assertIn("hgl_core#198", entries["spec/scalar-operators.md#5"].unsupported)
         self.assertEqual(
-            entries["spec/scalar-operators.md:474"].diagnostics,
-            (check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 488),),
+            entries["spec/scalar-operators.md#5"].diagnostics,
+            (check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 14),),
         )
-        self.assertEqual(entries["spec/indexing-and-members.md:279"].supported_excludes, (307,))
-        self.assertEqual(entries["spec/scalar-operators.md:474"].supported_excludes, (488, 499))
-        self.assertNotIn("spec/value-function-lifting.md:88", entries)
-        self.assertIn("spec/temporal-endpoints.md:330", entries)
+        self.assertEqual(entries["spec/indexing-and-members.md#3"].supported_excludes, (28,))
+        self.assertEqual(entries["spec/scalar-operators.md#5"].supported_excludes, (14, 25))
+        self.assertNotIn("spec/value-function-lifting.md#3", entries)
+        self.assertIn("spec/temporal-endpoints.md#1", entries)
         for location, links in {
-            "spec/collection-operations.md:109": ("hgl_core#281", "#282", "hgl-compiler#1339"),
-            "spec/compound-assignment.md:151": ("hgl_core#187", "hgl-compiler#1051"),
-            "spec/diagnostics.md:96": ("hgl-compiler#434",),
+            "spec/collection-operations.md#1": ("hgl_core#281", "#282", "hgl-compiler#1339"),
+            "spec/compound-assignment.md#1": ("hgl_core#187", "hgl-compiler#1051"),
+            "spec/diagnostics.md#1": ("hgl-compiler#434",),
         }.items():
             for link in links:
                 self.assertIn(link, entries[location].unsupported)
-        self.assertEqual(len(entries["spec/collection-operations.md:109"].diagnostics), 29)
-        self.assertEqual(len(entries["spec/compound-assignment.md:151"].diagnostics), 13)
-        self.assertEqual(len(entries["spec/diagnostics.md:96"].diagnostics), 3)
-        self.assertEqual(len(entries["spec/scalar-operators.md:436"].diagnostics), 16)
+        self.assertEqual(len(entries["spec/collection-operations.md#1"].diagnostics), 29)
+        self.assertEqual(len(entries["spec/compound-assignment.md#1"].diagnostics), 13)
+        self.assertEqual(len(entries["spec/diagnostics.md#1"].diagnostics), 3)
+        self.assertEqual(len(entries["spec/scalar-operators.md#4"].diagnostics), 16)
         self.assertIn(
-            check_spec_accepted.ExpectedDiagnostic("syntax.expected_token", 177),
-            entries["spec/collection-operations.md:109"].diagnostics,
+            check_spec_accepted.ExpectedDiagnostic("syntax.expected_token", 68),
+            entries["spec/collection-operations.md#1"].diagnostics,
         )
         self.assertEqual(
-            entries["spec/scalar-operators.md:436"].diagnostics.count(
-                check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 454)
+            entries["spec/scalar-operators.md#4"].diagnostics.count(
+                check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 18)
             ),
             2,
         )
@@ -219,7 +219,7 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         self.write_spec("Accepted expression fragments:\n\n```hgl\n1 + 2\n```\n")
         result = self.invoke(
             {
-                "spec/example.md:3": {
+                "spec/example.md#1": {
                     "scope": {
                         "body": "expressions",
                         "prefix": ["const fn accepted() {"],
@@ -236,9 +236,9 @@ class AcceptedSpecCheckTest(unittest.TestCase):
 
     def test_unsupported_entry_requires_rejection_and_expected_diagnostic(self):
         entry = {
-            "spec/example.md:3": {
+            "spec/example.md#1": {
                 "unsupported": "Compiler prerequisite.",
-                "diagnostics": [{"code": "operator.no_candidate", "line": 4}],
+                "diagnostics": [{"code": "operator.no_candidate", "line": 1}],
             }
         }
         self.write_spec("Accepted fragment:\n\n```hgl\nREJECT\n```\n")
@@ -259,9 +259,9 @@ class AcceptedSpecCheckTest(unittest.TestCase):
 
     def test_known_failure_with_an_unexpected_error_is_rejected(self):
         entry = {
-            "spec/example.md:3": {
+            "spec/example.md#1": {
                 "unsupported": "One known failure.",
-                "diagnostics": [{"code": "operator.no_candidate", "line": 4}],
+                "diagnostics": [{"code": "operator.no_candidate", "line": 1}],
             }
         }
         self.write_spec("Accepted fragment:\n\n```hgl\nREJECT\nUNEXPECTED\n```\n")
@@ -272,9 +272,9 @@ class AcceptedSpecCheckTest(unittest.TestCase):
 
     def test_unmapped_diagnostic_keeps_the_compilers_actual_location(self):
         entry = {
-            "spec/example.md:3": {
+            "spec/example.md#1": {
                 "unsupported": "One known failure.",
-                "diagnostics": [{"code": "operator.no_candidate", "line": 4}],
+                "diagnostics": [{"code": "operator.no_candidate", "line": 1}],
             }
         }
         self.write_spec("Accepted fragment:\n\n```hgl\nREJECT\nFOREIGN\n```\n")
@@ -286,10 +286,10 @@ class AcceptedSpecCheckTest(unittest.TestCase):
 
     def test_unsupported_operation_is_excluded_only_from_the_supported_compilation(self):
         entry = {
-            "spec/example.md:3": {
+            "spec/example.md#1": {
                 "unsupported": "Pending operation.",
-                "diagnostics": [{"code": "operator.no_candidate", "line": 5}],
-                "supported_excludes": [5],
+                "diagnostics": [{"code": "operator.no_candidate", "line": 2}],
+                "supported_excludes": [2],
             }
         }
         self.write_spec(
@@ -305,22 +305,44 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         self.assertNotIn("REJECT", sources[1])
         self.assertIn("const fn supported() -> i64 => 1", sources[1])
 
-        entry["spec/example.md:3"]["diagnostics"] = [
-            {"code": "operator.no_candidate", "line": 4},
-            {"code": "operator.no_candidate", "line": 5},
+        entry["spec/example.md#1"]["diagnostics"] = [
+            {"code": "operator.no_candidate", "line": 1},
+            {"code": "operator.no_candidate", "line": 2},
         ]
         self.write_spec("Accepted fragment:\n\n```hgl\nREJECT\nREJECT\n```\n")
         result = self.invoke(entry)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("supported portion was rejected", result.stderr)
 
+    def test_manifest_survives_external_move_but_not_internal_diagnostic_move(self):
+        entry = {
+            "spec/example.md#1": {
+                "unsupported": "Pending operation.",
+                "diagnostics": [{"code": "operator.no_candidate", "line": 2}],
+            }
+        }
+        original = "Accepted fragment:\n\n```hgl\nconst fn accepted() -> i64 => 1\nREJECT\n```\n"
+        self.write_spec(original)
+        result = self.invoke(entry)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        self.write_spec("\n" + original)
+        result = self.invoke(entry)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        self.write_spec(original.replace("REJECT", "const fn inserted() -> i64 => 2\nREJECT"))
+        result = self.invoke(entry)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("unsupported fragment diagnostics differ", result.stderr)
+        self.assertIn("unexpected: operator.no_candidate@6", result.stderr)
+
     def test_stale_manifest_entry_is_rejected(self):
         self.write_spec("Accepted fragment:\n\n```hgl\nconst fn accepted() -> i64 => 1\n```\n")
         result = self.invoke(
             {
-                "spec/example.md:30": {
+                "spec/example.md#2": {
                     "unsupported": "Gone.",
-                    "diagnostics": [{"code": "operator.no_candidate", "line": 4}],
+                    "diagnostics": [{"code": "operator.no_candidate", "line": 1}],
                 }
             }
         )

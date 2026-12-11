@@ -1,213 +1,201 @@
 {
   "fragments": {
-    "spec/collection-operations.md:109": {
+    "spec/collection-operations.md#1": {
       "unsupported": "len/has/remove are hgl_core#281, difference is #282, and COLL-6's `in` parser gap is hgl-compiler#1339.",
       "diagnostics": [
         {
           "code": "name.unknown",
-          "line": 112
+          "line": 3
         },
         {
           "code": "operator.no_candidate",
-          "line": 114
+          "line": 5
         },
         {
           "code": "operator.no_candidate",
-          "line": 116
+          "line": 7
         },
         {
           "code": "name.unknown",
-          "line": 119
+          "line": 10
         },
         {
           "code": "name.unknown",
-          "line": 123
+          "line": 14
         },
         {
           "code": "operator.no_candidate",
-          "line": 127
+          "line": 18
         },
         {
           "code": "name.unknown",
-          "line": 142
+          "line": 33
         },
         {
           "code": "name.unknown",
-          "line": 143
+          "line": 34
         },
         {
           "code": "name.unknown",
-          "line": 144
+          "line": 35
         },
         {
           "code": "name.unknown",
-          "line": 145
+          "line": 36
         },
         {
           "code": "operator.no_candidate",
-          "line": 150
+          "line": 41
         },
         {
           "code": "name.unknown",
-          "line": 159
+          "line": 50
         },
         {
           "code": "name.unknown",
-          "line": 161
+          "line": 52
         },
         {
           "code": "type.mismatch",
-          "line": 177
+          "line": 68
         },
         {
           "code": "syntax.expected_token",
-          "line": 177
+          "line": 68
         },
         {
           "code": "name.unknown",
-          "line": 177
+          "line": 68
         },
         {
           "code": "syntax.expected_token",
-          "line": 177
+          "line": 68
         },
         {
           "code": "type.mismatch",
-          "line": 178
+          "line": 69
         },
         {
           "code": "syntax.expected_token",
-          "line": 178
+          "line": 69
         },
         {
           "code": "name.unknown",
-          "line": 178
+          "line": 69
         },
         {
           "code": "syntax.expected_token",
-          "line": 178
+          "line": 69
         },
         {
           "code": "type.mismatch",
-          "line": 179
+          "line": 70
         },
         {
           "code": "syntax.expected_token",
-          "line": 179
+          "line": 70
         },
         {
           "code": "type.mismatch",
-          "line": 180
+          "line": 71
         },
         {
           "code": "syntax.expected_token",
-          "line": 180
+          "line": 71
         },
         {
           "code": "type.mismatch",
-          "line": 181
+          "line": 72
         },
         {
           "code": "syntax.expected_token",
-          "line": 181
+          "line": 72
         },
         {
           "code": "name.unknown",
-          "line": 181
+          "line": 72
         },
         {
           "code": "syntax.expected_token",
-          "line": 181
+          "line": 72
         }
       ]
     },
-    "spec/compound-assignment.md:151": {
+    "spec/compound-assignment.md#1": {
       "unsupported": "The compound identities and their candidates are hgl_core#187; configured compound parsing and binding are hgl-compiler#1051.",
       "diagnostics": [
         {
           "code": "operator.no_candidate",
-          "line": 158
+          "line": 7
         },
         {
           "code": "name.unknown",
-          "line": 158
+          "line": 7
         },
         {
           "code": "syntax.expected_token",
-          "line": 158
+          "line": 7
         },
         {
           "code": "operator.no_candidate",
-          "line": 162
+          "line": 11
         },
         {
           "code": "operator.no_candidate",
-          "line": 163
+          "line": 12
         },
         {
           "code": "operator.no_candidate",
-          "line": 167
+          "line": 16
         },
         {
           "code": "operator.no_candidate",
-          "line": 168
+          "line": 17
         },
         {
           "code": "operator.no_candidate",
-          "line": 176
+          "line": 25
         },
         {
           "code": "name.unknown",
-          "line": 176
+          "line": 25
         },
         {
           "code": "syntax.expected_token",
-          "line": 176
+          "line": 25
         },
         {
           "code": "operator.no_candidate",
-          "line": 178
+          "line": 27
         },
         {
           "code": "name.unknown",
-          "line": 178
+          "line": 27
         },
         {
           "code": "syntax.expected_token",
-          "line": 178
+          "line": 27
         }
       ]
     },
-    "spec/diagnostics.md:96": {
+    "spec/diagnostics.md#1": {
       "unsupported": "The accepted debug_print graph illustration, including its clock places, marks, and trigger options, is hgl-compiler#434 step 3.",
       "diagnostics": [
         {
           "code": "format.argument",
-          "line": 102
+          "line": 6
         },
         {
           "code": "format.specifier",
-          "line": 102
+          "line": 6
         },
         {
           "code": "format.unused",
-          "line": 107
+          "line": 11
         }
       ]
     },
-    "spec/indexing-and-members.md:279": {
-      "unsupported": "GEN-26 / hgl_core#185: the positional setitem_ call and its proposed outside option await the write identities.",
-      "diagnostics": [
-        {
-          "code": "name.unknown",
-          "line": 307
-        }
-      ],
-      "supported_excludes": [
-        307
-      ]
-    },
-    "spec/indexing-and-members.md:256": {
+    "spec/indexing-and-members.md#2": {
       "scope": {
         "body": "statements",
         "prefix": [
@@ -218,7 +206,19 @@
         ]
       }
     },
-    "spec/numeric-operators.md:135": {
+    "spec/indexing-and-members.md#3": {
+      "unsupported": "GEN-26 / hgl_core#185: the positional setitem_ call and its proposed outside option await the write identities.",
+      "diagnostics": [
+        {
+          "code": "name.unknown",
+          "line": 28
+        }
+      ],
+      "supported_excludes": [
+        28
+      ]
+    },
+    "spec/numeric-operators.md#1": {
       "scope": {
         "body": "expressions",
         "prefix": [
@@ -229,7 +229,7 @@
         ]
       }
     },
-    "spec/scalar-operators.md:341": {
+    "spec/scalar-operators.md#2": {
       "scope": {
         "body": "expressions",
         "prefix": [
@@ -240,7 +240,7 @@
         ]
       }
     },
-    "spec/scalar-operators.md:436": {
+    "spec/scalar-operators.md#4": {
       "scope": {
         "prefix": [
           "struct Point {",
@@ -254,84 +254,84 @@
       "diagnostics": [
         {
           "code": "operator.no_candidate",
-          "line": 438
+          "line": 2
         },
         {
           "code": "operator.no_candidate",
-          "line": 441
+          "line": 5
         },
         {
           "code": "operator.no_candidate",
-          "line": 441
+          "line": 5
         },
         {
           "code": "operator.no_candidate",
-          "line": 442
+          "line": 6
         },
         {
           "code": "operator.no_candidate",
-          "line": 444
+          "line": 8
         },
         {
           "code": "operator.no_candidate",
-          "line": 445
+          "line": 9
         },
         {
           "code": "operator.no_candidate",
-          "line": 446
+          "line": 10
         },
         {
           "code": "operator.no_candidate",
-          "line": 447
+          "line": 11
         },
         {
           "code": "operator.no_candidate",
-          "line": 452
+          "line": 16
         },
         {
           "code": "operator.no_candidate",
-          "line": 452
+          "line": 16
         },
         {
           "code": "operator.no_candidate",
-          "line": 453
+          "line": 17
         },
         {
           "code": "operator.no_candidate",
-          "line": 454
+          "line": 18
         },
         {
           "code": "operator.no_candidate",
-          "line": 454
+          "line": 18
         },
         {
           "code": "operator.no_candidate",
-          "line": 459
+          "line": 23
         },
         {
           "code": "operator.no_candidate",
-          "line": 460
+          "line": 24
         },
         {
           "code": "operator.no_candidate",
-          "line": 461
+          "line": 25
         }
       ]
     },
-    "spec/scalar-operators.md:474": {
+    "spec/scalar-operators.md#5": {
       "unsupported": "OPS-14 / hgl_core#198: pair_below and its assertion await the tuple-order candidate; order remains checked.",
       "diagnostics": [
         {
           "code": "operator.no_candidate",
-          "line": 488
+          "line": 14
         }
       ],
       "supported_excludes": [
-        488,
-        499
+        14,
+        25
       ]
     },
-    "spec/scalar-operators.md:509": {
+    "spec/scalar-operators.md#6": {
       "scope": {
         "body": "expressions",
         "prefix": [
@@ -342,7 +342,7 @@
         ]
       }
     },
-    "spec/temporal-endpoints.md:330": {
+    "spec/temporal-endpoints.md#1": {
       "scope": {
         "body": "statements",
         "prefix": [
@@ -354,7 +354,7 @@
         ]
       }
     },
-    "spec/tenor-operations.md:100": {
+    "spec/tenor-operations.md#1": {
       "scope": {
         "body": "expressions",
         "prefix": [
