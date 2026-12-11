@@ -1810,10 +1810,8 @@
           "conformance.language.accepted::the_combination_that_reads_every_literal_as_a_list_outranks_the_crossed_ones"
         ],
         "language_rejected": [
-          "conformance.language.rejected::an_empty_literal_between_a_set_and_a_dictionary_is_ambiguous",
           "conformance.language.rejected::crossed_readings_in_the_reverse_declaration_order",
           "conformance.language.rejected::crossed_readings_of_concrete_candidates",
-          "conformance.language.rejected::crossed_readings_of_values_and_pairs",
           "conformance.language.rejected::crossed_readings_with_a_generic_first_candidate"
         ],
         "runtime": [],
@@ -2928,7 +2926,6 @@
         "language_rejected": [
           "cold.bell::ring",
           "conformance.language.rejected::afternoon",
-          "conformance.language.rejected::an_empty_literal_between_a_set_and_a_dictionary_is_ambiguous",
           "conformance.language.rejected::an_operator_with_a_temporal_candidate_outside_an_eval",
           "conformance.language.rejected::an_option_left_out_does_not_turn_the_integer_into_an_f64",
           "conformance.language.rejected::automatic",
@@ -2936,7 +2933,6 @@
           "conformance.language.rejected::collection_without_part_conversion",
           "conformance.language.rejected::crossed_readings_in_the_reverse_declaration_order",
           "conformance.language.rejected::crossed_readings_of_concrete_candidates",
-          "conformance.language.rejected::crossed_readings_of_values_and_pairs",
           "conformance.language.rejected::crossed_readings_with_a_generic_first_candidate",
           "conformance.language.rejected::crossed_specificity_is_ambiguous_at_r6",
           "conformance.language.rejected::crossed_widenings_are_ambiguous_at_r5",
@@ -6565,7 +6561,7 @@
   "suite_counts": {
     "core_conformance": 221,
     "language_accepted": 78,
-    "language_rejected": 177,
+    "language_rejected": 175,
     "runtime": 208,
     "runtime_realtime": 2
   }
