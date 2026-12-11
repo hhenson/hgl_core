@@ -137,6 +137,106 @@ test cancelling_the_later_tag_preserves_the_earlier_wake {
     assert eval wake_without_inputs(pending: .cancel_later) == [_, true]
 }
 
+fn moved() -> i64 {
+    inject scheduler
+    start {
+        schedule(scheduler, 1us, tag: "poll")
+        schedule(scheduler, 3us, tag: "poll")
+    }
+    when { return 1 }
+}
+
+/**
+A wake replaced under its tag in `start` is withdrawn: the node is woken at the new time alone.
+The second request under `"poll"` replaces the first, so nothing is
+published at 1us. What holds the node is not checked: a run's observers
+have no contract yet (hgl_core#400).
+
+Rules:
+    CAP-4
+
+Status:
+    agreed
+*/
+test a_wake_replaced_in_start_is_withdrawn {
+    assert eval moved() == [_, _, _, 1]
+}
+
+fn cancelled() -> i64 {
+    inject scheduler
+    start {
+        schedule(scheduler, 1us, tag: "poll")
+        un_schedule(scheduler, tag: "poll")
+    }
+    when { return 1 }
+}
+
+/**
+A wake cancelled in `start` is withdrawn: the node is never woken.
+`un_schedule` cancels the only pending wake, so the node publishes
+nothing. What holds the node is not checked: a run's observers have no
+contract yet (hgl_core#400).
+
+Rules:
+    CAP-4
+
+Status:
+    agreed
+*/
+test a_wake_cancelled_in_start_is_withdrawn {
+    assert eval cancelled() == []
+}
+
+fn moved_in_eval(value: i64) -> i64 {
+    inject scheduler
+    when modified(value) {
+        schedule(scheduler, 1us, tag: "poll")
+        schedule(scheduler, 3us, tag: "poll")
+    }
+    when modified([]) { return 2 }
+}
+
+/**
+A wake replaced under its tag in an evaluation is withdrawn: the node is woken at the new time alone.
+The input ticks once, at the start. The second request under `"poll"`
+replaces the first, so nothing is published at 1us. What holds the node is
+not checked: a run's observers have no contract yet (hgl_core#400).
+
+Rules:
+    CAP-4
+
+Status:
+    agreed
+*/
+test a_wake_replaced_in_an_evaluation_is_withdrawn {
+    assert eval moved_in_eval(value: [7]) == [_, _, _, 2]
+}
+
+fn cancelled_in_eval(value: i64) -> i64 {
+    inject scheduler
+    when modified(value) {
+        schedule(scheduler, 1us, tag: "poll")
+        un_schedule(scheduler, tag: "poll")
+    }
+    when modified([]) { return 2 }
+}
+
+/**
+A wake cancelled in an evaluation is withdrawn: the node is not woken again.
+The input ticks once, at the start, and `un_schedule` cancels the wake it
+asked for, so the node publishes nothing. What holds the node is not
+checked: a run's observers have no contract yet (hgl_core#400).
+
+Rules:
+    CAP-4
+
+Status:
+    agreed
+*/
+test a_wake_cancelled_in_an_evaluation_is_withdrawn {
+    assert eval cancelled_in_eval(value: [7]) == []
+}
+
 fn wall_clock_wakes() -> bool {
     inject scheduler, clock
     start {

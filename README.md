@@ -82,6 +82,22 @@ are kept byte for byte with `scripts/check_rule_heads.py` and
 `7b7d75b589816626efd3396dcee6c2156c070b68ba92ceed6b01d6328db3c300`.
 Run the tests with `python3 scripts/test_check_rule_heads.py`.
 
+Run `python3 -B scripts/check_spec_accepted.py` (with `hgl` on `PATH` or
+`--hgl`) to compile each `hgl` fence immediately labelled `Accepted` in
+`spec/*.md`, and each fence whose first line is `module` under any other label,
+separately and against this checkout's `hgl/`. A module fence with an
+`# expect-error` line states a deliberate rejection and stays out. The checker wraps
+fragments in modules and maps compiler diagnostics back to their specification
+lines. `scripts/spec_accepted_fragments.json` supplies the scope stated by an
+expression or statement example and individually records compiler prerequisites
+as exact source-located diagnostics. Entries key fences by page and ordinal;
+diagnostic and excluded lines are relative to the fence's first content line, so
+edits outside a fence need no manifest update. A stale entry, changed location
+or code, or unexpected additional diagnostic fails the check. An unsupported
+fragment can also exclude its pending operation from a second compilation of
+the supported remainder. Run its regression
+suite with `python3 -B scripts/test_check_spec_accepted.py`.
+
 Run `python3 scripts/check_core_bodies.py` (with `hgl` on `PATH` or `--hgl`) to
 audit core HGL bodies in `hgl/` for exported-operator calls that a concrete
 program candidate can redirect under GEN-5 (`scripts/known_redirectable_calls.json`

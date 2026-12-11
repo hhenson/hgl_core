@@ -1,0 +1,374 @@
+{
+  "fragments": {
+    "spec/collection-operations.md#1": {
+      "unsupported": "len/has/remove are hgl_core#281, difference is #282, and COLL-6's `in` parser gap is hgl-compiler#1339.",
+      "diagnostics": [
+        {
+          "code": "name.unknown",
+          "line": 3
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 5
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 7
+        },
+        {
+          "code": "name.unknown",
+          "line": 10
+        },
+        {
+          "code": "name.unknown",
+          "line": 14
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 18
+        },
+        {
+          "code": "name.unknown",
+          "line": 33
+        },
+        {
+          "code": "name.unknown",
+          "line": 34
+        },
+        {
+          "code": "name.unknown",
+          "line": 35
+        },
+        {
+          "code": "name.unknown",
+          "line": 36
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 41
+        },
+        {
+          "code": "name.unknown",
+          "line": 50
+        },
+        {
+          "code": "name.unknown",
+          "line": 52
+        },
+        {
+          "code": "type.mismatch",
+          "line": 68
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 68
+        },
+        {
+          "code": "name.unknown",
+          "line": 68
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 68
+        },
+        {
+          "code": "type.mismatch",
+          "line": 69
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 69
+        },
+        {
+          "code": "name.unknown",
+          "line": 69
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 69
+        },
+        {
+          "code": "type.mismatch",
+          "line": 70
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 70
+        },
+        {
+          "code": "type.mismatch",
+          "line": 71
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 71
+        },
+        {
+          "code": "type.mismatch",
+          "line": 72
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 72
+        },
+        {
+          "code": "name.unknown",
+          "line": 72
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 72
+        }
+      ]
+    },
+    "spec/compound-assignment.md#1": {
+      "unsupported": "The compound identities and their candidates are hgl_core#187; configured compound parsing and binding are hgl-compiler#1051.",
+      "diagnostics": [
+        {
+          "code": "operator.no_candidate",
+          "line": 7
+        },
+        {
+          "code": "name.unknown",
+          "line": 7
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 7
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 11
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 12
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 16
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 17
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 25
+        },
+        {
+          "code": "name.unknown",
+          "line": 25
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 25
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 27
+        },
+        {
+          "code": "name.unknown",
+          "line": 27
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 27
+        }
+      ]
+    },
+    "spec/diagnostics.md#1": {
+      "unsupported": "DBG-4 / hgl_core#423: core does not yet declare the print_delta option of the graph debug_print candidates.",
+      "diagnostics": [
+        {
+          "code": "operator.no_candidate",
+          "line": 11
+        }
+      ]
+    },
+    "spec/indexing-and-members.md#2": {
+      "scope": {
+        "body": "statements",
+        "prefix": [
+          "const fn accepted(book: dict<str, i64>, key: str, notes: dict<str, i64?>, other: i64?) {"
+        ],
+        "suffix": [
+          "}"
+        ]
+      }
+    },
+    "spec/indexing-and-members.md#3": {
+      "unsupported": "GEN-26 / hgl_core#185: the positional setitem_ call and its proposed outside option await the write identities.",
+      "diagnostics": [
+        {
+          "code": "name.unknown",
+          "line": 28
+        }
+      ],
+      "supported_excludes": [
+        28
+      ]
+    },
+    "spec/numeric-operators.md#1": {
+      "scope": {
+        "body": "expressions",
+        "prefix": [
+          "const fn accepted() {"
+        ],
+        "suffix": [
+          "}"
+        ]
+      }
+    },
+    "spec/scalar-operators.md#2": {
+      "scope": {
+        "body": "expressions",
+        "prefix": [
+          "const fn accepted(count: i64) {"
+        ],
+        "suffix": [
+          "}"
+        ]
+      }
+    },
+    "spec/scalar-operators.md#4": {
+      "scope": {
+        "prefix": [
+          "struct Point {",
+          "    x: f64",
+          "    y: f64",
+          "}",
+          ""
+        ]
+      },
+      "unsupported": "OPS-14 / hgl_core#198: core does not yet declare the collection-order candidates.",
+      "diagnostics": [
+        {
+          "code": "operator.no_candidate",
+          "line": 2
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 5
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 5
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 6
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 8
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 9
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 10
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 11
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 16
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 16
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 17
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 18
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 18
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 23
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 24
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 25
+        }
+      ]
+    },
+    "spec/scalar-operators.md#5": {
+      "unsupported": "OPS-14 / hgl_core#198: pair_below and its assertion await the tuple-order candidate; order remains checked.",
+      "diagnostics": [
+        {
+          "code": "operator.no_candidate",
+          "line": 14
+        }
+      ],
+      "supported_excludes": [
+        14,
+        25
+      ]
+    },
+    "spec/scalar-operators.md#6": {
+      "scope": {
+        "body": "expressions",
+        "prefix": [
+          "const fn accepted(price: f64) {"
+        ],
+        "suffix": [
+          "}"
+        ]
+      }
+    },
+    "spec/temporal-endpoints.md#1": {
+      "scope": {
+        "body": "statements",
+        "prefix": [
+          "fn gate(price: f64, open: bool) -> f64 {",
+          "    inject out"
+        ],
+        "suffix": [
+          "}"
+        ]
+      }
+    },
+    "spec/tenor-operations.md#1": {
+      "scope": {
+        "body": "expressions",
+        "prefix": [
+          "const fn accepted(lme: Weekdays, lme_rolling: Rolling) {"
+        ],
+        "suffix": [
+          "}"
+        ]
+      }
+    },
+    "spec/testing-and-eval.md#6": {
+      "unsupported": "A `signal` input's `bool` replay is a type.mismatch: hgl-compiler#1286.",
+      "diagnostics": [
+        {
+          "code": "type.mismatch",
+          "line": 10
+        },
+        {
+          "code": "type.mismatch",
+          "line": 10
+        }
+      ]
+    }
+  }
+}

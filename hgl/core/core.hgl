@@ -679,7 +679,9 @@ Ask the node's scheduler or alarm for a wake, after a duration or at a datetime.
 
 When the wake comes the node is evaluated, and `scheduled()` holds there:
 with a scheduler whether or not an input ticks then, and with an alarm
-only where no input does.
+only where no input has woken the node. An active input wakes it by a
+tick or by turning invalid; a passive input wakes nothing, so its tick
+alone leaves the wake the alarm's.
 
 A node calls `schedule` from a hook with its injected `scheduler` or
 `alarm`. The hook can also pass that capability to a `const fn` helper
@@ -837,7 +839,7 @@ Examples:
     ~~~
 
 Rules:
-    CAP-4, CAP-5, CAP-8, TIME-8, TIME-9, FN-9, GEN-3, SOURCE-1
+    CAP-4, CAP-5, CAP-8, TIME-3, TIME-8, TIME-9, TIME-11, FN-9, GEN-3, SOURCE-1
 */
 export operator schedule<C, W>(capability: C, at: W)
     requires C in {Scheduler, Alarm} && W in {duration, datetime}
@@ -1710,8 +1712,10 @@ Options:
 Returns:
     The quotient, of the type the table gives, or under `.error` a
     `result` of it: `ok` even where the quotient is a NaN or an infinity.
-    `?` on an `err` returns it from the enclosing value function, or fails
-    the node in a `when`.
+    An `err` given where its T is expected raises (ERR-5): a value function
+    that gives a `result<U, error>` gives that error as its own failure; one
+    that gives a plain value or nothing has an execution failure; a `when`
+    node fails.
 
 Raises:
     - `numeric.division_by_zero`: a zero divisor under `.fail`.
@@ -1830,8 +1834,10 @@ Options:
 
 Returns:
     The floored quotient, of the type the table gives, or under `.error` a
-    `result` of it. `?` on an `err` returns it from the enclosing value
-    function, or fails the node in a `when`.
+    `result` of it. An `err` given where its T is expected raises (ERR-5): a
+    value function that gives a `result<U, error>` gives that error as its
+    own failure; one that gives a plain value or nothing has an execution
+    failure; a `when` node fails.
 
 Raises:
     - `numeric.division_by_zero`: a zero divisor under `.fail`.
@@ -1953,8 +1959,10 @@ Options:
 
 Returns:
     The remainder, of the type the table gives, or under `.error` a
-    `result` of it. `?` on an `err` returns it from the enclosing value
-    function, or fails the node in a `when`.
+    `result` of it. An `err` given where its T is expected raises (ERR-5): a
+    value function that gives a `result<U, error>` gives that error as its
+    own failure; one that gives a plain value or nothing has an execution
+    failure; a `when` node fails.
 
 Raises:
     - `numeric.division_by_zero`: a zero divisor under `.fail`.
@@ -3128,8 +3136,8 @@ Read an element or entry by index or key: `x[k]` is `getitem_(x, k)`.
 Core's read contract covers lists, ordinary tuples, and dictionaries,
 alongside candidates a program declares for its own types. An assignment
 into a place, `x[k] = v`, calls `setitem_` rather than `getitem_`. In a
-hook, a collection's child such as `parts[i]` is an endpoint and makes
-no call, and `get` provides fallback and `result` dictionary reads.
+hook, a child of a type with children (the language's TIME-9) such as
+`parts[i]` is an endpoint and makes no call, and `get` provides fallback and `result` dictionary reads.
 
 | Container | Key | Result |
 | --- | --- | --- |
@@ -3206,17 +3214,21 @@ export operator getitem_<C, K, V>(container: C, key: K) -> V
 Read a named field or member: `x.name` is `getattr_(x, "name")`.
 
 Core's read contract covers fields of a struct or an `error`, alongside
-candidates a program declares for its own types. The member name is a
-constant `str`. An assignment into a field, `x.name = v`, calls
-`setattr_` rather than `getattr_`, and an `error`'s fields are
-read-only. Properties of a capability, a native type, or a `delta<T>`,
-`.value` and `.error` of a `result` or `capture`, and a collection's
-child in a hook (`quote.bid`) take no candidate.
+candidates a program declares for a type with no member of its own, such
+as an enum. A struct's or an `error`'s dot binds core's candidate
+whatever is declared, a generic candidate included; a candidate naming
+one of them as its first parameter's type rejects (GEN-19, condition 6).
+The member name is a constant `str`. An assignment into a field,
+`x.name = v`, calls `setattr_` rather than `getattr_`, and an `error`'s
+fields are read-only. Properties of a capability, a native type, or a `delta<T>`,
+`.value` and `.error` of a `result` or `capture`, and a child of a type
+with children (the language's TIME-9) in a hook (`quote.bid`) take no
+candidate.
 
 | Value | Member | Result |
 | --- | --- | --- |
 | Struct or `error` | Field name (`const str`) | That field's value |
-| User type with `getattr_` | Constant `str` | What the selected candidate returns |
+| User type that is no struct, with `getattr_` | Constant `str` | What the selected candidate returns |
 
 Type Args:
     S: The type of the value or connection read. It is inferred.
@@ -3249,16 +3261,13 @@ Validity:
 
 Examples:
     ~~~hgl
-    struct FlagBox {
-        flag: bool
-    }
+    enum Side { buy, sell }
 
-    impl const fn getattr_(value: FlagBox, const name: str) -> bool => value.flag
+    impl const fn getattr_(value: Side, const name: str) -> bool => convert<str>(value) == name
 
-    let enabled = FlagBox(flag: true)
-    let disabled = FlagBox(flag: false)
-    assert getattr_(enabled, "flag")
-    assert !getattr_(disabled, "flag")
+    let side = Side.buy
+    assert getattr_(side, "buy")
+    assert !getattr_(side, "sell")
     ~~~
 
 Rules:

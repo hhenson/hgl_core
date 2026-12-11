@@ -60,7 +60,7 @@ const fn hatch(change: delta<atomic<list<i64>?>>) -> delta<list<i64>?> {
 A delta's properties are immutable even when the binding that holds it is mutable.
 
 Rules:
-    TYPE-16, EXPR-3
+    TYPE-16, EXPR-3, GEN-20
 
 Status:
     agreed

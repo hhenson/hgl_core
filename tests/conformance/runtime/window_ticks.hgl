@@ -104,7 +104,7 @@ the window is valid and not all valid: the helper is not invoked, and no 0
 is published. From the second reading the totals are 3 and 6.
 
 Rules:
-    FN-11, FN-12, TYPE-11, END-9
+    FN-11, FN-12, TYPE-11, END-9, LIFT-12
 
 Status:
     agreed
@@ -455,4 +455,22 @@ test a_branch_window_value_read_gives_the_whole_window {
         open:     [false, _, _, true,      _],
         readings: [1,     2, 3, _,         4],
     ) ==          [_,     _, _, [1, 2, 3], [2, 3, 4]]
+}
+
+fn nullable_arrival<T>(value: T) -> delta<T>? {
+    when modified(value) { return delta_value(value) }
+}
+fn observe_arrival(reading: i64) -> i64? => nullable_arrival(collect_recent(reading))
+/**
+A specialized generic nullable delta observes window arrival and expiry-only cycles.
+
+Rules:
+    ERR-14, ERR-15, GEN-7, TYPE-11
+
+Status:
+    agreed
+*/
+test generic_nullable_duration_delta {
+    assert eval{length: 6us} observe_arrival(reading: [1, 2, _, _, _, 3]) ==
+        [1, 2, _, _, null, 3]
 }

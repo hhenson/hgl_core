@@ -67,9 +67,21 @@ and set its next evaluation
   `str?` that is null when omitted, and `on_wall_clock`, a `bool` that is
   false when omitted. `un_schedule(scheduler)` and
   `un_schedule(scheduler, tag: name)` cancel a pending wake, and
-  `reset(scheduler)` every one. A wake asked for with a `duration` takes
-  one more than zero, but in `start`, where `schedule(scheduler, 0s)` asks
-  for a wake at the start, the node's first evaluation. A duration that is
+  `reset(scheduler)` every one. Any number of wakes may be pending. One
+  asked for under a tag replaces the pending wake of that tag;
+  `un_schedule(scheduler)` cancels the earliest. A wake replaced or
+  cancelled before the cycle it is due in is withdrawn: the node is not
+  evaluated at its time on its account. Something else may still wake the
+  node then, an active input or another pending wake, and
+  `is_scheduled_now` is true there only where another wake is due. One
+  cancelled or replaced in the evaluation it is due in has woken the node.
+  A withdrawn wake wakes nothing outside its node either. Where the node is
+  in a branch or a mapping child (the language's CTRL-2, CTRL-7), nothing
+  that holds the child is evaluated at that time on its account, and the
+  run has no cycle then unless something else is due (CRUN-4). A wake
+  asked for with a `duration` takes one more than zero, but in `start`,
+  where `schedule(scheduler, 0s)` asks for a wake at the start, the node's
+  first evaluation. A duration that is
   not admitted, a negative one in `start` included, fails the call (the
   language's TIME-8, which rejects one the compiler sees). One asked for at a
   `datetime` before the current evaluation time is dropped: there is no
@@ -105,7 +117,10 @@ and set its next evaluation
   `at` a `duration` or a `datetime`; asking again keeps the earliest. It has
   no property, no tag, no wall clock, and no cancellation. A node injects it
   in place of `scheduler`, with temporal inputs or none. It keeps no record
-  of a wake: the language tells one from the node's inputs (TIME-9). What
+  of a wake: the language tells one from the inputs that wake the node
+  (TIME-9, TIME-11). An active input wakes it by a tick or by turning
+  invalid, and that evaluation is the input's, the alarm due or not; a
+  passive input wakes nothing, and its tick is not counted (TIME-3). What
   may be asked of it is what CAP-4 says may be asked of the scheduler,
   alike: a `duration` more than zero, or zero in `start`, which asks for a
   wake at the start, the node's first evaluation; a `datetime` before the
