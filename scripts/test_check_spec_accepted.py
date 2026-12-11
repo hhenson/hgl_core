@@ -31,12 +31,18 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             "source = source_path.read_text()\n"
             f"with Path({str(self.log)!r}).open('a') as log:\n"
             "    log.write(json.dumps(source) + '\\n')\n"
-            "if 'REJECT' in source:\n"
-            "    code = 'format.argument' if 'FORMAT' in source else 'operator.no_candidate'\n"
-            "    print(json.dumps({'diagnostics': [{'code': code, 'message': 'rejected', "
-            "'primary': {'file': str(source_path), 'start': {'line': 2, 'character': 0}}}]}))\n"
-            "    raise SystemExit(1)\n"
-            "print(json.dumps({'diagnostics': []}))\n",
+            "diagnostics = []\n"
+            "for line_number, line in enumerate(source.splitlines()):\n"
+            "    if 'REJECT' in line:\n"
+            "        code = 'format.argument' if 'FORMAT' in line else 'operator.no_candidate'\n"
+            "        diagnostics.append({'code': code, 'message': 'rejected', "
+            "'primary': {'file': str(source_path), 'start': {'line': line_number, 'character': 0}}})\n"
+            "    if 'UNEXPECTED' in line:\n"
+            "        diagnostics.append({'code': 'name.unknown', 'message': 'unexpected', "
+            "'primary': {'file': str(source_path), 'start': {'line': line_number, 'character': 0}}})\n"
+            "print(json.dumps({'diagnostics': diagnostics}))\n"
+            "if diagnostics:\n"
+            "    raise SystemExit(1)\n",
             encoding="utf-8",
         )
         self.compiler.chmod(0o755)
@@ -89,16 +95,20 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         self.assertIn("hgl_core#185", entries["spec/indexing-and-members.md:279"].unsupported)
         self.assertEqual(
             entries["spec/indexing-and-members.md:279"].diagnostics,
-            ("name.unknown",),
+            (check_spec_accepted.ExpectedDiagnostic("name.unknown", 307),),
         )
         self.assertIn("hgl_core#198", entries["spec/scalar-operators.md:472"].unsupported)
         self.assertEqual(
             entries["spec/scalar-operators.md:472"].diagnostics,
-            ("operator.no_candidate",),
+            (check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 486),),
         )
         self.assertEqual(entries["spec/indexing-and-members.md:279"].supported_excludes, (307,))
         self.assertEqual(entries["spec/scalar-operators.md:472"].supported_excludes, (486, 497))
         self.assertIn("PR #336", entries["spec/value-function-lifting.md:88"].unsupported)
+        self.assertEqual(
+            entries["spec/collection-operations.md:109"].diagnostics,
+            (check_spec_accepted.ExpectedDiagnostic("parse.expected", 177),),
+        )
 
     def test_only_an_immediately_labelled_hgl_fence_is_accepted(self):
         self.write_spec(
@@ -165,7 +175,7 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         entry = {
             "spec/example.md:3": {
                 "unsupported": "Compiler prerequisite.",
-                "diagnostics": ["operator.no_candidate"],
+                "diagnostics": [{"code": "operator.no_candidate", "line": 4}],
             }
         }
         self.write_spec("Accepted fragment:\n\n```hgl\nREJECT\n```\n")
@@ -181,14 +191,27 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         self.write_spec("Accepted fragment:\n\n```hgl\nREJECT FORMAT\n```\n")
         result = self.invoke(entry)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("lacks expected diagnostics: operator.no_candidate", result.stderr)
+        self.assertIn("unexpected: format.argument@4", result.stderr)
         self.assertIn("spec/example.md:4: format.argument: rejected", result.stderr)
+
+    def test_known_failure_with_an_unexpected_error_is_rejected(self):
+        entry = {
+            "spec/example.md:3": {
+                "unsupported": "One known failure.",
+                "diagnostics": [{"code": "operator.no_candidate", "line": 4}],
+            }
+        }
+        self.write_spec("Accepted fragment:\n\n```hgl\nREJECT\nUNEXPECTED\n```\n")
+        result = self.invoke(entry)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("unexpected: name.unknown@5", result.stderr)
+        self.assertIn("spec/example.md:5: name.unknown: unexpected", result.stderr)
 
     def test_unsupported_operation_is_excluded_only_from_the_supported_compilation(self):
         entry = {
             "spec/example.md:3": {
                 "unsupported": "Pending operation.",
-                "diagnostics": ["operator.no_candidate"],
+                "diagnostics": [{"code": "operator.no_candidate", "line": 5}],
                 "supported_excludes": [5],
             }
         }
@@ -205,6 +228,10 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         self.assertNotIn("REJECT", sources[1])
         self.assertIn("const fn supported() -> i64 => 1", sources[1])
 
+        entry["spec/example.md:3"]["diagnostics"] = [
+            {"code": "operator.no_candidate", "line": 4},
+            {"code": "operator.no_candidate", "line": 5},
+        ]
         self.write_spec("Accepted fragment:\n\n```hgl\nREJECT\nREJECT\n```\n")
         result = self.invoke(entry)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
@@ -212,7 +239,14 @@ class AcceptedSpecCheckTest(unittest.TestCase):
 
     def test_stale_manifest_entry_is_rejected(self):
         self.write_spec("Accepted fragment:\n\n```hgl\nconst fn accepted() -> i64 => 1\n```\n")
-        result = self.invoke({"spec/example.md:30": {"unsupported": "Gone."}})
+        result = self.invoke(
+            {
+                "spec/example.md:30": {
+                    "unsupported": "Gone.",
+                    "diagnostics": [{"code": "operator.no_candidate", "line": 4}],
+                }
+            }
+        )
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("manifest entry has no accepted HGL fragment", result.stderr)
 

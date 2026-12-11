@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 
@@ -35,10 +36,19 @@ class Scope:
 
 
 @dataclasses.dataclass(frozen=True)
+class ExpectedDiagnostic:
+    code: str
+    line: int
+
+    def __str__(self) -> str:
+        return f"{self.code}@{self.line}"
+
+
+@dataclasses.dataclass(frozen=True)
 class Entry:
     scope: Scope | None = None
     unsupported: str | None = None
-    diagnostics: tuple[str, ...] | None = None
+    diagnostics: tuple[ExpectedDiagnostic, ...] = ()
     supported_excludes: tuple[int, ...] = ()
 
 
@@ -132,13 +142,26 @@ def load_manifest(path: Path) -> dict[str, Entry]:
         unsupported = raw.get("unsupported")
         if unsupported is not None and (not isinstance(unsupported, str) or not unsupported.strip()):
             raise ValueError(f"{path}: {location}: unsupported must be a nonempty reason")
-        diagnostics = None
-        if "diagnostics" in raw:
-            diagnostics = string_list(raw["diagnostics"], "diagnostics", location)
-            if not diagnostics or any(not re.fullmatch(r"[a-z][a-z0-9_.]*", item) for item in diagnostics):
-                raise ValueError(f"{path}: {location}: invalid diagnostic code")
-            if unsupported is None:
-                raise ValueError(f"{path}: {location}: diagnostics require unsupported")
+        raw_diagnostics = raw.get("diagnostics", [])
+        if not isinstance(raw_diagnostics, list):
+            raise ValueError(f"{path}: {location}: diagnostics must be a list")
+        diagnostics = []
+        for raw_diagnostic in raw_diagnostics:
+            if (
+                not isinstance(raw_diagnostic, dict)
+                or set(raw_diagnostic) != {"code", "line"}
+                or not isinstance(raw_diagnostic["code"], str)
+                or not re.fullmatch(r"[a-z][a-z0-9_.]*", raw_diagnostic["code"])
+                or not isinstance(raw_diagnostic["line"], int)
+                or isinstance(raw_diagnostic["line"], bool)
+                or raw_diagnostic["line"] < 1
+            ):
+                raise ValueError(f"{path}: {location}: invalid source-located diagnostic")
+            diagnostics.append(ExpectedDiagnostic(raw_diagnostic["code"], raw_diagnostic["line"]))
+        if unsupported is not None and not diagnostics:
+            raise ValueError(f"{path}: {location}: unsupported requires source-located diagnostics")
+        if diagnostics and unsupported is None:
+            raise ValueError(f"{path}: {location}: diagnostics require unsupported")
         raw_excludes = raw.get("supported_excludes", [])
         if not isinstance(raw_excludes, list) or any(
             not isinstance(line, int) or isinstance(line, bool) or line < 1
@@ -150,7 +173,7 @@ def load_manifest(path: Path) -> dict[str, Entry]:
             raise ValueError(f"{path}: {location}: duplicate supported_excludes line")
         if excludes and unsupported is None:
             raise ValueError(f"{path}: {location}: supported_excludes require unsupported")
-        entries[location] = Entry(scope, unsupported, diagnostics, excludes)
+        entries[location] = Entry(scope, unsupported, tuple(diagnostics), excludes)
     return entries
 
 
@@ -167,6 +190,9 @@ def manifest_errors(fragments: list[Fragment], entries: dict[str, Entry]) -> lis
         if fragment is None:
             continue
         last_line = fragment.source_line + len(fragment.text.splitlines()) - 1
+        for diagnostic in entry.diagnostics:
+            if not fragment.source_line <= diagnostic.line <= last_line:
+                errors.append(f"{location}: diagnostic line {diagnostic.line} is outside the fragment")
         for excluded in entry.supported_excludes:
             if not fragment.source_line <= excluded <= last_line:
                 errors.append(f"{location}: supported_excludes line {excluded} is outside the fragment")
@@ -221,14 +247,42 @@ def resolve_hgl(cli_value: str | None) -> str:
     return found
 
 
-def diagnostic_codes(document: dict) -> tuple[str, ...]:
-    return tuple(
-        dict.fromkeys(
-            diagnostic["code"]
-            for diagnostic in document.get("diagnostics", [])
-            if isinstance(diagnostic, dict) and isinstance(diagnostic.get("code"), str)
-        )
-    )
+def diagnostic_source_line(
+    diagnostic: dict,
+    generated_path: Path,
+    line_map: dict[int, int],
+) -> int | None:
+    location = diagnostic.get("primary") or diagnostic.get("location") or {}
+    file_name = location.get("file") or location.get("path")
+    start = location.get("start") or {}
+    line = start.get("line") if start else location.get("line")
+    if not file_name or not isinstance(line, int):
+        return None
+    try:
+        same_file = Path(file_name).resolve() == generated_path.resolve()
+    except OSError:
+        same_file = False
+    return line_map.get(line + 1) if same_file else None
+
+
+def diagnostic_signatures(
+    document: dict,
+    generated_path: Path,
+    line_map: dict[int, int],
+) -> Counter[ExpectedDiagnostic]:
+    signatures = Counter()
+    for diagnostic in document.get("diagnostics", []):
+        if not isinstance(diagnostic, dict):
+            continue
+        if str(diagnostic.get("severity", "error")).lower() != "error":
+            continue
+        signatures[
+            ExpectedDiagnostic(
+                diagnostic.get("code", "compiler.error"),
+                diagnostic_source_line(diagnostic, generated_path, line_map) or -1,
+            )
+        ] += 1
+    return signatures
 
 
 def print_diagnostics(
@@ -299,7 +353,7 @@ def compile_fragment(
     returncode, document, generated_path, line_map = invoke("")
     if returncode == 2:
         return 2, "error"
-    codes = diagnostic_codes(document)
+    actual = diagnostic_signatures(document, generated_path, line_map)
     if entry.unsupported is not None:
         if returncode == 0:
             print(
@@ -307,11 +361,18 @@ def compile_fragment(
                 file=sys.stderr,
             )
             return 1, "failed"
-        missing = set(entry.diagnostics or ()) - set(codes)
-        if missing:
+        expected = Counter(entry.diagnostics)
+        missing = expected - actual
+        unexpected = actual - expected
+        if missing or unexpected:
+            details = []
+            if missing:
+                details.append("missing: " + ", ".join(sorted(map(str, missing.elements()))))
+            if unexpected:
+                details.append("unexpected: " + ", ".join(sorted(map(str, unexpected.elements()))))
             print(
-                f"{fragment.location}: unsupported fragment lacks expected diagnostics: "
-                + ", ".join(sorted(missing)),
+                f"{fragment.location}: unsupported fragment diagnostics differ; "
+                + "; ".join(details),
                 file=sys.stderr,
             )
             print_diagnostics(fragment, generated_path, line_map, document)

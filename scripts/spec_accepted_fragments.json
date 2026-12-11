@@ -1,24 +1,39 @@
 {
   "fragments": {
     "spec/collection-operations.md:109": {
-      "unsupported": "The example states that no compiler parses `in` yet and that its collection operations are not declared."
+      "unsupported": "COLL-6 / hgl-compiler#1339: the compiler does not parse the first `in` membership assertion.",
+      "diagnostics": [
+        {
+          "code": "parse.expected",
+          "line": 177
+        }
+      ]
     },
     "spec/compound-assignment.md:151": {
       "unsupported": "OPS-1: the current compiler has no integer // candidate taking the zero: .fail option.",
       "diagnostics": [
-        "operator.no_candidate"
+        {
+          "code": "operator.no_candidate",
+          "line": 158
+        }
       ]
     },
     "spec/diagnostics.md:95": {
       "unsupported": "FMT-9: the current compiler rejects an evaluation-time format place in value code.",
       "diagnostics": [
-        "format.argument"
+        {
+          "code": "format.argument",
+          "line": 101
+        }
       ]
     },
     "spec/indexing-and-members.md:279": {
       "unsupported": "GEN-26 / hgl_core#185: the positional setitem_ call and its proposed outside option await the write identities.",
       "diagnostics": [
-        "name.unknown"
+        {
+          "code": "name.unknown",
+          "line": 307
+        }
       ],
       "supported_excludes": [
         307
@@ -69,13 +84,19 @@
       },
       "unsupported": "OPS-14 / hgl_core#198: core does not yet declare the collection-order candidates.",
       "diagnostics": [
-        "operator.no_candidate"
+        {
+          "code": "operator.no_candidate",
+          "line": 436
+        }
       ]
     },
     "spec/scalar-operators.md:472": {
       "unsupported": "OPS-14 / hgl_core#198: pair_below and its assertion await the tuple-order candidate; order remains checked.",
       "diagnostics": [
-        "operator.no_candidate"
+        {
+          "code": "operator.no_candidate",
+          "line": 486
+        }
       ],
       "supported_excludes": [
         486,
@@ -108,7 +129,10 @@
     "spec/value-function-lifting.md:88": {
       "unsupported": "UNIT-8 / hgl_core#250: the fragment violates default.order; open PR #336 owns the parameter-order correction.",
       "diagnostics": [
-        "default.order"
+        {
+          "code": "default.order",
+          "line": 89
+        }
       ]
     },
     "spec/tenor-operations.md:100": {

@@ -86,8 +86,9 @@ Run `python3 -B scripts/check_spec_accepted.py` (with `hgl` on `PATH` or
 `spec/*.md`, separately and against this checkout's `hgl/`. The checker wraps
 fragments in modules and maps compiler diagnostics back to their specification
 lines. `scripts/spec_accepted_fragments.json` supplies the scope stated by an
-expression or statement example and individually records compiler prerequisites;
-a stale entry or changed expected diagnostic fails the check. An unsupported
+expression or statement example and individually records compiler prerequisites
+as exact source-located diagnostics; a stale entry, changed location or code, or
+unexpected additional diagnostic fails the check. An unsupported
 fragment can also exclude its pending operation from a second compilation of
 the supported remainder. Run its regression
 suite with `python3 -B scripts/test_check_spec_accepted.py`.
