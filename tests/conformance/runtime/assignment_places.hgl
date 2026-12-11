@@ -102,7 +102,7 @@ test a_graph_write_rebinds_the_var_to_a_new_connection {
     ) == [402.0, 502.0]
 }
 
-fn quoted_sides(bid: f64, ask: f64) -> DeskQuote {
+fn sides_written_into_out(bid: f64, ask: f64) -> DeskQuote {
     inject out
     when {
         if modified(bid) { out.bid = bid }
@@ -120,7 +120,7 @@ Status:
     agreed
 */
 test a_write_into_a_member_of_out_publishes_that_child {
-    assert eval quoted_sides(bid: [1.0, 2.0, _], ask: [3.0, _, 4.0]) == [
+    assert eval sides_written_into_out(bid: [1.0, 2.0, _], ask: [3.0, _, 4.0]) == [
         DeskQuote(bid: 1.0, ask: 3.0),
         delta<DeskQuote>(bid: 2.0),
         delta<DeskQuote>(ask: 4.0),
