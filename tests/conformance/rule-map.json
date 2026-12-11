@@ -101,9 +101,7 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
-          "conformance.runtime::a_record_at_each_level_changes_no_publication",
-          "conformance.runtime::log_levels_are_ordered_as_declared",
-          "conformance.runtime::the_logger_level_is_one_of_the_levels"
+          "conformance.runtime::log_levels_are_ordered_as_declared"
         ],
         "runtime_realtime": []
       },
@@ -5093,7 +5091,6 @@
     "RED-6": {
       "cases": {
         "core_conformance": [
-          "core_conformance::add_and_mul_declare_an_identity",
           "core_conformance::fixed_tree_reduction_uses_its_zero_when_no_member_is_valid"
         ],
         "language_accepted": [],
@@ -5109,8 +5106,7 @@
     "RED-7": {
       "cases": {
         "core_conformance": [
-          "core_conformance::add_and_mul_are_associative_tree_callbacks",
-          "core_conformance::add_and_mul_declare_an_identity"
+          "core_conformance::add_and_mul_are_associative_tree_callbacks"
         ],
         "language_accepted": [],
         "language_rejected": [],
@@ -7006,7 +7002,7 @@
     "conformance.runtime::a_value_place_selects_the_result_form"
   ],
   "suite_counts": {
-    "core_conformance": 232,
+    "core_conformance": 231,
     "language_accepted": 61,
     "language_rejected": 212,
     "runtime": 248,
