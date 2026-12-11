@@ -50,7 +50,7 @@ field of the quote, so nothing else rejects. The assignment rejects with
 the code `binding.immutable`.
 
 Rules:
-    FN-16, TIME-7
+    FN-16, TIME-7, GEN-20
 
 Status:
     agreed

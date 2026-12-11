@@ -1670,7 +1670,9 @@
     "EXPR-18": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_compound_assignment_updates_a_list_element"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -1732,11 +1734,37 @@
           "core_conformance::an_assignment_below_zero_counts_from_the_end",
           "core_conformance::an_assignment_outside_a_list_is_an_error"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_field_an_element_and_an_elements_member_are_assigned",
+          "conformance.language.accepted::a_member_of_a_list_element_in_a_var_is_assigned",
+          "conformance.language.accepted::a_negative_index_assigns_from_the_end",
+          "conformance.language.accepted::a_place_in_a_var_parameter_is_assigned",
+          "conformance.language.accepted::a_place_inside_a_dictionary_entry_is_assigned",
+          "conformance.language.accepted::a_test_assigns_into_its_own_var",
+          "conformance.language.accepted::a_tuple_position_is_assigned",
+          "conformance.language.accepted::a_whole_binding_is_replaced_after_a_place_write",
+          "conformance.language.accepted::a_write_replaces_an_existing_key_and_adds_a_new_one"
+        ],
         "language_rejected": [
+          "conformance.language.rejected::assigned_graph_input",
+          "conformance.language.rejected::assigned_hook_input",
+          "conformance.language.rejected::assigned_iteration_element",
+          "conformance.language.rejected::assigned_iteration_field",
+          "conformance.language.rejected::assigned_let_element",
+          "conformance.language.rejected::assigned_let_field",
+          "conformance.language.rejected::assigned_let_key",
+          "conformance.language.rejected::assigned_parameter_element",
+          "conformance.language.rejected::assigned_parameter_member",
+          "conformance.language.rejected::assigned_wrong_element_value",
+          "conformance.language.rejected::assigned_wrong_entry_value",
+          "conformance.language.rejected::assigned_wrong_field_value",
+          "conformance.language.rejected::assigned_wrong_key",
           "conformance.language.rejected::seal"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_hook_adds_and_replaces_keys_of_its_state",
+          "conformance.runtime::a_hook_assigns_into_its_state_and_its_var"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
@@ -2216,7 +2244,9 @@
         "core_conformance": [
           "core_conformance::a_value_taken_before_is_as_it_was"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_place_in_a_var_parameter_is_assigned"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -2780,9 +2810,44 @@
     "GEN-20": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_compound_assignment_updates_a_list_element",
+          "conformance.language.accepted::a_field_an_element_and_an_elements_member_are_assigned",
+          "conformance.language.accepted::a_member_of_a_list_element_in_a_var_is_assigned",
+          "conformance.language.accepted::a_negative_index_assigns_from_the_end",
+          "conformance.language.accepted::a_place_in_a_var_parameter_is_assigned",
+          "conformance.language.accepted::a_place_inside_a_dictionary_entry_is_assigned",
+          "conformance.language.accepted::a_test_assigns_into_its_own_var",
+          "conformance.language.accepted::a_tuple_position_is_assigned",
+          "conformance.language.accepted::a_whole_binding_is_replaced_after_a_place_write",
+          "conformance.language.accepted::a_write_replaces_an_existing_key_and_adds_a_new_one"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::assigned_clock_property",
+          "conformance.language.rejected::assigned_graph_input",
+          "conformance.language.rejected::assigned_hook_input",
+          "conformance.language.rejected::assigned_iteration_element",
+          "conformance.language.rejected::assigned_iteration_field",
+          "conformance.language.rejected::assigned_let_element",
+          "conformance.language.rejected::assigned_let_field",
+          "conformance.language.rejected::assigned_let_key",
+          "conformance.language.rejected::assigned_parameter_element",
+          "conformance.language.rejected::assigned_parameter_member",
+          "conformance.language.rejected::assigned_wrong_element_value",
+          "conformance.language.rejected::assigned_wrong_entry_value",
+          "conformance.language.rejected::assigned_wrong_field_value",
+          "conformance.language.rejected::assigned_wrong_key",
+          "conformance.language.rejected::designated_bid",
+          "conformance.language.rejected::seal"
+        ],
+        "runtime": [
+          "conformance.runtime::a_graph_assigns_into_its_ordinary_value",
+          "conformance.runtime::a_graph_write_rebinds_the_var_to_a_new_connection",
+          "conformance.runtime::a_hook_adds_and_replaces_keys_of_its_state",
+          "conformance.runtime::a_hook_assigns_into_its_state_and_its_var",
+          "conformance.runtime::a_source_assigns_into_its_cache",
+          "conformance.runtime::a_write_into_a_member_of_out_publishes_that_child"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
@@ -2797,6 +2862,8 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_graph_assigns_into_its_ordinary_value",
+          "conformance.runtime::a_graph_write_rebinds_the_var_to_a_new_connection",
           "conformance.runtime::a_live_key_selection_is_valid_only_while_its_entry_exists",
           "conformance.runtime::switching_keys_follows_the_new_child"
         ],
@@ -5186,7 +5253,9 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_source_assigns_into_its_cache"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/control-flow-and-sources.md",
@@ -5200,6 +5269,7 @@
         "runtime": [
           "conformance.runtime::a_delayed_yield_keeps_its_payload_until_it_wakes",
           "conformance.runtime::a_resumed_source_keeps_its_locals_until_it_returns",
+          "conformance.runtime::a_source_assigns_into_its_cache",
           "conformance.runtime::yield_payload_failure_precedes_target_validation"
         ],
         "runtime_realtime": [
@@ -5660,6 +5730,7 @@
           "conformance.runtime::a_whole_empty_fixed_list_publishes_once",
           "conformance.runtime::a_whole_set_replaces_the_previous_members",
           "conformance.runtime::a_whole_struct_is_a_trace_cell",
+          "conformance.runtime::a_write_into_a_member_of_out_publishes_that_child",
           "conformance.runtime::a_zero_duration_in_start_wakes_the_alarm_at_the_first_evaluation",
           "conformance.runtime::a_zero_duration_in_start_wakes_the_first_evaluation",
           "conformance.runtime::an_empty_delta_leaves_a_valid_empty_list_silent",
@@ -5699,6 +5770,7 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::assigned_clock_property",
           "conformance.language.rejected::reading_bounded_by_its_run",
           "conformance.language.rejected::reading_read_as_another_type",
           "conformance.language.rejected::reading_stored_twice",
@@ -6667,7 +6739,6 @@
     "CTRL-9",
     "CTRL-10",
     "CTRL-11",
-    "SOURCE-1",
     "ERR-1",
     "ERR-3",
     "ERR-11",
@@ -6682,7 +6753,6 @@
     "EXPR-15",
     "EXPR-16",
     "EXPR-17",
-    "EXPR-18",
     "EXPR-19",
     "EXPR-20",
     "FN-1",
@@ -6692,7 +6762,6 @@
     "FN-10",
     "FN-19",
     "FN-20",
-    "GEN-20",
     "GEN-22",
     "GEN-23",
     "GEN-24",
@@ -6854,9 +6923,9 @@
   ],
   "suite_counts": {
     "core_conformance": 221,
-    "language_accepted": 61,
-    "language_rejected": 205,
-    "runtime": 227,
+    "language_accepted": 71,
+    "language_rejected": 219,
+    "runtime": 233,
     "runtime_realtime": 2
   }
 }
