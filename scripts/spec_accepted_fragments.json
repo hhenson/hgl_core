@@ -364,6 +364,19 @@
           "}"
         ]
       }
+    },
+    "spec/testing-and-eval.md#6": {
+      "unsupported": "A `signal` input's `bool` replay is a type.mismatch: hgl-compiler#1286.",
+      "diagnostics": [
+        {
+          "code": "type.mismatch",
+          "line": 10
+        },
+        {
+          "code": "type.mismatch",
+          "line": 11
+        }
+      ]
     }
   }
 }
