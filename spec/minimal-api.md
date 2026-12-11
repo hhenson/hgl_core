@@ -14,7 +14,7 @@ those declarations are still owed.
 | [Temporal endpoints](temporal-endpoints.md) | END-1 to END-11 | Publication, validity, deltas, windows, references |
 | [Capabilities](capabilities.md) | CAP-1 to CAP-8 | Clock, logger, scheduler, alarm, global store |
 | [List operations](list-operations.md) | LIST-1 to LIST-3 | `append` and `extend` |
-| [Collection operations](collection-operations.md) | COLL-1 to COLL-6 | `len`, `has`, `remove`, `in_` |
+| [Collection operations](collection-operations.md) | COLL-1 to COLL-7 | `len`, `has`, `remove`, `in_`, `make_set_`, `make_dict_` |
 | [Indexing and members](indexing-and-members.md) | IDX-1 to IDX-7 | `getitem_`, `getattr_`, `setitem_`, `setattr_` |
 | [Compound assignment](compound-assignment.md) | ASG-1 to ASG-7 | `+=` and the other compound identities |
 | [Mapping and reduction](mapping.md) | MAP-1 to MAP-10, RED-1 to RED-7, SET-1 to SET-3 | `map`, `reduce`, key sets |

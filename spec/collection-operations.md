@@ -1,9 +1,9 @@
 # Collection operations
 
-Status: COLL-1 through COLL-6 are agreed. The declarations are reference
+Status: COLL-1 through COLL-7 are agreed. The declarations are reference
 declarations: `hgl/` declares `has` with the store's candidate alone
-([capabilities](capabilities.md), CAP-6), and none of `len`, `remove` or
-`in_`.
+([capabilities](capabilities.md), CAP-6), `make_set_` and `make_dict_`
+with the candidates shown, and none of `len`, `remove` or `in_`.
 
 ## Scope and API
 
@@ -11,7 +11,9 @@ The [language specification](https://github.com/hhenson/hgl_spec/blob/main/spec/
 says what a list, a set and a dictionary are and how each is written out
 and read. This contract has the operations value code asks of a
 collection it holds: how many entries it has, whether it has a key, a
-member or a dictionary entry, and the same collection without one.
+member or a dictionary entry, and the same collection without one. It
+has the two operators a set and a dictionary written out with
+connections are the calls of (the language's EXPR-33).
 [List operations](list-operations.md) give a list more entries, and
 [mapping and reduction](mapping.md) has the operations on two sets, the
 members one has and the other has not among them (SET-3).
@@ -22,6 +24,8 @@ members one has and the other has not among them (SET-3).
 | `has(store, key)` | Whether a dictionary has the key, or a set the member |
 | `entry in values` | Whether a list or set has the entry, or a dictionary has the key or key-value entry |
 | `remove(var values, key)` | The dictionary without the key, or the set without the member |
+| `make_set_(members...)` | The set of its arguments; `{bid, ask}` with a connection |
+| `make_dict_(entries...)` | The dictionary of its key-value pairs; `[name: bid]` with a connection |
 
 Reference declarations:
 
@@ -47,12 +51,20 @@ native impl const fn in_<K, V>(entry: tuple<K, V>, values: dict<K, V>) -> bool
 export operator remove<C, K>(var values: C, key: K)
 native impl const fn remove<K, V>(var values: dict<K, V>, key: K)
 native impl const fn remove<T>(var values: set<T>, key: T)
+
+export operator make_set_<T>(members: ...T) -> set<T>
+impl const fn make_set_<T>(members: ...T) -> set<T>
+
+export operator make_dict_<K, V>(entries: ...tuple<K, V>) -> dict<K, V>
+impl const fn make_dict_<K, V>(entries: ...tuple<K, V>) -> dict<K, V>
 ```
 
 Each candidate takes its operator's parameter names (the language's
 GEN-6), so a dictionary and a set are `has`'s `store`. `len`, `has`,
-`in_` and `remove` are prelude names: outside core a module declares
-none of them (the language's UNIT-12).
+`in_`, `remove`, `make_set_` and `make_dict_` are prelude names: outside
+core a module declares none of them (the language's UNIT-12). Core's
+candidates of `make_set_` and `make_dict_` are written in HGL and need
+no native.
 
 ## Rules
 
@@ -98,6 +110,23 @@ none of them (the language's UNIT-12).
   `d: dict<str, i64>`, `("a", 1) in d` tests the entry, while with
   `d2: dict<tuple<str, i64>, bool>`, `("a", 1) in d2` tests that tuple as
   a key alone.
+- **COLL-7.** `make_set_(members...)` is the set of its arguments: two
+  arguments of one value are one member, and none gives the empty set.
+  `make_dict_(entries...)` is the dictionary of its arguments, each a
+  `tuple<K, V>` of a key and its value: of two pairs with one key, the
+  value written last is held, and none gives the empty dictionary. A set
+  written out with an entry that is a connection, `{bid, ask}`, is
+  `make_set_(bid, ask)`, and a dictionary written out with a key that is
+  a connection, `[name: bid]`, is `make_dict_((name, bid))` (the
+  language's EXPR-33). Each has a value candidate alone. Given a
+  connection in a graph it is lifted (FN-6), as COLL-5 says of `len`,
+  `has` and `in_`: each evaluation admitted (FN-11) writes the
+  collection whole. A set is published as its change from the set the
+  node holds (TIME-7), so an evaluation that gives the set already held
+  is no tick. Called by name, neither rejects a repeated constant:
+  `make_set_(1, 2, 1)` is `{1, 2}`, and
+  `make_dict_(("a", 2.0), ("a", 1.0))` holds 1.0 under `"a"`. That
+  check is the literal's (EXPR-9, EXPR-33).
 
 ## Examples
 
@@ -214,3 +243,47 @@ in a graph whose `limits` is a connection (`connection.as_constant`,
 COLL-5); and, each the language's, `remove(fixed, "a")` for a `let`
 (`binding.immutable`) and `remove({"a": 1}, "a")`, whose dictionary is no
 place (`argument.place`).
+
+Accepted illustration of COLL-7, complete module. Its calls by name and
+their traces are core conformance (`collection_construction`); the
+literals that are these calls wait on
+[hgl-compiler#1597](https://github.com/hhenson/hgl-compiler/issues/1597):
+
+```hgl
+module examples.collection_construction
+
+fn both(bid: i64, ask: i64) -> set<i64> => make_set_(bid, ask)
+
+fn one(entry: tuple<str, f64>) -> dict<str, f64> => make_dict_(entry)
+
+test a_row_for_each_form {
+    let pair: set<i64> = [1, 2]
+    let last: dict<str, f64> = ["a": 1.0]
+    let a1: dict<str, f64> = ["a": 1.0]
+    let a2: dict<str, f64> = ["a": 2.0]
+    let b2: dict<str, f64> = ["b": 2.0]
+
+    assert make_set_(1, 2, 1) == pair
+    assert make_dict_(("a", 2.0), ("a", 1.0)) == last
+    assert eval both(bid: [1, _, 3, 2, _], ask: [_, 2, 1, _, 2]) == [
+        _,
+        delta<set<i64>>(added: [1, 2]),
+        delta<set<i64>>(added: [3], removed: [2]),
+        delta<set<i64>>(added: [2], removed: [3]),
+        delta<set<i64>>(removed: [1])
+    ]
+    assert eval one(entry: [("a", 1.0), ("a", 2.0), ("b", 2.0)]) == [a1, a2, b2]
+}
+```
+
+`both` publishes nothing until both inputs are valid. In the third
+cycle `{3, 1}` replaces `{1, 2}`, and in the fifth both inputs hold 2,
+one member. `one` writes its dictionary whole at each tick, so a key
+that changes leaves no entry of the key it replaces. In a graph,
+`{bid, ask}` and `[name: bid]` are these calls (EXPR-33).
+
+Deliberate source rejections, each the language's (EXPR-9): `{1, 1}`, a
+set written out with two entries that are one constant, where
+`make_set_(1, 1)` is `{1}`; and `["a": 2.0, "a": 1.0]`
+(`dict.duplicate_key`), where `make_dict_(("a", 2.0), ("a", 1.0))`
+holds 1.0 under `"a"`.

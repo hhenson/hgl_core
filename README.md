@@ -54,6 +54,8 @@ scheduling, and the global store's candidates,
 `hgl/native/endpoints.hgl` the endpoint operations,
 `hgl/native/lists.hgl` the operations that give a list more entries, and
 `hgl/native/tenors.hgl` a tenor's arithmetic, order, and text.
+`hgl/core/collections.hgl` has `make_set_` and `make_dict_`, the calls a
+set and a dictionary written with connections are, as HGL.
 `hgl/core/calendar.hgl` has the calendar and rolling-rule operators and, as
 HGL, the candidates that move a date by a tenor.
 Providers implement only those native declarations. `replay` and `record`,

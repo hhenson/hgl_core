@@ -87,7 +87,7 @@ class AcceptedSpecCheckTest(unittest.TestCase):
     def test_repository_discovers_every_accepted_fragment_and_manifest_is_current(self):
         fragments = check_spec_accepted.find_fragments(REPO_ROOT)
         entries = check_spec_accepted.load_manifest(SCRIPTS / "spec_accepted_fragments.json")
-        self.assertEqual(len(fragments), 43)
+        self.assertEqual(len(fragments), 44)
         self.assertEqual(
             {fragment.key for fragment in fragments} & entries.keys(),
             set(entries),
