@@ -589,7 +589,7 @@ test a_runtime_tuple_child_takes_result_and_nullable_forms {
 fn read_pair(pairs: list<tuple<i64, i64>, 2>, position: i64) -> tuple<i64, i64> {
     when {
         let child = pairs[position]
-        return child # consuming read
+        return child
     }
 }
 
@@ -597,16 +597,18 @@ fn plain_pair(step: i64, position: i64) -> tuple<i64, i64> =>
     read_pair(partial_pairs(step), position)
 
 /**
-A plain tuple child read consumes the completed value at its source location.
+A plain read of a partial tuple child fails with `value.unset_read`.
 
 Rules:
-    ERR-14
+    ERR-14, TST-10
 
 Status:
     agreed
 */
-test a_plain_child_failure_points_to_the_read {
-    assert eval plain_pair(step: [0], position: [0]) == [(3, 4)]
+test a_plain_read_of_an_unset_child_fails {
+    assert raises("value.unset_read") {
+        eval plain_pair(step: [0], position: [0])
+    }
 }
 
 fn gaps(step: i64) -> list<i64> {
@@ -702,16 +704,18 @@ test generic_nullable_child_compares_the_payload {
 }
 
 /**
-A generic nullable child comparison still requires the selected endpoint to be set.
+A generic nullable child comparison raises `value.unset_read` when the selected endpoint is unset.
 
 Rules:
-    ERR-14, ERR-15, GEN-7
+    ERR-14, ERR-15, GEN-7, TST-10
 
 Status:
     agreed
 */
 test generic_nullable_child_still_raises_if_unset {
-    assert eval compare_partial_nullable_child(index: [0], probe: [1]) == [true]
+    assert raises("value.unset_read") {
+        eval compare_partial_nullable_child(index: [0], probe: [1])
+    }
 }
 
 # ERR-15: a candidate that keeps the whole result wins over one that
@@ -850,7 +854,7 @@ test fewer_result_reads_includes_checked_children {
 fn plain_scalar_child(parts: list<i64, 2>, index: i64) -> i64 {
     when {
         let entry = parts[index]
-        return entry # consuming scalar child read
+        return entry
     }
 }
 
@@ -858,57 +862,63 @@ fn observe_plain_scalar_child(index: i64, reading: i64, probe: i64) -> i64 =>
     plain_scalar_child(publish_scalar_child(index, reading), probe)
 
 /**
-A consuming scalar child read returns the selected published value.
+A plain read of an unset scalar child fails with `value.unset_read`.
 
 Rules:
-    ERR-14
+    ERR-14, TST-10
 
 Status:
     agreed
 */
-test unset_child_diagnostic_names_the_child {
-    assert eval observe_plain_scalar_child(index: [0], reading: [3], probe: [1]) == [3]
+test a_plain_read_of_an_unset_scalar_child_fails {
+    assert raises("value.unset_read") {
+        eval observe_plain_scalar_child(index: [0], reading: [3], probe: [1])
+    }
 }
 
-# ERR-14: a nested read of a bound child retains the consuming HGL location.
+# ERR-14: a nested read of a bound child consumes its value.
 fn bound_nested(values: dict<str, dict<str, dict<str, i64>>>) -> i64 {
     when valid([]) {
         let d = values["a"]
-        if all_valid(d["b"]) { return d["b"]["c"] } # nested bound-child read
+        if all_valid(d["b"]) { return d["b"]["c"] }
     }
 }
 
 /**
-A nested read through a bound child retains its consuming source location.
+A nested read of an unset bound child fails with `value.unset_read`.
 
 Rules:
-    ERR-14
+    ERR-14, TST-10
 
 Status:
     agreed
 */
-test bound_nested_child_failure_points_to_the_read {
-    assert eval bound_nested(values: [["a": ["b": []]]]) == [1]
+test a_nested_read_of_an_unset_bound_child_fails {
+    assert raises("value.unset_read") {
+        eval bound_nested(values: [["a": ["b": []]]])
+    }
 }
 
 fn bound_single(values: dict<str, dict<str, dict<str, i64>>>) -> i64 {
     when valid([]) {
         let d = values["a"]["b"]
-        if all_valid(d) { return d["c"] } # single bound-child read
+        if all_valid(d) { return d["c"] }
     }
 }
 
 /**
-A single bound nested child retains its consuming source location.
+A read through a single unset bound child fails with `value.unset_read`.
 
 Rules:
-    ERR-14
+    ERR-14, TST-10
 
 Status:
     agreed
 */
-test bound_single_child_failure_points_to_the_read {
-    assert eval bound_single(values: [["a": ["b": []]]]) == [1]
+test a_single_read_of_an_unset_bound_child_fails {
+    assert raises("value.unset_read") {
+        eval bound_single(values: [["a": ["b": []]]])
+    }
 }
 
 const fn is_null<T>(value: T?) -> bool => value == null

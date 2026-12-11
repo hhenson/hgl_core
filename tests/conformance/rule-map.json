@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 161,
+  "cases_with_more_than_three_rules": 162,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "8f9f015708a82c4005ab5f6759cb055369bb45df",
   "rules": {
@@ -1424,6 +1424,7 @@
           "conformance.runtime::a_child_binding_does_not_read_or_check_its_position",
           "conformance.runtime::a_dynamic_nested_child_delta_checks_the_child_tick",
           "conformance.runtime::a_growing_list_with_a_gap_has_a_result_form",
+          "conformance.runtime::a_nested_read_of_an_unset_bound_child_fails",
           "conformance.runtime::a_nullable_child_delta_read_observes_only_the_current_cycle",
           "conformance.runtime::a_nullable_duration_window_delta_shows_arrivals_and_exits",
           "conformance.runtime::a_partial_dictionary_tuple_entry_reads_as_err",
@@ -1431,17 +1432,17 @@
           "conformance.runtime::a_partial_dictionary_whole_reads_as_null",
           "conformance.runtime::a_partial_tuple_entry_reads_as_null",
           "conformance.runtime::a_plain_branch_window_delta_read_fails",
-          "conformance.runtime::a_plain_child_failure_points_to_the_read",
+          "conformance.runtime::a_plain_read_of_an_unset_child_fails",
+          "conformance.runtime::a_plain_read_of_an_unset_scalar_child_fails",
           "conformance.runtime::a_result_accepts_the_read_of_a_window_before_it_is_all_valid",
           "conformance.runtime::a_result_accepts_the_read_of_an_invalid_child",
           "conformance.runtime::a_runtime_tuple_child_takes_result_and_nullable_forms",
+          "conformance.runtime::a_single_read_of_an_unset_bound_child_fails",
           "conformance.runtime::a_whole_dictionary_distinguishes_unset_and_partial_entries",
           "conformance.runtime::a_whole_list_with_a_gap_reads_as_null",
           "conformance.runtime::a_window_below_its_minimum_reads_as_null",
           "conformance.runtime::a_window_of_a_duration_has_no_delta_where_a_value_only_leaves",
           "conformance.runtime::an_arrival_at_a_full_window_of_ticks_pushes_out_its_oldest_value",
-          "conformance.runtime::bound_nested_child_failure_points_to_the_read",
-          "conformance.runtime::bound_single_child_failure_points_to_the_read",
           "conformance.runtime::child_equality_raises_for_an_unset_operand",
           "conformance.runtime::child_null_checks_read_the_nullable_form",
           "conformance.runtime::child_null_guards",
@@ -1455,8 +1456,7 @@
           "conformance.runtime::guarded_dynamic_nested_dictionary_payload_read",
           "conformance.runtime::output_observer_read_results_track_staged_state",
           "conformance.runtime::reading_an_invalid_child_at_a_runtime_index_fails",
-          "conformance.runtime::the_delta_of_a_type_parameter_is_its_instances",
-          "conformance.runtime::unset_child_diagnostic_names_the_child"
+          "conformance.runtime::the_delta_of_a_type_parameter_is_its_instances"
         ],
         "runtime_realtime": []
       },
@@ -6252,7 +6252,13 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_nested_read_of_an_unset_bound_child_fails",
+          "conformance.runtime::a_plain_read_of_an_unset_child_fails",
+          "conformance.runtime::a_plain_read_of_an_unset_scalar_child_fails",
+          "conformance.runtime::a_single_read_of_an_unset_bound_child_fails",
+          "conformance.runtime::generic_nullable_child_still_raises_if_unset"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/tests-and-eval.md",
@@ -7278,7 +7284,6 @@
     "TST-2",
     "TST-4",
     "TST-8",
-    "TST-10",
     "TST-11",
     "TST-12",
     "TST-13",
