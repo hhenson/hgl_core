@@ -2,8 +2,8 @@
 
 Status: agreed baseline, explicit operator configuration, approximate equality,
 full comparison, IEEE division default, the zero policy of every division,
-and checked-division result contract. No executable conformance or native ABI
-is specified.
+and checked-division result contract. No native ABI is specified. The
+[rule map](../tests/conformance/rule-map.json) lists each rule's cases.
 
 ## Contract
 
