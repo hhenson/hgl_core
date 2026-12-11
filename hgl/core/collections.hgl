@@ -35,11 +35,9 @@ Ticks:
       holds: an evaluation that gives the set already held is no tick.
 
 Validity:
-    Lifted, each connection given to it is valid before the call is
-    evaluated; one that is silent gives the value it holds. A member
-    that is a struct, a tuple, a fixed list or a window is supplied only
-    where it is all valid as well: while one is valid and not all
-    valid, the call is not evaluated (FN-11).
+    Lifted, the call is evaluated where FN-11 admits it: each connection
+    given to it is valid, and one with children, as a tuple, is all
+    valid. One that is silent gives the value it holds.
 
 Examples:
     ~~~hgl
@@ -70,6 +68,8 @@ export operator make_set_<T>(members: ...T) -> set<T>
 impl const fn make_set_<T>(members: ...T) -> set<T> {
     var seen: dict<T, bool> = []
     for member in members { seen[member] = true }
+    # A program's candidate of `keys` for `dict<T, bool>` redirects this
+    # call (GEN-5); it is baselined under hgl_core#203.
     return keys(seen)
 }
 
@@ -110,15 +110,9 @@ Ticks:
       cycle in which a key or a value ticks and the call is admitted.
 
 Validity:
-    Lifted, each connection given to it is valid before the call is
-    evaluated; one that is silent gives the value it holds. A pair
-    given by name as one `tuple<K, V>` connection, `make_dict_(entry)`,
-    is supplied only where the tuple is all valid as well (FN-11): a
-    tuple that is valid with one child not yet valid holds the call
-    back. The pair of the literal `[name: bid]` is supplied where `name`
-    and `bid` would each be as arguments of their own (EXPR-33). A
-    value that is a struct, a tuple, a fixed list or a window is
-    supplied only where it is all valid.
+    Lifted, the call is evaluated where FN-11 admits it: each connection
+    given to it is valid, and one with children, as a `tuple<K, V>`
+    pair, is all valid. One that is silent gives the value it holds.
 
 Examples:
     ~~~hgl
