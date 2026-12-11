@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 148,
+  "cases_with_more_than_three_rules": 149,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "cd1cd4d5a19b6b84b5f813cba11d4a5fa90ddb8c",
   "rules": {
@@ -1088,6 +1088,7 @@
     "END-4": {
       "cases": {
         "core_conformance": [
+          "core_conformance::graph_format_borrowed_input_loses_validity",
           "core_conformance::identity_arithmetic_invalidates_and_recovers",
           "core_conformance::identity_arithmetic_publications",
           "core_conformance::keyed_map_removes_a_child_result_on_invalidation",
@@ -1122,7 +1123,9 @@
     },
     "END-5": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::graph_format_borrowed_input_loses_validity"
+        ],
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
@@ -1968,6 +1971,7 @@
     "FMT-6": {
       "cases": {
         "core_conformance": [
+          "core_conformance::graph_format_borrowed_input_loses_validity",
           "core_conformance::graph_format_borrows_mixed_inputs",
           "core_conformance::graph_format_defaults_wait_for_every_input",
           "core_conformance::graph_format_trigger_with_arguments",
@@ -1990,6 +1994,7 @@
           "core_conformance::format_hgl_string_literal",
           "core_conformance::format_marked_payloads",
           "core_conformance::format_marks_ticked_payloads",
+          "core_conformance::graph_format_borrowed_input_loses_validity",
           "core_conformance::graph_format_trigger_validity",
           "core_conformance::graph_quote_ticks",
           "core_conformance::tuple_text_composes_nullable_and_compound_members"
@@ -2010,6 +2015,7 @@
         "core_conformance": [
           "core_conformance::delta_text_from_collection_ticks",
           "core_conformance::delta_text_from_nullable_list_ticks",
+          "core_conformance::graph_format_borrowed_input_loses_validity",
           "core_conformance::graph_format_borrows_mixed_inputs",
           "core_conformance::graph_format_defaults_wait_for_every_input",
           "core_conformance::graph_format_sample_below_one",
@@ -2035,6 +2041,7 @@
           "core_conformance::empty_tuple_text_writes_parentheses",
           "core_conformance::format_marks_ticked_payloads",
           "core_conformance::format_wall_time_in_value_code",
+          "core_conformance::graph_format_borrowed_input_loses_validity",
           "core_conformance::graph_format_borrows_mixed_inputs",
           "core_conformance::graph_format_defaults_wait_for_every_input",
           "core_conformance::graph_format_trigger_with_arguments",
@@ -6454,7 +6461,7 @@
     "conformance.runtime::a_value_place_selects_the_result_form"
   ],
   "suite_counts": {
-    "core_conformance": 220,
+    "core_conformance": 221,
     "language_accepted": 53,
     "language_rejected": 169,
     "runtime": 202,
