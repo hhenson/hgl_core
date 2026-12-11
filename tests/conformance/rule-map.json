@@ -3537,6 +3537,8 @@
     "GEN-5": {
       "cases": {
         "core_conformance": [
+          "core_conformance.business_days_always_less::business_days_always_less_does_not_affect_counts",
+          "core_conformance.business_days_never_greater::business_days_never_greater_does_not_affect_counts",
           "core_conformance::a_program_compare_for_the_parent_is_selected",
           "core_conformance::a_struct_own_compare_is_not_used_through_the_parent",
           "core_conformance::accepted_cases_run_on_cpp",
@@ -6196,6 +6198,8 @@
     "TEN-6": {
       "cases": {
         "core_conformance": [
+          "core_conformance.business_days_always_less::business_days_always_less_does_not_affect_counts",
+          "core_conformance.business_days_never_greater::business_days_never_greater_does_not_affect_counts",
           "core_conformance::business_days_start_from_a_business_day"
         ],
         "language_accepted": [],
@@ -6671,6 +6675,8 @@
     "TST-1": {
       "cases": {
         "core_conformance": [
+          "core_conformance.business_days_always_less::business_days_always_less_does_not_affect_counts",
+          "core_conformance.business_days_never_greater::business_days_never_greater_does_not_affect_counts",
           "core_conformance.cmp_result_always_equal::cmp_result_always_equal_does_not_affect_defaults",
           "core_conformance.cmp_result_constant_conversion::cmp_result_constant_conversion_does_not_affect_defaults",
           "core_conformance.cmp_result_name_conversion::cmp_result_name_conversion_does_not_recurse",
@@ -7785,7 +7791,7 @@
     "conformance.runtime::a_value_place_selects_the_result_form"
   ],
   "suite_counts": {
-    "core_conformance": 241,
+    "core_conformance": 243,
     "language_accepted": 159,
     "language_rejected": 349,
     "runtime": 341,
