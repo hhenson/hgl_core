@@ -179,18 +179,10 @@
       ]
     },
     "spec/diagnostics.md#1": {
-      "unsupported": "The accepted debug_print graph illustration, including its clock places, marks, and trigger options, is hgl-compiler#434 step 3.",
+      "unsupported": "DBG-4 / hgl_core#423: core does not yet declare the print_delta option of the graph debug_print candidates.",
       "diagnostics": [
         {
-          "code": "format.argument",
-          "line": 6
-        },
-        {
-          "code": "format.specifier",
-          "line": 6
-        },
-        {
-          "code": "format.unused",
+          "code": "operator.no_candidate",
           "line": 11
         }
       ]
