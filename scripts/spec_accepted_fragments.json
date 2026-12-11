@@ -342,7 +342,7 @@
         ]
       }
     },
-    "spec/temporal-endpoints.md:306": {
+    "spec/temporal-endpoints.md:330": {
       "scope": {
         "body": "statements",
         "prefix": [
@@ -353,15 +353,6 @@
           "}"
         ]
       }
-    },
-    "spec/value-function-lifting.md:88": {
-      "unsupported": "UNIT-8 / hgl_core#250: the fragment violates default.order; open PR #336 owns the parameter-order correction.",
-      "diagnostics": [
-        {
-          "code": "default.order",
-          "line": 89
-        }
-      ]
     },
     "spec/tenor-operations.md:100": {
       "scope": {

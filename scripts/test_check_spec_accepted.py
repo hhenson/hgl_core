@@ -93,7 +93,7 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             set(entries),
         )
         self.assertEqual(check_spec_accepted.manifest_errors(fragments, entries), [])
-        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 7)
+        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 6)
         self.assertEqual(sum(entry.scope is not None for entry in entries.values()), 7)
         self.assertIn("hgl_core#185", entries["spec/indexing-and-members.md:279"].unsupported)
         self.assertEqual(
@@ -107,7 +107,8 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         )
         self.assertEqual(entries["spec/indexing-and-members.md:279"].supported_excludes, (307,))
         self.assertEqual(entries["spec/scalar-operators.md:472"].supported_excludes, (486, 497))
-        self.assertIn("PR #336", entries["spec/value-function-lifting.md:88"].unsupported)
+        self.assertNotIn("spec/value-function-lifting.md:88", entries)
+        self.assertIn("spec/temporal-endpoints.md:330", entries)
         for location, links in {
             "spec/collection-operations.md:109": ("hgl_core#281", "#282", "hgl-compiler#1339"),
             "spec/compound-assignment.md:151": ("hgl_core#187", "hgl-compiler#1051"),
