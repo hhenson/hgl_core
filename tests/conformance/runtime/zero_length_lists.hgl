@@ -76,3 +76,25 @@ Status:
 test a_published_empty_fixed_list_satisfies_its_parents_all_valid {
     assert eval left_of_empty_list(pair: [(7, []), _, (8, [])]) == [7, _, 8]
 }
+
+/**
+An empty fixed-list child stays valid while only its tuple sibling changes.
+The first delta supplies only the scalar, so the guard stays silent. The next
+publishes the empty child; later scalar-only deltas pass the guard without
+publishing that child again.
+
+Rules:
+    TIME-7, TIME-9, END-7
+
+Status:
+    agreed
+*/
+test scalar_only_tuple_deltas_preserve_an_empty_fixed_list_child {
+    assert eval left_of_empty_list(pair: [
+        (7, null),
+        (8, []),
+        (9, null),
+        _,
+        (10, null),
+    ]) == [_, 8, 9, _, 10]
+}

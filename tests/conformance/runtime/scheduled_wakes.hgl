@@ -193,16 +193,16 @@ fn wake_after(delay: duration) -> bool {
     }
 }
 
-fn wake_failures(delay: duration) -> bool {
+fn wake_failures(delay: duration) -> str {
     let boundary = capture(wake_after, delay)
-    return failure_seen(boundary.error)
+    return boundary.error.code
 }
 
 /**
 A wake asked of the scheduler outside `start` with a duration that is not more than zero fails.
 The delay is an input, asked for in a `when`, so the compiler does not see
 it. A delay of 1us is asked for without failure; one of 0s fails the node,
-and its capture's error stream ticks.
+and its capture's error stream publishes `schedule.non_positive_duration`.
 
 Rules:
     TIME-8, CAP-4, ERR-7
@@ -211,7 +211,7 @@ Status:
     agreed
 */
 test a_zero_duration_asked_of_the_scheduler_fails {
-    assert eval wake_failures(delay: [1us, 0s]) == [_, true]
+    assert eval wake_failures(delay: [1us, 0s]) == [_, "schedule.non_positive_duration"]
 }
 
 fn wake_at_start(value: i64) -> str {
@@ -325,4 +325,45 @@ Status:
 */
 test a_wake_stays_due_after_a_reset_inside_it {
     assert published(eval due_after_reset()) == [true]
+}
+
+fn count_alarm_wakes(passive_input: i64) -> i64 {
+    state count: i64 = 0
+    inject alarm
+    start { schedule(alarm, 2us) }
+    when modified([]) && valid([]) {
+        count += 1
+        if count < 3 { schedule(alarm, 2us) }
+        return count
+    }
+}
+
+/**
+An alarm wakes a handler with empty input selections while its passive input is silent.
+The handler reschedules and publishes at 2us, 4us and 6us.
+
+Rules:
+    TIME-9, TIME-11
+
+Status:
+    agreed
+*/
+test an_alarm_wakes_with_its_passive_input_silent {
+    assert eval count_alarm_wakes(passive_input: [_, _, _, _, _, _, _]) ==
+                                                [_, _, 1, _, 2, _, 3]
+}
+
+/**
+A passive input publishing between alarm wakes leaves the alarm's cadence intact.
+The input publishes at 0us, 1us and 3us. The handler publishes at 2us, 4us and 6us.
+
+Rules:
+    TIME-9, TIME-11
+
+Status:
+    agreed
+*/
+test an_alarm_wakes_between_passive_input_ticks {
+    assert eval count_alarm_wakes(passive_input: [1, 2, _, 4, _, _, _]) ==
+                                                [_, _, 1, _, 2, _, 3]
 }
