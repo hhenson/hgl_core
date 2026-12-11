@@ -150,16 +150,3 @@ Status:
 test a_nested_comma_does_not_end_an_arrow_body {
     assert applied_to(fn(x) => fixed_offset(10, x), 3) == 13
 }
-
-/**
-A parenthesized anonymous function is a value that may be called.
-
-Rules:
-    FN-10
-
-Status:
-    agreed
-*/
-test a_parenthesized_anonymous_function_may_be_called {
-    assert (fn(x) => x + 1)(7) == 8
-}

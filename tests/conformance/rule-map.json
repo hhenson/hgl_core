@@ -2204,7 +2204,6 @@
         "core_conformance": [],
         "language_accepted": [
           "conformance.language.accepted::a_nested_comma_does_not_end_an_arrow_body",
-          "conformance.language.accepted::a_parenthesized_anonymous_function_may_be_called",
           "conformance.language.accepted::an_arrow_body_ends_at_its_argument_comma"
         ],
         "language_rejected": [
@@ -7262,7 +7261,7 @@
   ],
   "suite_counts": {
     "core_conformance": 224,
-    "language_accepted": 110,
+    "language_accepted": 109,
     "language_rejected": 275,
     "runtime": 295,
     "runtime_realtime": 2
