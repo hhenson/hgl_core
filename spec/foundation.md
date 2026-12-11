@@ -30,9 +30,10 @@ by this charter and the contracts the [contract index](minimal-api.md) lists.
   syntax form binds; an operation on the language's own types or on the run
   that cannot be written in HGL over the rest of core; and what `eval`
   wires. By default core holds every native declaration, in `hgl/native/`:
-  an operation that needs a native is core's. An operation that can be
-  written in HGL over core belongs to the standard library, which by
-  default requires no native. A native of the standard library is an
+  an operation that needs a native, a mathematical or a text function
+  among them, is core's. An operation that can be written in HGL over core
+  belongs to the standard library, which by default requires no native: it
+  is HGL over core only. A native of the standard library is an
   exception the owner agrees, proposed with its reason. What core exported
   when this rule was agreed, 2026-12-11, stays in core, those exports
   written in HGL over core included.
