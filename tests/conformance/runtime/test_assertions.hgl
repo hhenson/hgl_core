@@ -56,7 +56,7 @@ struct AssertionTag {
 impl const fn eq_(lhs: AssertionTag, rhs: AssertionTag) -> bool => true
 
 fn assertion_tagged(tag: AssertionTag) -> AssertionTag {
-    when { return tag }
+    when all_valid(tag) { return tag }
 }
 
 /**
