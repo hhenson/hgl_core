@@ -2357,8 +2357,12 @@
     "FN-4": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_temporal_and_a_value_function_share_a_name"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::twin_total"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -5776,9 +5780,12 @@
         ],
         "language_accepted": [
           "cold.register::proof",
-          "cold.register::reprint"
+          "cold.register::reprint",
+          "conformance.language.accepted::shared_test_helpers_may_be_referenced_forward"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::exported_audit"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -5887,7 +5894,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::production_count"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6346,7 +6355,9 @@
           "core_conformance::values_typed_as_one_abstract_struct_compare_by_the_struct_each_holds"
         ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.nominal_types.reader::doubled_other"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6356,7 +6367,9 @@
     "TYPE-4": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::conflicting_inherited_defaults_take_the_child_override"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -6469,9 +6482,12 @@
         "language_rejected": [
           "conformance.bare_alias.reader::read_bare_alias_before_local",
           "conformance.language.rejected::parameter_as_type",
+          "conformance.language.rejected::probe_by_name",
           "conformance.language.rejected::read_before_later_let",
           "conformance.language.rejected::read_in_own_initializer",
-          "conformance.language.rejected::release"
+          "conformance.language.rejected::release",
+          "conformance.language.rejected::running_before_var",
+          "conformance.prelude_only.reader::read_marker"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -6482,8 +6498,12 @@
     "UNIT-11": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::prelude_names_bind_without_a_use"
+        ],
+        "language_rejected": [
+          "conformance.prelude_only.reader::read_marker"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6493,8 +6513,11 @@
     "UNIT-12": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::tally"
+        ],
         "language_rejected": [
+          "conformance.language.rejected::counted_twice",
           "conformance.language.rejected::duplicate_parameter"
         ],
         "runtime": [],
@@ -6520,7 +6543,9 @@
           "core_conformance::const_remainder_matches_runtime",
           "core_conformance::const_subtraction_matches_runtime"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::one_default_written_two_ways_needs_no_override"
+        ],
         "language_rejected": [
           "conformance.language.rejected::OVERFLOWING_CONSTANT",
           "conformance.language.rejected::ZERO_DIVISOR_CONSTANT"
@@ -6563,7 +6588,8 @@
           "cold.counter::exported_operator_accepts_candidates_across_modules",
           "cold.register::proof",
           "cold.register::reprint",
-          "conformance.qualified_alias.reader::a_use_before_a_local_can_qualify_an_import"
+          "conformance.qualified_alias.reader::a_use_before_a_local_can_qualify_an_import",
+          "conformance.type_identity.reader::one_type_through_an_alias_and_two_imports"
         ],
         "language_rejected": [
           "cold.booth::fee",
@@ -6593,8 +6619,12 @@
     "UNIT-4": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.type_identity.reader::one_type_through_an_alias_and_two_imports"
+        ],
+        "language_rejected": [
+          "conformance.nominal_types.reader::doubled_other"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6604,8 +6634,15 @@
     "UNIT-5": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_temporal_and_a_value_function_share_a_name"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::counted_twice",
+          "conformance.language.rejected::gauge_reading",
+          "conformance.language.rejected::square_area",
+          "conformance.language.rejected::twin_total"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6615,8 +6652,17 @@
     "UNIT-6": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::module_declarations_may_be_referenced_forward",
+          "conformance.language.accepted::shared_test_helpers_may_be_referenced_forward",
+          "conformance.language.accepted::tally"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::exported_audit",
+          "conformance.language.rejected::probe_by_name",
+          "conformance.language.rejected::production_count",
+          "conformance.language.rejected::running_before_var"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6626,8 +6672,14 @@
     "UNIT-7": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.default_closure.reader::an_imported_default_keeps_its_closure",
+          "conformance.language.accepted::a_default_reads_the_declaring_scope"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::Span",
+          "conformance.language.rejected::choose_value"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6651,7 +6703,10 @@
     "UNIT-9": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::conflicting_inherited_defaults_take_the_child_override",
+          "conformance.language.accepted::one_default_written_two_ways_needs_no_override"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -6687,7 +6742,6 @@
     "EXPR-20",
     "FN-1",
     "FN-2",
-    "FN-4",
     "FN-5",
     "FN-10",
     "FN-19",
@@ -6750,7 +6804,6 @@
     "LEX-25",
     "LEX-26",
     "LEX-27",
-    "TST-2",
     "TST-4",
     "TST-8",
     "TST-10",
@@ -6759,7 +6812,6 @@
     "TST-13",
     "TST-14",
     "TST-15",
-    "TYPE-4",
     "TYPE-6",
     "TYPE-8",
     "TYPE-10",
@@ -6768,12 +6820,6 @@
     "TYPE-21",
     "TYPE-22",
     "TYPE-23",
-    "UNIT-4",
-    "UNIT-5",
-    "UNIT-6",
-    "UNIT-7",
-    "UNIT-9",
-    "UNIT-11",
     "UNIT-15",
     "CAP-2",
     "CAP-8",
@@ -6854,8 +6900,8 @@
   ],
   "suite_counts": {
     "core_conformance": 221,
-    "language_accepted": 61,
-    "language_rejected": 205,
+    "language_accepted": 71,
+    "language_rejected": 217,
     "runtime": 227,
     "runtime_realtime": 2
   }
