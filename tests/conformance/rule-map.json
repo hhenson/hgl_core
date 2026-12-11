@@ -504,6 +504,17 @@
       "source": "spec/foundation.md",
       "status": "agreed"
     },
+    "CORE-9": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/foundation.md",
+      "status": "agreed"
+    },
     "CRUN-1": {
       "cases": {
         "core_conformance": [],
@@ -1069,6 +1080,7 @@
           "conformance.language.rejected::arrival_read_plainly"
         ],
         "runtime": [
+          "conformance.runtime::a_bound_child_is_read_in_the_form_of_each_use",
           "conformance.runtime::a_dynamic_removal_must_be_within_fixed_list_bounds",
           "conformance.runtime::a_fixed_list_delta_reports_the_position_in_updated",
           "conformance.runtime::a_growing_list_keeps_its_vacant_positions",
@@ -2565,11 +2577,21 @@
           "conformance.language.accepted::type_pack_and_value_slot_resolve_type_by_kind"
         ],
         "language_rejected": [
+          "conformance.language.rejected::constant_in_annotation",
+          "conformance.language.rejected::constant_in_call",
+          "conformance.language.rejected::constant_in_constructor",
+          "conformance.language.rejected::constant_in_list_operand",
           "conformance.language.rejected::eastern",
           "conformance.language.rejected::entry",
+          "conformance.language.rejected::instantiate@187",
           "conformance.language.rejected::manifest",
           "conformance.language.rejected::measure_gauge",
           "conformance.language.rejected::notice",
+          "conformance.language.rejected::parameter_as_type",
+          "conformance.language.rejected::parameter_in_annotation",
+          "conformance.language.rejected::parameter_in_call",
+          "conformance.language.rejected::parameter_in_constructor",
+          "conformance.language.rejected::parameter_in_list_operand",
           "conformance.language.rejected::previous",
           "conformance.language.rejected::queue"
         ],
@@ -3848,7 +3870,7 @@
         "runtime_realtime": []
       },
       "source": "spec/mapping.md",
-      "status": "agreed"
+      "status": "mixed"
     },
     "MAP-3": {
       "cases": {
@@ -5993,6 +6015,7 @@
           "conformance.language.rejected::window_delta_constructed"
         ],
         "runtime": [
+          "conformance.runtime::a_bound_child_is_read_in_the_form_of_each_use",
           "conformance.runtime::a_branch_struct_delta_carries_only_held_fields",
           "conformance.runtime::a_dynamic_removal_must_be_within_fixed_list_bounds",
           "conformance.runtime::a_fixed_list_delta_reports_the_position_in_updated",
@@ -6239,6 +6262,7 @@
         ],
         "language_rejected": [
           "conformance.bare_alias.reader::read_bare_alias_before_local",
+          "conformance.language.rejected::parameter_as_type",
           "conformance.language.rejected::read_before_later_let",
           "conformance.language.rejected::read_in_own_initializer",
           "conformance.language.rejected::release"
@@ -6542,6 +6566,7 @@
     "CORE-6",
     "CORE-7",
     "CORE-8",
+    "CORE-9",
     "IDX-2",
     "IDX-5",
     "IDX-7",
@@ -6592,7 +6617,7 @@
   "suite_counts": {
     "core_conformance": 224,
     "language_accepted": 61,
-    "language_rejected": 198,
+    "language_rejected": 208,
     "runtime": 227,
     "runtime_realtime": 2
   }

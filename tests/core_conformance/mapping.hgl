@@ -36,13 +36,14 @@ fn map_whole_results(flags: list<bool, 2>, xs: list<i64, 2>) -> list<list<i64, 2
 A bare callback selects member types where they fit its required result.
 
 The nested result requires the whole list for the second parameter. The flags
-input still splits, so there are two children in both calls.
+input still splits, so there are two children in both calls. The case rests
+on MAP-2's proposed selection of a function given bare.
 
 Rules:
     MAP-2, MAP-3, FN-17, GEN-3
 
 Status:
-    agreed
+    proposed
 */
 test fixed_map_selects_compatible_callback_arguments {
     assert eval map_member_results(flags: [[true, false]], xs: [[3, 4]]) == [[3, 4]]

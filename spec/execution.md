@@ -95,7 +95,7 @@ fn replay<T>(const items: list<tuple<datetime, delta<T>>>) -> T {
 }
 
 fn record<T>(input: T, const key: str) {
-    cache entries: list<tuple<datetime, delta<T>>> = []
+    state entries: list<tuple<datetime, delta<T>>> = []
     inject clock, global_state
     when valid(input) && modified(input) {
         let change: result<delta<T>, error> = delta_value(input)
@@ -105,11 +105,12 @@ fn record<T>(input: T, const key: str) {
 }
 ```
 
-`replay` is a source that yields each entry at its time. `record` keeps
-its recording in a `cache`, which [`append`](list-operations.md) gives one
-more tuple at each publication. It reads the delta where a `result` is
-taken (END-3): in a cycle in which a value only leaves a window of a
-duration there is none, and it adds no tuple.
+`replay` is a source that yields each entry at its time. `record` starts
+with an empty list on a fresh run. On a target that supports checkpoints,
+restoring the run restores the list from node `state` (TIME-6).
+Each publication [appends](list-operations.md) one tuple to that list.
+`record` reads the delta where a `result` is taken (END-3). A cycle in
+which a value only leaves a duration window has no delta and adds no tuple.
 
 Illustration, complete module:
 
@@ -157,6 +158,11 @@ the earliest start. The replay list is `[(S, 7), (S + 2us, 0), (S + 3us, 9)]`.
 Nothing is scheduled at S + 4us, so the run ends. `record` puts its two
 tuples under the run's key at stop, and they are the run's output. Eval
 writes it dense (TST-6): `[7, _, _, 9]`.
+
+On a target that supports checkpoints, suppose the run resumes from a
+checkpoint taken after the cycle at S + 2us. The recorder then holds
+`[(S, 7)]`. The publication at S + 3us appends one tuple, so the output
+at stop is `[(S, 7), (S + 3us, 9)]`, the same as the uninterrupted run.
 
 | The run | Its output |
 | --- | --- |
