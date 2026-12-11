@@ -4628,6 +4628,10 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::dictionary_without_associative",
+          "conformance.language.rejected::dictionary_without_commutative",
+          "conformance.language.rejected::set_without_associative",
+          "conformance.language.rejected::set_without_commutative",
           "conformance.language.rejected::unordered_without_laws"
         ],
         "runtime": [],
@@ -6452,7 +6456,7 @@
   "suite_counts": {
     "core_conformance": 220,
     "language_accepted": 53,
-    "language_rejected": 165,
+    "language_rejected": 169,
     "runtime": 202,
     "runtime_realtime": 2
   }
