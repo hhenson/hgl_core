@@ -41,9 +41,10 @@ fixed before any run. A case's full name identifies its pack, for example
 `conformance.runtime::a_diamond_settles_before_its_join_runs`.
 
 One allowance keeps shared fixtures in one source definition (CONF-2): the
-four tests without `eval` in `runtime/fallible_reads.hgl` stay in the runtime
-pack beside the traces of ERR-5 and ERR-15. A coverage report lists these
-allowances rather than hiding them in the language count.
+five tests without `eval` in `runtime/fallible_reads.hgl` and the one in
+`runtime/nested_scalar_guards.hgl` stay in the runtime pack beside traces whose
+helpers they share. A coverage report lists these allowances rather than hiding
+them in the language count.
 
 ### Multi-module language programs
 
