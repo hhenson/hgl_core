@@ -4011,8 +4011,13 @@
     "LEX-1": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_name_that_begins_with_a_reserved_word_is_an_identifier",
+          "conformance.language.accepted::identifiers_are_ascii_words_and_case_counts"
+        ],
         "language_rejected": [
+          "conformance.language.rejected::non_ascii_first_letter",
+          "conformance.language.rejected::non_ascii_in_a_name",
           "conformance.language.rejected::stray_accent"
         ],
         "runtime": [],
@@ -4035,8 +4040,29 @@
     "LEX-11": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_temporal_literal_has_the_type_of_the_parts_it_writes",
+          "conformance.language.accepted::existing_calendar_and_clock_fields_are_accepted",
+          "conformance.language.accepted::fractional_seconds_take_one_to_six_digits",
+          "conformance.language.accepted::offsets_inside_the_hour_and_minute_ranges_are_accepted",
+          "conformance.language.accepted::omitted_offset_minutes_default_to_zero",
+          "conformance.language.accepted::omitted_seconds_default_to_zero"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::CIVIL_IS_NOT_AN_INSTANT",
+          "conformance.language.rejected::LOWERCASE_T",
+          "conformance.language.rejected::LOWERCASE_Z",
+          "conformance.language.rejected::NO_CENTURY_LEAP_DAY",
+          "conformance.language.rejected::NO_DAY_ZERO",
+          "conformance.language.rejected::NO_HOUR_TWENTY_FOUR",
+          "conformance.language.rejected::NO_LEAP_DAY",
+          "conformance.language.rejected::NO_LEAP_SECOND",
+          "conformance.language.rejected::NO_MINUTE_SIXTY",
+          "conformance.language.rejected::NO_MONTH_THIRTEEN",
+          "conformance.language.rejected::NO_MONTH_ZERO",
+          "conformance.language.rejected::NO_THIRTY_FIRST_OF_APRIL",
+          "conformance.language.rejected::NO_TIME_HOUR_TWENTY_FOUR"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4046,8 +4072,20 @@
     "LEX-12": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::well_formed_zone_names_are_accepted"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::BAD_ZONE_ON_A_TIME",
+          "conformance.language.rejected::DOT_DOT_ZONE",
+          "conformance.language.rejected::DOT_ZONE",
+          "conformance.language.rejected::EMPTY_ZONE",
+          "conformance.language.rejected::INNER_DOT_ZONE",
+          "conformance.language.rejected::LEADING_SLASH_ZONE",
+          "conformance.language.rejected::REPEATED_SLASH_ZONE",
+          "conformance.language.rejected::TOO_LONG_ZONE",
+          "conformance.language.rejected::TRAILING_SLASH_ZONE"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4121,6 +4159,8 @@
         "language_rejected": [
           "conformance.language.rejected::backslash_before_a_comment",
           "conformance.language.rejected::backslash_before_a_token",
+          "conformance.language.rejected::non_ascii_first_letter",
+          "conformance.language.rejected::non_ascii_in_a_name",
           "conformance.language.rejected::stray_accent",
           "conformance.language.rejected::stray_dollar",
           "conformance.language.rejected::stray_form_feed"
@@ -4152,18 +4192,29 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::BINARY_DIGIT_OUT_OF_RANGE",
+          "conformance.language.rejected::BINARY_IS_NO_DURATION",
+          "conformance.language.rejected::BINARY_PREFIX_ALONE",
           "conformance.language.rejected::DOUBLED_SEPARATOR",
           "conformance.language.rejected::DURATION_AND_TENOR_UNITS",
           "conformance.language.rejected::EXPONENT_WITH_UNIT",
           "conformance.language.rejected::FRACTIONAL_TENOR",
           "conformance.language.rejected::FRACTION_BEFORE_LAST_UNIT",
+          "conformance.language.rejected::HEXADECIMAL_DIGIT_OUT_OF_RANGE",
+          "conformance.language.rejected::HEXADECIMAL_IS_NO_DURATION",
+          "conformance.language.rejected::HEXADECIMAL_PREFIX_ALONE",
           "conformance.language.rejected::LETTER_AFTER_UNIT",
+          "conformance.language.rejected::LOWERCASE_T",
+          "conformance.language.rejected::LOWERCASE_Z",
           "conformance.language.rejected::MINUTES_BEFORE_HOURS",
           "conformance.language.rejected::REPEATED_TENOR_UNIT",
           "conformance.language.rejected::SEPARATED_DIGITS_UNITS_OUT_OF_ORDER",
           "conformance.language.rejected::SEPARATED_FRACTIONAL_TENOR",
+          "conformance.language.rejected::SEPARATOR_AFTER_HEXADECIMAL_PREFIX",
           "conformance.language.rejected::SEPARATOR_BEFORE_UNIT",
-          "conformance.language.rejected::UNKNOWN_UNIT"
+          "conformance.language.rejected::UNKNOWN_UNIT",
+          "conformance.language.rejected::UPPERCASE_BINARY_PREFIX",
+          "conformance.language.rejected::UPPERCASE_HEXADECIMAL_PREFIX"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -4174,8 +4225,16 @@
     "LEX-19": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::offsets_inside_the_hour_and_minute_ranges_are_accepted"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::NEGATIVE_OFFSET_HOUR_TWENTY_FOUR",
+          "conformance.language.rejected::OFFSET_HOURS_ONLY_TWENTY_FOUR",
+          "conformance.language.rejected::OFFSET_HOUR_TWENTY_FOUR",
+          "conformance.language.rejected::OFFSET_MINUTE_SIXTY",
+          "conformance.language.rejected::ZONED_OFFSET_HOUR_TWENTY_FIVE"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4185,12 +4244,23 @@
     "LEX-2": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_string_admits_its_escapes",
+          "conformance.language.accepted::escapes_apply_inside_a_text_block",
+          "conformance.language.accepted::string_contents_may_be_unicode"
+        ],
         "language_rejected": [
           "conformance.language.rejected::CRLF_UNCLOSED",
           "conformance.language.rejected::CR_UNCLOSED",
+          "conformance.language.rejected::HEXADECIMAL_BYTE_ESCAPE",
           "conformance.language.rejected::LF_UNCLOSED",
           "conformance.language.rejected::MIXED_UNCLOSED",
+          "conformance.language.rejected::NUL_ESCAPE",
+          "conformance.language.rejected::SINGLE_QUOTE_ESCAPE",
+          "conformance.language.rejected::UNCLOSED_STRING",
+          "conformance.language.rejected::UNCLOSED_TEXT_BLOCK",
+          "conformance.language.rejected::UNKNOWN_LETTER_ESCAPE",
+          "conformance.language.rejected::a_block_holds_an_unclosed_comment",
           "conformance.language.rejected::cr_resumed",
           "conformance.language.rejected::crlf_resumed",
           "conformance.language.rejected::lf_resumed",
@@ -4205,8 +4275,17 @@
     "LEX-20": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_float_literal_below_the_halfway_point_above_the_largest_f64_is_finite",
+          "conformance.language.accepted::a_float_literal_halfway_rounds_to_even",
+          "conformance.language.accepted::a_float_literal_is_the_nearest_f64",
+          "conformance.language.accepted::a_float_literal_may_round_to_zero_or_to_a_subnormal"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::FLOAT_ABOVE_THE_RANGE",
+          "conformance.language.rejected::FLOAT_JUST_ABOVE_THE_LARGEST",
+          "conformance.language.rejected::FLOAT_WITH_A_FRACTION_ABOVE_THE_RANGE"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4235,9 +4314,12 @@
     "LEX-22": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::hexadecimal_and_binary_literals_have_their_value"
+        ],
         "language_rejected": [
           "conformance.language.rejected::DOUBLED_SEPARATOR",
+          "conformance.language.rejected::SEPARATOR_AFTER_HEXADECIMAL_PREFIX",
           "conformance.language.rejected::SEPARATOR_BEFORE_UNIT"
         ],
         "runtime": [],
@@ -4249,8 +4331,25 @@
     "LEX-23": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_hexadecimal_literal_is_checked_against_the_i64_domain",
+          "conformance.language.accepted::a_hexadecimal_literal_is_no_duration_candidate",
+          "conformance.language.accepted::hexadecimal_and_binary_literals_have_their_value"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::BINARY_ABOVE_THE_RANGE",
+          "conformance.language.rejected::BINARY_DIGIT_OUT_OF_RANGE",
+          "conformance.language.rejected::BINARY_IS_NO_DURATION",
+          "conformance.language.rejected::BINARY_PREFIX_ALONE",
+          "conformance.language.rejected::HEXADECIMAL_ABOVE_THE_RANGE",
+          "conformance.language.rejected::HEXADECIMAL_DIGIT_OUT_OF_RANGE",
+          "conformance.language.rejected::HEXADECIMAL_IS_NO_DURATION",
+          "conformance.language.rejected::HEXADECIMAL_PREFIX_ALONE",
+          "conformance.language.rejected::HEXADECIMAL_TWO_TO_THE_SIXTY_THREE",
+          "conformance.language.rejected::SEPARATOR_AFTER_HEXADECIMAL_PREFIX",
+          "conformance.language.rejected::UPPERCASE_BINARY_PREFIX",
+          "conformance.language.rejected::UPPERCASE_HEXADECIMAL_PREFIX"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4262,7 +4361,10 @@
         "core_conformance": [
           "core_conformance::format_hgl_string_literal"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::escapes_apply_inside_a_text_block",
+          "conformance.language.accepted::string_contents_may_be_unicode"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -4273,8 +4375,19 @@
     "LEX-25": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_blank_line_of_a_text_block_is_empty",
+          "conformance.language.accepted::a_flush_closing_delimiter_removes_no_indentation",
+          "conformance.language.accepted::a_quote_in_a_text_block_needs_an_escape_only_to_avoid_three_in_a_row",
+          "conformance.language.accepted::a_tab_before_the_closing_delimiter_is_removed",
+          "conformance.language.accepted::a_text_block_drops_the_closing_indentation",
+          "conformance.language.accepted::a_text_block_of_no_lines_is_empty",
+          "conformance.language.accepted::escapes_apply_inside_a_text_block"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::BLOCK_ON_ONE_LINE",
+          "conformance.language.rejected::UNCLOSED_TEXT_BLOCK"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4427,8 +4540,17 @@
     "LEX-7": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_hexadecimal_literal_is_checked_against_the_i64_domain"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::BINARY_ABOVE_THE_RANGE",
+          "conformance.language.rejected::FLOAT_ABOVE_THE_RANGE",
+          "conformance.language.rejected::FLOAT_JUST_ABOVE_THE_LARGEST",
+          "conformance.language.rejected::FLOAT_WITH_A_FRACTION_ABOVE_THE_RANGE",
+          "conformance.language.rejected::HEXADECIMAL_ABOVE_THE_RANGE",
+          "conformance.language.rejected::HEXADECIMAL_TWO_TO_THE_SIXTY_THREE"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4439,10 +4561,13 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
+          "conformance.language.accepted::a_hexadecimal_literal_is_no_duration_candidate",
           "conformance.language.accepted::generic_closers_are_separate_and_ge_is_one_token"
         ],
         "language_rejected": [
-          "conformance.language.rejected::EXPONENT_WITH_UNIT"
+          "conformance.language.rejected::BINARY_IS_NO_DURATION",
+          "conformance.language.rejected::EXPONENT_WITH_UNIT",
+          "conformance.language.rejected::HEXADECIMAL_IS_NO_DURATION"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -7891,14 +8016,7 @@
     "SDOC-8",
     "SDOC-9",
     "SDOC-10",
-    "LEX-7",
     "LEX-10",
-    "LEX-11",
-    "LEX-12",
-    "LEX-19",
-    "LEX-20",
-    "LEX-23",
-    "LEX-25",
     "TST-4",
     "TST-8",
     "TST-11",
@@ -7951,8 +8069,8 @@
   ],
   "suite_counts": {
     "core_conformance": 243,
-    "language_accepted": 160,
-    "language_rejected": 354,
+    "language_accepted": 185,
+    "language_rejected": 406,
     "runtime": 397,
     "runtime_realtime": 2
   }
