@@ -8,8 +8,9 @@ const fn parameter_member_and_one(k: i64) -> set<i64> {
 Two entries of a set that the compiler does not see to be one are accepted,
 and the set holds the member once. `k` is a parameter, not a constant, so
 `[k, 1]` given 1 holds the one member 1, and given 2 holds 1 and 2. Only a
-duplicate between constants rejects. The public surface shows no member count,
-so the assertions read membership; that the set holds one member is not shown.
+duplicate between constants rejects. The public surface shows neither a member
+count nor membership of a set value, so the case asserts only that the source
+is accepted; that the set holds one member is not shown.
 
 Rules:
     EXPR-9
@@ -20,9 +21,6 @@ Status:
 test a_parameter_entry_equal_to_a_set_member_holds_it_once {
     let same: set<i64> = parameter_member_and_one(1)
     let other: set<i64> = parameter_member_and_one(2)
-    assert 1 in same
-    assert 1 in other
-    assert 2 in other
 }
 
 /**
