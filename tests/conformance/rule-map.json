@@ -2532,7 +2532,7 @@
           "conformance.language.rejected::constant_in_list_operand",
           "conformance.language.rejected::eastern",
           "conformance.language.rejected::entry",
-          "conformance.language.rejected::instantiate@189",
+          "conformance.language.rejected::instantiate@187",
           "conformance.language.rejected::manifest",
           "conformance.language.rejected::measure_gauge",
           "conformance.language.rejected::notice",

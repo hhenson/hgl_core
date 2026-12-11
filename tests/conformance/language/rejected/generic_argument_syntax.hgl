@@ -175,17 +175,15 @@ const fn constant_in_constructor() -> i64 {
     return Crate<ceiling>(value: 7).value
 }
 
+# A lone name of a constant in an `instantiate` declaration rejects with
+# `generic.argument_kind`. The type parameter of `fill` takes no value.
+#
+# Rules:
+#     GEN-14
+#
+# Status:
+#     agreed
 # expect-error(type, "generic.argument_kind")
-/**
-A lone name of a constant in an `instantiate` declaration rejects with
-`generic.argument_kind`. The type parameter of `fill` takes no value.
-
-Rules:
-    GEN-14
-
-Status:
-    agreed
-*/
 instantiate fill<ceiling>
 
 /**
