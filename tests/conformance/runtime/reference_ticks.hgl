@@ -297,3 +297,141 @@ test a_probe_reads_a_selected_producer_that_stayed_quiet {
         probe:    [true,     _, true, _,    _, true],
     )  ==         [   7,     _,   20, _,    _,    9]
 }
+
+fn select_entry(key: str, input: dict<str, i64>) -> ref i64 {
+    when modified(key) { return input[key] }
+}
+
+fn follow_selected_entry(key: str, input: dict<str, i64>) -> i64 =>
+    follow_item(select_entry(key, input))
+
+fn fixed_key(input: dict<i64, i64>) -> ref i64 {
+    when { return input[1] }
+}
+
+fn follow_fixed_key(input: dict<i64, i64>) -> i64 => follow_item(fixed_key(input))
+
+/**
+A ref result designates a dictionary entry even while its key is absent.
+Both the selected string key and the fixed integer key are followed
+through entry removal and reappearance. Switching to a held entry
+publishes its retained value. Selecting the same key again stays silent.
+
+Rules:
+    END-10, FN-16, TIME-10
+
+Status:
+    agreed
+*/
+test a_designated_key_follows_later_membership {
+    assert eval follow_selected_entry(
+        key: ["a", _, _, _, _, "b", _, "b"],
+        input: [
+            [], ["a": 1], ["a": 2, "b": 30], ["b": 31],
+            ["a": 5, "b": 31], _, ["b": 35], _,
+        ],
+    ) == [_, 1, 2, _, 5, 31, 35, _]
+    assert eval follow_fixed_key(input: [[], [1: 4], [2: 8], [1: 7]]) == [_, 4, _, 7]
+}
+
+fn select_entry_on(wake: i64, key: str, input: dict<str, i64>) -> ref i64 {
+    inject out
+    when modified(wake) && valid(key) { out = input[key] }
+}
+
+fn follow_entry_selected_on(wake: i64, key: str, input: dict<str, i64>) -> i64 =>
+    follow_item(select_entry_on(wake, key, input))
+
+/**
+A ref result keeps its designation until the node writes a new one.
+A key change leaves the reader following the old entry until the next wake.
+
+Rules:
+    END-10, FN-16, TIME-10
+
+Status:
+    agreed
+*/
+test a_key_change_alone_does_not_change_the_selected_endpoint {
+    assert eval follow_entry_selected_on(
+        wake: [1, _, _, 2],
+        key: ["a", "b", _, _],
+        input: [["a": 1, "b": 8], _, delta<dict<str, i64>>(updated: ["a": 2]), _],
+    ) == [1, _, 2, 8]
+}
+
+# An invalid input gives -1 when unmodified and -2 when marked modified.
+fn read_reference_activity(input: i64) -> i64 {
+    when valid([]) {
+        if valid(input) { return input }
+        if modified(input) { return -2 }
+        return -1
+    }
+}
+
+fn read_picked_activity(flag: bool, low: i64, high: i64) -> i64 =>
+    read_reference_activity(pick_reference(flag, low, high))
+
+/**
+Switching a reference from a valid endpoint to one without a value wakes
+its active reader once.
+The reader reports -1 for invalid and unmodified, stays silent on the
+idle cycle and resumes when the new target publishes.
+
+Rules:
+    END-4, TIME-10
+
+Status:
+    agreed
+*/
+test selector_moves_to_invalid {
+    assert eval read_picked_activity(
+        flag: [false, true, _, _],
+        low:  [    7,    _, _, _],
+        high: [    _,    _, _, 9],
+    ) ==      [    7,   -1, _, 9]
+}
+
+fn read_entry_activity(key: str, values: dict<str, i64>) -> i64 =>
+    read_reference_activity(values[key])
+
+/**
+Switching a live dictionary key to a missing entry wakes its active reader
+once with the entry invalid and unmodified.
+The reader reports -1, then stays silent until the new entry appears.
+
+Rules:
+    END-4, TIME-10
+
+Status:
+    agreed
+*/
+test dictionary_key_moves_to_invalid {
+    assert eval read_entry_activity(
+        key: ["a", "b", _, _],
+        values: [["a": 7], _, _, ["a": 7, "b": 9]],
+    ) == [7, -1, _, 9]
+}
+
+fn read_nested_entry_activity(outer: str, key: i64, values: dict<str, dict<i64, i64>>) -> i64 =>
+    read_reference_activity(values[outer][key])
+
+/**
+Switching a nested dictionary selection to a missing child wakes its active
+reader once with the child invalid and unmodified.
+The outer key stays fixed. The reader reports -1 for the missing inner
+entry and resumes when it appears.
+
+Rules:
+    END-4, TIME-10
+
+Status:
+    agreed
+*/
+test nested_dictionary_key_moves_to_invalid {
+    assert eval read_nested_entry_activity(
+        outer: ["o", _, _, _],
+        key: [1, 2, _, _],
+        values: [["o": [1: 7]], _, _, ["o": [1: 7, 2: 9]]],
+    ) == [7, -1, _, 9]
+}
