@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 150,
+  "cases_with_more_than_three_rules": 152,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "8f9f015708a82c4005ab5f6759cb055369bb45df",
   "rules": {
@@ -2579,6 +2579,8 @@
           "conformance.language.rejected::morning"
         ],
         "runtime": [
+          "conformance.runtime::a_function_that_gives_no_result_selects_the_outputless_candidate",
+          "conformance.runtime::a_function_that_gives_no_result_selects_the_outputless_candidate_over_a_generic_one",
           "conformance.runtime::a_generic_candidate_with_a_result_outranks_a_concrete_one_without"
         ],
         "runtime_realtime": []
@@ -3216,6 +3218,8 @@
           "conformance.language.rejected::option_membership_rejects_a_missing_string_front_candidate"
         ],
         "runtime": [
+          "conformance.runtime::a_function_that_gives_no_result_selects_the_outputless_candidate",
+          "conformance.runtime::a_function_that_gives_no_result_selects_the_outputless_candidate_over_a_generic_one",
           "conformance.runtime::an_option_left_out_leaves_the_temporal_candidate_selected",
           "conformance.runtime::an_option_only_the_value_candidate_declares_selects_it_lifted"
         ],
