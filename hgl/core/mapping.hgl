@@ -123,10 +123,10 @@ Examples:
         [["west": 4]]
     ~~~
 
-    A list can gain positions as it changes. The native positional
-    candidate has yet to be implemented.
+    The hgraph target supports one split growing list with a child that
+    returns a result. Here each position publishes twice its input.
 
-    ~~~hgl no-run
+    ~~~hgl
     fn double_item(item: i64) -> i64 => item * 2
     fn double_items(items: list<i64>) -> list<i64> => map(double_item, items)
     assert eval double_items(items: [[2, 3]]) == [[4, 6]]
