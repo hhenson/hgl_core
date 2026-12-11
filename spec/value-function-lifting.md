@@ -86,7 +86,7 @@ const fn total(values: list<f64>) -> f64 {
 Accepted value-function fragment using the language's `T?` annotation:
 
 ```hgl
-const fn nullable_probe(value: f64? = 2.0, trigger: i64) -> f64? => value
+const fn nullable_probe(trigger: i64, value: f64? = 2.0) -> f64? => value
 ```
 
 Supply temporal arguments for both parameters. `trigger` provides the indicated
@@ -128,5 +128,8 @@ notification while `value` exercises nullable/default binding.
   cannot itself be retained beyond that invocation. Source/provider lifetime
   checking must reject such an escape; retaining a permitted independent owning
   value is accepted. The [retained list case](../tests/conformance/runtime/collection_ticks.hgl)
-  exercises the owning result. The read-only view requires a public provider
-  fixture.
+  exercises the owning result. The view a declaration can state is an
+  `endpoint<T>` parameter of a native value function (the language's FN-8,
+  TIME-9), and the [endpoint cases](../tests/conformance/language/rejected/endpoint_escapes.hgl)
+  check that source gives it no other place. What a provider does with it
+  inside the call is the provider's, and has no case.

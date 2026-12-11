@@ -204,7 +204,8 @@ it logs their count when it stops.
 `schedule` on a scheduler takes a `tag`, a `str?` that is null when
 none is given, and `on_wall_clock`, a `bool` that is false when none is
 given. A wake asked for under a tag replaces the pending wake of that
-tag. In a run in real time `on_wall_clock: true` times the wake on the
+tag. The replaced wake is withdrawn: it wakes neither the node nor
+anything that holds it (CAP-4). In a run in real time `on_wall_clock: true` times the wake on the
 wall clock, `clock.now`. The request is then measured from the later of
 the evaluation time and `clock.now`: a `duration` asks for a wake that
 long after it, and a `datetime` is a time on the wall clock. A wake of
@@ -711,7 +712,9 @@ Cancel a pending wake asked of the scheduler.
 
 `un_schedule(scheduler)` cancels the earliest pending wake, and
 `un_schedule(scheduler, tag: name)` the wake asked for under `name`;
-`reset` cancels every one. Where it is called in
+`reset` cancels every one. A wake cancelled before it is due is
+withdrawn: it wakes neither the node nor anything that holds it
+(CAP-4). Where it is called in
 an evaluation in which a wake is due, `is_scheduled_now`, and so
 `scheduled()`, stays true for the rest of that evaluation. An `Alarm`
 has no cancellation.

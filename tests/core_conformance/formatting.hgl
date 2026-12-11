@@ -433,6 +433,55 @@ test graph_format_borrows_mixed_inputs {
     ]
 }
 
+# A valid null command invalidates the bid; a price publishes it.
+fn format_bid_feed(command: f64?) -> f64 {
+    inject out
+    when valid(command) {
+        if command != null { return command }
+        invalidate(out)
+    }
+}
+
+/**
+A published input that loses validity wakes the call without a text. While
+it is invalid, a tick of the other input gives the configured text unmarked,
+or no text under `require_valid`. Publishing the same value again, while
+invalid or valid, gives the marked value.
+
+Rules:
+    END-4, END-5, FMT-6, FMT-7, FMT-8, FMT-9
+
+Status:
+    agreed
+*/
+test graph_format_borrowed_input_loses_validity {
+    fn quote{const both: bool}(ask: f64, bid: f64?) -> str =>
+        format{require_valid: both, not_valid: "missing", ticked: "!"}(
+            "bid={*:.2f} ask={*ask:.2f}", format_bid_feed(bid), ask: ask)
+    assert eval quote{both: false}(
+                bid: [101.25, null, _, 101.25, null, 101.25, 101.25],
+                ask: [103.50, _, 103.50, _, 104.00, _, _]) == [
+        "bid=!101.25 ask=!103.50",
+        _,
+        "bid=missing ask=!103.50",
+        "bid=!101.25 ask=103.50",
+        "bid=missing ask=!104.00",
+        "bid=!101.25 ask=104.00",
+        "bid=!101.25 ask=104.00",
+    ]
+    assert eval quote{both: true}(
+                bid: [101.25, null, _, 101.25, null, 101.25, 101.25],
+                ask: [103.50, _, 103.50, _, 104.00, _, _]) == [
+        "bid=!101.25 ask=!103.50",
+        _,
+        _,
+        "bid=!101.25 ask=103.50",
+        _,
+        "bid=!101.25 ask=104.00",
+        "bid=!101.25 ask=104.00",
+    ]
+}
+
 /**
 A call that gives no `require_valid` holds the text until every input is
 valid, then ticks with each input's publication and marks the one that ticked.

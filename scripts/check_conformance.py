@@ -42,6 +42,7 @@ PROGRAM_DIRECTORIES = {
 }
 MAP_PATH = Path("tests/conformance/rule-map.json")
 RULE_HEAD = re.compile(r"^- \*\*([A-Z]+)-([0-9]+)\.\*\* \S", re.MULTILINE)
+PROPOSED_SENTENCE = r"Proposed(?:\s*,[^:\n]*)?:"
 RULE_ID = re.compile(r"^[A-Z][A-Z0-9]*-[0-9]+$")
 DECLARATION = re.compile(
     r"(?m)^(?P<indent>    |\t)?(?:export[ \t]+)?"
@@ -641,22 +642,23 @@ def read_cases(root):
     return cases, errors
 
 
-def proposed_ranges(text):
-    proposed = set()
+def stated_ranges(text, status):
+    """Rule IDs a chapter's prose states to have `status` (proposed or reviewed)."""
+    stated = set()
     patterns = (
-        r"\b([A-Z]+)-([0-9]+)\s+(?:to|through)\s+([A-Z]+)-([0-9]+)([^.]{0,180}?)\bare\s+proposed\b",
-        r"\b([A-Z]+)-([0-9]+)\s+is\s+proposed\b",
+        rf"\b([A-Z]+)-([0-9]+)\s+(?:to|through)\s+([A-Z]+)-([0-9]+)([^.]{{0,180}}?)\bare\s+{status}\b",
+        rf"\b([A-Z]+)-([0-9]+)\s+is\s+{status}\b",
     )
     for match in re.finditer(patterns[0], text, re.DOTALL):
         first_family, first, last_family, last = match.groups()[:4]
         if first_family == last_family:
-            proposed.update(
+            stated.update(
                 f"{first_family}-{number}"
                 for number in range(int(first), int(last) + 1)
             )
     for match in re.finditer(patterns[1], text):
-        proposed.add(f"{match.group(1)}-{match.group(2)}")
-    return proposed
+        stated.add(f"{match.group(1)}-{match.group(2)}")
+    return stated
 
 
 def read_rules(root):
@@ -673,7 +675,8 @@ def read_rules(root):
     errors = []
     for path, text in documents:
         relative = path.relative_to(root)
-        proposed = proposed_ranges(text)
+        proposed = stated_ranges(text, "proposed")
+        reviewed = stated_ranges(text, "reviewed")
         heads = list(RULE_HEAD.finditer(text))
         for index, match in enumerate(heads):
             rule = f"{match.group(1)}-{match.group(2)}"
@@ -690,15 +693,18 @@ def read_rules(root):
                 if heading.startswith("## ")
             ]
             section_proposed = bool(headings and "proposed" in headings[-1].lower())
-            wholly_proposed = section_proposed or rule in proposed
-            has_proposed_sentence = bool(
-                re.search(r"\bProposed(?:\s*,[^:\n]*)?:", body)
+            leading_proposed = bool(
+                re.match(PROPOSED_SENTENCE, text[match.end() - 1 : end])
             )
+            wholly_proposed = section_proposed or leading_proposed or rule in proposed
+            has_proposed_sentence = bool(re.search(r"\b" + PROPOSED_SENTENCE, body))
             has_agreed_sentence = bool(re.search(r"\bAgreed:", body))
             if wholly_proposed and not has_agreed_sentence:
                 status = "proposed"
             elif has_proposed_sentence or wholly_proposed:
                 status = "mixed"
+            elif rule in reviewed:
+                status = "reviewed"
             else:
                 status = "agreed"
             rules[rule] = Rule(str(relative), status)

@@ -5,7 +5,7 @@ portable implementations, required native support, and language and runtime
 conformance.
 
 - [Foundation charter](spec/foundation.md)
-- [Minimal API inventory](spec/minimal-api.md)
+- [Contract index](spec/minimal-api.md)
 - [Numeric operators and policies](spec/numeric-operators.md)
 - [Scalar operators and conversion](spec/scalar-operators.md)
 - [Temporal addition and subtraction](spec/temporal-arithmetic.md)
@@ -24,7 +24,7 @@ conformance.
 - [Execution](spec/execution.md)
 - [Testing and eval contract](spec/testing-and-eval.md)
 - [Language specification](https://github.com/hhenson/hgl_spec)
-- [Open decisions](https://github.com/hhenson/hgl_core/issues/1)
+- [Open decisions](https://github.com/hhenson/hgl_core/issues)
 
 ## Resources
 
@@ -59,7 +59,8 @@ HGL, the candidates that move a date by a tenor.
 Providers implement only those native declarations. `replay` and `record`,
 which an eval's run is wired with, are HGL in `hgl/core/core.hgl`. [Core conformance tests](https://github.com/hhenson/hgl_core/blob/main/tests/core_conformance/README.md) cover
 scalar wrappers, identity arithmetic, list operations and tenors.
-A target adapter and eval runner are needed to run the shared expectations.
+[Running the packs](tests/conformance/README.md#running-the-packs) says how the
+shared cases are run.
 
 ## Validation
 
@@ -80,6 +81,18 @@ are kept byte for byte with `scripts/check_rule_heads.py` and
 `7c8a86af2df28834d653593a791eba381a0c98051a65bd0e29edcddb6e833c39` and
 `7b7d75b589816626efd3396dcee6c2156c070b68ba92ceed6b01d6328db3c300`.
 Run the tests with `python3 scripts/test_check_rule_heads.py`.
+
+Run `python3 -B scripts/check_spec_accepted.py` (with `hgl` on `PATH` or
+`--hgl`) to compile each `hgl` fence immediately labelled `Accepted` in
+`spec/*.md`, separately and against this checkout's `hgl/`. The checker wraps
+fragments in modules and maps compiler diagnostics back to their specification
+lines. `scripts/spec_accepted_fragments.json` supplies the scope stated by an
+expression or statement example and individually records compiler prerequisites
+as exact source-located diagnostics; a stale entry, changed location or code, or
+unexpected additional diagnostic fails the check. An unsupported
+fragment can also exclude its pending operation from a second compilation of
+the supported remainder. Run its regression
+suite with `python3 -B scripts/test_check_spec_accepted.py`.
 
 Run `python3 scripts/check_core_bodies.py` (with `hgl` on `PATH` or `--hgl`) to
 audit core HGL bodies in `hgl/` for exported-operator calls that a concrete

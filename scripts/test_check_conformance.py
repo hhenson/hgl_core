@@ -2,6 +2,7 @@
 """Regression tests for the conformance rule map and its gates."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -17,12 +18,17 @@ import check_conformance
 
 LANGUAGE_SPEC = """# Language
 
-AAA-3 through AAA-4 are proposed.
+AAA-3 through AAA-4 are proposed. AAA-5 is reviewed.
 
 - **AAA-1.** An agreed rule.
 - **AAA-2.** A mixed rule. Proposed: an extension.
 - **AAA-3.** A proposed rule.
 - **AAA-4.** Another proposed rule.
+- **AAA-5.** A reviewed rule.
+- **AAA-6.** Proposed: a rule proposed from its head, in an agreed chapter.
+- **AAA-7.** Proposed, with the language's TIME-8: a rule proposed from its
+  head by a qualified marker.
+- **AAA-8.** Proposed: a rule proposed from its head. Agreed: a later sentence.
 """
 CORE_SPEC = """# Core
 
@@ -135,6 +141,27 @@ class ConformanceCheckTest(unittest.TestCase):
         self.assertIn("language pack, rejected:", result.stdout)
         self.assertIn("runtime pack, eval cases:", result.stdout)
         self.assertIn("core_conformance:", result.stdout)
+
+    def test_accepted_spec_fragments_compile_with_available_compiler(self):
+        hgl = os.environ.get("HGL_BIN") or shutil.which("hgl")
+        if hgl is None:
+            self.skipTest("`hgl` compiler binary not found; set HGL_BIN or add `hgl` to PATH")
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(SCRIPTS / "check_spec_accepted.py"),
+                "--repo-root",
+                str(REPO_ROOT),
+                "--hgl",
+                hgl,
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("accepted spec fragments:", result.stdout)
 
     def test_five_counts_and_value_only_allowance_are_separate(self):
         self.write(
@@ -287,6 +314,38 @@ class ConformanceCheckTest(unittest.TestCase):
         path = self.root / "tests/conformance/runtime/basic.hgl"
         path.write_text(path.read_text(encoding="utf-8").replace("AAA-1, BBB-1", "AAA-2"))
         self.assertEqual(self.invoke().returncode, 0)
+
+    def test_explicit_and_leading_statuses_are_preserved(self):
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        rules = json.loads(
+            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
+        )["rules"]
+        statuses = {rule: rules[rule]["status"] for rule in rules}
+        self.assertEqual(
+            statuses,
+            {
+                "AAA-1": "agreed",
+                "AAA-2": "mixed",
+                "AAA-3": "proposed",
+                "AAA-4": "proposed",
+                "AAA-5": "reviewed",
+                "AAA-6": "proposed",
+                "AAA-7": "proposed",
+                "AAA-8": "mixed",
+                "BBB-1": "agreed",
+                "BBB-2": "mixed",
+            },
+        )
+
+    def test_agreed_case_cannot_name_a_rule_proposed_from_its_head(self):
+        for rule in ("AAA-6", "AAA-7"):
+            with self.subTest(rule=rule):
+                path = self.root / "tests/conformance/runtime/basic.hgl"
+                original = path.read_text(encoding="utf-8")
+                path.write_text(original.replace("AAA-1, BBB-1", rule))
+                self.assert_rejected(self.invoke(), "agreed case names a proposed rule")
+                path.write_text(original)
 
     def test_comma_qualified_proposed_sentence_is_mixed(self):
         result = self.invoke()
