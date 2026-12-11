@@ -21,6 +21,7 @@ source is `hgl/`.
 | `cmp_result_always_equal` | Isolated module (`core_conformance.cmp_result_always_equal`) checking OPS-12 defaults with a test-scoped `eq_(CmpResult, CmpResult)` returning true |
 | `identity_arithmetic` | Addition and subtraction under the identity policy, ordinary lifting and generic candidates |
 | `lists` | Append, extend, independence of an earlier list value, and an index outside a list |
+| `collection_construction` | `make_set_` and `make_dict_` called by name with values and lifted over connections |
 | `join` | Separator configuration in the list and positional-pack forms |
 | `mapping` | Fixed-size and keyed mapping, callback arguments and lifetimes, fixed-size reduction and growing ordered folds |
 | `dense_traces` | Empty frames, leading and trailing silence, and recording through the last publication |

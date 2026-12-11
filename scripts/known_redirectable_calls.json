@@ -35,6 +35,16 @@
     },
     {
       "kind": "operator_call",
+      "file": "hgl/core/collections.hgl",
+      "body": "impl const fn make_set_<T>(members: ...T) -> set<T>",
+      "operator": "keys",
+      "call": "keys(seen)",
+      "operand_types": ["dict<T, bool>"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
       "file": "hgl/core/core.hgl",
       "body": "fn record<T>(input: T, const key: str)",
       "operator": "put",
