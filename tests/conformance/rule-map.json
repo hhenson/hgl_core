@@ -504,6 +504,17 @@
       "source": "spec/foundation.md",
       "status": "agreed"
     },
+    "CORE-9": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/foundation.md",
+      "status": "agreed"
+    },
     "CRUN-1": {
       "cases": {
         "core_conformance": [],
@@ -4110,7 +4121,7 @@
         "runtime_realtime": []
       },
       "source": "spec/mapping.md",
-      "status": "agreed"
+      "status": "mixed"
     },
     "MAP-3": {
       "cases": {
@@ -6895,6 +6906,7 @@
     "CORE-6",
     "CORE-7",
     "CORE-8",
+    "CORE-9",
     "IDX-2",
     "IDX-5",
     "IDX-7",
