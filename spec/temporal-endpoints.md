@@ -7,20 +7,20 @@ Status: END-1 through END-11 are agreed. `hgl/` still declares
 
 This slice covers owned scalar outputs and fixed, directly bound scalar
 inputs during evaluation. Nullable scalar values are included. END-7 gives
-the validity of a collection, END-8 the read of its child, END-9 a window's
-readiness and what it holds, END-10 when a reference ticks, and END-11
-which operation writes its endpoint. Other collection
-observations, the rest of a reference's contract, sampled/rebound inputs,
-and source scheduling have their separate contracts. The [language temporal model](https://github.com/hhenson/hgl_spec/blob/main/spec/language/temporal-model.md)
+the validity of a type with children (the language's TIME-9), END-8 the
+read of its child, END-9 a window's readiness and what it holds, END-10
+when a reference ticks, and END-11 which operation writes its endpoint.
+Other observations of a type with children or a collection, the rest
+of a reference's contract, sampled/rebound inputs, and source scheduling have their separate contracts. The [language temporal model](https://github.com/hhenson/hgl_spec/blob/main/spec/language/temporal-model.md)
 owns endpoint interpretation, handler selection, and phase admission.
 
 | HGL observation | Runtime result / admission |
 | --- | --- |
-| `valid(value)` | bool; may inspect an invalid endpoint; for a collection, see END-7 |
+| `valid(value)` | bool; may inspect an invalid endpoint; for a type with children, see END-7 |
 | `all_valid(value)` | bool; a list, tuple, struct, dictionary or window only; see END-7 and END-9 |
 | `modified(value)` | bool; whether the endpoint published in the current cycle, but for an input of a branch as it starts (END-2) and a window of a duration at an exit (END-9); a guard that admits a payload read as `valid` does |
 | Runtime parameter payload | T; requires readable valid input, subject to declared nullable/default argument binding |
-| A collection's child, `parts[1]`, `quote.bid` | An endpoint, valid or not; its payload requires its own admission; see END-8 |
+| A child of a type with children, `parts[1]`, `quote.bid` | An endpoint, valid or not; its payload requires its own admission; see END-8 |
 | A `ref` parameter, `ref low: i64`, and its children | Endpoints, not values: no payload or `delta_value` read (the language's FN-16); see END-10 |
 | `delta_value(value)` | The current cycle's `delta<T>` (TYPE-16), with the read form chosen by its place. A duration window takes the result and nullable forms. See END-3 and END-9. |
 | `removed_value(window)` | `result<V, error>`: the value that left the window in the cycle, or an `err` where none left; see END-9 |
@@ -161,8 +161,8 @@ selectors follow the language contract rather than this one-endpoint table.
   The [collection validity cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/collection_ticks.hgl)
   check a fixed list, a tuple and a struct, and a struct with an optional
   field.
-- **END-8.** A collection's child is an endpoint whether or not it is
-  valid. An untyped binding, `let entry = parts[i]`, holds the endpoint
+- **END-8.** A child of a type with children (the language's TIME-9) is
+  an endpoint whether or not it is valid. An untyped binding, `let entry = parts[i]`, holds the endpoint
   and reads no value. `valid(entry)` and other endpoint operations can
   inspect it. A use that requires a value reads it at that use, under
   the admission rules of TIME-1. For a child whose read is checked at
@@ -302,7 +302,7 @@ selectors follow the language contract rather than this one-endpoint table.
   is an endpoint of its own (END-8) and that the node may write.
   `invalidate(out)` is whole-output
   invalidation (the language's TIME-7). A child of an output that is a
-  collection, `invalidate(out.bid)` for a struct result, is invalidated
+  type with children, `invalidate(out.bid)` for a struct result, is invalidated
   alone: END-4 applies to that child, and END-7 gives the validity of
   the output from its children. A place that is no endpoint rejects: a
   field of an `atomic<S>` output, where `out` alone is one. A part of

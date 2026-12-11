@@ -23,7 +23,7 @@ value (the language's TIME-5).
 | A window | a value has arrived; a window that exits have emptied stays valid |
 | A `ref` parameter | a reference is present, whatever the endpoint it designates holds |
 
-`all_valid` asks whether every child of a collection is valid, and
+`all_valid` asks whether every child of a type with children is valid, and
 whether a window holds its minimum. `modified` asks whether the endpoint
 ticked in this cycle.
 
@@ -113,13 +113,14 @@ Rules:
 export native const fn valid<T>(input: endpoint<T>) -> bool
 
 /**
-Whether a collection and each of its children are valid, or a window holds its minimum.
+Whether a type with children and each of its children are valid, or a window holds its minimum.
 
 `all_valid` takes a list, a tuple, a struct, a dictionary or a window;
-another endpoint is rejected (`endpoint.argument`). For a collection it asks `valid` of every element, field or entry, one
+another endpoint is rejected (`endpoint.argument`). For a type with children (the
+language's TIME-9) it asks `valid` of every element, field or entry, one
 level deep. A child whose type is `T?`, or a field that the language's
-TYPE-4 makes optional, is not asked. A collection that is not valid is
-not all valid; a valid empty one is.
+TYPE-4 makes optional, is not asked. A type with children that is not
+valid is not all valid; a valid one that has no child is.
 
 | Endpoint | `all_valid` is true where |
 | --- | --- |
@@ -147,18 +148,18 @@ arrival, also once exits have emptied it.
 value (the language's TIME-5).
 
 Type Args:
-    T: The type the endpoint carries: a collection or a window.
+    T: The type the endpoint carries: a type with children or a window.
 
 Args:
     input: The endpoint asked about: an input of the node by its name, a
         child of one, or `out`.
 
 Returns:
-    True where the collection and its children are valid, or the window
+    True where the type with children and its children are valid, or the window
     holds its minimum, as the table gives it.
 
 Validity:
-    Nothing is required valid: a collection that is not valid gives
+    Nothing is required valid: a type with children that is not valid gives
     false. As a guard, `all_valid(x)` admits a read of `x` whole and of
     each of its children, but for a child read whole as a struct, a
     tuple or a fixed list, which needs its own `all_valid`.
