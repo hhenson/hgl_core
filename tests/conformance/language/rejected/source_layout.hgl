@@ -84,7 +84,7 @@ test a_body_detached_by_a_blank_line {
     fn detached<T>(a: T, b: T) -> T requires T in {i64, f64}
 
     # expect-error(parse, "syntax.expected_token")
-    { 0 }
+    { a }
 }
 
 /**
