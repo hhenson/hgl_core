@@ -5,7 +5,7 @@ abstract struct Quoted { rate: f64 = 1.0 }
 struct Bond : Priced, Quoted { coupon: f64 }
 
 /**
-Inherited defaults compare by bound value and canonical type, not by how a
+Inherited defaults compare by bound expression and canonical type, not by how a
 literal is written: `= 1` and `= 1.0` of an `f64` field are one default, so
 `Bond` needs no override and its `rate` is 1.0.
 
