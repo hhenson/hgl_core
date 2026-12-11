@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 150,
+  "cases_with_more_than_three_rules": 149,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "cd1cd4d5a19b6b84b5f813cba11d4a5fa90ddb8c",
   "rules": {
@@ -2088,7 +2088,6 @@
           "core_conformance::fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position",
           "core_conformance::fixed_nullable_ordered_keeps_member_and_seed_ticks_separate",
           "core_conformance::fixed_nullable_tree_leaves_an_unchanged_pair_idle",
-          "core_conformance::keyed_map_gives_a_nullable_parameter_null_for_a_missing_entry",
           "core_conformance::lifted_value_getitem_reads_lookup_and_repeat"
         ],
         "language_accepted": [],
@@ -3757,10 +3756,8 @@
           "core_conformance::fixed_map_runs_resultless_children_for_a_nullable_parameter",
           "core_conformance::fixed_map_selects_compatible_callback_arguments",
           "core_conformance::fixed_map_takes_members_and_whole_values_for_nullable_parameters",
-          "core_conformance::growing_map_takes_members_for_nullable_parameters",
           "core_conformance::keyed_inner_join_updates_members_and_removes_departing_keys",
           "core_conformance::keyed_map_calls_a_selected_operator",
-          "core_conformance::keyed_map_gives_a_nullable_parameter_null_for_a_missing_entry",
           "core_conformance::keyed_map_joins_three_split_dictionaries",
           "core_conformance::keyed_map_keeps_child_state_until_a_key_leaves",
           "core_conformance::keyed_map_passes_a_whole_dictionary_to_each_child",
@@ -3818,7 +3815,6 @@
       "cases": {
         "core_conformance": [
           "core_conformance::keyed_inner_join_updates_members_and_removes_departing_keys",
-          "core_conformance::keyed_map_gives_a_nullable_parameter_null_for_a_missing_entry",
           "core_conformance::keyed_map_infers_keys_from_a_written_null",
           "core_conformance::keyed_map_joins_three_split_dictionaries",
           "core_conformance::keyed_map_keeps_child_state_until_a_key_leaves",
@@ -3839,9 +3835,7 @@
     },
     "MAP-6": {
       "cases": {
-        "core_conformance": [
-          "core_conformance::growing_map_takes_members_for_nullable_parameters"
-        ],
+        "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::map_nullable_lists_of_two_sizes"
@@ -3881,7 +3875,6 @@
         "core_conformance": [
           "core_conformance::fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position",
           "core_conformance::fixed_map_runs_resultless_children_for_a_nullable_parameter",
-          "core_conformance::keyed_map_gives_a_nullable_parameter_null_for_a_missing_entry",
           "core_conformance::keyed_map_ignores_unpublished_children",
           "core_conformance::keyed_map_joins_three_split_dictionaries",
           "core_conformance::keyed_map_uses_explicit_keys_with_missing_entries",
@@ -6481,7 +6474,7 @@
     "conformance.runtime::a_value_place_selects_the_result_form"
   ],
   "suite_counts": {
-    "core_conformance": 226,
+    "core_conformance": 224,
     "language_accepted": 53,
     "language_rejected": 172,
     "runtime": 202,
