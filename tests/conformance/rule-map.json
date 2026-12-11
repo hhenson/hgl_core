@@ -2187,6 +2187,7 @@
     "FN-11": {
       "cases": {
         "core_conformance": [
+          "core_conformance::fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position",
           "core_conformance::fixed_nullable_ordered_keeps_member_and_seed_ticks_separate",
           "core_conformance::fixed_nullable_tree_leaves_an_unchanged_pair_idle",
           "core_conformance::lifted_value_getitem_reads_lookup_and_repeat"
@@ -4082,6 +4083,7 @@
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::map_mixed_split_shapes",
+          "conformance.language.rejected::map_nullable_lists_of_two_sizes",
           "conformance.language.rejected::map_positional_with_keys"
         ],
         "runtime": [
@@ -4100,6 +4102,7 @@
           "core_conformance::fixed_map_propagates_child_failure",
           "core_conformance::fixed_map_propagates_resultless_child_failure",
           "core_conformance::fixed_map_runs_resultless_children",
+          "core_conformance::fixed_map_runs_resultless_children_for_a_nullable_parameter",
           "core_conformance::keyed_inner_join_updates_members_and_removes_departing_keys",
           "core_conformance::keyed_map_ignores_unpublished_children",
           "core_conformance::keyed_map_keeps_nested_result_deltas",
@@ -4134,8 +4137,11 @@
         "core_conformance": [
           "core_conformance::fixed_map_binds_default_and_renamed_keys",
           "core_conformance::fixed_map_binds_positional_and_named_arguments",
+          "core_conformance::fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position",
           "core_conformance::fixed_map_runs_resultless_children",
+          "core_conformance::fixed_map_runs_resultless_children_for_a_nullable_parameter",
           "core_conformance::fixed_map_selects_compatible_callback_arguments",
+          "core_conformance::fixed_map_takes_members_and_whole_values_for_nullable_parameters",
           "core_conformance::keyed_inner_join_updates_members_and_removes_departing_keys",
           "core_conformance::keyed_map_calls_a_selected_operator",
           "core_conformance::keyed_map_joins_three_split_dictionaries",
@@ -4146,6 +4152,9 @@
         ],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::map_narrowing_nullable_members",
+          "conformance.language.rejected::map_nullable_lists_of_two_sizes",
+          "conformance.language.rejected::map_nullable_parameters_given_other_types",
           "conformance.language.rejected::map_resultless_whole_function_of_another_signature",
           "conformance.language.rejected::map_whole_function_of_another_signature"
         ],
@@ -4161,7 +4170,8 @@
     "MAP-3": {
       "cases": {
         "core_conformance": [
-          "core_conformance::fixed_map_selects_compatible_callback_arguments"
+          "core_conformance::fixed_map_selects_compatible_callback_arguments",
+          "core_conformance::fixed_map_takes_members_and_whole_values_for_nullable_parameters"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -4220,7 +4230,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::map_nullable_lists_of_two_sizes"
+        ],
         "runtime": [
           "conformance.runtime::an_unpublished_input_gives_no_result",
           "conformance.runtime::empty_publications_give_a_valid_empty_result",
@@ -4268,6 +4280,8 @@
     "MAP-8": {
       "cases": {
         "core_conformance": [
+          "core_conformance::fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position",
+          "core_conformance::fixed_map_runs_resultless_children_for_a_nullable_parameter",
           "core_conformance::keyed_map_ignores_unpublished_children",
           "core_conformance::keyed_map_joins_three_split_dictionaries",
           "core_conformance::keyed_map_uses_explicit_keys_with_missing_entries",
@@ -7081,9 +7095,9 @@
     "conformance.runtime::a_value_place_selects_the_result_form"
   ],
   "suite_counts": {
-    "core_conformance": 221,
+    "core_conformance": 224,
     "language_accepted": 69,
-    "language_rejected": 237,
+    "language_rejected": 240,
     "runtime": 287,
     "runtime_realtime": 2
   }
