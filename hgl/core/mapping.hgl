@@ -104,8 +104,8 @@ Validity:
     explicit `keys`, a split input that lacks a child's key or position is
     invalid until its entry arrives. A value function's parameter of `T?`
     with no default is given null there, and at a fixed-size position
-    whose entry is not valid, so its child runs where one of `T` would
-    wait.
+    whose entry is not valid: a child that another input wakes runs with
+    null there, where a parameter of `T` with no default would wait.
 
 Raises:
     - `operator.no_candidate`: No argument splits, or the split arguments have incompatible collection types.

@@ -293,7 +293,7 @@ native impl fn difference<T>(a: set<T>, b: set<T>) -> set<T>
 The candidates over lists of a fixed size are written in HGL, and the
 rest are native. Each form has a second candidate for a parameter of `T?`
 given a `T` or a collection of `T` (MAP-2). Its `requires` names that `T`
-as `strip_null(Ps[arg])` (the language's GEN-3, GEN-10), and its last
+as `strip_null(Ps[arg])` (the language's GEN-3, GEN-10), and its `!each`
 conjunct leaves to the first candidate every call that one takes, so no
 call has two. `at_position` is core's own: an operator is private unless
 exported (the language's UNIT-3). A compiler selects it by type, giving
@@ -370,8 +370,9 @@ with a child function that returns a result.
   under `.outer`, `.left` and `keys`, and never under `.inner`. Where `f`
   is a value function, its lifted parameter of `T?` with no default is
   then given null (the language's FN-11), as it is at a position of a
-  fixed-size list whose entry is not valid: the child runs with null
-  where a parameter of `T` would wait. With `xs` as `{"x": 1, "y": 2}`
+  fixed-size list whose entry is not valid: a child that another input
+  wakes runs with null there, where a parameter of `T` with no default
+  would wait. With `xs` as `{"x": 1, "y": 2}`
   and `ys` as `{"y": 10}`, `map{join: .outer}(sum_or, xs, ys)` publishes
   `{"x": 1, "y": 12}`. A node's parameter is not lifted: it sees the
   input as not valid.
