@@ -6191,8 +6191,17 @@
     "SDOC-1": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_documentation_comment_documents_the_declaration_after_it"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::ACommentAfterTheLastMember",
+          "conformance.language.rejected::ARepeatedFieldComment",
+          "conformance.language.rejected::AnOrdinaryCommentIntervenes",
+          "conformance.language.rejected::a_body_comment_claiming_a_later_declaration",
+          "conformance.language.rejected::a_comment_before_a_statement",
+          "conformance.language.rejected::a_repeated_helper_comment"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6290,8 +6299,12 @@
     "SDOC-9": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::an_example_in_a_comment_is_a_test_of_its_module"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::an_example_helper_is_its_own"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -7026,6 +7039,8 @@
           "conformance.language.accepted::shared_test_helpers_may_be_referenced_forward"
         ],
         "language_rejected": [
+          "conformance.language.rejected::a_repeated_helper_comment",
+          "conformance.language.rejected::an_example_helper_is_its_own",
           "conformance.language.rejected::exported_audit"
         ],
         "runtime": [],
@@ -7087,7 +7102,9 @@
     "TST-14": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::an_example_in_a_comment_is_a_test_of_its_module"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -8095,7 +8112,6 @@
     "RUN-2",
     "RUN-4",
     "RUN-5",
-    "SDOC-1",
     "SDOC-2",
     "SDOC-3",
     "SDOC-4",
@@ -8103,7 +8119,6 @@
     "SDOC-6",
     "SDOC-7",
     "SDOC-8",
-    "SDOC-9",
     "SDOC-10",
     "LEX-10",
     "TST-4",
@@ -8111,7 +8126,6 @@
     "TST-11",
     "TST-12",
     "TST-13",
-    "TST-14",
     "TST-15",
     "TYPE-13",
     "TYPE-20",
@@ -8158,8 +8172,8 @@
   ],
   "suite_counts": {
     "core_conformance": 243,
-    "language_accepted": 203,
-    "language_rejected": 435,
+    "language_accepted": 205,
+    "language_rejected": 442,
     "runtime": 400,
     "runtime_realtime": 2
   }
