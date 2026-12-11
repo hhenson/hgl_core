@@ -36,13 +36,13 @@ Full comparison returns a `CmpResult` and no bool, so a `bool` binding
 rejects it.
 
 Rules:
-    EXPR-11
+    EXPR-11, GEN-5
 
 Status:
     agreed
 */
 const fn full_comparison_as_a_bool() -> bool {
-    # expect-error(type, "type.mismatch")
+    # expect-error(operator, "operator.no_candidate")
     let outcome: bool = 1 <=> 2
     return outcome
 }
@@ -52,13 +52,13 @@ The other comparisons return a bool and no `CmpResult`, so a `CmpResult`
 binding rejects one.
 
 Rules:
-    EXPR-11
+    EXPR-11, GEN-5
 
 Status:
     agreed
 */
 const fn bool_comparison_as_a_cmp_result() -> CmpResult {
-    # expect-error(type, "type.mismatch")
+    # expect-error(operator, "operator.no_candidate")
     let outcome: CmpResult = 1 < 2
     return outcome
 }
@@ -130,31 +130,31 @@ fn a_loop_bounded_by_a_connection(count: i64) -> list<i64> {
 }
 
 /**
-`&&` takes bools, as the core candidate of `and_` does. A number has no
-truth value, so `1 && true` has no candidate.
+An operand of `&&` is a bool (EXPR-6). A number has no
+truth value, so `1 && true` rejects.
 
 Rules:
-    EXPR-20, OPS-5
+    EXPR-20, EXPR-6, OPS-5
 
 Status:
     agreed
 */
 const fn a_number_in_a_conjunction() -> bool {
-    # expect-error(operator, "operator.no_candidate")
+    # expect-error(type, "type.mismatch")
     return 1 && true
 }
 
 /**
-`!` takes a bool, as the core candidate of `not_` does. A number has no truth
-value, so `!1` has no candidate.
+The operand of `!` is a bool (EXPR-6). A number has no truth
+value, so `!1` rejects.
 
 Rules:
-    EXPR-20, OPS-5
+    EXPR-20, EXPR-6, OPS-5
 
 Status:
     agreed
 */
 const fn a_number_in_a_negation() -> bool {
-    # expect-error(operator, "operator.no_candidate")
+    # expect-error(type, "type.mismatch")
     return !1
 }

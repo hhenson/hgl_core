@@ -1848,7 +1848,10 @@
         "language_accepted": [
           "conformance.language.accepted::a_chain_short_circuits_and_a_call_by_name_does_not"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::a_number_in_a_conjunction",
+          "conformance.language.rejected::a_number_in_a_negation"
+        ],
         "runtime": [
           "conformance.runtime::named_inputs_and_conjoined_guards_match_different_ticks"
         ],
@@ -3163,6 +3166,7 @@
           "conformance.language.rejected::an_operator_with_a_temporal_candidate_outside_an_eval",
           "conformance.language.rejected::automatic",
           "conformance.language.rejected::board",
+          "conformance.language.rejected::bool_comparison_as_a_cmp_result",
           "conformance.language.rejected::collection_without_part_conversion",
           "conformance.language.rejected::delta_member_without_text",
           "conformance.language.rejected::delta_nullable_dict_member_without_text",
@@ -3171,6 +3175,7 @@
           "conformance.language.rejected::drawer",
           "conformance.language.rejected::empty_tuple_with_invalid_policy",
           "conformance.language.rejected::format_needs_conversion",
+          "conformance.language.rejected::full_comparison_as_a_bool",
           "conformance.language.rejected::gate",
           "conformance.language.rejected::manifest_ref_operator",
           "conformance.language.rejected::morning",
