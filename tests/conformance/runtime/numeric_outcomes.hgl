@@ -22,7 +22,8 @@ fn quotient_equals_itself(numerator: f64, divisor: f64) -> bool =>
 NaN, an infinity and an unordered comparison are ordinary data: each is
 published, and none fails the run or is silence. Division by zero under the
 default `ieee` policy publishes the infinities and NaN; NaN compares
-`unordered` with zero and is not equal to itself.
+`unordered` with zero and is not equal to itself. The expected infinities are
+parsed from text, not computed by the division under test.
 
 Rules:
     ERR-11, NUM-3, NUM-5, NUM-6, NUM-8
@@ -31,10 +32,12 @@ Status:
     agreed
 */
 test nan_infinity_and_unordered_are_published_data {
+    let positive_infinity = convert<f64>("inf", invalid: .fail)
+    let negative_infinity = convert<f64>("-inf", invalid: .fail)
     assert eval ieee_quotient(
-        numerator: [      1.0,       -1.0],
-        divisor:   [      0.0,        0.0],
-    )  ==          [1.0 / 0.0, -1.0 / 0.0]
+        numerator: [              1.0,              -1.0],
+        divisor:   [              0.0,               0.0],
+    )  ==          [positive_infinity, negative_infinity]
     assert eval quotient_order(
         numerator: [                0.0,               1.0,            -1.0],
         divisor:   [                0.0,               0.0,             0.0],
