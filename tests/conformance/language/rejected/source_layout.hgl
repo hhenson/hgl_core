@@ -191,4 +191,17 @@ Status:
     agreed
 */
 const LF_UNCLOSED: str = "a\
-const LF_RESUMED: i64 = 1
+/**
+The declaration after the unclosed string is read as source: it is not
+swallowed by the string's recovery, so its own rejection is reported.
+
+Rules:
+    LEX-15, LEX-2
+
+Status:
+    agreed
+*/
+const fn lf_resumed() -> i64 {
+    # expect-error(type, "type.mismatch")
+    return true
+}

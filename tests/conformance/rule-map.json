@@ -3624,10 +3624,14 @@
           "conformance.language.rejected::LF_UNCLOSED",
           "conformance.language.rejected::MIXED_UNCLOSED",
           "conformance.language.rejected::cr_counted_lines",
+          "conformance.language.rejected::cr_resumed",
           "conformance.language.rejected::crlf_counted_lines",
+          "conformance.language.rejected::crlf_resumed",
+          "conformance.language.rejected::lf_resumed",
           "conformance.language.rejected::mixed_counted_lines",
           "conformance.language.rejected::mixed_cr_cr_lf",
-          "conformance.language.rejected::mixed_lf_cr"
+          "conformance.language.rejected::mixed_lf_cr",
+          "conformance.language.rejected::mixed_resumed"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -3713,7 +3717,11 @@
           "conformance.language.rejected::CRLF_UNCLOSED",
           "conformance.language.rejected::CR_UNCLOSED",
           "conformance.language.rejected::LF_UNCLOSED",
-          "conformance.language.rejected::MIXED_UNCLOSED"
+          "conformance.language.rejected::MIXED_UNCLOSED",
+          "conformance.language.rejected::cr_resumed",
+          "conformance.language.rejected::crlf_resumed",
+          "conformance.language.rejected::lf_resumed",
+          "conformance.language.rejected::mixed_resumed"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -7307,7 +7315,7 @@
   "suite_counts": {
     "core_conformance": 224,
     "language_accepted": 114,
-    "language_rejected": 278,
+    "language_rejected": 282,
     "runtime": 295,
     "runtime_realtime": 2
   }
