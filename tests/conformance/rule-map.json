@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 178,
+  "cases_with_more_than_three_rules": 181,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "8f9f015708a82c4005ab5f6759cb055369bb45df",
   "rules": {
@@ -3747,7 +3747,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::stray_accent"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3805,7 +3807,10 @@
     "LEX-14": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_full_comparison_continues_a_line",
+          "conformance.language.accepted::a_full_comparison_is_one_token"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -3816,8 +3821,26 @@
     "LEX-15": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::cr_line_breaks_are_equivalent",
+          "conformance.language.accepted::crlf_line_breaks_are_equivalent",
+          "conformance.language.accepted::mixed_line_breaks_are_equivalent"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::CRLF_UNCLOSED",
+          "conformance.language.rejected::CR_UNCLOSED",
+          "conformance.language.rejected::LF_UNCLOSED",
+          "conformance.language.rejected::MIXED_UNCLOSED",
+          "conformance.language.rejected::cr_counted_lines",
+          "conformance.language.rejected::cr_resumed",
+          "conformance.language.rejected::crlf_counted_lines",
+          "conformance.language.rejected::crlf_resumed",
+          "conformance.language.rejected::lf_resumed",
+          "conformance.language.rejected::mixed_counted_lines",
+          "conformance.language.rejected::mixed_cr_cr_lf",
+          "conformance.language.rejected::mixed_lf_cr",
+          "conformance.language.rejected::mixed_resumed"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3827,8 +3850,16 @@
     "LEX-16": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_leading_byte_order_mark_is_ignored"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::backslash_before_a_comment",
+          "conformance.language.rejected::backslash_before_a_token",
+          "conformance.language.rejected::stray_accent",
+          "conformance.language.rejected::stray_dollar",
+          "conformance.language.rejected::stray_form_feed"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3838,8 +3869,13 @@
     "LEX-17": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_full_comparison_is_one_token",
+          "conformance.language.accepted::generic_closers_are_separate_and_ge_is_one_token"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::closer_joined_to_equals"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3885,7 +3921,16 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::CRLF_UNCLOSED",
+          "conformance.language.rejected::CR_UNCLOSED",
+          "conformance.language.rejected::LF_UNCLOSED",
+          "conformance.language.rejected::MIXED_UNCLOSED",
+          "conformance.language.rejected::cr_resumed",
+          "conformance.language.rejected::crlf_resumed",
+          "conformance.language.rejected::lf_resumed",
+          "conformance.language.rejected::mixed_resumed"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3906,8 +3951,16 @@
     "LEX-21": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_block_comment_separates_tokens",
+          "conformance.language.accepted::a_block_comment_with_a_line_break_counts_as_one_break",
+          "conformance.language.accepted::cr_line_breaks_are_equivalent",
+          "conformance.language.accepted::crlf_line_breaks_are_equivalent",
+          "conformance.language.accepted::mixed_line_breaks_are_equivalent"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::comment_break_and_line_break"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3966,8 +4019,17 @@
     "LEX-26": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_continuation_joins_the_next_line",
+          "conformance.language.accepted::cr_line_breaks_are_equivalent",
+          "conformance.language.accepted::crlf_line_breaks_are_equivalent",
+          "conformance.language.accepted::lines_continue_where_the_statement_cannot_end",
+          "conformance.language.accepted::mixed_line_breaks_are_equivalent"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::backslash_before_a_comment",
+          "conformance.language.rejected::backslash_before_a_token"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3977,8 +4039,17 @@
     "LEX-27": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::an_opening_bracket_touches_what_it_applies_to",
+          "conformance.language.accepted::lines_continue_where_the_statement_cannot_end"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::a_spaced_cardinality",
+          "conformance.language.rejected::a_spaced_generic_parameter_list",
+          "conformance.language.rejected::spaced_call",
+          "conformance.language.rejected::spaced_index",
+          "conformance.language.rejected::spaced_type_arguments"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4003,7 +4074,9 @@
     "LEX-29": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_range_operator_follows_an_integer_directly"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -4014,7 +4087,13 @@
     "LEX-3": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_block_comment_ends_at_the_first_closer",
+          "conformance.language.accepted::a_line_comment_holds_no_tokens",
+          "conformance.language.accepted::cr_line_breaks_are_equivalent",
+          "conformance.language.accepted::crlf_line_breaks_are_equivalent",
+          "conformance.language.accepted::mixed_line_breaks_are_equivalent"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -4025,8 +4104,13 @@
     "LEX-4": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::indentation_is_non_semantic"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::semicolon_after_a_statement",
+          "conformance.language.rejected::two_statements_on_a_line"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4036,8 +4120,23 @@
     "LEX-5": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_block_comment_with_a_line_break_counts_as_one_break",
+          "conformance.language.accepted::a_full_comparison_continues_a_line",
+          "conformance.language.accepted::a_header_continues_onto_its_body_and_arrow",
+          "conformance.language.accepted::cr_line_breaks_are_equivalent",
+          "conformance.language.accepted::crlf_line_breaks_are_equivalent",
+          "conformance.language.accepted::line_breaks_inside_brackets_are_ignored",
+          "conformance.language.accepted::lines_continue_where_the_statement_cannot_end",
+          "conformance.language.accepted::mixed_line_breaks_are_equivalent"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::a_body_detached_by_a_blank_line",
+          "conformance.language.rejected::blank_line_after_an_operator",
+          "conformance.language.rejected::comment_break_and_line_break",
+          "conformance.language.rejected::mixed_cr_cr_lf",
+          "conformance.language.rejected::mixed_lf_cr"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4048,7 +4147,12 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::cr_counted_lines",
+          "conformance.language.rejected::crlf_counted_lines",
+          "conformance.language.rejected::mixed_counted_lines",
+          "conformance.language.rejected::two_statements_on_a_line"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4069,7 +4173,9 @@
     "LEX-8": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::generic_closers_are_separate_and_ge_is_one_token"
+        ],
         "language_rejected": [
           "conformance.language.rejected::EXPONENT_WITH_UNIT"
         ],
@@ -7474,28 +7580,14 @@
     "SDOC-8",
     "SDOC-9",
     "SDOC-10",
-    "LEX-1",
-    "LEX-2",
-    "LEX-3",
-    "LEX-4",
-    "LEX-5",
-    "LEX-6",
     "LEX-7",
-    "LEX-15",
     "LEX-10",
     "LEX-11",
     "LEX-12",
-    "LEX-14",
-    "LEX-29",
-    "LEX-16",
-    "LEX-17",
     "LEX-19",
     "LEX-20",
-    "LEX-21",
     "LEX-23",
     "LEX-25",
-    "LEX-26",
-    "LEX-27",
     "TST-4",
     "TST-8",
     "TST-10",
@@ -7547,8 +7639,8 @@
   ],
   "suite_counts": {
     "core_conformance": 241,
-    "language_accepted": 121,
-    "language_rejected": 296,
+    "language_accepted": 139,
+    "language_rejected": 325,
     "runtime": 327,
     "runtime_realtime": 2
   }
