@@ -180,6 +180,68 @@ fn tree_without_a_position(values: list<i64, 0>, supplied_zero: i64) -> i64 {
     return reduce(add_, values, supplied_zero)
 }
 
+fn dictionary_with_both_laws(values: dict<str, i64>, supplied_zero: i64) -> i64 =>
+    reduce{associative: true, commutative: true}(add_, values, supplied_zero)
+
+fn set_with_both_laws(values: set<i64>, supplied_zero: i64) -> i64 =>
+    reduce{associative: true, commutative: true}(add_, values, supplied_zero)
+
+/**
+A commutative but nonassociative `add_` callback has no dictionary reduction candidate.
+
+Rules:
+    RED-4
+
+Status:
+    agreed
+*/
+fn dictionary_without_associative(values: dict<str, i64>, supplied_zero: i64) -> i64 {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce{associative: false, commutative: true}(add_, values, supplied_zero)
+}
+
+/**
+An associative but noncommutative `add_` callback has no dictionary reduction candidate.
+
+Rules:
+    RED-4
+
+Status:
+    agreed
+*/
+fn dictionary_without_commutative(values: dict<str, i64>, supplied_zero: i64) -> i64 {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce{associative: true, commutative: false}(add_, values, supplied_zero)
+}
+
+/**
+A commutative but nonassociative `add_` callback has no set reduction candidate.
+
+Rules:
+    RED-4
+
+Status:
+    agreed
+*/
+fn set_without_associative(values: set<i64>, supplied_zero: i64) -> i64 {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce{associative: false, commutative: true}(add_, values, supplied_zero)
+}
+
+/**
+An associative but noncommutative `add_` callback has no set reduction candidate.
+
+Rules:
+    RED-4
+
+Status:
+    agreed
+*/
+fn set_without_commutative(values: set<i64>, supplied_zero: i64) -> i64 {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce{associative: true, commutative: false}(add_, values, supplied_zero)
+}
+
 /**
 A dictionary reduction needs an associative and commutative callback.
 
