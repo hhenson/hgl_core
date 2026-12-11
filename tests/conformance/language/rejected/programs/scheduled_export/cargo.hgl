@@ -1,6 +1,0 @@
-module cold.cargo
-
-use cold.wharf::{scheduled}
-
-const fn relay(handler: const fn(i64) -> i64) -> i64 => handler(14)
-const fn unload() -> i64 => relay(scheduled)
