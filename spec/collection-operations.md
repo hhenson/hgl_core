@@ -121,7 +121,12 @@ no native.
   language's EXPR-33). Each has a value candidate alone. Given a
   connection in a graph it is lifted (FN-6), as COLL-5 says of `len`,
   `has` and `in_`: each evaluation admitted (FN-11) writes the
-  collection whole. A set is published as its change from the set the
+  collection whole. An argument that is a struct, a tuple, a fixed list
+  or a window is supplied only where it is all valid (FN-11), so a pair
+  given by name as one `tuple<K, V>` connection, `make_dict_(entry)`,
+  holds the call back while it is valid and not all valid. The pair of
+  the literal `[name: bid]` is supplied where `name` and `bid` would
+  each be as arguments of their own (EXPR-33). A set is published as its change from the set the
   node holds (TIME-7), so an evaluation that gives the set already held
   is no tick. Called by name, neither rejects a repeated constant:
   `make_set_(1, 2, 1)` is `{1, 2}`, and
@@ -278,7 +283,9 @@ test a_row_for_each_form {
 
 `both` publishes nothing until both inputs are valid. In the third
 cycle `{3, 1}` replaces `{1, 2}`, and in the fifth both inputs hold 2,
-one member. `one` writes its dictionary whole at each tick, so a key
+one member. `one(entry)` is the call by name given a pair as one
+`tuple<str, f64>` connection, supplied only where the tuple is all
+valid (FN-11). It writes its dictionary whole at each tick, so a key
 that changes leaves no entry of the key it replaces. In a graph,
 `{bid, ask}` and `[name: bid]` are these calls (EXPR-33).
 
