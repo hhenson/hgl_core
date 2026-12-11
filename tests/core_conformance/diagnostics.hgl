@@ -82,6 +82,15 @@ test debug_print_writes_a_line_when_an_argument_ticks {
     assert eval diagnostic_quote(bid: [1, _, _], ask: [_, 2, _]) == [_, 3, _]
 }
 
+# Guard for DBG-9: a graph call over a dictionary and a date, types
+# `format`'s graph candidates do not take, selects the value candidate,
+# lifted, and checks with the file. It has no eval: the target does not run
+# a lifted value `debug_print` yet (hgl-compiler#1570).
+fn diagnostic_book(book: dict<str, f64>, day: date) -> dict<str, f64> {
+    debug_print("book {} on {}", book, day)
+    return book
+}
+
 fn diagnostic_once(value: i64) -> i64 {
     debug_print("started")
     return value

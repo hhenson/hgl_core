@@ -42,11 +42,13 @@ export operator debug_print<...As, ...Ks>(
 Write a line whenever an argument ticks, in a graph.
 
 Each text `format` gives is written with a newline and flushed, as it
-ticks. A call with no arguments writes its line once, when the graph
-starts. The options are `format`'s given on to it (FMT-8), except that
-`require_valid` is false unless given, so that a line shows what has no
-value yet (`<not valid>`). A call that gives a `trigger` selects the
-trigger candidate in its place.
+ticks. The arguments are inputs of type `i64`, `f64`, `bool` or `str`,
+at least one. A call with no arguments and no trigger is the value
+candidate's, written once when the graph starts. The options are
+`format`'s given on to it (FMT-8), except that `require_valid` is false
+unless given, so that a line shows what has no value yet
+(`<not valid>`). A call that gives a `trigger` selects the trigger
+candidate in its place.
 
 Type Args:
     As: The types of the positional arguments.
@@ -63,6 +65,10 @@ Args:
     args: The inputs that fill positional places.
     kwargs: The inputs that fill places of the same names.
 
+Raises:
+    - `numeric.out_of_range`: `sample` is below 1, failing the node as it
+      starts.
+
 Examples:
     ~~~hgl
     fn quote(bid: i64, ask: i64) {
@@ -77,6 +83,9 @@ impl fn debug_print<...As, ...Ks>{
     const sample: i64 = 1,
     const require_valid: bool = false,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks})
+    requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str} }
+          && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str} }
+          && (any k in arg_keys(As) { k == k } || any k in arg_keys(Ks) { k == k })
 {
     write(format{sample: sample, require_valid: require_valid}(fmt_str + "\n", ...args, ...kwargs), flush: true)
 }
@@ -104,6 +113,10 @@ Args:
     args: The inputs that fill positional places.
     kwargs: The inputs that fill places of the same names.
 
+Raises:
+    - `numeric.out_of_range`: `sample` is below 1, failing the node as it
+      starts.
+
 Examples:
     ~~~hgl
     fn on_beat(price: i64, beat: bool) {
@@ -119,6 +132,8 @@ impl fn debug_print<...As, ...Ks>{
     const sample: i64 = 1,
     const require_valid: bool = false,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks})
+    requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str} }
+          && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str} }
 {
     write(format{trigger: trigger, sample: sample, require_valid: require_valid}(fmt_str + "\n", ...args, ...kwargs), flush: true)
 }
