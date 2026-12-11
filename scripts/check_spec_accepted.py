@@ -54,14 +54,14 @@ class Entry:
 
 def accepted_label(lines: list[str], opening: int) -> bool:
     previous = opening - 1
-    if previous >= 0 and not lines[previous].strip():
+    while previous >= 0 and not lines[previous].strip():
         previous -= 1
-    if previous < 0 or not lines[previous].strip():
+    if previous < 0:
         return False
     start = previous
     while start > 0 and lines[start - 1].strip():
         start -= 1
-    return bool(re.search(r"\bAccepted\b", "\n".join(lines[start : previous + 1])))
+    return bool(re.match(r"^\s*(?:#{1,6}\s+)?Accepted\b", lines[start]))
 
 
 def find_fragments(root: Path) -> list[Fragment]:
@@ -311,6 +311,10 @@ def print_diagnostics(
                 same_file = False
             if same_file and line + 1 in line_map:
                 source = f"{fragment.path}:{line_map[line + 1]}"
+            else:
+                source = f"{file_name}:{line + 1}"
+        elif file_name:
+            source = str(file_name)
         print(f"{source}: {code}: {message}", file=sys.stderr)
 
 

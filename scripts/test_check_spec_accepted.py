@@ -40,6 +40,9 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             "    if 'UNEXPECTED' in line:\n"
             "        diagnostics.append({'code': 'name.unknown', 'message': 'unexpected', "
             "'primary': {'file': str(source_path), 'start': {'line': line_number, 'character': 0}}})\n"
+            "    if 'FOREIGN' in line:\n"
+            "        diagnostics.append({'code': 'type.mismatch', 'message': 'foreign', "
+            "'primary': {'file': 'hgl/native.hgl', 'start': {'line': 8, 'character': 0}}})\n"
             "print(json.dumps({'diagnostics': diagnostics}))\n"
             "if diagnostics:\n"
             "    raise SystemExit(1)\n",
@@ -127,18 +130,20 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             2,
         )
 
-    def test_only_an_immediately_labelled_hgl_fence_is_accepted(self):
+    def test_discovery_skips_blank_lines_and_rejects_non_label_prose(self):
         self.write_spec(
             "# Accepted illustration\n\n"
             "```sh\nnot HGL\n```\n\n"
             "```hgl\nconst fn not_labelled() -> i64 => 1\n```\n\n"
-            "Accepted expression fragments:\n\n"
-            "  ```hgl\n  1 + 2\n  ```\n"
+            "Accepted expression fragments:\n\n\n"
+            "  ```hgl\n  1 + 2\n  ```\n\n"
+            "Previously Accepted; deliberate rejection:\n\n"
+            "```hgl\nREJECT\n```\n"
         )
         fragments = check_spec_accepted.find_fragments(self.root)
         self.assertEqual(len(fragments), 1)
         self.assertEqual(fragments[0].text, "1 + 2\n")
-        self.assertEqual(fragments[0].source_line, 14)
+        self.assertEqual(fragments[0].source_line, 15)
 
     def test_expression_scope_preserves_source_lines(self):
         fragment = check_spec_accepted.Fragment("spec/example.md", 3, 4, "1 + 2\nconvert<f64>(count)\n")
@@ -223,6 +228,20 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("unexpected: name.unknown@5", result.stderr)
         self.assertIn("spec/example.md:5: name.unknown: unexpected", result.stderr)
+
+    def test_unmapped_diagnostic_keeps_the_compilers_actual_location(self):
+        entry = {
+            "spec/example.md:3": {
+                "unsupported": "One known failure.",
+                "diagnostics": [{"code": "operator.no_candidate", "line": 4}],
+            }
+        }
+        self.write_spec("Accepted fragment:\n\n```hgl\nREJECT\nFOREIGN\n```\n")
+        result = self.invoke(entry)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("spec/example.md:3: unsupported fragment diagnostics differ", result.stderr)
+        self.assertIn("hgl/native.hgl:9: type.mismatch: foreign", result.stderr)
+        self.assertNotIn("spec/example.md:3: type.mismatch: foreign", result.stderr)
 
     def test_unsupported_operation_is_excluded_only_from_the_supported_compilation(self):
         entry = {
