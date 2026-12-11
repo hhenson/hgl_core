@@ -59,11 +59,11 @@ test a_temporal_condition_selects_a_child_graph {
         value: [5,    6, 7,     8, 9]) == [5, 11, 1, 2, 9]
 }
 
-fn plus_one(value: i64) -> i64 => value + 1
-fn twice(value: i64) -> i64 => value * 2
+fn wired_increment(value: i64) -> i64 => value + 1
+fn wired_double(value: i64) -> i64 => value * 2
 
 fn wired_choice(value: i64, const increment: bool) -> i64 {
-    if increment { plus_one(value) } else { twice(value) }
+    if increment { wired_increment(value) } else { wired_double(value) }
 }
 
 /**
