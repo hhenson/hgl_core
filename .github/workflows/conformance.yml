@@ -21,3 +21,5 @@ jobs:
         run: python3 -B scripts/check_conformance.py --check
       - name: Test the accepted-specification fragment check
         run: python3 -B scripts/test_check_spec_accepted.py
+      - name: Test the case-name check
+        run: python3 -B scripts/test_check_case_names.py
