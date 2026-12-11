@@ -17,7 +17,7 @@ owns endpoint interpretation, handler selection, and phase admission.
 | HGL observation | Runtime result / admission |
 | --- | --- |
 | `valid(value)` | bool; may inspect an invalid endpoint; for a type with children, see END-7 |
-| `all_valid(value)` | bool; a list, tuple, struct, dictionary or window only; see END-7 and END-9 |
+| `all_valid(value)` | bool; a list, tuple, struct or dictionary, the nullable of one, or a window only; see END-7 and END-9 |
 | `modified(value)` | bool; whether the endpoint published in the current cycle, but for an input of a branch as it starts (END-2) and a window of a duration at an exit (END-9); a guard that admits a payload read as `valid` does |
 | Runtime parameter payload | T; requires readable valid input, subject to declared nullable/default argument binding |
 | A child of a type with children, `parts[1]`, `quote.bid` | An endpoint, valid or not; its payload requires its own admission; see END-8 |
@@ -158,6 +158,10 @@ selectors follow the language contract rather than this one-endpoint table.
   has no child. `all_valid(x)` of a type with children that is not valid
   returns false. It takes only a type with children and a window (END-9; the
   language's TIME-9).
+  The nullable of a type with children, `Quote?`, has its V's children (the
+  language's TYPE-9). While it holds a published null, `valid(x)` and
+  `all_valid(x)` return true and `valid` of each child returns false. While
+  it holds none, each returns what it does for the V.
   The [collection validity cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/collection_ticks.hgl)
   check a fixed list, a tuple and a struct, and a struct with an optional
   field.
@@ -174,6 +178,10 @@ selectors follow the language contract rather than this one-endpoint table.
   of one that is not all valid takes the same three forms. An unset optional
   part of an otherwise readable whole is null, and its own `valid`
   tells that case from a published null.
+  A value required of a child of a nullable that holds a published null
+  fails with `value.null`, whatever its place takes: the nullable is read
+  where its V is expected, and no child is reached (the language's
+  TIME-9, ERR-12).
   A dictionary or unsized list is admitted for a whole read where it
   is valid. The dictionary omits wholly unset entries. An entry that
   is valid but not all valid makes the whole dictionary read take the
