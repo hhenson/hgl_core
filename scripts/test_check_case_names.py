@@ -424,6 +424,31 @@ class HeadTests(unittest.TestCase):
         code, out = r.check("a", "b")
         self.assertEqual(code, 0, out)
 
+    def test_siblings_with_a_conflict_elsewhere(self):
+        # r18: only the rule map conflicts; the HGL file merges to one `raised`.
+        r = self.repo
+        r.write("tests/conformance/rule-map.json", "{}\n")
+        r.commit("map")
+        r.head("topic", {ACCEPTED + "one.hgl": accepted("one", RAISED)})
+        r.head("a", {
+            ACCEPTED + "one.hgl": accepted("one", "const fn raised(x: i64) -> i64 => x + 2\n"),
+            "tests/conformance/rule-map.json": '{"a": 1}\n',
+        }, start="topic")
+        r.head("b", {
+            ACCEPTED + "two.hgl": accepted("two", "const fn helper() -> i64 => 1\n"),
+            "tests/conformance/rule-map.json": '{"b": 1}\n',
+        }, start="topic")
+        code, out = r.check("a", "b")
+        self.assertEqual(code, 0, out)
+
+    def test_a_conflict_in_the_name_file_falls_back_to_text(self):
+        r = self.repo
+        r.head("a", {ACCEPTED + "one.hgl": accepted("one", RAISED)})
+        r.head("b", {ACCEPTED + "one.hgl": accepted("one", "const fn raised(x: i64) -> i64 => x + 2\n")})
+        code, out = r.check("a", "b")
+        self.assertEqual(code, 1, out)
+        self.assertIn("a `one.hgl:3`, b `one.hgl:3`", out)
+
     def test_one_line_unnamed_context_clashes(self):
         r = self.repo
         r.head("a", {ACCEPTED + "one.hgl": accepted("one", "test { " + RAISED.strip() + " }\n")})

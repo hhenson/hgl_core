@@ -26,7 +26,8 @@ candidate is reported when git's merge of the two heads (`git merge-tree`,
 which writes objects and no ref) holds the name twice and neither head alone
 does. So a declaration both heads carry from one commit (a stack, or
 siblings on a shared commit) or insert at one place is one declaration, and
-one inserted at two places is two. When the merge conflicts, a candidate is
+one inserted at two places is two. A conflict in another file leaves this
+reading as it is. When one of the name's own files conflicts, a candidate is
 reported unless both declarations have one file and one text. Heads where
 one contains the other are not compared.
 
@@ -255,9 +256,13 @@ class Git:
         return out.stdout.decode().strip()
 
     def merge(self, a, b):
-        """Return (tree, clean) of merging a and b, writing no ref."""
-        out = self.run("merge-tree", "--write-tree", "--no-messages", a, b, codes=(0, 1))
-        return out.stdout.decode().split()[0], out.returncode == 0
+        """Return (tree, conflicted paths) of merging a and b, writing no ref."""
+        out = self.run(
+            "merge-tree", "--write-tree", "--no-messages", "--name-only", "-z", a, b,
+            codes=(0, 1),
+        ).stdout.decode()
+        tree, *conflicted = [field for field in out.split("\0") if field]
+        return tree, set(conflicted)
 
     def contains(self, ancestor, descendant):
         out = self.run("merge-base", "--is-ancestor", ancestor, descendant, codes=(0, 1))
@@ -359,18 +364,20 @@ def confirm(git, one, two, pairs):
     A name the merge holds once was one declaration: carried by both heads
     from a shared commit or a stack, or inserted by both at one place. A name
     either commit already holds twice is that head's own error, not a pair's.
-    When the merge conflicts, a pair counts unless both declarations have one
-    file and one text.
+    A conflict elsewhere, in the rule map say, leaves the name's own files
+    merged and read. Where one of those files conflicts, a pair counts unless
+    both declarations have one file and one text.
     """
-    tree, clean = git.merge(one, two)
-    if not clean:
-        return [(a, b) for a, b in pairs if (a.path, a.span) != (b.path, b.span)]
+    tree, conflicted = git.merge(one, two)
     by_key = defaultdict(list)
     for a, b in pairs:
         by_key[(a.module, a.name)].append((a, b))
     kept = []
     for key, group in by_key.items():
         files = sorted({d.path for pair in group for d in pair})
+        if conflicted.intersection(files):
+            kept += [(a, b) for a, b in group if (a.path, a.span) != (b.path, b.span)]
+            continue
 
         def twice(rev):
             decls = [
