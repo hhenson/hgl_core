@@ -7,7 +7,7 @@ struct DeltaTypeBox<T> { value: T }
 A Type value holds a Type and has no delta under the proposed Type-containing rule.
 
 Rules:
-    TYPE-16, TYPE-18
+    TYPE-16, TYPE-19
 
 Status:
     proposed
@@ -21,7 +21,7 @@ const fn reject_type_delta(
 A DeltaTypeDescriptor value holds a Type and has no delta under the proposed Type-containing rule.
 
 Rules:
-    TYPE-16, TYPE-18
+    TYPE-16, TYPE-19
 
 Status:
     proposed
@@ -35,7 +35,7 @@ const fn reject_struct_delta(
 A DeltaTypeBox<Type> value holds a Type and has no delta under the proposed Type-containing rule.
 
 Rules:
-    TYPE-16, TYPE-18
+    TYPE-16, TYPE-19
 
 Status:
     proposed
@@ -49,7 +49,7 @@ const fn reject_generic_delta(
 A list<Type> value holds a Type and has no delta under the proposed Type-containing rule.
 
 Rules:
-    TYPE-16, TYPE-18
+    TYPE-16, TYPE-19
 
 Status:
     proposed
@@ -63,7 +63,7 @@ const fn reject_list_delta(
 A tuple<i64, Type> value holds a Type and has no delta under the proposed Type-containing rule.
 
 Rules:
-    TYPE-16, TYPE-18
+    TYPE-16, TYPE-19
 
 Status:
     proposed
@@ -77,7 +77,7 @@ const fn reject_tuple_delta(
 A Type? value holds a Type and has no delta under the proposed Type-containing rule.
 
 Rules:
-    TYPE-16, TYPE-18
+    TYPE-16, TYPE-19
 
 Status:
     proposed
@@ -91,7 +91,7 @@ const fn reject_nullable_delta(
 A set<Type> value holds a Type and has no delta under the proposed Type-containing rule.
 
 Rules:
-    TYPE-16, TYPE-18
+    TYPE-16, TYPE-19
 
 Status:
     proposed
@@ -105,7 +105,7 @@ const fn reject_set_delta(
 A dict<Type, i64> value holds a Type and has no delta under the proposed Type-containing rule.
 
 Rules:
-    TYPE-16, TYPE-18
+    TYPE-16, TYPE-19
 
 Status:
     proposed
