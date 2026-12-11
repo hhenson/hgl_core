@@ -19,7 +19,7 @@ observes both positions. The value branch reads 3 or raises
 `value.unset_read` at the read of position 1.
 
 Rules:
-    TIME-1, ERR-14, END-8, CEVAL-6
+    TIME-1, ERR-14, END-8, CEVAL-6, IDX-2
 
 Status:
     agreed
