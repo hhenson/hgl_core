@@ -22,10 +22,15 @@ class Fragment:
     line: int
     source_line: int
     text: str
+    ordinal: int = 1
 
     @property
     def location(self) -> str:
         return f"{self.path}:{self.line}"
+
+    @property
+    def key(self) -> str:
+        return f"{self.path}#{self.ordinal}"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -82,6 +87,7 @@ def accepted_label(lines: list[str], opening: int) -> bool:
 
 def find_fragments(root: Path) -> list[Fragment]:
     fragments = []
+    ordinals = Counter()
     for path in sorted((root / "spec").glob("*.md")):
         lines = path.read_text(encoding="utf-8").splitlines()
         index = 0
@@ -103,12 +109,15 @@ def find_fragments(root: Path) -> list[Fragment]:
                 body = []
                 for line in lines[index + 1 : close]:
                     body.append(line[len(indent) :] if line.startswith(indent) else line)
+                relative_path = path.relative_to(root).as_posix()
+                ordinals[relative_path] += 1
                 fragments.append(
                     Fragment(
-                        path.relative_to(root).as_posix(),
+                        relative_path,
                         index + 1,
                         index + 2,
                         "\n".join(body) + "\n",
+                        ordinals[relative_path],
                     )
                 )
             index = close + 1
@@ -140,8 +149,8 @@ def load_manifest(path: Path) -> dict[str, Entry]:
             "supported_excludes",
         }:
             raise ValueError(f"{path}: {location}: unknown entry fields")
-        if not isinstance(location, str) or not re.fullmatch(r"spec/[^:]+\.md:[1-9][0-9]*", location):
-            raise ValueError(f"{path}: invalid fragment location {location!r}")
+        if not isinstance(location, str) or not re.fullmatch(r"spec/[^#]+\.md#[1-9][0-9]*", location):
+            raise ValueError(f"{path}: invalid fragment key {location!r}")
         scope = None
         if "scope" in raw:
             raw_scope = raw["scope"]
@@ -194,24 +203,28 @@ def load_manifest(path: Path) -> dict[str, Entry]:
 
 
 def manifest_errors(fragments: list[Fragment], entries: dict[str, Entry]) -> list[str]:
-    by_location = {fragment.location: fragment for fragment in fragments}
-    if len(by_location) != len(fragments):
-        raise ValueError("duplicate accepted fragment location")
+    by_key = {fragment.key: fragment for fragment in fragments}
+    if len(by_key) != len(fragments):
+        raise ValueError("duplicate accepted fragment key")
     errors = [
-        f"{location}: manifest entry has no accepted HGL fragment"
-        for location in sorted(entries.keys() - by_location.keys())
+        f"{key}: manifest entry has no accepted HGL fragment"
+        for key in sorted(entries.keys() - by_key.keys())
     ]
-    for location, entry in entries.items():
-        fragment = by_location.get(location)
+    for key, entry in entries.items():
+        fragment = by_key.get(key)
         if fragment is None:
             continue
-        last_line = fragment.source_line + len(fragment.text.splitlines()) - 1
+        last_line = len(fragment.text.splitlines())
         for diagnostic in entry.diagnostics:
-            if not fragment.source_line <= diagnostic.line <= last_line:
-                errors.append(f"{location}: diagnostic line {diagnostic.line} is outside the fragment")
+            if not 1 <= diagnostic.line <= last_line:
+                source_line = fragment.source_line + diagnostic.line - 1
+                errors.append(f"{fragment.location}: diagnostic line {source_line} is outside the fragment")
         for excluded in entry.supported_excludes:
-            if not fragment.source_line <= excluded <= last_line:
-                errors.append(f"{location}: supported_excludes line {excluded} is outside the fragment")
+            if not 1 <= excluded <= last_line:
+                source_line = fragment.source_line + excluded - 1
+                errors.append(
+                    f"{fragment.location}: supported_excludes line {source_line} is outside the fragment"
+                )
     return errors
 
 
@@ -381,7 +394,10 @@ def compile_fragment(
                 file=sys.stderr,
             )
             return 1, "failed"
-        expected = Counter(entry.diagnostics)
+        expected = Counter(
+            ExpectedDiagnostic(diagnostic.code, fragment.source_line + diagnostic.line - 1)
+            for diagnostic in entry.diagnostics
+        )
         missing = expected - actual
         unexpected = actual - expected
         if missing or unexpected:
@@ -400,7 +416,7 @@ def compile_fragment(
         if entry.supported_excludes:
             returncode, document, generated_path, line_map = invoke(
                 "_supported",
-                frozenset(entry.supported_excludes),
+                frozenset(fragment.source_line + line - 1 for line in entry.supported_excludes),
             )
             if returncode == 2:
                 return 2, "error"
@@ -440,7 +456,7 @@ def run(root: Path, hgl: str, manifest: Path, core_dir: Path) -> int:
                 core_dir,
                 Path(temporary),
                 fragment,
-                entries.get(fragment.location, Entry()),
+                entries.get(fragment.key, Entry()),
             )
             counts[kind] += 1
             if result == 2:

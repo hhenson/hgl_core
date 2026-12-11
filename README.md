@@ -88,8 +88,10 @@ Run `python3 -B scripts/check_spec_accepted.py` (with `hgl` on `PATH` or
 fragments in modules and maps compiler diagnostics back to their specification
 lines. `scripts/spec_accepted_fragments.json` supplies the scope stated by an
 expression or statement example and individually records compiler prerequisites
-as exact source-located diagnostics; a stale entry, changed location or code, or
-unexpected additional diagnostic fails the check. An unsupported
+as exact source-located diagnostics. Entries key fences by page and ordinal;
+diagnostic and excluded lines are relative to the fence's first content line, so
+edits outside a fence need no manifest update. A stale entry, changed location
+or code, or unexpected additional diagnostic fails the check. An unsupported
 fragment can also exclude its pending operation from a second compilation of
 the supported remainder. Run its regression
 suite with `python3 -B scripts/test_check_spec_accepted.py`.
