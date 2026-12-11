@@ -679,9 +679,13 @@ Ask the node's scheduler or alarm for a wake, after a duration or at a datetime.
 
 When the wake comes the node is evaluated, and `scheduled()` holds there:
 with a scheduler whether or not an input ticks then, and with an alarm
-only where no input does. A node calls it in its hooks, and a source in
-its body, with the capability it injects, and so does a `const fn` given
-that capability; a graph and a value function inject neither.
+only where no input does.
+
+A node calls `schedule` from a hook with its injected `scheduler` or
+`alarm`. The hook can also pass that capability to a `const fn` helper
+with a parameter of its type. A source can inject only `clock`, `logger`,
+and `global_state`. It uses timed `yield` to publish and set its next
+evaluation (SOURCE-1).
 
 | `at` | What results |
 | --- | --- |
@@ -833,7 +837,7 @@ Examples:
     ~~~
 
 Rules:
-    CAP-4, CAP-5, CAP-8, TIME-8, TIME-9, FN-9, GEN-3
+    CAP-4, CAP-5, CAP-8, TIME-8, TIME-9, FN-9, GEN-3, SOURCE-1
 */
 export operator schedule<C, W>(capability: C, at: W)
     requires C in {Scheduler, Alarm} && W in {duration, datetime}
