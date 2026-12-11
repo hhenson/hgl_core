@@ -130,6 +130,10 @@
           "conformance.runtime::a_reset_removes_all_wakes_from_an_inputless_node",
           "conformance.runtime::a_scheduler_wake_can_coincide_with_an_input",
           "conformance.runtime::a_wake_before_now_is_dropped",
+          "conformance.runtime::a_wake_cancelled_in_an_evaluation_is_withdrawn",
+          "conformance.runtime::a_wake_cancelled_in_start_is_withdrawn",
+          "conformance.runtime::a_wake_replaced_in_an_evaluation_is_withdrawn",
+          "conformance.runtime::a_wake_replaced_in_start_is_withdrawn",
           "conformance.runtime::a_wake_stays_due_after_a_reset_inside_it",
           "conformance.runtime::a_zero_duration_asked_of_the_scheduler_fails",
           "conformance.runtime::a_zero_duration_in_start_wakes_the_first_evaluation",
@@ -7016,7 +7020,7 @@
     "core_conformance": 221,
     "language_accepted": 61,
     "language_rejected": 225,
-    "runtime": 280,
+    "runtime": 284,
     "runtime_realtime": 2
   }
 }
