@@ -6787,14 +6787,7 @@
     "TYPE-6": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [
-          "cold.branches::a_recursive_struct_may_hold_a_public_struct_of_another_module",
-          "conformance.language.accepted::a_cycle_of_structs_ends_at_optional_fields",
-          "conformance.language.accepted::a_generic_recursive_field_gives_each_parameter_whole",
-          "conformance.language.accepted::an_atomic_collection_of_its_own_struct_ends_with_the_empty_collection",
-          "conformance.language.accepted::an_optional_atomic_field_may_hold_its_own_struct",
-          "conformance.language.accepted::an_optional_field_may_hold_its_own_struct_without_a_default"
-        ],
+        "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::BuiltFromParameter",
           "conformance.language.rejected::DescendantRemovesNull",
@@ -7269,7 +7262,7 @@
   ],
   "suite_counts": {
     "core_conformance": 224,
-    "language_accepted": 116,
+    "language_accepted": 110,
     "language_rejected": 275,
     "runtime": 295,
     "runtime_realtime": 2

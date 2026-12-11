@@ -1,3 +1,0 @@
-module cold.leaves
-
-export struct Leaf { weight: i64 }
