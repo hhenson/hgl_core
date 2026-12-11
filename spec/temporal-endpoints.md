@@ -79,10 +79,12 @@ selectors follow the language contract rather than this one-endpoint table.
   not hold, a member a set does not hold, or a position of a list that
   holds no value, never set or already removed, is ignored, and is no
   failure. Which deltas name no change, and where one ticks, is the
-  language's TIME-7 (TIME-9 for a type with no child). For a
+  language's TIME-7; TIME-9 gives the validity of a type with no child. For a
   never-published or wholly invalidated `list<V>`, dictionary or set
   (END-4), such a delta makes the endpoint valid, empty and modified, and
-  `delta_value` returns that delta. Where it leaves a growing list
+  `delta_value` returns the delta with nothing in it, `delta<set<i64>>()`
+  for a set, also where the delta written held only ignored removals.
+  Where it leaves a growing list
   invalid, the endpoint has no delta to read and wakes no subscriber;
   writing `size_modified: 0` or publishing `[]` whole then publishes a
   valid empty list with the dropped positions in `removed`. Where the
