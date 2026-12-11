@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 177,
+  "cases_with_more_than_three_rules": 178,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "8f9f015708a82c4005ab5f6759cb055369bb45df",
   "rules": {
@@ -28,7 +28,10 @@
     "ASG-3": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::compound_add_updates_a_number_and_text",
+          "conformance.language.accepted::each_compound_token_assigns_its_result"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -61,7 +64,9 @@
     "ASG-6": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::compound_add_updates_a_number_and_text"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -72,7 +77,9 @@
     "ASG-7": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::each_compound_token_assigns_its_result"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -1734,7 +1741,11 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::compound_add_in_a_graph_builds_an_ordinary_value",
+          "conformance.runtime::compound_add_into_a_field_of_a_connection_is_copy_on_write",
+          "conformance.runtime::compound_add_leaves_an_earlier_alias_as_it_was"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
@@ -1768,10 +1779,27 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
-          "conformance.language.accepted::a_compound_assignment_updates_a_list_element"
+          "conformance.language.accepted::a_compound_assignment_updates_a_list_element",
+          "conformance.language.accepted::compound_add_updates_a_number_and_text",
+          "conformance.language.accepted::compound_assignment_to_a_var_parameter_assigns_the_callers_place",
+          "conformance.language.accepted::compound_assignment_updates_a_part_of_a_var",
+          "conformance.language.accepted::each_compound_token_assigns_its_result"
         ],
-        "language_rejected": [],
-        "runtime": [],
+        "language_rejected": [
+          "conformance.language.rejected::add_to_a_connection_let",
+          "conformance.language.rejected::add_to_a_field_of_out_in_stop",
+          "conformance.language.rejected::add_to_a_hook_parameter",
+          "conformance.language.rejected::add_to_a_let",
+          "conformance.language.rejected::add_to_out_in_stop",
+          "conformance.language.rejected::bind_a_compound_assignment"
+        ],
+        "runtime": [
+          "conformance.runtime::compound_add_in_a_graph_builds_an_ordinary_value",
+          "conformance.runtime::compound_add_into_a_field_of_a_connection_is_copy_on_write",
+          "conformance.runtime::compound_add_leaves_an_earlier_alias_as_it_was",
+          "conformance.runtime::compound_add_of_a_connection_keeps_no_running_total",
+          "conformance.runtime::each_compound_token_rebinds_a_connection"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
@@ -1840,7 +1868,9 @@
           "conformance.language.accepted::a_test_assigns_into_its_own_var",
           "conformance.language.accepted::a_tuple_position_is_assigned",
           "conformance.language.accepted::a_whole_binding_is_replaced_after_a_place_write",
-          "conformance.language.accepted::a_write_replaces_an_existing_key_and_adds_a_new_one"
+          "conformance.language.accepted::a_write_replaces_an_existing_key_and_adds_a_new_one",
+          "conformance.language.accepted::compound_add_updates_a_number_and_text",
+          "conformance.language.accepted::compound_assignment_updates_a_part_of_a_var"
         ],
         "language_rejected": [
           "conformance.language.rejected::assigned_graph_input",
@@ -1871,8 +1901,14 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_rejected": [
+          "conformance.language.rejected::add_to_a_connection_let"
+        ],
+        "runtime": [
+          "conformance.runtime::compound_add_leaves_an_earlier_alias_as_it_was",
+          "conformance.runtime::compound_add_of_a_connection_keeps_no_running_total",
+          "conformance.runtime::each_compound_token_rebinds_a_connection"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
@@ -2405,7 +2441,8 @@
         ],
         "language_accepted": [
           "conformance.language.accepted::a_place_in_a_var_parameter_is_assigned",
-          "conformance.language.accepted::an_instance_whose_candidate_takes_its_argument"
+          "conformance.language.accepted::an_instance_whose_candidate_takes_its_argument",
+          "conformance.language.accepted::compound_assignment_to_a_var_parameter_assigns_the_callers_place"
         ],
         "language_rejected": [
           "conformance.language.rejected::an_instance_selects_a_var_candidate_its_argument_cannot_take"
@@ -6199,6 +6236,8 @@
         ],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::add_to_a_field_of_out_in_stop",
+          "conformance.language.rejected::add_to_out_in_stop",
           "conformance.language.rejected::designated_bid"
         ],
         "runtime": [
@@ -7338,10 +7377,8 @@
     "ERR-16",
     "ERR-10",
     "EXPR-1",
-    "EXPR-4",
     "EXPR-11",
     "EXPR-12",
-    "EXPR-15",
     "EXPR-17",
     "EXPR-19",
     "EXPR-20",
@@ -7438,11 +7475,8 @@
     "COLL-6",
     "ASG-1",
     "ASG-2",
-    "ASG-3",
     "ASG-4",
     "ASG-5",
-    "ASG-6",
-    "ASG-7",
     "CORE-1",
     "CORE-2",
     "CORE-3",
@@ -7469,9 +7503,9 @@
   ],
   "suite_counts": {
     "core_conformance": 241,
-    "language_accepted": 107,
-    "language_rejected": 278,
-    "runtime": 322,
+    "language_accepted": 111,
+    "language_rejected": 284,
+    "runtime": 327,
     "runtime_realtime": 2
   }
 }
