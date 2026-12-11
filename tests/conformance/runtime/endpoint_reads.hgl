@@ -262,3 +262,158 @@ test a_partial_tuple_entry_reads_as_null {
         key: ["ready", "unset", "partial", "partial"],
     ) == [(true, false), (false, true), (true, true), (true, false)]
 }
+
+# TIME-1, END-8: projecting an absent dictionary entry reads no payload.
+fn child_metadata(values: dict<str, dict<i64, i64>>) -> list<bool, 3> {
+    when {
+        return [
+            valid(values["outer"][1]),
+            modified(values["outer"][1]),
+            last_modified(values["outer"][1]) != null,
+        ]
+    }
+}
+
+/**
+Projecting an absent dictionary entry observes its endpoint and reads no payload.
+A nested entry that is absent, or whose parent is absent, is not valid, not
+modified and has no last modification.
+
+Rules:
+    TIME-1, END-8
+
+Status:
+    agreed
+*/
+test a_nested_child_is_observed_without_reading_its_parent {
+    assert eval child_metadata(values: [
+        [],
+        ["outer": [2: 8]],
+        ["outer": [1: 7, 2: 8]],
+        delta<dict<str, dict<i64, i64>>>(updated: ["outer": delta<dict<i64, i64>>(updated: [2: 9])]),
+        delta<dict<str, dict<i64, i64>>>(updated: ["outer": delta<dict<i64, i64>>(updated: [1: 7])]),
+        ["outer": [2: 9]],
+        ["other": [1: 7]],
+    ]) == [
+        [false, false, false],
+        [false, false, false],
+        [true, true, true],
+        [true, false, true],
+        [true, true, true],
+        [false, false, false],
+        [false, false, false],
+    ]
+}
+
+# END-3, ERR-14: the same path gives a delta only when the entry ticks.
+fn child_delta(values: dict<str, dict<i64, i64>>, key: i64) -> i64 {
+    when valid(key) {
+        let read: result<i64, error> = delta_value(values["outer"][key])
+        if is_ok(read) { return read.value }
+        let code = read.error.code
+        if code == "value.unset_read" { return -1 }
+        return -2
+    }
+}
+
+/**
+The delta of a nested entry under a runtime key is given only when the entry ticks.
+Otherwise the read is a result that holds `value.unset_read`.
+
+Rules:
+    END-3, ERR-14
+
+Status:
+    agreed
+*/
+test a_dynamic_nested_child_delta_checks_the_child_tick {
+    assert eval child_delta(
+        values: [_, ["outer": [2: 8]], _, ["outer": [1: 7]], _],
+        key: [2, 2, 2, 1, 1],
+    ) == [-1, 8, -1, 7, -1]
+}
+
+# END-7, END-8: a nested dictionary can be observed as a collection.
+fn collection_validity(values: dict<str, dict<i64, dict<str, i64>>>) -> bool {
+    when { return all_valid(values["outer"][1]) }
+}
+
+/**
+A nested dictionary can be observed as a collection.
+`all_valid` of the entry is false while it is absent, and true once it is an
+empty or valid dictionary.
+
+Rules:
+    END-7, END-8
+
+Status:
+    agreed
+*/
+test a_nested_collection_can_be_observed {
+    assert eval collection_validity(values: [
+        [],
+        ["outer": [2: ["other": 1]]],
+        ["outer": [1: []]],
+        ["outer": [1: ["held": 7]]],
+        ["outer": [2: ["other": 1]]],
+    ]) == [false, false, true, true, false]
+}
+
+# TIME-1, EXPR-7: the guard admits only the selected nested child.
+fn item(values: dict<str, dict<str, i64>>) -> i64 {
+    when valid([]) {
+        if valid(values["outer"]["inner"]) { return values["outer"]["inner"] }
+    }
+}
+
+/**
+A guard admits the read of a nested entry's payload only while the entry is valid.
+The reader stays silent while the entry is absent or removed.
+
+Rules:
+    TIME-1, EXPR-7
+
+Status:
+    agreed
+*/
+test guarded_nested_dictionary_payload_read {
+    assert eval item(values: [
+        [],
+        ["outer": []],
+        ["outer": ["other": 5]],
+        ["outer": ["inner": 7]],
+        delta<dict<str, dict<str, i64>>>(updated: ["outer": delta<dict<str, i64>>(removed: ["inner"])]),
+        delta<dict<str, dict<str, i64>>>(updated: ["outer": delta<dict<str, i64>>(updated: ["inner": 8])]),
+        delta<dict<str, dict<str, i64>>>(removed: ["outer"]),
+        ["outer": ["inner": 9]],
+    ]) == [_, _, _, 7, _, 8, _, 9]
+}
+
+# The runtime-selected inner key takes the checked-child path (ERR-14).
+fn dynamic_item(values: dict<str, dict<str, i64>>, outer: str, inner: str) -> i64 {
+    when valid(outer, inner) {
+        if valid(values[outer][inner]) { return values[outer][inner] }
+    }
+}
+
+/**
+A nested read under runtime keys takes the checked-child path, and a guard admits only a valid entry.
+
+Rules:
+    TIME-1, EXPR-7, ERR-14
+
+Status:
+    agreed
+*/
+test guarded_dynamic_nested_dictionary_payload_read {
+    assert eval dynamic_item(
+        values: [
+            ["outer": ["inner": 7]],
+            ["outer": ["inner": 7]],
+            ["outer": ["inner": 8]],
+            ["outer": []],
+        ],
+        outer: ["outer", "outer", "outer", "outer"],
+        inner: ["inner", "missing", "inner", "inner"],
+    ) == [7, _, 8, _]
+}
