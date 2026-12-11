@@ -39,10 +39,11 @@ by this charter and the contracts the [contract index](minimal-api.md) lists.
   with the owner case by case. What core exported when this rule was
   agreed, 2026-12-11, stays in core, those exports written in HGL over core
   included.
-- **CORE-10.** Value functions first. Where possible, an operation is provided as
-  a `const fn` (FN-1) that temporal code reaches by lifting (core's LIFT
-  rules). It is possible when the operation controls no activation, keeps no
-  state between invocations and needs no `start` or `stop`. A `const fn`
+- **CORE-10.** Value functions first. A `const fn` (FN-1) that temporal code
+  reaches by lifting (core's LIFT rules) is the preferred implementation,
+  chosen where possible. An operation that controls no activation, keeps no
+  state between invocations and needs no `start` or `stop` is a candidate
+  for one. A `const fn`
   nests inside other value functions and any code can call it; it has no
   knowledge of the graph. The preference does not apply to graph-style
   temporal operations. Owner, 2026-12-11.
