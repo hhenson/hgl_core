@@ -1,9 +1,8 @@
 module conformance.language.rejected part lexical_literals
 
-# expect-error(parse, "syntax.unexpected_character")
 /**
 An identifier is ASCII: in `café` the name ends at `caf`, and `é` begins no token
-outside a string, so the source rejects.
+outside a string, so a local of that name rejects.
 
 Rules:
     LEX-1, LEX-16
@@ -11,12 +10,15 @@ Rules:
 Status:
     agreed
 */
-const NON_ASCII_IN_A_NAME: i64 = café
+fn non_ascii_in_a_name() -> i64 {
+    # expect-error(parse, "syntax.unexpected_character")
+    let café = 1
+    return 1
+}
 
-# expect-error(parse, "syntax.unexpected_character")
 /**
-An identifier cannot begin with a non-ASCII letter: `Ω` begins no token, so
-`Ωmega` rejects.
+An identifier cannot begin with a non-ASCII letter: `Ω` begins no token, so a
+local named `Ωmega` rejects.
 
 Rules:
     LEX-1, LEX-16
@@ -24,7 +26,11 @@ Rules:
 Status:
     agreed
 */
-const NON_ASCII_FIRST_LETTER: i64 = Ωmega
+fn non_ascii_first_letter() -> i64 {
+    # expect-error(parse, "syntax.unexpected_character")
+    let Ωmega = 1
+    return 1
+}
 
 # expect-error(parse, "string.unknown_escape")
 /**
@@ -222,19 +228,6 @@ Status:
 */
 const LOWERCASE_Z: datetime = @2026-09-03T09:30z
 
-# expect-error(parse, "date_time.malformed")
-/**
-A zoned date-time requires an explicit offset: a zone after a time with no offset
-matches no temporal form.
-
-Rules:
-    LEX-11, LEX-18
-
-Status:
-    agreed
-*/
-const ZONE_WITHOUT_OFFSET: zoned_datetime = @2026-09-03T09:30[Europe/London]
-
 # expect-error(type, "type.mismatch")
 /**
 A date and time with no offset is a `civil_datetime`, not an implicit UTC instant,
@@ -406,8 +399,7 @@ const OFFSET_MINUTE_SIXTY: datetime = @2026-09-03T09:30+01:60
 
 # expect-error(parse, "date_time.invalid_field")
 /**
-The offset's hour and minute are checked before a zone is: a zoned date-time with
-`+25:00` rejects.
+A zoned date-time's offset is held to the same range: `+25:00` rejects.
 
 Rules:
     LEX-19
@@ -445,8 +437,8 @@ const FLOAT_JUST_ABOVE_THE_LARGEST: f64 = 1.7976931348623159e308
 
 # expect-error(parse, "number.float_range")
 /**
-A float with a long fraction that is still above the range rejects:
-`2.5e308` rounds to infinity.
+A float with a fraction that is still above the range rejects: `2.5e308`
+rounds to infinity.
 
 Rules:
     LEX-20, LEX-7

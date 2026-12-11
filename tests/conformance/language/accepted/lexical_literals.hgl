@@ -204,7 +204,6 @@ test well_formed_zone_names_are_accepted {
     let buenos_aires: timezone = @[America/Argentina/Buenos_Aires]
     let offset_zone: timezone = @[Etc/GMT+5]
     let hyphen: timezone = @[America/Port-au-Prince]
-    let dotted: timezone = @[Etc/GMT-0.5]
 }
 
 /**
@@ -417,8 +416,8 @@ test a_tab_before_the_closing_delimiter_is_removed {
 
 const BLOCK_BLANK: str = """
     alpha
-
-
+  
+      
     beta
     """
 

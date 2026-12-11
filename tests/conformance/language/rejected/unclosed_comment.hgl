@@ -1,11 +1,14 @@
 module conformance.language.rejected part unclosed_comment
 
-# This file holds one case, last: a block comment the file ends inside swallows
-# the source after it, so the case has a file of its own.
+# This file holds one case, last, and ends with no line break. A block comment
+# the file ends inside swallows the source after it, and the missing `}` is
+# reported at the end of the file, which must be on the annotated line.
 
 # expect-error(parse, "comment.unclosed")
+# expect-error(parse, "syntax.expected_token")
 /**
-A block comment that reaches the end of the file with no closing delimiter is a source error.
+A block comment that reaches the end of the file with no closing delimiter is a
+source error, and the block it stands in is not closed either.
 
 Rules:
     LEX-2
@@ -13,4 +16,4 @@ Rules:
 Status:
     agreed
 */
-const BEFORE_AN_UNCLOSED_COMMENT: i64 = 1 /* never closed
+fn a_block_holds_an_unclosed_comment() { /* never closed
