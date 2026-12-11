@@ -79,10 +79,11 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   field's value (GEN-19, EXPR-7). An `error`'s fields are read-only (GEN-20).
 - **IDX-6.** Graph reads and program candidates. A program may declare a value
   candidate (`impl const fn`) or a temporal candidate (`impl fn`) of
-  `getitem_` for its own types, selected by GEN-5 (GEN-19). Of `getattr_`,
-  only for a type with no member of its own, an enum; a struct's and an
-  `error`'s dot binds core's candidate whatever is declared (GEN-19,
-  condition 6). In
+  `getitem_` for its own types, selected by GEN-5 (GEN-19). Of `getattr_`, it
+  may declare one for a type with no member of its own, an enum, or a generic
+  one; a struct's or an `error`'s dot binds core's candidate whatever is
+  declared, and a candidate naming one of them as its first parameter's type
+  rejects where declared (GEN-19, condition 6). In
   composition, a structural projection selects the child connection through
   the temporal candidate, or lifts the value candidate (FN-6) where the type
   declares no temporal one; an atomic projection lifts the value candidate

@@ -27,7 +27,6 @@ test explicit_read_identities_dispatch_to_test_local_candidates {
     assert !getitem_(enabled, false)
     assert getattr_(side, "buy")
     assert !getattr_(side, "sell")
-    assert side.buy
     assert enabled.flag
 }
 
