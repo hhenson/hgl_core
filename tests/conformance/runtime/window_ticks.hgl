@@ -104,7 +104,7 @@ the window is valid and not all valid: the helper is not invoked, and no 0
 is published. From the second reading the totals are 3 and 6.
 
 Rules:
-    FN-11, FN-12, TYPE-11, END-9
+    FN-11, FN-12, TYPE-11, END-9, LIFT-12
 
 Status:
     agreed

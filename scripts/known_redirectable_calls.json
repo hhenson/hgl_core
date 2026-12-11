@@ -155,6 +155,26 @@
     },
     {
       "kind": "operator_call",
+      "file": "hgl/core/diagnostics.hgl",
+      "body": "impl fn debug_print<...As, ...Ks>{ const sample: i64 = 1, const require_valid: bool = false, }(const fmt_str: str, args: ...As, kwargs: ...{Ks})",
+      "operator": "format",
+      "call": "format{sample: sample, require_valid: require_valid}(fmt_str + \"\\n\", ...args, ...kwargs)",
+      "operand_types": ["str", "...As", "...{Ks}"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/diagnostics.hgl",
+      "body": "impl fn debug_print<...As, ...Ks>{ trigger: signal, const sample: i64 = 1, const require_valid: bool = false, }(const fmt_str: str, args: ...As, kwargs: ...{Ks})",
+      "operator": "format",
+      "call": "format{trigger: trigger, sample: sample, require_valid: require_valid}(fmt_str + \"\\n\", ...args, ...kwargs)",
+      "operand_types": ["str", "...As", "...{Ks}"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
       "file": "hgl/core/mapping.hgl",
       "body": "fn nullable_reduction_member<V>(member: V, wake: signal) -> V?",
       "operator": "ne_",
