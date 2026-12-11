@@ -73,8 +73,8 @@ Status:
 */
 test a_hook_reads_a_child_without_calling_a_candidate {
     let held = HookQuote(bid: 7, ask: 8)
-    assert held.bid == 9999
-    assert held.ask == 9999
+    assert getattr_(held, "bid") == 9999
+    assert getattr_(held, "ask") == 9999
     assert eval hook_child_read(quote: [HookQuote(bid: 7, ask: 8)]) == [7]
     assert eval hook_child_validity(quote: [HookQuote(bid: 7, ask: 8)]) == [true]
 }
