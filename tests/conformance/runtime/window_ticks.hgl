@@ -350,9 +350,10 @@ Status:
     agreed
 */
 test a_recording_of_a_window_holds_its_arrivals_and_replays_the_same_window {
-    assert eval collect_any(reading: [1, 2]) == [1, 2]
+    let recording = eval collect_any(reading: [1, 2])
+    assert recording == [1, 2]
     assert eval observe_held(reading: [1, 2]) == [[1], [1, 2], _, _, [2], []]
-    assert eval held_at_tick(readings: [1, 2]) == [[1], [1, 2], _, _, [2], []]
+    assert eval held_at_tick(readings: recording) == [[1], [1, 2], _, _, [2], []]
 }
 
 fn branch_window_arrival(readings: rolling_window<i64, 3>) -> str {
