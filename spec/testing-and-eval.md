@@ -46,10 +46,10 @@ examples write traces as the language's TST-5 to TST-9 say.
   `list<tuple<datetime, delta<T>>>` of its present publications. Each tuple
   holds the absolute evaluation time and the publication's delta. Times
   strictly increase within a list and are not before the run's start. Eval
-  derives all times from the run's start: dense position i is the start
-  plus i smallest steps (CRUN-3). A dense placeholder locates any later
-  entries and adds no replay entry or run bound. An empty replay schedules
-  no work. A `signal` input has no delta for a tuple to hold (the
+  derives all times from the run's start, and reads a dense trace's
+  positions and placeholders as the language's TST-6 does (its steps are
+  CRUN-3's). A placeholder adds no replay entry, so no scheduled event and
+  no run bound (CRUN-2). An empty replay schedules no work. A `signal` input has no delta for a tuple to hold (the
   language's TYPE-16). Its replay list is a `bool`'s, holding `true` at
   the time of each `true` of its trace (TST-5). The run's entry (CEVAL-1)
   connects the signal to that replay: it ticks at each of those times and

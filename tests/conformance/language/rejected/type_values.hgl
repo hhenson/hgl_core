@@ -131,3 +131,31 @@ const fn temporal_call_in_a_value_type_query() -> Type {
     # expect-error(function-kind, "call.role")
     return type(type_query_temporal_call(1))
 }
+
+/**
+A signal has no delta: an ordinary struct field typed delta<signal> rejects at the application.
+
+Rules:
+    TYPE-16
+
+Status:
+    agreed
+*/
+struct BellRecord {
+    sequence: i64
+    # expect-error(shape, "delta.unsupported_shape")
+    change: delta<signal>
+}
+
+# expect-error(name, "name.reserved")
+/**
+No declaration introduces a type named Type: an enum of that name rejects at its name.
+The code name.reserved is the proposed catalogue spelling.
+
+Rules:
+    TYPE-18
+
+Status:
+    proposed
+*/
+enum Type { east_gate, west_gate }
