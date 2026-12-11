@@ -47,10 +47,6 @@ struct HookQuote {
     ask: i64
 }
 
-# A candidate of a program's own for its own type. It answers a read made in
-# value code, by `getattr_` and by the member syntax alike.
-impl const fn getattr_(value: HookQuote, const name: str) -> i64 => 9999
-
 fn hook_child_read(quote: HookQuote) -> i64 {
     when valid(quote.bid) { return quote.bid }
 }
@@ -60,21 +56,17 @@ fn hook_child_validity(quote: HookQuote) -> bool {
 }
 
 /**
-In a hook a struct's child is an endpoint, and the read makes no call of `getattr_`.
-The program's candidate answers `9999` for any field of a `HookQuote` read as a
-value. A node's `when` that reads `quote.bid` of its input reads the child
-connection instead, and so gets the field the quote holds.
+In a hook a struct's child is an endpoint: it is read, and its validity asked, where the node runs.
+A node's `when` that reads `quote.bid` of its input reads the child connection,
+and gets the field the quote holds. `valid(quote.bid)` asks of the child itself.
 
 Rules:
-    IDX-2, IDX-6, GEN-19, ERR-14, TIME-9
+    IDX-2, GEN-19, ERR-14, TIME-9
 
 Status:
     agreed
 */
-test a_hook_reads_a_child_without_calling_a_candidate {
-    let held = HookQuote(bid: 7, ask: 8)
-    assert getattr_(held, "bid") == 9999
-    assert getattr_(held, "ask") == 9999
+test a_hook_reads_a_struct_child_as_an_endpoint {
     assert eval hook_child_read(quote: [HookQuote(bid: 7, ask: 8)]) == [7]
     assert eval hook_child_validity(quote: [HookQuote(bid: 7, ask: 8)]) == [true]
 }

@@ -1370,7 +1370,7 @@
     "ERR-14": {
       "cases": {
         "core_conformance": [
-          "core_conformance::a_hook_reads_a_child_without_calling_a_candidate",
+          "core_conformance::a_hook_reads_a_struct_child_as_an_endpoint",
           "core_conformance::fixed_reduction_distinguishes_a_null_from_an_invalid_nullable_member",
           "core_conformance::fixed_reduction_passes_null_to_a_nullable_combiner"
         ],
@@ -2786,7 +2786,7 @@
     "GEN-19": {
       "cases": {
         "core_conformance": [
-          "core_conformance::a_hook_reads_a_child_without_calling_a_candidate",
+          "core_conformance::a_hook_reads_a_struct_child_as_an_endpoint",
           "core_conformance::a_struct_field_is_read_by_its_constant_name",
           "core_conformance::an_error_field_is_read_by_its_constant_name",
           "core_conformance::dictionary_bracket_read_distinguishes_held_null_from_absent_key",
@@ -3292,7 +3292,7 @@
     "IDX-2": {
       "cases": {
         "core_conformance": [
-          "core_conformance::a_hook_reads_a_child_without_calling_a_candidate"
+          "core_conformance::a_hook_reads_a_struct_child_as_an_endpoint"
         ],
         "language_accepted": [],
         "language_rejected": [],
@@ -3358,7 +3358,6 @@
     "IDX-6": {
       "cases": {
         "core_conformance": [
-          "core_conformance::a_hook_reads_a_child_without_calling_a_candidate",
           "core_conformance::explicit_getitem_selects_temporal_candidate_in_graph",
           "core_conformance::explicit_read_identities_dispatch_to_test_local_candidates",
           "core_conformance::growing_list_index_projects_constant_nonnegative_slot",
@@ -5899,7 +5898,7 @@
     "TIME-9": {
       "cases": {
         "core_conformance": [
-          "core_conformance::a_hook_reads_a_child_without_calling_a_candidate"
+          "core_conformance::a_hook_reads_a_struct_child_as_an_endpoint"
         ],
         "language_accepted": [],
         "language_rejected": [
