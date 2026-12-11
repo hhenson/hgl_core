@@ -1,9 +1,9 @@
 # Core contracts
 
 Status: agreed index. The [foundation](foundation.md) and the 17 contracts
-below define core. A sentence that begins "Proposed:" stays proposed. Each
-contract's status names what `hgl/` does not declare yet; those declarations
-are still owed.
+below define core. A sentence that begins with the word "Proposed" stays
+proposed. Each contract's status names what `hgl/` does not declare yet;
+those declarations are still owed.
 
 | Contract | Rules | Subject |
 | --- | --- | --- |

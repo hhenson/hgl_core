@@ -1,6 +1,8 @@
 # Capabilities
 
-Status: CAP-1 to CAP-8 are agreed.
+Status: CAP-1 to CAP-8 are agreed, but for CAP-6's sentence that begins
+"Proposed, with the language's TIME-12:": where a reserved store key is
+rejected.
 
 ## Scope and API
 
