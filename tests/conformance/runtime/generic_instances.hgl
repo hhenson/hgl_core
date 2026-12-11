@@ -1,20 +1,36 @@
 module conformance.runtime part generic_instances
 
-fn record_count(value: i64) {}
-fn count_plus_one(value: i64) -> i64 => value + 1
+# The resultless callback stores each count. Only a probe wakes the
+# reader, in a cycle with no count, so the two nodes need no order.
+fn record_count(value: i64) {
+    inject global_state
+    when { put(global_state, "recorded", value) }
+}
+
 fn passed_through<R>(f: fn(i64) -> R, a: i64) -> R => f(a)
 
-fn relayed_count(count: i64) -> i64 {
+fn read_recorded(probe: bool) -> i64? {
+    inject global_state
+    when modified(probe) {
+        if has(global_state, "recorded") {
+            let saved: i64 = get(global_state, "recorded")
+            return saved
+        }
+        return null
+    }
+}
+
+fn relayed_count(count: i64, probe: bool) -> i64? {
     passed_through(record_count, count)
-    return passed_through(count_plus_one, count)
+    return read_recorded(probe)
 }
 
 /**
 An instance in which a type parameter is bound to none is judged as a
 function that declares no result (GEN-7, entry I4). Given `record_count`,
 which gives none, `passed_through` binds `R` to none, and its body
-`=> f(a)` is a statement there. Given `count_plus_one`, `R` is `i64`, and
-the graph publishes each count plus one.
+`=> f(a)` is a statement there. The call still runs: each probe reads the
+count it stored last, and the first, before any count, reads none.
 
 Rules:
     GEN-7, GEN-1, FN-7
@@ -23,7 +39,10 @@ Status:
     agreed
 */
 test a_resultless_instance_composes_its_call_as_a_statement {
-    assert eval relayed_count(count: [1, _, 3]) == [2, _, 4]
+    assert eval relayed_count(
+        count: [_,    1, _,    3, _],
+        probe: [true, _, true, _, true]
+    )  ==      [null, _, 1,    _, 3]
 }
 
 # `Ps` holds the named parameter types of `op`, and `As` the argument pack.
