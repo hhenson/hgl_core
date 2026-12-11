@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 150,
+  "cases_with_more_than_three_rules": 152,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "cd1cd4d5a19b6b84b5f813cba11d4a5fa90ddb8c",
   "rules": {
@@ -984,6 +984,7 @@
           "conformance.runtime::a_disjunction_preserves_the_default_subscription",
           "conformance.runtime::a_sibling_tick_cannot_admit_a_node_with_an_invalid_input",
           "conformance.runtime::nonfinite_values_are_valid_payloads",
+          "conformance.runtime::output_observations_see_the_staged_write",
           "conformance.runtime::publication_establishes_validity",
           "conformance.runtime::published_null_takes_precedence_over_a_default",
           "conformance.runtime::retained_value_is_read_without_a_new_tick",
@@ -1050,6 +1051,7 @@
           "conformance.runtime::equal_publications_are_modified",
           "conformance.runtime::lifted_default_gives_way_to_a_publication",
           "conformance.runtime::named_inputs_and_conjoined_guards_match_different_ticks",
+          "conformance.runtime::output_observations_see_the_staged_write",
           "conformance.runtime::replay_preserves_equal_ticks",
           "conformance.runtime::zero_false_and_empty_text_are_present"
         ],
@@ -1069,6 +1071,7 @@
           "conformance.language.rejected::arrival_read_plainly"
         ],
         "runtime": [
+          "conformance.runtime::a_dynamic_nested_child_delta_checks_the_child_tick",
           "conformance.runtime::a_dynamic_removal_must_be_within_fixed_list_bounds",
           "conformance.runtime::a_fixed_list_delta_reports_the_position_in_updated",
           "conformance.runtime::a_growing_list_keeps_its_vacant_positions",
@@ -1087,14 +1090,23 @@
           "conformance.runtime::an_entry_at_or_past_the_size_written_with_it_fails",
           "conformance.runtime::an_entry_past_a_fixed_lists_end_fails",
           "conformance.runtime::an_entry_past_a_gap_leaves_the_positions_between_not_valid",
+          "conformance.runtime::invalidate_followed_by_return_matches_staged_path_for_unchanged_siblings",
+          "conformance.runtime::invalidate_inside_returned_collection_matches_staged_trace_and_reader",
+          "conformance.runtime::invalidate_then_restore_agrees_with_downstream_on_unchanged_siblings",
+          "conformance.runtime::nested_output_observers_cancel_silently_and_keep_equal_updates",
+          "conformance.runtime::nested_withdraw_and_restore_resets_child_members",
           "conformance.runtime::only_the_first_removal_of_a_present_key_ticks",
+          "conformance.runtime::output_all_valid_and_delta_observers_cancel_silently",
+          "conformance.runtime::output_observer_read_results_track_staged_state",
           "conformance.runtime::reducing_a_list_past_its_length_leaves_it_empty",
           "conformance.runtime::removing_a_position_that_never_held_a_value_is_ignored",
           "conformance.runtime::removing_an_absent_key_is_ignored",
           "conformance.runtime::removing_only_a_position_that_holds_no_value_is_no_tick",
           "conformance.runtime::removing_only_an_absent_key_is_no_tick",
           "conformance.runtime::removing_only_an_absent_member_is_no_tick",
-          "conformance.runtime::replay_preserves_equal_ticks"
+          "conformance.runtime::replay_preserves_equal_ticks",
+          "conformance.runtime::set_delta_observer_cancels_silently",
+          "conformance.runtime::staged_set_invalidate_then_unchanged_restore_publishes_empty_delta"
         ],
         "runtime_realtime": []
       },
@@ -1125,11 +1137,16 @@
           "conformance.runtime::an_empty_set_delta_ticks_only_where_it_makes_the_set_valid",
           "conformance.runtime::dictionary_key_moves_to_invalid",
           "conformance.runtime::growing_list_position_becomes_invalid",
+          "conformance.runtime::invalidate_followed_by_return_matches_staged_path_for_unchanged_siblings",
+          "conformance.runtime::invalidate_inside_returned_collection_matches_staged_trace_and_reader",
+          "conformance.runtime::invalidate_then_restore_agrees_with_downstream_on_unchanged_siblings",
           "conformance.runtime::named_inputs_and_conjoined_guards_match_different_ticks",
           "conformance.runtime::nested_dictionary_key_moves_to_invalid",
           "conformance.runtime::passive_invalidation_is_visible_on_the_next_sample",
           "conformance.runtime::publish_invalidate_recover",
           "conformance.runtime::selector_moves_to_invalid",
+          "conformance.runtime::staged_invalidation_preserves_scalar_restore_and_end4_order",
+          "conformance.runtime::staged_set_invalidate_then_unchanged_restore_publishes_empty_delta",
           "conformance.runtime::the_last_write_decides_validity"
         ],
         "runtime_realtime": []
@@ -1162,6 +1179,8 @@
           "conformance.runtime::an_empty_list_delta_ticks_only_where_it_makes_the_list_valid",
           "conformance.runtime::an_empty_list_given_to_an_empty_list_is_no_tick",
           "conformance.runtime::an_empty_set_delta_ticks_only_where_it_makes_the_set_valid",
+          "conformance.runtime::dictionary_cancellation_is_silent",
+          "conformance.runtime::output_observers_preserve_equal_dictionary_publication",
           "conformance.runtime::passivation_changes_wakes_and_preserves_data",
           "conformance.runtime::passive_invalidation_is_visible_on_the_next_sample",
           "conformance.runtime::removing_only_a_position_that_holds_no_value_is_no_tick",
@@ -1201,6 +1220,7 @@
         "runtime": [
           "conformance.runtime::a_fixed_list_is_all_valid_once_every_position_is",
           "conformance.runtime::a_fixed_list_is_valid_once_one_position_is",
+          "conformance.runtime::a_nested_collection_can_be_observed",
           "conformance.runtime::a_struct_is_all_valid_once_every_field_is",
           "conformance.runtime::a_struct_is_valid_once_one_field_is",
           "conformance.runtime::a_struct_with_an_optional_field_is_all_valid_and_read_whole",
@@ -1220,6 +1240,8 @@
         "runtime": [
           "conformance.runtime::a_binding_holds_a_dynamic_child_endpoint",
           "conformance.runtime::a_bound_child_is_read_in_the_form_of_each_use",
+          "conformance.runtime::a_nested_child_is_observed_without_reading_its_parent",
+          "conformance.runtime::a_nested_collection_can_be_observed",
           "conformance.runtime::a_nullable_child_delta_read_observes_only_the_current_cycle",
           "conformance.runtime::a_partial_dictionary_whole_reads_as_err",
           "conformance.runtime::a_partial_dictionary_whole_reads_as_null",
@@ -1353,6 +1375,7 @@
           "conformance.runtime::a_branch_window_delta_in_a_nullable_place_is_null",
           "conformance.runtime::a_branch_window_delta_in_a_result_is_unset",
           "conformance.runtime::a_branch_window_value_read_gives_the_whole_window",
+          "conformance.runtime::a_dynamic_nested_child_delta_checks_the_child_tick",
           "conformance.runtime::a_nullable_child_delta_read_observes_only_the_current_cycle",
           "conformance.runtime::a_nullable_duration_window_delta_shows_arrivals_and_exits",
           "conformance.runtime::a_partial_dictionary_whole_reads_as_err",
@@ -1366,6 +1389,8 @@
           "conformance.runtime::a_window_below_its_minimum_reads_as_null",
           "conformance.runtime::a_window_of_a_duration_has_no_delta_where_a_value_only_leaves",
           "conformance.runtime::an_arrival_at_a_full_window_of_ticks_pushes_out_its_oldest_value",
+          "conformance.runtime::guarded_dynamic_nested_dictionary_payload_read",
+          "conformance.runtime::output_observer_read_results_track_staged_state",
           "conformance.runtime::reading_an_invalid_child_at_a_runtime_index_fails"
         ],
         "runtime_realtime": []
@@ -1796,7 +1821,9 @@
           "conformance.runtime::a_ticking_negative_index_reads_from_the_end",
           "conformance.runtime::an_atomic_quote_wakes_its_bid_projection",
           "conformance.runtime::changing_a_sibling_field_does_not_publish_a_bid",
-          "conformance.runtime::fixed_list_children_become_readable_independently"
+          "conformance.runtime::fixed_list_children_become_readable_independently",
+          "conformance.runtime::guarded_dynamic_nested_dictionary_payload_read",
+          "conformance.runtime::guarded_nested_dictionary_payload_read"
         ],
         "runtime_realtime": []
       },
@@ -1823,7 +1850,10 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::an_inline_dictionary_is_given_whole",
+          "conformance.runtime::an_inline_dictionary_of_members_is_split"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
@@ -2336,7 +2366,9 @@
           "conformance.language.rejected::a_graph_called_outside_an_eval",
           "conformance.language.rejected::temporal_call_in_a_value_type_query"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::constant_keyed_collections_publish_on_graph_start"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/functions-and-phases.md",
@@ -3780,7 +3812,10 @@
           "conformance.language.rejected::map_mixed_split_shapes",
           "conformance.language.rejected::map_positional_with_keys"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::an_unpublished_input_gives_no_result",
+          "conformance.runtime::growth_and_shrinkage_follow_the_input"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/mapping.md",
@@ -3809,7 +3844,14 @@
           "conformance.language.rejected::map_resultless_whole_function_of_another_signature",
           "conformance.language.rejected::map_resultless_without_a_split"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_child_result_is_a_growing_list",
+          "conformance.runtime::an_identity_child_follows_the_input",
+          "conformance.runtime::an_unpublished_input_gives_no_result",
+          "conformance.runtime::empty_publications_give_a_valid_empty_result",
+          "conformance.runtime::growth_and_shrinkage_follow_the_input",
+          "conformance.runtime::shrinking_to_empty_keeps_the_result_valid"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/mapping.md",
@@ -3835,7 +3877,10 @@
           "conformance.language.rejected::map_resultless_whole_function_of_another_signature",
           "conformance.language.rejected::map_whole_function_of_another_signature"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::an_inline_dictionary_is_given_whole",
+          "conformance.runtime::an_inline_dictionary_of_members_is_split"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/mapping.md",
@@ -3889,7 +3934,11 @@
         "language_rejected": [
           "conformance.language.rejected::map_positional_with_keys"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::membership_and_invalidation",
+          "conformance.runtime::replaces_valid_members_after_retarget",
+          "conformance.runtime::same_cycle_move_does_not_restart"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/mapping.md",
@@ -3900,7 +3949,13 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::an_unpublished_input_gives_no_result",
+          "conformance.runtime::empty_publications_give_a_valid_empty_result",
+          "conformance.runtime::growth_and_shrinkage_follow_the_input",
+          "conformance.runtime::shrinking_to_empty_keeps_the_result_valid",
+          "conformance.runtime::the_position_and_a_whole_input_reach_each_child"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/mapping.md",
@@ -3924,7 +3979,15 @@
         ],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_returning_position_starts_a_new_child",
+          "conformance.runtime::empty_publications_give_a_valid_empty_result",
+          "conformance.runtime::growth_and_shrinkage_follow_the_input",
+          "conformance.runtime::membership_and_invalidation",
+          "conformance.runtime::replaces_valid_members_after_retarget",
+          "conformance.runtime::same_cycle_move_does_not_restart",
+          "conformance.runtime::shrinking_to_empty_keeps_the_result_valid"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/mapping.md",
@@ -3941,7 +4004,10 @@
         ],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::membership_and_invalidation",
+          "conformance.runtime::same_cycle_move_does_not_restart"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/mapping.md",
@@ -3961,7 +4027,9 @@
         "language_rejected": [
           "conformance.language.rejected::keyed_map_with_a_wrong_key_type"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::the_position_and_a_whole_input_reach_each_child"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/mapping.md",
@@ -4966,7 +5034,9 @@
         ],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_boolean_dictionary_key_set"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/mapping.md",
@@ -5217,7 +5287,9 @@
         ],
         "runtime": [
           "conformance.runtime::a_binding_holds_a_dynamic_child_endpoint",
+          "conformance.runtime::a_boolean_set_input",
           "conformance.runtime::a_bound_child_is_read_in_the_form_of_each_use",
+          "conformance.runtime::a_nested_child_is_observed_without_reading_its_parent",
           "conformance.runtime::a_nullable_child_delta_read_observes_only_the_current_cycle",
           "conformance.runtime::a_partial_dictionary_whole_reads_as_err",
           "conformance.runtime::a_partial_dictionary_whole_reads_as_null",
@@ -5231,6 +5303,8 @@
           "conformance.runtime::a_whole_i64_list_with_a_gap_fails",
           "conformance.runtime::a_whole_list_with_a_gap_reads_as_null",
           "conformance.runtime::an_entry_past_a_gap_leaves_the_positions_between_not_valid",
+          "conformance.runtime::guarded_dynamic_nested_dictionary_payload_read",
+          "conformance.runtime::guarded_nested_dictionary_payload_read",
           "conformance.runtime::mixed_replay",
           "conformance.runtime::nonfinite_values_are_valid_payloads",
           "conformance.runtime::reading_an_invalid_child_at_a_runtime_index_fails",
@@ -5269,6 +5343,7 @@
           "conformance.runtime::growing_list_position_becomes_invalid",
           "conformance.runtime::nested_dictionary_key_moves_to_invalid",
           "conformance.runtime::rebinding_an_alarm_nodes_input_does_not_run_the_handler_again",
+          "conformance.runtime::replaces_valid_members_after_retarget",
           "conformance.runtime::selector_moves_to_invalid",
           "conformance.runtime::switching_keys_follows_the_new_child",
           "conformance.runtime::valid_of_a_ref_parameter_is_whether_a_reference_is_present"
@@ -5459,6 +5534,8 @@
           "conformance.language.rejected::designated_bid"
         ],
         "runtime": [
+          "conformance.runtime::a_boolean_dictionary_key_set",
+          "conformance.runtime::a_boolean_set_result",
           "conformance.runtime::a_growing_list_keeps_its_vacant_positions",
           "conformance.runtime::a_list_delta_reports_its_size_and_dropped_positions",
           "conformance.runtime::a_negative_size_reduces_the_list_by_that_count",
@@ -5483,9 +5560,26 @@
           "conformance.runtime::an_empty_list_given_to_an_empty_list_is_no_tick",
           "conformance.runtime::an_empty_set_delta_ticks_only_where_it_makes_the_set_valid",
           "conformance.runtime::an_entry_after_the_last_position_extends_the_list",
+          "conformance.runtime::dictionary_cancellation_is_silent",
+          "conformance.runtime::dictionary_controls_publish_their_changes",
+          "conformance.runtime::direct_nested_whole_and_unset_inner_removal_controls",
+          "conformance.runtime::invalidate_followed_by_return_matches_staged_path_for_unchanged_siblings",
+          "conformance.runtime::invalidate_inside_returned_collection_matches_staged_trace_and_reader",
+          "conformance.runtime::invalidate_then_restore_agrees_with_downstream_on_unchanged_siblings",
+          "conformance.runtime::last_write_of_a_held_key_is_published",
+          "conformance.runtime::last_write_of_a_new_key_is_published",
           "conformance.runtime::lifted_nullable_binds_null_on_a_trigger",
           "conformance.runtime::lifting_observes_the_complete_list_including_empty",
+          "conformance.runtime::nested_dict_withdraw_and_restore_publishes_net_change",
+          "conformance.runtime::nested_dictionary_cancellation_is_silent",
+          "conformance.runtime::nested_output_observers_cancel_silently_and_keep_equal_updates",
+          "conformance.runtime::nested_set_withdraw_and_restore_publishes_net_change",
+          "conformance.runtime::nested_withdraw_and_restore_resets_child_members",
           "conformance.runtime::only_the_first_removal_of_a_present_key_ticks",
+          "conformance.runtime::output_all_valid_and_delta_observers_cancel_silently",
+          "conformance.runtime::output_observations_see_the_staged_write",
+          "conformance.runtime::output_observer_read_results_track_staged_state",
+          "conformance.runtime::output_observers_preserve_equal_dictionary_publication",
           "conformance.runtime::publication_establishes_validity",
           "conformance.runtime::published_null_takes_precedence_over_a_default",
           "conformance.runtime::removing_every_position_and_resizing_to_zero_ticks",
@@ -5496,11 +5590,20 @@
           "conformance.runtime::removing_the_last_valid_position_invalidates_a_fixed_list",
           "conformance.runtime::resizing_a_nonempty_list_to_zero_ticks",
           "conformance.runtime::scalar_only_tuple_deltas_preserve_an_empty_fixed_list_child",
+          "conformance.runtime::scalar_valid_empty_publishes_once_and_cancels_silently",
+          "conformance.runtime::set_cancellation_is_silent_after_validity",
+          "conformance.runtime::set_control_publishes_the_last_addition",
+          "conformance.runtime::set_delta_observer_cancels_silently",
           "conformance.runtime::shrinking_past_the_last_valid_position_invalidates_a_growing_list",
+          "conformance.runtime::staged_invalidation_preserves_scalar_restore_and_end4_order",
           "conformance.runtime::stop_can_distinguish_input_and_output_publication_times",
           "conformance.runtime::the_first_empty_fixed_list_input_wakes_its_reader",
+          "conformance.runtime::unchanged_evaluations_do_not_tick",
           "conformance.runtime::updating_a_fixed_list_position_while_removing_another_ticks",
-          "conformance.runtime::updating_a_position_while_removing_the_others_ticks"
+          "conformance.runtime::updating_a_position_while_removing_the_others_ticks",
+          "conformance.runtime::whole_dictionary_assignment_replaces_earlier_writes",
+          "conformance.runtime::whole_nested_assignment_and_later_delta_apply_in_order",
+          "conformance.runtime::whole_set_assignment_restores_membership_before_a_later_write"
         ],
         "runtime_realtime": []
       },
@@ -5567,6 +5670,9 @@
           "conformance.runtime::an_empty_fixed_list_delta_publishes_and_wakes_its_reader_once",
           "conformance.runtime::an_entry_past_a_gap_leaves_the_positions_between_not_valid",
           "conformance.runtime::an_input_tick_alone_is_not_a_scheduler_wake",
+          "conformance.runtime::nested_output_observers_cancel_silently_and_keep_equal_updates",
+          "conformance.runtime::output_all_valid_and_delta_observers_cancel_silently",
+          "conformance.runtime::output_observer_read_results_track_staged_state",
           "conformance.runtime::passivation_changes_wakes_and_preserves_data",
           "conformance.runtime::rebinding_an_alarm_nodes_input_does_not_run_the_handler_again",
           "conformance.runtime::reducing_a_list_past_its_length_leaves_it_empty",
@@ -6006,6 +6112,7 @@
           "conformance.runtime::an_entry_past_a_fixed_lists_end_fails",
           "conformance.runtime::an_entry_past_a_gap_leaves_the_positions_between_not_valid",
           "conformance.runtime::changing_a_sibling_field_does_not_publish_a_bid",
+          "conformance.runtime::direct_nested_whole_and_unset_inner_removal_controls",
           "conformance.runtime::fixed_list_children_become_readable_independently",
           "conformance.runtime::mixed_replay",
           "conformance.runtime::only_the_first_removal_of_a_present_key_ticks",
@@ -6186,6 +6293,8 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_boolean_set_input",
+          "conformance.runtime::a_boolean_set_result",
           "conformance.runtime::a_live_key_selection_is_valid_only_while_its_entry_exists",
           "conformance.runtime::a_removed_key_is_absent_until_added_again",
           "conformance.runtime::a_set_delta_changes_only_the_named_members",
@@ -6420,7 +6529,6 @@
     "ERR-10",
     "EXPR-1",
     "EXPR-4",
-    "EXPR-9",
     "EXPR-11",
     "EXPR-12",
     "EXPR-13",
@@ -6531,7 +6639,6 @@
     "IDX-2",
     "IDX-5",
     "IDX-7",
-    "MAP-6",
     "RED-7",
     "SET-2",
     "SET-3",
@@ -6580,7 +6687,7 @@
     "core_conformance": 221,
     "language_accepted": 61,
     "language_rejected": 195,
-    "runtime": 227,
+    "runtime": 276,
     "runtime_realtime": 2
   }
 }
