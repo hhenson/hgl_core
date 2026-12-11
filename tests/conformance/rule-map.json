@@ -7373,10 +7373,12 @@
         "core_conformance": [],
         "language_accepted": [
           "conformance.default_closure.reader::an_imported_default_keeps_its_closure",
+          "conformance.language.accepted::a_default_reads_a_generic_value_parameter",
           "conformance.language.accepted::a_default_reads_the_declaring_scope"
         ],
         "language_rejected": [
           "conformance.language.rejected::Span",
+          "conformance.language.rejected::advance_by_stride",
           "conformance.language.rejected::choose_value"
         ],
         "runtime": [],
@@ -7547,8 +7549,8 @@
   ],
   "suite_counts": {
     "core_conformance": 241,
-    "language_accepted": 121,
-    "language_rejected": 296,
+    "language_accepted": 122,
+    "language_rejected": 297,
     "runtime": 327,
     "runtime_realtime": 2
   }
