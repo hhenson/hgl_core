@@ -105,6 +105,13 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         self.assertEqual(entries["spec/indexing-and-members.md:279"].supported_excludes, (307,))
         self.assertEqual(entries["spec/scalar-operators.md:472"].supported_excludes, (486, 497))
         self.assertIn("PR #336", entries["spec/value-function-lifting.md:88"].unsupported)
+        for location, links in {
+            "spec/collection-operations.md:109": ("hgl_core#281", "#282", "hgl-compiler#1339"),
+            "spec/compound-assignment.md:151": ("hgl_core#187", "hgl-compiler#1051"),
+            "spec/diagnostics.md:95": ("hgl-compiler#434",),
+        }.items():
+            for link in links:
+                self.assertIn(link, entries[location].unsupported)
         self.assertEqual(len(entries["spec/collection-operations.md:109"].diagnostics), 29)
         self.assertEqual(len(entries["spec/compound-assignment.md:151"].diagnostics), 13)
         self.assertEqual(len(entries["spec/diagnostics.md:95"].diagnostics), 3)

@@ -1,7 +1,7 @@
 {
   "fragments": {
     "spec/collection-operations.md:109": {
-      "unsupported": "The example states that its collection operations are undeclared; COLL-6's `in` parser gap is hgl-compiler#1339.",
+      "unsupported": "len/has/remove are hgl_core#281, difference is #282, and COLL-6's `in` parser gap is hgl-compiler#1339.",
       "diagnostics": [
         {
           "code": "name.unknown",
@@ -122,7 +122,7 @@
       ]
     },
     "spec/compound-assignment.md:151": {
-      "unsupported": "OPS-1 and the collection compound forms await the candidates and configured-operator parsing used by this conformance-planned example.",
+      "unsupported": "The compound identities and their candidates are hgl_core#187; configured compound parsing and binding are hgl-compiler#1051.",
       "diagnostics": [
         {
           "code": "operator.no_candidate",
@@ -179,7 +179,7 @@
       ]
     },
     "spec/diagnostics.md:95": {
-      "unsupported": "FMT-9: the current compiler rejects the value-code evaluation-time place and mark, and the configured book argument.",
+      "unsupported": "The accepted debug_print graph illustration, including its clock places, marks, and trigger options, is hgl-compiler#434 step 3.",
       "diagnostics": [
         {
           "code": "format.argument",
