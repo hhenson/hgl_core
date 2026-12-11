@@ -78,25 +78,17 @@ selectors follow the language contract rather than this one-endpoint table.
   that publishes it fails. A `removed` that names a key a dictionary does
   not hold, a member a set does not hold, or a position of a list that
   holds no value, never set or already removed, is ignored, and is no
-  failure. A delta that names no change, `delta<set<i64>>()`,
-  `delta<dict<str, i64>>()` or `delta<list<i64>>()`, ticks only where it
-  changes validity (the language's TIME-7). For a never-published or
-  wholly invalidated `list<V>`, dictionary or set (END-4), it makes the
-  endpoint valid, empty and modified, and `delta_value` returns that delta.
-  A growing list with positions but no valid child keeps its size and
-  stays invalid on a delta that names no change. It has no delta to read
-  and wakes no subscriber. Writing `size_modified: 0` or publishing `[]`
-  whole then publishes a valid empty list with the dropped positions in
-  `removed`. Where the endpoint is already valid a delta that names no
-  change is no publication (END-5). Such a delta of a struct, a tuple or a
-  `list<V, N>` that has a child sets no child and changes no validity
-  (END-7): it is never a tick. One that has no child, `tuple<>`, a struct
-  with no field or a `list<V, 0>`, is as an empty collection is: its value
-  given whole, or its delta, makes it valid and modified where it is not
-  valid, and is no tick where it is (the language's TIME-7, TIME-9).
-  `delta<tuple<>>` is `tuple<>` (TYPE-16): `()` is the value and its delta
-  alike. A delta whose every entry is a removal ignored as above names no
-  change too, and ticks only where it makes the endpoint valid. The
+  failure. Which deltas name no change, and where one ticks, is the
+  language's TIME-7 (TIME-9 for a type with no child). For a
+  never-published or wholly invalidated `list<V>`, dictionary or set
+  (END-4), such a delta makes the endpoint valid, empty and modified, and
+  `delta_value` returns that delta. Where it leaves a growing list
+  invalid, the endpoint has no delta to read and wakes no subscriber;
+  writing `size_modified: 0` or publishing `[]` whole then publishes a
+  valid empty list with the dropped positions in `removed`. Where the
+  endpoint is already valid a delta that names no change is no publication
+  (END-5). `delta<tuple<>>` is `tuple<>` (TYPE-16): `()` is the value and
+  its delta alike. The
   [collection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/collection_ticks.hgl)
   check a list and a set, and the
   [dictionary cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/dictionary_ticks.hgl)
@@ -130,10 +122,8 @@ selectors follow the language contract rather than this one-endpoint table.
   value repeats. A delta that names no change, written where the endpoint
   is valid, is no publication (END-3): it marks nothing modified, moves no
   `last_modified` (END-6), and notifies no subscriber. Nor is a collection
-  given whole that changes nothing (the language's TIME-7): a set given
-  the members it holds, or an empty list or dictionary given to a valid
-  empty one. A dictionary's entries and a list's positions given again
-  are publications, as an equal scalar is. Further writes to
+  given whole that leaves nothing to publish; the language's TIME-7 says
+  which whole values those are. Further writes to
   the already modified endpoint in the same evaluation update its
   publication without notifying again. A downstream
   node runs at most once per cycle and reads the completed value and delta.
