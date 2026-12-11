@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Regression tests for scripts/check_spec_accepted.py."""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPTS.parent
+SCRIPT = SCRIPTS / "check_spec_accepted.py"
+sys.path.insert(0, str(SCRIPTS))
+import check_spec_accepted
+
+
+class AcceptedSpecCheckTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        (self.root / "spec").mkdir()
+        (self.root / "hgl").mkdir()
+        self.log = self.root / "compiler-sources.jsonl"
+        self.compiler = self.root / "hgl-fake"
+        self.compiler.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, sys\n"
+            "from pathlib import Path\n"
+            "source_path = next(Path(sys.argv[-1]).glob('*.hgl'))\n"
+            "source = source_path.read_text()\n"
+            f"with Path({str(self.log)!r}).open('a') as log:\n"
+            "    log.write(json.dumps(source) + '\\n')\n"
+            "if 'REJECT' in source:\n"
+            "    code = 'format.argument' if 'FORMAT' in source else 'operator.no_candidate'\n"
+            "    print(json.dumps({'diagnostics': [{'code': code, 'message': 'rejected', "
+            "'primary': {'file': str(source_path), 'start': {'line': 2, 'character': 0}}}]}))\n"
+            "    raise SystemExit(1)\n"
+            "print(json.dumps({'diagnostics': []}))\n",
+            encoding="utf-8",
+        )
+        self.compiler.chmod(0o755)
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def write_spec(self, text, name="example.md"):
+        path = self.root / "spec" / name
+        path.write_text(text, encoding="utf-8")
+
+    def write_manifest(self, entries):
+        path = self.root / "manifest.json"
+        path.write_text(json.dumps({"fragments": entries}), encoding="utf-8")
+        return path
+
+    def invoke(self, entries=None):
+        manifest = self.write_manifest(entries or {})
+        return subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(SCRIPT),
+                "--repo-root",
+                str(self.root),
+                "--manifest",
+                str(manifest),
+                "--hgl",
+                str(self.compiler),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+
+    def compiler_sources(self):
+        return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
+
+    def test_repository_discovers_every_accepted_fragment_and_manifest_is_current(self):
+        fragments = check_spec_accepted.find_fragments(REPO_ROOT)
+        entries = check_spec_accepted.load_manifest(SCRIPTS / "spec_accepted_fragments.json")
+        self.assertEqual(len(fragments), 25)
+        self.assertEqual(
+            {fragment.location for fragment in fragments} & entries.keys(),
+            set(entries),
+        )
+        self.assertEqual(check_spec_accepted.manifest_errors(fragments, entries), [])
+        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 4)
+        self.assertEqual(sum(entry.scope is not None for entry in entries.values()), 7)
+
+    def test_only_an_immediately_labelled_hgl_fence_is_accepted(self):
+        self.write_spec(
+            "# Accepted illustration\n\n"
+            "```sh\nnot HGL\n```\n\n"
+            "```hgl\nconst fn not_labelled() -> i64 => 1\n```\n\n"
+            "Accepted expression fragments:\n\n"
+            "  ```hgl\n  1 + 2\n  ```\n"
+        )
+        fragments = check_spec_accepted.find_fragments(self.root)
+        self.assertEqual(len(fragments), 1)
+        self.assertEqual(fragments[0].text, "1 + 2\n")
+        self.assertEqual(fragments[0].source_line, 14)
+
+    def test_expression_scope_preserves_source_lines(self):
+        fragment = check_spec_accepted.Fragment("spec/example.md", 3, 4, "1 + 2\nconvert<f64>(count)\n")
+        entry = check_spec_accepted.Entry(
+            scope=check_spec_accepted.Scope(
+                prefix=("const fn accepted(count: i64) {",),
+                suffix=("}",),
+                body="expressions",
+            )
+        )
+        source, line_map = check_spec_accepted.render_fragment(fragment, entry)
+        self.assertIn("    let accepted_expression_1 = 1 + 2\n", source)
+        self.assertIn("    let accepted_expression_2 = convert<f64>(count)\n", source)
+        self.assertEqual(line_map[4], 4)
+        self.assertEqual(line_map[5], 5)
+
+    def test_complete_module_is_not_rewritten(self):
+        text = "module examples.accepted\n\nconst fn one() -> i64 => 1\n"
+        fragment = check_spec_accepted.Fragment("spec/example.md", 3, 4, text)
+        source, line_map = check_spec_accepted.render_fragment(fragment, check_spec_accepted.Entry())
+        self.assertEqual(source, text)
+        self.assertEqual(line_map[1], 4)
+
+    def test_rejection_has_the_original_source_location(self):
+        self.write_spec("Accepted fragment:\n\n```hgl\nREJECT\n```\n")
+        result = self.invoke()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("spec/example.md:3: accepted fragment was rejected", result.stderr)
+        self.assertIn("spec/example.md:4: operator.no_candidate: rejected", result.stderr)
+
+    def test_scope_is_compiled_and_reported(self):
+        self.write_spec("Accepted expression fragments:\n\n```hgl\n1 + 2\n```\n")
+        result = self.invoke(
+            {
+                "spec/example.md:3": {
+                    "scope": {
+                        "body": "expressions",
+                        "prefix": ["const fn accepted() {"],
+                        "suffix": ["}"],
+                    }
+                }
+            }
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("0 passed, 1 passed with scope, 0 known unsupported, 0 failed", result.stdout)
+        source = self.compiler_sources()[0]
+        self.assertIn("module accepted_spec.example_3", source)
+        self.assertIn("let accepted_expression_1 = 1 + 2", source)
+
+    def test_unsupported_entry_requires_rejection_and_expected_diagnostic(self):
+        entry = {
+            "spec/example.md:3": {
+                "unsupported": "Compiler prerequisite.",
+                "diagnostics": ["operator.no_candidate"],
+            }
+        }
+        self.write_spec("Accepted fragment:\n\n```hgl\nREJECT\n```\n")
+        result = self.invoke(entry)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("1 known unsupported", result.stdout)
+
+        self.write_spec("Accepted fragment:\n\n```hgl\nconst fn accepted() -> i64 => 1\n```\n")
+        result = self.invoke(entry)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("stale unsupported entry", result.stderr)
+
+        self.write_spec("Accepted fragment:\n\n```hgl\nREJECT FORMAT\n```\n")
+        result = self.invoke(entry)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("lacks expected diagnostics: operator.no_candidate", result.stderr)
+        self.assertIn("spec/example.md:4: format.argument: rejected", result.stderr)
+
+    def test_stale_manifest_entry_is_rejected(self):
+        self.write_spec("Accepted fragment:\n\n```hgl\nconst fn accepted() -> i64 => 1\n```\n")
+        result = self.invoke({"spec/example.md:30": {"unsupported": "Gone."}})
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("manifest entry has no accepted HGL fragment", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

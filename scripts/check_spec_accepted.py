@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Compile the HGL fragments that core's specification calls accepted."""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+@dataclasses.dataclass(frozen=True)
+class Fragment:
+    path: str
+    line: int
+    source_line: int
+    text: str
+
+    @property
+    def location(self) -> str:
+        return f"{self.path}:{self.line}"
+
+
+@dataclasses.dataclass(frozen=True)
+class Scope:
+    prefix: tuple[str, ...] = ()
+    suffix: tuple[str, ...] = ()
+    body: str = "declarations"
+
+
+@dataclasses.dataclass(frozen=True)
+class Entry:
+    scope: Scope | None = None
+    unsupported: str | None = None
+    diagnostics: tuple[str, ...] | None = None
+
+
+def accepted_label(lines: list[str], opening: int) -> bool:
+    previous = opening - 1
+    if previous >= 0 and not lines[previous].strip():
+        previous -= 1
+    if previous < 0 or not lines[previous].strip():
+        return False
+    start = previous
+    while start > 0 and lines[start - 1].strip():
+        start -= 1
+    return bool(re.search(r"\bAccepted\b", "\n".join(lines[start : previous + 1])))
+
+
+def find_fragments(root: Path) -> list[Fragment]:
+    fragments = []
+    for path in sorted((root / "spec").glob("*.md")):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        index = 0
+        while index < len(lines):
+            opening = lines[index]
+            if opening.strip() != "```hgl":
+                index += 1
+                continue
+            indent = opening[: len(opening) - len(opening.lstrip())]
+            close = index + 1
+            while close < len(lines):
+                candidate = lines[close]
+                if candidate.startswith(indent) and candidate[len(indent) :].strip() == "```":
+                    break
+                close += 1
+            if close == len(lines):
+                raise ValueError(f"{path.relative_to(root)}:{index + 1}: unclosed HGL fence")
+            if accepted_label(lines, index):
+                body = []
+                for line in lines[index + 1 : close]:
+                    body.append(line[len(indent) :] if line.startswith(indent) else line)
+                fragments.append(
+                    Fragment(
+                        path.relative_to(root).as_posix(),
+                        index + 1,
+                        index + 2,
+                        "\n".join(body) + "\n",
+                    )
+                )
+            index = close + 1
+    return fragments
+
+
+def string_list(value: object, field: str, location: str) -> tuple[str, ...]:
+    if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+        raise ValueError(f"{location}: {field} must be a list of strings")
+    return tuple(value)
+
+
+def load_manifest(path: Path) -> dict[str, Entry]:
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"cannot read {path}: {error}") from None
+    if not isinstance(document, dict) or set(document) != {"fragments"}:
+        raise ValueError(f"{path}: expected an object containing only 'fragments'")
+    raw_entries = document["fragments"]
+    if not isinstance(raw_entries, dict):
+        raise ValueError(f"{path}: fragments must be an object")
+    entries = {}
+    for location, raw in raw_entries.items():
+        if not isinstance(raw, dict) or not raw.keys() <= {"scope", "unsupported", "diagnostics"}:
+            raise ValueError(f"{path}: {location}: unknown entry fields")
+        if not isinstance(location, str) or not re.fullmatch(r"spec/[^:]+\.md:[1-9][0-9]*", location):
+            raise ValueError(f"{path}: invalid fragment location {location!r}")
+        scope = None
+        if "scope" in raw:
+            raw_scope = raw["scope"]
+            if not isinstance(raw_scope, dict) or not raw_scope.keys() <= {"prefix", "suffix", "body"}:
+                raise ValueError(f"{path}: {location}: invalid scope")
+            body = raw_scope.get("body", "declarations")
+            if body not in {"declarations", "statements", "expressions"}:
+                raise ValueError(f"{path}: {location}: invalid scope body {body!r}")
+            scope = Scope(
+                string_list(raw_scope.get("prefix", []), "prefix", location),
+                string_list(raw_scope.get("suffix", []), "suffix", location),
+                body,
+            )
+        unsupported = raw.get("unsupported")
+        if unsupported is not None and (not isinstance(unsupported, str) or not unsupported.strip()):
+            raise ValueError(f"{path}: {location}: unsupported must be a nonempty reason")
+        diagnostics = None
+        if "diagnostics" in raw:
+            diagnostics = string_list(raw["diagnostics"], "diagnostics", location)
+            if not diagnostics or any(not re.fullmatch(r"[a-z][a-z0-9_.]*", item) for item in diagnostics):
+                raise ValueError(f"{path}: {location}: invalid diagnostic code")
+            if unsupported is None:
+                raise ValueError(f"{path}: {location}: diagnostics require unsupported")
+        entries[location] = Entry(scope, unsupported, diagnostics)
+    return entries
+
+
+def manifest_errors(fragments: list[Fragment], entries: dict[str, Entry]) -> list[str]:
+    locations = {fragment.location for fragment in fragments}
+    if len(locations) != len(fragments):
+        raise ValueError("duplicate accepted fragment location")
+    return [
+        f"{location}: manifest entry has no accepted HGL fragment"
+        for location in sorted(entries.keys() - locations)
+    ]
+
+
+def render_fragment(fragment: Fragment, entry: Entry) -> tuple[str, dict[int, int]]:
+    if re.match(r"\s*module\b", fragment.text):
+        return fragment.text, {
+            index: fragment.source_line + index - 1
+            for index in range(1, len(fragment.text.splitlines()) + 1)
+        }
+
+    stem = re.sub(r"[^A-Za-z0-9_]", "_", Path(fragment.path).stem)
+    lines = [f"module accepted_spec.{stem}_{fragment.line}", ""]
+    line_map: dict[int, int] = {}
+    scope = entry.scope or Scope()
+    lines.extend(scope.prefix)
+    for offset, source in enumerate(fragment.text.splitlines()):
+        generated_line = len(lines) + 1
+        line_map[generated_line] = fragment.source_line + offset
+        if scope.body == "expressions" and source.strip():
+            if source.lstrip().startswith("#"):
+                lines.append(f"    {source}")
+            else:
+                lines.append(f"    let accepted_expression_{offset + 1} = {source}")
+        elif scope.body == "statements":
+            lines.append(f"    {source}" if source else "")
+        else:
+            lines.append(source)
+    lines.extend(scope.suffix)
+    return "\n".join(lines) + "\n", line_map
+
+
+def resolve_hgl(cli_value: str | None) -> str:
+    candidate = cli_value or os.environ.get("HGL_BIN") or "hgl"
+    if os.path.sep in candidate:
+        if not os.path.isfile(candidate) or not os.access(candidate, os.X_OK):
+            raise ValueError(f"hgl binary is not executable: {candidate}")
+        return candidate
+    found = shutil.which(candidate)
+    if found is None:
+        raise ValueError("hgl compiler not found; pass --hgl, set HGL_BIN, or add hgl to PATH")
+    return found
+
+
+def diagnostic_codes(document: dict) -> tuple[str, ...]:
+    return tuple(
+        dict.fromkeys(
+            diagnostic["code"]
+            for diagnostic in document.get("diagnostics", [])
+            if isinstance(diagnostic, dict) and isinstance(diagnostic.get("code"), str)
+        )
+    )
+
+
+def print_diagnostics(
+    fragment: Fragment,
+    generated_path: Path,
+    line_map: dict[int, int],
+    document: dict,
+) -> None:
+    diagnostics = document.get("diagnostics", [])
+    if not diagnostics:
+        return
+    for diagnostic in diagnostics:
+        if not isinstance(diagnostic, dict):
+            continue
+        code = diagnostic.get("code", "compiler.error")
+        message = diagnostic.get("message", "compiler rejected the fragment")
+        location = diagnostic.get("primary") or diagnostic.get("location") or {}
+        source = fragment.location
+        file_name = location.get("file") or location.get("path")
+        start = location.get("start") or {}
+        line = start.get("line") if start else location.get("line")
+        if file_name and isinstance(line, int):
+            try:
+                same_file = Path(file_name).resolve() == generated_path.resolve()
+            except OSError:
+                same_file = False
+            if same_file and line + 1 in line_map:
+                source = f"{fragment.path}:{line_map[line + 1]}"
+        print(f"{source}: {code}: {message}", file=sys.stderr)
+
+
+def compile_fragment(
+    hgl: str,
+    core_dir: Path,
+    workspace: Path,
+    fragment: Fragment,
+    entry: Entry,
+) -> tuple[int, str]:
+    case_dir = workspace / f"{Path(fragment.path).stem}_{fragment.line}"
+    case_dir.mkdir()
+    generated_path = case_dir / Path(fragment.path).with_suffix(".hgl").name
+    source, line_map = render_fragment(fragment, entry)
+    generated_path.write_text(source, encoding="utf-8")
+    try:
+        process = subprocess.run(
+            [hgl, "check", "--json", str(core_dir), str(case_dir)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+    except OSError as error:
+        print(f"{fragment.location}: cannot invoke compiler: {error}", file=sys.stderr)
+        return 2, "error"
+    if process.returncode not in {0, 1}:
+        print(f"{fragment.location}: compiler exited {process.returncode}", file=sys.stderr)
+        print((process.stderr or process.stdout)[:12000], file=sys.stderr)
+        return 2, "error"
+    try:
+        document = json.loads(process.stdout)
+    except json.JSONDecodeError:
+        print(f"{fragment.location}: compiler produced no JSON diagnostics", file=sys.stderr)
+        print((process.stderr or process.stdout)[:12000], file=sys.stderr)
+        return 2, "error"
+
+    codes = diagnostic_codes(document)
+    if entry.unsupported is not None:
+        if process.returncode == 0:
+            print(
+                f"{fragment.location}: stale unsupported entry: compiler now accepts the fragment",
+                file=sys.stderr,
+            )
+            return 1, "failed"
+        missing = set(entry.diagnostics or ()) - set(codes)
+        if missing:
+            print(
+                f"{fragment.location}: unsupported fragment lacks expected diagnostics: "
+                + ", ".join(sorted(missing)),
+                file=sys.stderr,
+            )
+            print_diagnostics(fragment, generated_path, line_map, document)
+            return 1, "failed"
+        return 0, "unsupported"
+    if process.returncode != 0:
+        print(f"{fragment.location}: accepted fragment was rejected", file=sys.stderr)
+        print_diagnostics(fragment, generated_path, line_map, document)
+        if not document.get("diagnostics"):
+            print((process.stderr or process.stdout)[:12000], file=sys.stderr)
+        return 1, "failed"
+    return 0, "scoped" if entry.scope is not None else "passed"
+
+
+def run(root: Path, hgl: str, manifest: Path, core_dir: Path) -> int:
+    try:
+        fragments = find_fragments(root)
+        entries = load_manifest(manifest)
+        errors = manifest_errors(fragments, entries)
+    except (OSError, UnicodeError, ValueError) as error:
+        print(f"check_spec_accepted: {error}", file=sys.stderr)
+        return 2
+    if errors:
+        for error in errors:
+            print(f"check_spec_accepted: {error}", file=sys.stderr)
+        return 1
+    if not fragments:
+        print("check_spec_accepted: no accepted HGL fragments found", file=sys.stderr)
+        return 1
+
+    counts = {"passed": 0, "scoped": 0, "unsupported": 0, "failed": 0, "error": 0}
+    with tempfile.TemporaryDirectory(prefix="check-spec-accepted-") as temporary:
+        for fragment in fragments:
+            result, kind = compile_fragment(
+                hgl,
+                core_dir,
+                Path(temporary),
+                fragment,
+                entries.get(fragment.location, Entry()),
+            )
+            counts[kind] += 1
+            if result == 2:
+                return 2
+    print(
+        "accepted spec fragments: "
+        f"{counts['passed']} passed, {counts['scoped']} passed with scope, "
+        f"{counts['unsupported']} known unsupported, {counts['failed']} failed"
+    )
+    return 1 if counts["failed"] else 0
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parent.parent)
+    parser.add_argument("--hgl", help="compiler path (default: $HGL_BIN or hgl on PATH)")
+    parser.add_argument("--manifest", type=Path, help="scope and unsupported-fragment manifest")
+    parser.add_argument("--core-dir", type=Path, help="core HGL source directory")
+    arguments = parser.parse_args(argv)
+    root = arguments.repo_root.resolve()
+    manifest = arguments.manifest or root / "scripts/spec_accepted_fragments.json"
+    core_dir = arguments.core_dir or root / "hgl"
+    try:
+        hgl = resolve_hgl(arguments.hgl)
+    except ValueError as error:
+        print(f"check_spec_accepted: {error}", file=sys.stderr)
+        return 2
+    return run(root, hgl, manifest, core_dir.resolve())
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,101 @@
+{
+  "fragments": {
+    "spec/collection-operations.md:109": {
+      "unsupported": "The example states that no compiler parses `in` yet and that its collection operations are not declared."
+    },
+    "spec/compound-assignment.md:151": {
+      "unsupported": "OPS-1: the current compiler has no integer // candidate taking the zero: .fail option.",
+      "diagnostics": [
+        "operator.no_candidate"
+      ]
+    },
+    "spec/diagnostics.md:95": {
+      "unsupported": "FMT-9: the current compiler rejects an evaluation-time format place in value code.",
+      "diagnostics": [
+        "format.argument"
+      ]
+    },
+    "spec/indexing-and-members.md:256": {
+      "scope": {
+        "body": "statements",
+        "prefix": [
+          "const fn accepted(book: dict<str, i64>, key: str, notes: dict<str, i64?>, other: i64?) {"
+        ],
+        "suffix": [
+          "}"
+        ]
+      }
+    },
+    "spec/numeric-operators.md:134": {
+      "scope": {
+        "body": "expressions",
+        "prefix": [
+          "const fn accepted() {"
+        ],
+        "suffix": [
+          "}"
+        ]
+      }
+    },
+    "spec/scalar-operators.md:339": {
+      "scope": {
+        "body": "expressions",
+        "prefix": [
+          "const fn accepted(count: i64) {"
+        ],
+        "suffix": [
+          "}"
+        ]
+      }
+    },
+    "spec/scalar-operators.md:434": {
+      "scope": {
+        "prefix": [
+          "struct Point {",
+          "    x: f64",
+          "    y: f64",
+          "}",
+          ""
+        ]
+      },
+      "unsupported": "OPS-2: the current compiler has no collection-order candidates.",
+      "diagnostics": [
+        "operator.no_candidate"
+      ]
+    },
+    "spec/scalar-operators.md:507": {
+      "scope": {
+        "body": "expressions",
+        "prefix": [
+          "const fn accepted(price: f64) {"
+        ],
+        "suffix": [
+          "}"
+        ]
+      }
+    },
+    "spec/temporal-endpoints.md:306": {
+      "scope": {
+        "body": "statements",
+        "prefix": [
+          "fn gate(price: f64, open: bool) -> f64 {",
+          "    inject out"
+        ],
+        "suffix": [
+          "}"
+        ]
+      }
+    },
+    "spec/tenor-operations.md:100": {
+      "scope": {
+        "body": "expressions",
+        "prefix": [
+          "const fn accepted(lme: Weekdays, lme_rolling: Rolling) {"
+        ],
+        "suffix": [
+          "}"
+        ]
+      }
+    }
+  }
+}
