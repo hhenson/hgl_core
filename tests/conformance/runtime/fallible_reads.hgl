@@ -512,12 +512,13 @@ fn yield_at(const target: datetime?) -> i64 {
 
 /**
 A yield reads its timestamp or delay before its payload.
+The order and the relative delay are SOURCE-2's proposed timing.
 
 Rules:
     ERR-12, ERR-15, SOURCE-2
 
 Status:
-    agreed
+    proposed
 */
 test contextual_yield_times {
     let start_time = @2026-01-05T09:30:00Z
