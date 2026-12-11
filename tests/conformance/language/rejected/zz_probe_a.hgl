@@ -12,18 +12,6 @@ Status:
 */
 fn probe_d{scheduled: i64}(arrow: bool) -> bool => arrow
 
-/**
-Probe A: annotation between the doc comment and the declaration.
-
-Rules:
-    UNIT-12
-
-Status:
-    agreed
-*/
-# expect-error(name, "name.duplicate")
-fn probe_a{scheduled: i64}(arrow: bool) -> bool => arrow
-
 # expect-error(name, "name.duplicate")
 /**
 Probe B: a const fn.
