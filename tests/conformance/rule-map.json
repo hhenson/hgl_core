@@ -2435,7 +2435,10 @@
           "conformance.language.accepted::reflected_named_pack_uses_each_calls_names",
           "conformance.language.accepted::reflected_positional_tail_has_zero_based_keys"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::endpoint_kept_by_a_body",
+          "conformance.language.rejected::endpoint_returned"
+        ],
         "runtime": [
           "conformance.runtime::positional_pack_membership_stays_fixed_across_ticks"
         ],
@@ -3732,7 +3735,10 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::kept_payload_asked_valid",
+          "conformance.language.rejected::literal_asked_valid"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3831,7 +3837,11 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::HeldEndpoint",
+          "conformance.language.rejected::endpoint_kept_by_a_body",
+          "conformance.language.rejected::endpoint_returned"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -5722,6 +5732,8 @@
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::bid_without_admission",
+          "conformance.language.rejected::kept_payload_asked_valid",
+          "conformance.language.rejected::literal_asked_valid",
           "conformance.language.rejected::quote_without_admission",
           "conformance.language.rejected::reference_delta",
           "conformance.language.rejected::second_without_admission"
@@ -6064,6 +6076,7 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::HeldEndpoint",
           "conformance.language.rejected::counted_ticks"
         ],
         "runtime": [
@@ -6837,15 +6850,13 @@
     "LIFT-12",
     "LIFT-13",
     "LIFT-14",
-    "LIFT-15",
     "LIFT-16",
     "LIFT-17",
     "LIFT-18",
     "LIFT-19",
     "LIFT-20",
     "LIFT-21",
-    "LIFT-22",
-    "LIFT-23"
+    "LIFT-22"
   ],
   "runtime_tests_without_eval_or_run": [
     "conformance.runtime::a_held_failure_returns_the_same_error",
@@ -6856,7 +6867,7 @@
   "suite_counts": {
     "core_conformance": 221,
     "language_accepted": 61,
-    "language_rejected": 205,
+    "language_rejected": 210,
     "runtime": 227,
     "runtime_realtime": 2
   }
