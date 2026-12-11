@@ -485,6 +485,21 @@
       "source": "spec/foundation.md",
       "status": "agreed"
     },
+    "CORE-11": {
+      "cases": {
+        "core_conformance": [
+          "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_graph_lines",
+          "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines",
+          "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal"
+        ],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/foundation.md",
+      "status": "proposed"
+    },
     "CORE-2": {
       "cases": {
         "core_conformance": [],
@@ -1102,6 +1117,8 @@
     "DBG-9": {
       "cases": {
         "core_conformance": [
+          "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_graph_lines",
+          "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines",
           "core_conformance::debug_print_marks_the_arguments_that_ticked",
           "core_conformance::debug_print_require_valid_waits_for_every_argument",
           "core_conformance::debug_print_sample_writes_one_line_in_every_n",
@@ -1119,7 +1136,7 @@
         "runtime_realtime": []
       },
       "source": "spec/diagnostics.md",
-      "status": "agreed"
+      "status": "mixed"
     },
     "END-1": {
       "cases": {
@@ -6206,6 +6223,7 @@
     "RED-5": {
       "cases": {
         "core_conformance": [
+          "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal",
           "core_conformance::fixed_nullable_ordered_keeps_member_and_seed_ticks_separate",
           "core_conformance::fixed_ordered_reduction_requires_a_valid_seed",
           "core_conformance::fixed_reduce_selects_tree_and_ordered_folds",
@@ -7180,7 +7198,10 @@
           "core_conformance.cmp_result_always_equal::cmp_result_always_equal_does_not_affect_defaults",
           "core_conformance.cmp_result_constant_conversion::cmp_result_constant_conversion_does_not_affect_defaults",
           "core_conformance.cmp_result_name_conversion::cmp_result_name_conversion_does_not_recurse",
-          "core_conformance.cmp_result_ordering::cmp_result_user_order_does_not_recurse"
+          "core_conformance.cmp_result_ordering::cmp_result_user_order_does_not_recurse",
+          "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_graph_lines",
+          "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines",
+          "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal"
         ],
         "language_accepted": [
           "cold.register::proof",
@@ -8380,7 +8401,7 @@
     "conformance.runtime::negated_value_short_circuit_control"
   ],
   "suite_counts": {
-    "core_conformance": 247,
+    "core_conformance": 250,
     "language_accepted": 205,
     "language_rejected": 442,
     "runtime": 400,

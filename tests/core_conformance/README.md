@@ -37,6 +37,8 @@ source is `hgl/`.
 | `tenors` | Tenor arithmetic, text, calendar extension and rolling rules |
 | `business_days_never_greater` | Isolated module (`core_conformance.business_days_never_greater`) checking business-day counts with a test-scoped `gt_(i64, i64)` returning false |
 | `business_days_always_less` | Isolated module (`core_conformance.business_days_always_less`) checking business-day counts with a test-scoped `lt_(i64, i64)` returning true |
+| `nullable_reduce_never_unequal` | Isolated module (`core_conformance.nullable_reduce_never_unequal`) checking a nullable reduction's removed member with a test-scoped `ne_(bool, bool)` returning false |
+| `debug_print_format_candidate` | Isolated module (`core_conformance.debug_print_format_candidate`) checking `debug_print` in a graph, with and without `trigger`, under test-scoped temporal candidates of `format` that fail the run |
 | `zoned_datetimes` | A duration added to a zoned datetime, and equality by instant and zone or as UTC |
 
 Run `hgl test hgl tests/core_conformance --target hgraph --test-path tests/core_conformance`
