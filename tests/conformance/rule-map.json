@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 189,
+  "cases_with_more_than_three_rules": 190,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "233b297e07315e16503d0078100e782958dd3a70",
   "rules": {
@@ -1433,9 +1433,16 @@
     "ERR-1": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_accepted": [
+          "conformance.language.accepted::statements_with_effect_are_accepted"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::integer_timed_yield",
+          "twin.audits::twice_named_audit"
+        ],
+        "runtime": [
+          "conformance.runtime::a_suppressed_dormant_node_runs_and_publishes_nothing"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/errors-and-diagnostics.md",
@@ -1444,9 +1451,15 @@
     "ERR-10": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_accepted": [
+          "conformance.language.accepted::statements_with_effect_are_accepted"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::suppressed_with_unknown_name"
+        ],
+        "runtime": [
+          "conformance.runtime::a_suppressed_dormant_node_runs_and_publishes_nothing"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/errors-and-diagnostics.md",
@@ -1457,7 +1470,10 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::an_error_policy_publishes_its_err_whole",
+          "conformance.runtime::nan_infinity_and_unordered_are_published_data"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/errors-and-diagnostics.md",
@@ -5348,7 +5364,9 @@
         ],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::an_error_policy_publishes_its_err_whole"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/numeric-operators.md",
@@ -5439,7 +5457,8 @@
           "conformance.language.rejected::ZERO_DIVISOR_CONSTANT"
         ],
         "runtime": [
-          "conformance.runtime::a_failed_run_leaves_no_store_for_the_next_run"
+          "conformance.runtime::a_failed_run_leaves_no_store_for_the_next_run",
+          "conformance.runtime::nan_infinity_and_unordered_are_published_data"
         ],
         "runtime_realtime": []
       },
@@ -5480,7 +5499,9 @@
         ],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::nan_infinity_and_unordered_are_published_data"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/numeric-operators.md",
@@ -5504,7 +5525,9 @@
           "conformance.language.accepted::the_other_comparisons_return_a_bool"
         ],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::nan_infinity_and_unordered_are_published_data"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/numeric-operators.md",
@@ -5551,7 +5574,9 @@
           "conformance.language.rejected::OVERFLOWING_CONSTANT",
           "conformance.language.rejected::ZERO_DIVISOR_CONSTANT"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::nan_infinity_and_unordered_are_published_data"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/numeric-operators.md",
@@ -5569,7 +5594,9 @@
         "language_rejected": [
           "conformance.language.rejected::ratio_under_a_runtime_policy"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::an_error_policy_publishes_its_err_whole"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/numeric-operators.md",
@@ -6345,7 +6372,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::integer_timed_yield"
+        ],
         "runtime": [
           "conformance.runtime::a_delayed_yield_keeps_its_payload_until_it_wakes",
           "conformance.runtime::a_resumed_source_keeps_its_locals_until_it_returns",
@@ -6723,6 +6752,7 @@
           "conformance.runtime::a_scheduler_wake_can_coincide_with_an_input",
           "conformance.runtime::a_sibling_tick_cannot_admit_a_node_with_an_invalid_input",
           "conformance.runtime::a_single_modified_guard_skips_invalidation",
+          "conformance.runtime::a_suppressed_dormant_node_runs_and_publishes_nothing",
           "conformance.runtime::a_value_leaves_a_window_of_a_duration_with_a_tick",
           "conformance.runtime::activity_belongs_to_the_binding",
           "conformance.runtime::an_active_invalidation_wakes_the_node_without_a_data_tick",
@@ -7128,9 +7158,12 @@
     "TST-2": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "twin.audits::twice_named_audit"
+        ],
         "language_rejected": [
-          "conformance.language.rejected::production_count"
+          "conformance.language.rejected::production_count",
+          "twin.audits::twice_named_audit"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -7812,6 +7845,7 @@
           "conformance.language.rejected::release",
           "conformance.language.rejected::running_before_var",
           "conformance.language.rejected::scheduled",
+          "conformance.language.rejected::suppressed_with_unknown_name",
           "conformance.prelude_only.reader::read_marker"
         ],
         "runtime": [],
@@ -8050,10 +8084,7 @@
   },
   "rules_named_nowhere": [
     "CTRL-7",
-    "ERR-1",
-    "ERR-11",
     "ERR-16",
-    "ERR-10",
     "FN-20",
     "GEN-22",
     "GEN-23",
@@ -8141,9 +8172,9 @@
   ],
   "suite_counts": {
     "core_conformance": 243,
-    "language_accepted": 203,
-    "language_rejected": 439,
-    "runtime": 397,
+    "language_accepted": 205,
+    "language_rejected": 442,
+    "runtime": 400,
     "runtime_realtime": 2
   }
 }
