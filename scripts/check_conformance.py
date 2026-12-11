@@ -800,11 +800,14 @@ def language_revision(root):
 
 def validate(cases, rules):
     errors = []
+    # A name is unique within its suite. A rejected duplicate, such as the
+    # later of two tests of one name (TST-2), shares its name with the
+    # accepted case it repeats.
     names = set()
     for case in cases:
-        if case.name in names:
+        if (case.suite, case.name) in names:
             errors.append(f"duplicate case name {case.name}")
-        names.add(case.name)
+        names.add((case.suite, case.name))
         for rule in case.rules:
             if rule not in rules:
                 errors.append(f"{case.name}: unknown rule ID {rule}")
