@@ -3212,8 +3212,9 @@ export operator getitem_<C, K, V>(container: C, key: K) -> V
 Read a named field or member: `x.name` is `getattr_(x, "name")`.
 
 Core's read contract covers fields of a struct or an `error`, alongside
-candidates a program declares for its own types. The member name is a
-constant `str`. An assignment into a field, `x.name = v`, calls
+candidates a program declares for a type with no member of its own, such
+as an enum. A struct's dot binds core's candidate whatever is declared
+(GEN-19, condition 6). The member name is a constant `str`. An assignment into a field, `x.name = v`, calls
 `setattr_` rather than `getattr_`, and an `error`'s fields are
 read-only. Properties of a capability, a native type, or a `delta<T>`,
 `.value` and `.error` of a `result` or `capture`, and a collection's
@@ -3222,7 +3223,7 @@ child in a hook (`quote.bid`) take no candidate.
 | Value | Member | Result |
 | --- | --- | --- |
 | Struct or `error` | Field name (`const str`) | That field's value |
-| User type with `getattr_` | Constant `str` | What the selected candidate returns |
+| User type that is no struct, with `getattr_` | Constant `str` | What the selected candidate returns |
 
 Type Args:
     S: The type of the value or connection read. It is inferred.
@@ -3255,16 +3256,14 @@ Validity:
 
 Examples:
     ~~~hgl
-    struct FlagBox {
-        flag: bool
-    }
+    enum Side { buy, sell }
 
-    impl const fn getattr_(value: FlagBox, const name: str) -> bool => value.flag
+    impl const fn getattr_(value: Side, const name: str) -> bool => convert<str>(value) == name
 
-    let enabled = FlagBox(flag: true)
-    let disabled = FlagBox(flag: false)
-    assert getattr_(enabled, "flag")
-    assert !getattr_(disabled, "flag")
+    let side = Side.buy
+    assert side.buy
+    assert !side.sell
+    assert getattr_(side, "buy")
     ~~~
 
 Rules:
