@@ -1053,6 +1053,7 @@
           "conformance.language.rejected::arrival_read_plainly"
         ],
         "runtime": [
+          "conformance.runtime::a_bound_child_is_read_in_the_form_of_each_use",
           "conformance.runtime::a_dynamic_removal_must_be_within_fixed_list_bounds",
           "conformance.runtime::a_fixed_list_delta_reports_the_position_in_updated",
           "conformance.runtime::a_growing_list_keeps_its_vacant_positions",
@@ -5867,6 +5868,7 @@
           "conformance.language.rejected::window_delta_constructed"
         ],
         "runtime": [
+          "conformance.runtime::a_bound_child_is_read_in_the_form_of_each_use",
           "conformance.runtime::a_dynamic_removal_must_be_within_fixed_list_bounds",
           "conformance.runtime::a_fixed_list_delta_reports_the_position_in_updated",
           "conformance.runtime::a_growing_list_keeps_its_vacant_positions",
