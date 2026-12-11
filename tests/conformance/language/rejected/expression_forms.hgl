@@ -80,7 +80,7 @@ const fn ratio_under_a_runtime_policy(a: f64, b: f64, policy: ZeroPolicy) -> f64
 }
 
 /**
-A graph `var` that holds a connection takes no ordinary value. Assigning the
+A graph `var` that holds an ordinary value takes no connection. Assigning the
 connection `price` to `level`, which holds the ordinary value 5, crosses
 categories.
 

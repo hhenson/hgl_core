@@ -20,7 +20,12 @@ test precedence_runs_from_low_or_to_high_postfix {
     assert 1 < 2 == true
     assert 1 == 1 && 2 == 2
     assert true || false && false
-    assert !false == true
+    assert !true || true
+    assert -2 + 5 == 3
+    let pair = (3, 4)
+    assert -pair[0] == -3
+    assert - -2 == 2
+    assert !!true
 }
 
 /**
