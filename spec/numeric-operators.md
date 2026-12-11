@@ -91,9 +91,10 @@ abs(a - b) <= max(abs_tolerance,
 - **NUM-10.** A checked-division Err is ordinary result data. It neither
   implicitly fails a node nor requires an exception. Temporal results publish
   atomically under the existing admission rules; an Err is a present publication
-  and does not prevent a later successful evaluation. Explicit `?` propagation
-  follows the language contract: return the same error from an enclosing value
-  function, or propagate it to node failure in `when`. A returned Err alone
+  and does not prevent a later successful evaluation. A result given
+  where its T is expected raises its failure (ERR-5): in a value function
+  that gives a `result<U, error>` the function gives that error as its own
+  failure, and in a `when` the node fails. A returned Err alone
   cannot satisfy an escaping-error assertion.
 - **NUM-11.** `abs` and `rel` are configuration parameters of the numeric
   candidates of `eq_` and `ne_` (the language's FN-18), each an `f64`. They
@@ -164,8 +165,8 @@ NaN/infinity names in the table describe outcomes, not source literal syntax.
 | `1.0 %` positive infinity; `-1.0 %` positive infinity | `1.0`; `-1.0` |
 | Infinity `//` infinity; `//` or `%` with a NaN operand | NaN; NaN |
 | Checked division publishes Err, then Ok on a later admitted evaluation | Two atomic result publications; no implicit node failure |
-| `?` in a value function returning `result<f64, error>` receives checked-division Err | Same error returned; later statements are not executed |
-| `?` inside `when` receives checked-division Err | Node failure with the same error; no successful result publication |
+| Checked-division Err given where an `f64` is expected, in a value function returning `result<f64, error>` | Same error returned as the function's failure; later statements are not executed |
+| Checked-division Err given where an `f64` is expected inside `when` | Node failure with the same error; no successful result publication |
 | `1.0 == 1.005`; `1.0 =={abs: 0.01} 1.005` | false; true |
 | Relative-only tolerance comparing a nonzero value to zero, with rel less than one | false |
 | NaN compared with itself by `<=>`, `==`, and `!=` | unordered; false; true |
