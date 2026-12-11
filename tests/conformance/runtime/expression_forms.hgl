@@ -192,7 +192,7 @@ fn all_three(first: bool, second: bool, third: bool) -> bool =>
 fn any_three(first: bool, second: bool, third: bool) -> bool =>
     first || second || third
 
-fn mixed(first: bool, second: bool, third: bool) -> bool =>
+fn and_then_or(first: bool, second: bool, third: bool) -> bool =>
     first && second || third
 
 fn negated(value: bool) -> bool => !value
@@ -220,7 +220,7 @@ test the_boolean_forms_are_lifted_calls_in_a_graph {
         second: [false, _, _, _],
         third:  [_, false, _, _]) ==
                 [_, false, true, false]
-    assert eval mixed(
+    assert eval and_then_or(
         first:  [true, _, false],
         second: [false, _, _],
         third:  [true, false, _]) ==
