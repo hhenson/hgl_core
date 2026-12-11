@@ -8,13 +8,13 @@ const fn entries_present(left: i64?, right: i64?) -> i64 {
     return seen
 }
 
-fn inner_positions(left: list<i64>, right: list<i64>) -> list<i64> =>
+fn inner_positions(left: list<i64?>, right: list<i64?>) -> list<i64> =>
     map{join: .inner}(entries_present, left, right)
 
-fn outer_positions(left: list<i64>, right: list<i64>) -> list<i64> =>
+fn outer_positions(left: list<i64?>, right: list<i64?>) -> list<i64> =>
     map{join: .outer}(entries_present, left, right)
 
-fn left_positions(left: list<i64>, right: list<i64>) -> list<i64> =>
+fn left_positions(left: list<i64?>, right: list<i64?>) -> list<i64> =>
     map{join: .left}(entries_present, left, right)
 
 /**

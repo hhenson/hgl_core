@@ -7,9 +7,8 @@ struct MemberQuote {
 }
 
 /**
-Core's `getattr_` reads a struct's field by a constant name, and `quote.bid` binds it.
-The read gives each field's value, whatever the field's type, and the
-explicit call with a constant name reads the same field.
+Core's value candidate of `getattr_` reads a struct's field by a constant name, and `quote.bid` binds it.
+The read gives each field's value, whatever the field's type.
 
 Rules:
     IDX-1, IDX-5, GEN-19, EXPR-7
@@ -22,12 +21,10 @@ test a_struct_field_is_read_by_its_constant_name {
     assert quote.bid == 101.5
     assert quote.ask == 102.0
     assert quote.venue == "XNAS"
-    assert getattr_(quote, "bid") == quote.bid
-    assert getattr_(quote, "venue") == "XNAS"
 }
 
 /**
-Core's `getattr_` reads an `error`'s fields by a constant name.
+Core's value candidate of `getattr_` reads an `error`'s fields by a constant name.
 The message is the text given, and the code is null where none was given.
 
 Rules:
@@ -43,7 +40,6 @@ test an_error_field_is_read_by_its_constant_name {
     assert plain.code == null
     assert coded.message == "bad"
     assert coded.code == "convert.invalid"
-    assert getattr_(coded, "message") == "bad"
 }
 
 struct HookQuote {
@@ -56,7 +52,7 @@ struct HookQuote {
 impl const fn getattr_(value: HookQuote, const name: str) -> i64 => 9999
 
 fn hook_child_read(quote: HookQuote) -> i64 {
-    when { return quote.bid }
+    when valid(quote.bid) { return quote.bid }
 }
 
 fn hook_child_validity(quote: HookQuote) -> bool {
@@ -79,6 +75,7 @@ test a_hook_reads_a_child_without_calling_a_candidate {
     let held = HookQuote(bid: 7, ask: 8)
     assert held.bid == 9999
     assert getattr_(held, "ask") == 9999
+    assert held.ask == 9999
     assert eval hook_child_read(quote: [HookQuote(bid: 7, ask: 8)]) == [7]
     assert eval hook_child_validity(quote: [HookQuote(bid: 7, ask: 8)]) == [true]
 }

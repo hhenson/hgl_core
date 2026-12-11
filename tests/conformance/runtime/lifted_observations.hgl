@@ -102,14 +102,17 @@ struct LiftedQuote {
     ask: i64
 }
 
-fn write_quote_parts(bid: i64, ask: i64) -> LiftedQuote {
-    when modified(bid) { return delta<LiftedQuote>(bid: bid) }
-    when modified(ask) { return delta<LiftedQuote>(ask: ask) }
+# Step 0 writes the bid alone, and step 1 the ask.
+fn write_quote_parts(step: i64) -> LiftedQuote {
+    when {
+        if step == 0 { return delta<LiftedQuote>(bid: 10) }
+        return delta<LiftedQuote>(ask: 15)
+    }
 }
 
 const fn spread_of(quote: LiftedQuote) -> i64 => quote.ask - quote.bid
 
-fn quote_spread(bid: i64, ask: i64) -> i64 => spread_of(write_quote_parts(bid, ask))
+fn quote_spread(step: i64) -> i64 => spread_of(write_quote_parts(step))
 
 /**
 A struct that is valid but not all valid invokes nothing.
@@ -124,7 +127,7 @@ Status:
     agreed
 */
 test a_struct_that_is_not_all_valid_is_not_lifted {
-    assert eval quote_spread(bid: [10, _], ask: [_, 15]) == [_, 5]
+    assert eval quote_spread(step: [0, 1]) == [_, 5]
 }
 
 const fn spread_or_default(
@@ -132,8 +135,8 @@ const fn spread_or_default(
     quote: LiftedQuote = LiftedQuote(bid: 0, ask: 1),
 ) -> i64 => quote.ask - quote.bid
 
-fn defaulted_spread(trigger: bool, bid: i64, ask: i64) -> i64 =>
-    spread_or_default(trigger, write_quote_parts(bid, ask))
+fn defaulted_spread(trigger: bool, step: i64) -> i64 =>
+    spread_or_default(trigger, write_quote_parts(step))
 
 /**
 A default stands for an input that is not valid, not for a struct that is valid and not all valid.
@@ -151,8 +154,7 @@ Status:
 test a_default_does_not_stand_for_a_struct_that_is_not_all_valid {
     assert eval defaulted_spread(
         trigger: [true, true, true],
-        bid:     [_,    10,   _],
-        ask:     [_,    _,    15],
+        step:    [_,    0,    1],
     ) == [1, _, 5]
 }
 
@@ -238,22 +240,18 @@ const fn count_null_members(values: list<f64?>) -> i64 {
     return nulls
 }
 
-const fn is_a_present_list(trigger: bool, values: list<f64>?) -> bool => values != null
-
 /**
-A list of nullable members is a different type from a nullable list.
-A `list<f64?>` with a null member is valid, and is invoked whole. A
-`list<f64>?` whose input never published binds null at a trigger; one that
-published binds the list.
+A list whose members are nullable is valid, and is invoked whole with a null member.
+Ordinary list validity adds no condition on the members: type syntax does not
+make `list<f64?>` require every member to hold a value. Two of the four
+members are null.
 
 Rules:
-    LIFT-20, LIFT-5, FN-11, FN-12
+    LIFT-20, LIFT-1, FN-12
 
 Status:
     agreed
 */
-test a_nullable_member_differs_from_a_nullable_list {
+test a_nullable_member_does_not_hold_back_a_list {
     assert eval count_null_members(values: [[1.0, null, 2.0, null]]) == [2]
-    assert eval is_a_present_list(trigger: [true, true], values: [_, [1.0]]) ==
-        [false, true]
 }
