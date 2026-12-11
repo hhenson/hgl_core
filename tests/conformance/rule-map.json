@@ -2188,7 +2188,10 @@
     "FN-1": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_const_fn_computes_ordinary_values",
+          "conformance.language.accepted::a_function_parameter_is_an_exception_to_ordinary_value_types"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -2199,8 +2202,15 @@
     "FN-10": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_nested_comma_does_not_end_an_arrow_body",
+          "conformance.language.accepted::a_parenthesized_anonymous_function_may_be_called",
+          "conformance.language.accepted::an_arrow_body_ends_at_its_argument_comma"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::bare_function_right_of_operator",
+          "conformance.language.rejected::bare_function_under_prefix_operator"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -2413,8 +2423,18 @@
     "FN-2": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_body_with_no_node_only_construct_is_a_graph",
+          "conformance.language.accepted::a_graph_may_inject_global_state",
+          "conformance.language.accepted::node_only_constructs_make_a_node"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::cache_makes_a_node",
+          "conformance.language.rejected::inject_makes_a_node",
+          "conformance.language.rejected::nested_state_makes_a_node",
+          "conformance.language.rejected::state_makes_a_node",
+          "conformance.language.rejected::when_makes_a_node"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -2471,8 +2491,12 @@
     "FN-5": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::const_is_an_ordinary_function_name"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::const_names_no_function"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6716,8 +6740,22 @@
     "TYPE-4": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::an_inherited_field_is_optional_when_the_parent_argument_is_nullable",
+          "conformance.language.accepted::an_inherited_field_is_required_when_the_parent_argument_is_not_nullable",
+          "conformance.language.accepted::an_optional_field_may_default_to_null",
+          "conformance.language.accepted::an_own_field_is_optional_when_the_argument_is_nullable",
+          "conformance.language.accepted::required_fields_and_optional_fields_may_have_non_null_defaults"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::AtomicRequiredNullDefault",
+          "conformance.language.rejected::ConflictingParents",
+          "conformance.language.rejected::DuplicateFieldName",
+          "conformance.language.rejected::GenericNullDefault",
+          "conformance.language.rejected::InheritedRequiredNullDefault",
+          "conformance.language.rejected::OverrideOfNoField",
+          "conformance.language.rejected::RequiredNullDefault"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6749,8 +6787,23 @@
     "TYPE-6": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "cold.branches::a_recursive_struct_may_hold_a_public_struct_of_another_module",
+          "conformance.language.accepted::a_cycle_of_structs_ends_at_optional_fields",
+          "conformance.language.accepted::a_generic_recursive_field_gives_each_parameter_whole",
+          "conformance.language.accepted::an_atomic_collection_of_its_own_struct_ends_with_the_empty_collection",
+          "conformance.language.accepted::an_optional_atomic_field_may_hold_its_own_struct",
+          "conformance.language.accepted::an_optional_field_may_hold_its_own_struct_without_a_default"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::BuiltFromParameter",
+          "conformance.language.rejected::DescendantRemovesNull",
+          "conformance.language.rejected::InheritsItself",
+          "conformance.language.rejected::ListChildren",
+          "conformance.language.rejected::NonEmptyDescendantDefault",
+          "conformance.language.rejected::RequiredAtomicNext",
+          "conformance.language.rejected::TupleChildren"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -7060,10 +7113,6 @@
     "EXPR-18",
     "EXPR-19",
     "EXPR-20",
-    "FN-1",
-    "FN-2",
-    "FN-5",
-    "FN-10",
     "FN-20",
     "GEN-20",
     "GEN-22",
@@ -7132,8 +7181,6 @@
     "TST-13",
     "TST-14",
     "TST-15",
-    "TYPE-4",
-    "TYPE-6",
     "TYPE-13",
     "TYPE-20",
     "TYPE-21",
@@ -7222,8 +7269,8 @@
   ],
   "suite_counts": {
     "core_conformance": 224,
-    "language_accepted": 96,
-    "language_rejected": 253,
+    "language_accepted": 116,
+    "language_rejected": 275,
     "runtime": 295,
     "runtime_realtime": 2
   }
