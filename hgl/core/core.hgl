@@ -665,7 +665,7 @@ fn replay<T>(const items: list<tuple<datetime, delta<T>>>) -> T {
 # adds no tuple (END-3, END-9). A run wires one to its entry's result
 # under the run's key (CRUN-8).
 fn record<T>(input: T, const key: str) {
-    cache entries: list<tuple<datetime, delta<T>>> = []
+    state entries: list<tuple<datetime, delta<T>>> = []
     inject clock, global_state
     when valid(input) && modified(input) {
         let change: result<delta<T>, error> = delta_value(input)
