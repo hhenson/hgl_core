@@ -1495,7 +1495,8 @@
           "core_conformance::result_tuple_text_on_connections"
         ],
         "language_accepted": [
-          "conformance.language.accepted::a_candidate_that_reads_fewer_results_outranks_one_that_reads_more"
+          "conformance.language.accepted::a_candidate_that_reads_fewer_results_outranks_one_that_reads_more",
+          "conformance.language.accepted::a_returned_err_does_not_escape_a_raises_block"
         ],
         "language_rejected": [
           "conformance.language.rejected::result_with_unwritten_error_format",
@@ -1525,7 +1526,10 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::a_raises_code_no_module_declares",
+          "conformance.language.rejected::a_raises_code_that_is_no_execution_code"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -1617,6 +1621,7 @@
         "runtime": [
           "conformance.runtime::a_captured_error_ticks_again_then_stays_valid",
           "conformance.runtime::a_captured_failure_keeps_the_child_live",
+          "conformance.runtime::a_raises_block_with_evals_goes_on_after_it",
           "conformance.runtime::a_returned_error_is_a_value_at_a_capture_boundary",
           "conformance.runtime::a_start_failure_escapes_without_an_input_tick",
           "conformance.runtime::a_zero_duration_asked_of_the_scheduler_fails",
@@ -5597,7 +5602,9 @@
           "conformance.language.rejected::reading_bounded_by_its_run",
           "conformance.language.rejected::stepped_time"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::an_eval_runs_from_the_earliest_start_under_its_configuration"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/program-execution.md",
@@ -6432,9 +6439,19 @@
     "TST-10": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_raises_block_runs_once_and_the_test_goes_on",
+          "conformance.language.accepted::a_returned_err_does_not_escape_a_raises_block"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::a_raises_argument_that_is_no_string_literal",
+          "conformance.language.rejected::a_raises_code_no_module_declares",
+          "conformance.language.rejected::a_raises_code_that_is_no_execution_code"
+        ],
+        "runtime": [
+          "conformance.runtime::a_raises_block_with_evals_goes_on_after_it",
+          "conformance.runtime::an_outputless_eval_stands_as_a_statement"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/tests-and-eval.md",
@@ -6443,7 +6460,9 @@
     "TST-11": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_raises_block_runs_once_and_the_test_goes_on"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -6505,7 +6524,8 @@
         "runtime": [
           "conformance.runtime::a_recording_of_a_window_holds_its_arrivals_and_replays_the_same_window",
           "conformance.runtime::a_simulation_runs_from_start_up_to_end",
-          "conformance.runtime::a_wake_stays_due_after_a_reset_inside_it"
+          "conformance.runtime::a_wake_stays_due_after_a_reset_inside_it",
+          "conformance.runtime::an_eval_runs_from_the_earliest_start_under_its_configuration"
         ],
         "runtime_realtime": []
       },
@@ -6544,6 +6564,7 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
+          "conformance.language.accepted::an_assertion_takes_a_bool",
           "conformance.language.accepted::value_code_selects_the_value_candidate"
         ],
         "language_rejected": [
@@ -6551,7 +6572,9 @@
           "conformance.language.rejected::a_unit_test_injects_its_run_configuration",
           "conformance.language.rejected::an_operator_with_a_temporal_candidate_outside_an_eval"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::each_eval_is_a_fresh_run"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/tests-and-eval.md",
@@ -6560,9 +6583,18 @@
     "TST-4": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_accepted": [
+          "conformance.language.accepted::an_assertion_compares_floats_exactly",
+          "conformance.language.accepted::an_assertion_takes_a_bool"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::an_assertion_of_no_bool"
+        ],
+        "runtime": [
+          "conformance.runtime::a_trace_comparison_checks_presence_data_and_length",
+          "conformance.runtime::a_trace_comparison_ignores_a_module_eq_candidate",
+          "conformance.runtime::a_trace_comparison_of_floats_is_exact"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/tests-and-eval.md",
@@ -6605,7 +6637,9 @@
         ],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_trace_comparison_checks_presence_data_and_length"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/tests-and-eval.md",
@@ -6632,8 +6666,16 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_rejected": [
+          "conformance.language.rejected::an_outputless_eval_bound",
+          "conformance.language.rejected::an_outputless_eval_compared"
+        ],
+        "runtime": [
+          "conformance.runtime::a_raises_block_with_evals_goes_on_after_it",
+          "conformance.runtime::an_eval_runs_from_the_earliest_start_under_its_configuration",
+          "conformance.runtime::an_outputless_eval_stands_as_a_statement",
+          "conformance.runtime::each_eval_is_a_fresh_run"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/tests-and-eval.md",
@@ -7426,7 +7468,6 @@
     "ERR-1",
     "ERR-3",
     "ERR-11",
-    "ERR-16",
     "ERR-10",
     "EXPR-1",
     "EXPR-11",
@@ -7496,10 +7537,6 @@
     "LEX-25",
     "LEX-26",
     "LEX-27",
-    "TST-4",
-    "TST-8",
-    "TST-10",
-    "TST-11",
     "TST-12",
     "TST-13",
     "TST-14",
@@ -7547,9 +7584,9 @@
   ],
   "suite_counts": {
     "core_conformance": 241,
-    "language_accepted": 121,
-    "language_rejected": 296,
-    "runtime": 327,
+    "language_accepted": 125,
+    "language_rejected": 302,
+    "runtime": 334,
     "runtime_realtime": 2
   }
 }
