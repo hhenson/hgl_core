@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 174,
+  "cases_with_more_than_three_rules": 177,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "8f9f015708a82c4005ab5f6759cb055369bb45df",
   "rules": {
@@ -904,6 +904,8 @@
     "DBG-1": {
       "cases": {
         "core_conformance": [
+          "core_conformance::debug_print_without_arguments_writes_once_at_start",
+          "core_conformance::debug_print_writes_a_line_when_an_argument_ticks",
           "core_conformance::debug_print_writes_in_a_handler",
           "core_conformance::debug_print_writes_value_lines"
         ],
@@ -917,7 +919,11 @@
     },
     "DBG-2": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::debug_print_marks_the_arguments_that_ticked",
+          "core_conformance::debug_print_without_arguments_writes_once_at_start",
+          "core_conformance::debug_print_writes_a_line_when_an_argument_ticks"
+        ],
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [],
@@ -946,7 +952,9 @@
     },
     "DBG-4": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::debug_print_sample_writes_one_line_in_every_n"
+        ],
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [],
@@ -957,7 +965,11 @@
     },
     "DBG-5": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::debug_print_marks_the_arguments_that_ticked",
+          "core_conformance::debug_print_require_valid_waits_for_every_argument",
+          "core_conformance::debug_print_writes_a_line_when_an_argument_ticks"
+        ],
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [],
@@ -968,7 +980,9 @@
     },
     "DBG-6": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::debug_print_marks_the_arguments_that_ticked"
+        ],
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [],
@@ -980,6 +994,7 @@
     "DBG-7": {
       "cases": {
         "core_conformance": [
+          "core_conformance::debug_print_writes_a_line_when_an_argument_ticks",
           "core_conformance::debug_print_writes_in_a_handler"
         ],
         "language_accepted": [],
@@ -992,7 +1007,10 @@
     },
     "DBG-8": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::debug_print_trigger_without_arguments_writes_at_each_tick",
+          "core_conformance::debug_print_trigger_writes_when_the_trigger_ticks"
+        ],
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [],
@@ -1004,7 +1022,14 @@
     "DBG-9": {
       "cases": {
         "core_conformance": [
+          "core_conformance::debug_print_marks_the_arguments_that_ticked",
+          "core_conformance::debug_print_require_valid_waits_for_every_argument",
+          "core_conformance::debug_print_sample_writes_one_line_in_every_n",
+          "core_conformance::debug_print_trigger_without_arguments_writes_at_each_tick",
+          "core_conformance::debug_print_trigger_writes_when_the_trigger_ticks",
           "core_conformance::debug_print_uses_explicit_marks_and_wall_time",
+          "core_conformance::debug_print_without_arguments_writes_once_at_start",
+          "core_conformance::debug_print_writes_a_line_when_an_argument_ticks",
           "core_conformance::debug_print_writes_in_a_handler",
           "core_conformance::debug_print_writes_value_lines"
         ],
@@ -2173,6 +2198,9 @@
     "FMT-8": {
       "cases": {
         "core_conformance": [
+          "core_conformance::debug_print_require_valid_waits_for_every_argument",
+          "core_conformance::debug_print_sample_writes_one_line_in_every_n",
+          "core_conformance::debug_print_trigger_writes_when_the_trigger_ticks",
           "core_conformance::delta_text_from_collection_ticks",
           "core_conformance::delta_text_from_nullable_list_ticks",
           "core_conformance::graph_format_borrowed_input_loses_validity",
@@ -2199,6 +2227,8 @@
     "FMT-9": {
       "cases": {
         "core_conformance": [
+          "core_conformance::debug_print_marks_the_arguments_that_ticked",
+          "core_conformance::debug_print_trigger_writes_when_the_trigger_ticks",
           "core_conformance::debug_print_uses_explicit_marks_and_wall_time",
           "core_conformance::empty_tuple_text_writes_parentheses",
           "core_conformance::format_marks_ticked_payloads",
@@ -7023,11 +7053,13 @@
           "conformance.qualified_alias.reader::a_use_before_a_local_can_qualify_an_import"
         ],
         "language_rejected": [
+          "cold.wharf::scheduled",
           "conformance.bare_alias.reader::read_bare_alias_before_local",
           "conformance.language.rejected::parameter_as_type",
           "conformance.language.rejected::read_before_later_let",
           "conformance.language.rejected::read_in_own_initializer",
-          "conformance.language.rejected::release"
+          "conformance.language.rejected::release",
+          "conformance.language.rejected::scheduled"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -7049,9 +7081,13 @@
     "UNIT-12": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::member_named_scheduled_is_selected"
+        ],
         "language_rejected": [
-          "conformance.language.rejected::duplicate_parameter"
+          "conformance.language.rejected::available",
+          "conformance.language.rejected::duplicate_parameter",
+          "conformance.language.rejected::lane_slot"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -7339,11 +7375,6 @@
     "ASG-5",
     "ASG-6",
     "ASG-7",
-    "DBG-2",
-    "DBG-4",
-    "DBG-5",
-    "DBG-6",
-    "DBG-8",
     "CORE-1",
     "CORE-2",
     "CORE-3",
@@ -7369,9 +7400,9 @@
     "conformance.runtime::a_value_place_selects_the_result_form"
   ],
   "suite_counts": {
-    "core_conformance": 234,
-    "language_accepted": 96,
-    "language_rejected": 260,
+    "core_conformance": 241,
+    "language_accepted": 97,
+    "language_rejected": 264,
     "runtime": 316,
     "runtime_realtime": 2
   }
