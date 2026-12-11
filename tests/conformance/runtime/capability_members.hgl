@@ -39,13 +39,14 @@ fn logged_at_every_level(value: i64) -> i64 {
 }
 
 /**
-`log` and each `log_*` helper write a record without changing what the node publishes.
-A node writes one record at each level on every tick, including a repeated
-value. The trace holds the node's values alone: a record is no part of a run's
-result.
+`log` and each `log_*` helper can be called from a node without changing what it publishes.
+A node calls each at every tick, including a repeated value. The trace holds the
+node's values alone: a record is no part of a run's result, and the log sink is
+not observable here, so what each record holds and whether the level filters it
+(CAP-2, CAP-8) is not asserted.
 
 Rules:
-    CAP-2, TIME-8
+    TIME-8
 
 Status:
     agreed
@@ -71,12 +72,12 @@ fn logged_at_the_current_level(value: i64) -> i64 {
 }
 
 /**
-`logger.level` is a level of the four, and a record may be written at it.
-The run's level is not fixed here: whichever it is, the number of the level is
-one of the declared four, and a record may be written at that level.
+`logger.level` reads as one of the four levels, and a record may be written at it.
+The run's level is not fixed here: whichever it is, its number is one of the
+declared four. What the logger drops at that level is not observable here.
 
 Rules:
-    CAP-2, CAP-1, TIME-8
+    CAP-1, TIME-8
 
 Status:
     agreed
