@@ -19,7 +19,7 @@ value (the language's TIME-5).
 | Endpoint | `valid` is true where |
 | --- | --- |
 | A scalar | it has ticked, and has not been invalidated since |
-| A list, a tuple, a struct or a dictionary | any element, field or entry is valid, or it is an empty list or dictionary that has ticked |
+| A list, a tuple, a struct or a dictionary | any element, field or entry is valid, or it has no child and has ticked (including `tuple<>`, a struct with no field and `list<V, 0>`) |
 | A window | a value has arrived; a window that exits have emptied stays valid |
 | A `ref` parameter | a reference is present, whatever the endpoint it designates holds |
 
@@ -108,7 +108,7 @@ Examples:
     ~~~
 
 Rules:
-    END-1, END-4, END-7, END-8, END-9, END-10, TIME-1, TIME-4, TIME-5, TIME-9, TIME-10
+    END-1, END-4, END-7, END-8, END-9, END-10, TIME-1, TIME-4, TIME-5, TIME-7, TIME-9, TIME-10
 */
 export native const fn valid<T>(input: endpoint<T>) -> bool
 
@@ -139,9 +139,10 @@ the window only where it is all valid: one that is valid and not all
 valid does not invoke it, though its parameter has a default (the
 language's FN-11).
 
-`valid` asks less: a collection is valid where any child is, or where it
-is an empty list or dictionary that has ticked, and a window is valid
-from its first arrival, also once exits have emptied it.
+`valid` asks less: a type with children is valid where any child is. One
+that has no child is valid once it has ticked, including `tuple<>`, a
+struct with no field and `list<V, 0>`. A window is valid from its first
+arrival, also once exits have emptied it.
 `start` gives no temporal input to `all_valid`: it runs before any input has a
 value (the language's TIME-5).
 
@@ -260,7 +261,7 @@ Examples:
     ~~~
 
 Rules:
-    END-7, END-8, END-9, TIME-1, TIME-4, TIME-5, TIME-9, TYPE-11, FN-11
+    END-7, END-8, END-9, TIME-1, TIME-4, TIME-5, TIME-7, TIME-9, TYPE-11, FN-11
 */
 export native const fn all_valid<T>(input: endpoint<T>) -> bool
 
