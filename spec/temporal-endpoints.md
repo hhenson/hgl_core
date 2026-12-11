@@ -17,7 +17,7 @@ owns endpoint interpretation, handler selection, and phase admission.
 | HGL observation | Runtime result / admission |
 | --- | --- |
 | `valid(value)` | bool; may inspect an invalid endpoint; for a type with children, see END-7 |
-| `all_valid(value)` | bool; a list, tuple, struct, dictionary or window only; see END-7 and END-9 |
+| `all_valid(value)` | bool; a list, tuple, struct or dictionary, the nullable of one, or a window only; see END-7 and END-9 |
 | `modified(value)` | bool; whether the endpoint published in the current cycle, but for an input of a branch as it starts (END-2) and a window of a duration at an exit (END-9); a guard that admits a payload read as `valid` does |
 | Runtime parameter payload | T; requires readable valid input, subject to declared nullable/default argument binding |
 | A child of a type with children, `parts[1]`, `quote.bid` | An endpoint, valid or not; its payload requires its own admission; see END-8 |
