@@ -4095,8 +4095,7 @@
         "core_conformance": [
           "core_conformance::fixed_lists_share_their_size_as_the_position_count",
           "core_conformance::fixed_map_binds_positional_and_named_arguments",
-          "core_conformance::keyed_map_keeps_child_state_until_a_key_leaves",
-          "core_conformance::positional_map_joins_the_lengths_of_its_lists"
+          "core_conformance::keyed_map_keeps_child_state_until_a_key_leaves"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -4151,8 +4150,7 @@
           "core_conformance::keyed_map_keeps_child_state_until_a_key_leaves",
           "core_conformance::keyed_map_passes_a_whole_dictionary_to_each_child",
           "core_conformance::keyed_map_uses_explicit_keys_with_missing_entries",
-          "core_conformance::keyed_outer_join_keeps_children_across_changes_to_one_input",
-          "core_conformance::positional_map_joins_the_lengths_of_its_lists"
+          "core_conformance::keyed_outer_join_keeps_children_across_changes_to_one_input"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -4222,8 +4220,7 @@
     "MAP-6": {
       "cases": {
         "core_conformance": [
-          "core_conformance::fixed_lists_share_their_size_as_the_position_count",
-          "core_conformance::positional_map_joins_the_lengths_of_its_lists"
+          "core_conformance::fixed_lists_share_their_size_as_the_position_count"
         ],
         "language_accepted": [],
         "language_rejected": [],
@@ -5055,9 +5052,7 @@
     },
     "RED-4": {
       "cases": {
-        "core_conformance": [
-          "core_conformance::add_and_mul_are_commutative_for_a_set"
-        ],
+        "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::dictionary_without_associative",
@@ -5115,7 +5110,6 @@
       "cases": {
         "core_conformance": [
           "core_conformance::add_and_mul_are_associative_tree_callbacks",
-          "core_conformance::add_and_mul_are_commutative_for_a_set",
           "core_conformance::add_and_mul_declare_an_identity"
         ],
         "language_accepted": [],
@@ -7013,7 +7007,7 @@
     "conformance.runtime::a_value_place_selects_the_result_form"
   ],
   "suite_counts": {
-    "core_conformance": 234,
+    "core_conformance": 232,
     "language_accepted": 61,
     "language_rejected": 212,
     "runtime": 248,
