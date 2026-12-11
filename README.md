@@ -100,3 +100,10 @@ program candidate can redirect under GEN-5 (`scripts/known_redirectable_calls.js
 tracks pre-existing sites under #203; pass `--no-baseline` for the full list and
 `--check-switch-eq` for CTRL-6 `switch` checks). Run
 `python3 scripts/test_check_core_bodies.py` for the checker's regression suite.
+
+Run `python3 -B scripts/check_case_names.py HEAD...` (or `--pulls` for every
+fetched `refs/pull/N/head`) before a batch opens and at Ready of a case pull
+request. It needs only git. It fails when two heads, or a head and what has
+landed on `origin/main` since its merge base, add one top-level name to one
+module under `tests/`, which the compiler rejects as `name.duplicate` once both
+land. Run `python3 -B scripts/test_check_case_names.py` for its tests.
