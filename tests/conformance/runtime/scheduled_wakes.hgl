@@ -193,16 +193,16 @@ fn wake_after(delay: duration) -> bool {
     }
 }
 
-fn wake_failures(delay: duration) -> bool {
+fn wake_failures(delay: duration) -> str {
     let boundary = capture(wake_after, delay)
-    return failure_seen(boundary.error)
+    return boundary.error.code
 }
 
 /**
 A wake asked of the scheduler outside `start` with a duration that is not more than zero fails.
 The delay is an input, asked for in a `when`, so the compiler does not see
 it. A delay of 1us is asked for without failure; one of 0s fails the node,
-and its capture's error stream ticks.
+and its capture's error stream publishes `schedule.non_positive_duration`.
 
 Rules:
     TIME-8, CAP-4, ERR-7
@@ -211,7 +211,7 @@ Status:
     agreed
 */
 test a_zero_duration_asked_of_the_scheduler_fails {
-    assert eval wake_failures(delay: [1us, 0s]) == [_, true]
+    assert eval wake_failures(delay: [1us, 0s]) == [_, "schedule.non_positive_duration"]
 }
 
 fn wake_at_start(value: i64) -> str {
