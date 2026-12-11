@@ -2,8 +2,8 @@ module conformance.language.accepted part effect_statements
 
 const fn bumped(value: i64) -> i64 => value + 1
 
-const fn statements_with_effect(start: i64) -> i64 {
-    var total = start
+const fn statements_with_effect(initial: i64) -> i64 {
+    var total = initial
     total = total + 1
     {
         total = total + 10

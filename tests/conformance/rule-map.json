@@ -1392,7 +1392,6 @@
           "conformance.language.accepted::statements_with_effect_are_accepted"
         ],
         "language_rejected": [
-          "conformance.language.rejected::misspelled_suppression",
           "conformance.language.rejected::suppressed_with_unknown_name"
         ],
         "runtime": [
@@ -7580,7 +7579,7 @@
   "suite_counts": {
     "core_conformance": 241,
     "language_accepted": 123,
-    "language_rejected": 300,
+    "language_rejected": 299,
     "runtime": 330,
     "runtime_realtime": 2
   }

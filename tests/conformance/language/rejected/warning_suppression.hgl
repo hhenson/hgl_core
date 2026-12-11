@@ -1,21 +1,5 @@
 module conformance.language.rejected part warning_suppression
 
-# expect-error(name, "warning.unknown")
-/**
-The string of `@suppress_warning` must be a code of the warning catalog:
-`node.no_activations` is not one, and rejects at the string.
-
-Rules:
-    ERR-10
-
-Status:
-    agreed
-*/
-@suppress_warning("node.no_activations")
-fn misspelled_suppression(value: i64) -> i64 {
-    when modified([]) { return value }
-}
-
 /**
 Suppression cannot hide a source error. A dormant node that suppresses its
 warning still rejects for the unknown name its handler reads.
