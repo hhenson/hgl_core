@@ -1023,3 +1023,181 @@ test a_growing_list_keeps_its_vacant_positions {
     assert eval sample_readings(step: [1, 5, 0, 3, 6, 5, 7, 0]) == [true, false, false, false, false, false, true, true]
     assert eval reading_wakes(step: [1, 5, 8, 0]) == [true, false, true, _]
 }
+
+# Seed [10, 20] with 1, [10] with 2, a list with only position 1 valid
+# with 3, or [] with 4. The other steps apply deltas to those seeds.
+fn write_list_transition(step: i64) -> list<i64> {
+    when {
+        if step == 1 { return [10, 20] }
+        if step == 2 { return [10] }
+        if step == 3 { return delta<list<i64>>(updated: [1: 20]) }
+        if step == 4 { return [] }
+        if step == 5 { return delta<list<i64>>(removed: [0, 1]) }
+        if step == 6 { return delta<list<i64>>(size_modified: 1) }
+        if step == 7 { return delta<list<i64>>(removed: [0, 1], size_modified: 0) }
+        if step == 8 { return delta<list<i64>>(size_modified: 0) }
+        if step == 9 { return delta<list<i64>>(updated: [2: 30], removed: [0, 1]) }
+        return delta<list<i64>>()
+    }
+}
+
+fn count_list_ticks(values: list<i64>) -> i64 {
+    state count: i64 = 0
+    when modified(values) {
+        count += 1
+        return count
+    }
+}
+
+fn list_valid_after_step(step: i64, values: list<i64>) -> bool {
+    when modified(step) && valid([]) { return valid(values) }
+}
+
+fn list_transition_ticks(step: i64) -> i64 => count_list_ticks(write_list_transition(step))
+
+fn list_transition_validity(step: i64) -> bool =>
+    list_valid_after_step(step, write_list_transition(step))
+
+/**
+Removing both positions of [10, 20] leaves the list invalid without a tick.
+
+Rules:
+    TIME-7, TYPE-16
+
+Status:
+    agreed
+*/
+test removing_every_position_invalidates_a_growing_list {
+    assert eval list_transition_ticks(step: [1, 5]) == [1, _]
+    assert eval list_transition_validity(step: [1, 5]) == [true, false]
+}
+
+/**
+Shrinking to size 1 drops the only valid position, at index 1.
+The remaining position is vacant, so the list becomes invalid without a tick.
+
+Rules:
+    TIME-7, TYPE-16
+
+Status:
+    agreed
+*/
+test shrinking_past_the_last_valid_position_invalidates_a_growing_list {
+    assert eval list_transition_ticks(step: [3, 6]) == [1, _]
+    assert eval list_transition_validity(step: [3, 6]) == [true, false]
+}
+
+/**
+Removing both positions of [10, 20] and setting the size to zero
+publishes a valid empty list and wakes its reader.
+
+Rules:
+    TIME-7, TYPE-16
+
+Status:
+    agreed
+*/
+test removing_every_position_and_resizing_to_zero_ticks {
+    assert eval list_transition_ticks(step: [1, 7]) == [1, 2]
+    assert eval list_transition_validity(step: [1, 7]) == [true, true]
+}
+
+/**
+A size-only delta that shrinks [10] to zero publishes a valid empty list
+and wakes its reader.
+
+Rules:
+    TIME-7, TYPE-16
+
+Status:
+    agreed
+*/
+test resizing_a_nonempty_list_to_zero_ticks {
+    assert eval list_transition_ticks(step: [2, 8]) == [1, 2]
+    assert eval list_transition_validity(step: [2, 8]) == [true, true]
+}
+
+/**
+A delta with no changes leaves an empty list valid and silent, whether
+it was published whole or created by shrinking.
+
+Rules:
+    TIME-7, TYPE-16
+
+Status:
+    agreed
+*/
+test an_empty_delta_leaves_a_valid_empty_list_silent {
+    assert eval list_transition_ticks(step: [4, 0]) == [1, _]
+    assert eval list_transition_validity(step: [4, 0]) == [true, true]
+    assert eval list_transition_ticks(step: [2, 8, 0]) == [1, 2, _]
+    assert eval list_transition_validity(step: [2, 8, 0]) == [true, true, true]
+}
+
+/**
+Updating position 2 while withdrawing positions 0 and 1 leaves the list
+valid and wakes its reader.
+
+Rules:
+    TIME-7, TYPE-16
+
+Status:
+    agreed
+*/
+test updating_a_position_while_removing_the_others_ticks {
+    assert eval list_transition_ticks(step: [1, 9]) == [1, 2]
+    assert eval list_transition_validity(step: [1, 9]) == [true, true]
+}
+
+# Step 1 populates position 0. Steps 2 and 3 each remove it, with
+# step 3 also writing position 1.
+fn write_fixed_list_transition(step: i64) -> list<i64, 2> {
+    when {
+        if step == 1 { return delta<list<i64, 2>>(updated: [0: 10]) }
+        if step == 2 { return delta<list<i64, 2>>(removed: [0]) }
+        return delta<list<i64, 2>>(updated: [1: 20], removed: [0])
+    }
+}
+
+fn count_fixed_list_ticks(values: list<i64, 2>) -> i64 {
+    state count: i64 = 0
+    when modified(values) {
+        count += 1
+        return count
+    }
+}
+
+fn fixed_list_transition_ticks(step: i64) -> i64 =>
+    count_fixed_list_ticks(write_fixed_list_transition(step))
+
+fn fixed_list_transition_validity(step: i64) -> bool =>
+    pair_valid(step == 1, write_fixed_list_transition(step))
+
+/**
+Removing the sole valid position of a fixed list invalidates it without a tick.
+
+Rules:
+    TIME-7, TYPE-16
+
+Status:
+    agreed
+*/
+test removing_the_last_valid_position_invalidates_a_fixed_list {
+    assert eval fixed_list_transition_ticks(step: [1, 2]) == [1, _]
+    assert eval fixed_list_transition_validity(step: [1, 2]) == [true, false]
+}
+
+/**
+Removing the sole valid position while writing another leaves a fixed list valid.
+The change wakes its reader.
+
+Rules:
+    TIME-7, TYPE-16
+
+Status:
+    agreed
+*/
+test updating_a_fixed_list_position_while_removing_another_ticks {
+    assert eval fixed_list_transition_ticks(step: [1, 3]) == [1, 2]
+    assert eval fixed_list_transition_validity(step: [1, 3]) == [true, true]
+}

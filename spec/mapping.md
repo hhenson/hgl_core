@@ -1,11 +1,14 @@
 # Mapping and reduction
 
 Status: MAP-1 through MAP-10, RED-1 through RED-7 and SET-1 through SET-3
-are agreed. `hgl/` declares `map` and `reduce` and defines their fixed-size
-candidates. The other candidates declare native implementation obligations.
-`hgl/` declares `keys`, and not yet `union`, `intersection` or `difference`.
-The properties of `add_` and `mul_` are declared under RED-7. The
-fixed-size bodies follow RED-2 for invalid positions and nullable combiners.
+are agreed, but for the sentences of MAP-2, MAP-5 and MAP-10 that begin
+"Proposed:". MAP-2's two, the selection of a function given bare, stay
+proposed until the language agrees it (FN-17). `hgl/` declares `map` and
+`reduce` and defines their fixed-size candidates. The other candidates
+declare native implementation obligations. `hgl/` declares `keys`, and
+not yet `union`, `intersection` or `difference`. The properties of `add_`
+and `mul_` are declared under RED-7. The fixed-size bodies follow RED-2 for
+invalid positions and nullable combiners.
 
 ## Scope and API
 
@@ -249,6 +252,9 @@ it by type, giving an argument of type `P` whole and one of type
 `list<P, N>` its entry at `at` (MAP-2). No candidate could give a whole
 function, which a candidate would take as a value and return (FN-17).
 
+The hgraph target supports positional `map` over one split growing list
+with a child function that returns a result.
+
 ## Rules
 
 ### Mapping
@@ -265,11 +271,11 @@ function, which a candidate would take as a value and return (FN-17).
   positional or named (the language's FN-8). One whose type is its
   parameter's type is given whole to every child. One that is a
   `dict<K, P>`, a `list<P>`, or a `list<P, N>`, for a parameter of type `P` is split: each
-  child reads the entry of its own key, or position. A function given
-  bare as `f`, an operator or a generic function, prefers the member type
-  of a dictionary or list and the whole type of any other argument
-  (FN-17, GEN-3). `map(add_, a, b)` over two `list<i64, N>` therefore
-  selects `add_`'s candidate for two `i64`. Where a more specific member
+  child reads the entry of its own key, or position. Proposed: a function
+  given bare as `f`, an operator or a generic function, prefers the member
+  type of a dictionary or list and the whole type of any other argument
+  (FN-17, GEN-3), so `map(add_, a, b)` over two `list<i64, N>` selects
+  `add_`'s candidate for two `i64`. Proposed: where a more specific member
   choice contradicts the call's known types, the best compatible choice
   may pass a collection whole. At least one argument still splits (MAP-3).
   A caller can also select a whole argument directly by writing the
@@ -441,8 +447,10 @@ fn position_after(events: list<Event>) -> i64 => reduce(applied, events, 0)
 
 In `all_scaled`, `prices` is a `dict<str, f64>` for the parameter `price`,
 an `f64`, so it is split, and `factor` is given whole: there is a child of
-`scaled` for each key of `prices` (MAP-2, MAP-7). For `flags = [true, false]`
-and `xs = [3, 4]`, `members` splits both inputs and publishes `[3, 4]`.
+`scaled` for each key of `prices` (MAP-2, MAP-7). `members` and `copies`
+illustrate MAP-2's proposed selection of a function given bare. For
+`flags = [true, false]` and `xs = [3, 4]`, `members` splits both inputs
+and publishes `[3, 4]`.
 `copies` also splits `flags`. Splitting `xs` would give `take_second` an
 `i64` result and contradict the requested list of lists, so `xs` is given
 whole and `copies` publishes `[[3, 4], [3, 4]]` (MAP-2, MAP-3).

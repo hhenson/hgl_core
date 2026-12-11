@@ -1,7 +1,7 @@
 # Core testing and eval
 
-Status: test ownership and CEVAL-1 through CEVAL-6 are agreed.
-The remaining eval profile and pack mechanics are proposed.
+Status: CONF-1 through CONF-4 and CEVAL-1 through CEVAL-6 are agreed. The
+examples write traces as the language's TST-5 to TST-9 say.
 
 ## Agreed
 
@@ -61,8 +61,8 @@ The remaining eval profile and pack mechanics are proposed.
   its arrivals, each at its time: the replayed window's own count or age
   takes each value out, and so it holds what the recorded one held
   (END-9).
-- **CEVAL-4.** Record starts with an empty recording. Each publication of
-  its input adds a tuple of the evaluation time and an independently
+- **CEVAL-4.** On a fresh run the recording starts empty. Each publication
+  of its input adds a tuple of the evaluation time and an independently
   retained delta. A cycle in which a value only leaves a window of a
   duration has no delta, and adds none: `record` reads the delta where a
   `result` is taken (END-3). Later writes leave earlier tuples intact. At
@@ -92,7 +92,7 @@ owns source checking, trace notation, and harness comparison.
 
 ## Eval examples
 
-These illustrations use the proposed trace and eval profiles.
+These illustrations follow CEVAL-1 to CEVAL-6.
 
 ### Scalar input and output
 
@@ -187,7 +187,8 @@ test scalar_value {
 ### Scalar and collection replay
 
 Eval wires separate replay sources to `enabled` and `members`, then records
-the output of `relay_members`. This example uses the proposed set delta profile.
+the output of `relay_members`. This example uses a set's delta (the
+language's TYPE-16).
 
 ```hgl
 module examples.eval_mixed_replay
@@ -269,7 +270,7 @@ work, and `gated` never publishes. Conformance is planned.
 ### Recording retention
 
 Eval wires replay to `update_members` and attaches record to its output.
-This example uses the proposed set delta profile.
+This example uses a set's delta (the language's TYPE-16).
 
 ```hgl
 module examples.record_retention
@@ -423,7 +424,11 @@ test source_trace {
 Eval binds `first` and attaches record. The source schedules its own
 publications and finishes after the second yield.
 
-## Proposed first cases
+## Dense scalar observations
+
+These follow CEVAL-2, CEVAL-3 and CEVAL-5. The
+[scalar eval cases](../tests/conformance/runtime/scalar_eval.hgl) check
+equal publications, an empty input, and zero, false and empty text.
 
 | Observation | Input | Expected output |
 | --- | --- | --- |

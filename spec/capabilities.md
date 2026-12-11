@@ -1,6 +1,8 @@
 # Capabilities
 
-Status: CAP-1 to CAP-8 are agreed.
+Status: CAP-1 to CAP-8 are agreed, but for CAP-6's sentence that begins
+"Proposed, with the language's TIME-12:": where a reserved store key is
+rejected.
 
 ## Scope and API
 
@@ -31,6 +33,13 @@ candidates join `get`, `has`, and `put` as they are declared. Core's
 dictionary `get` has a two-argument read and a three-argument fallback
 form, `get(dictionary, key, fallback)`
 ([indexing and members](indexing-and-members.md), IDX-4).
+
+A node calls `schedule` from a hook with its injected `scheduler` or
+`alarm`. The hook can also pass that capability to a `const fn` helper
+with a parameter of its type (TIME-8, FN-9). A source can inject only
+`clock`, `logger`, and `global_state`. It uses timed `yield` to publish
+and set its next evaluation
+([SOURCE-1](https://github.com/hhenson/hgl_spec/blob/main/spec/language/control-flow-and-sources.md#generators), agreed).
 
 ## Agreed rules
 
