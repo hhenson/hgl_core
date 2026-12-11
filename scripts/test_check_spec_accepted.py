@@ -144,6 +144,8 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             "```hgl\nconst fn equality() -> bool => true\n```\n\n"
             "Accepted value-function fragment using the language's `T?` annotation:\n\n"
             "```hgl\nconst fn nullable() -> i64? => null\n```\n\n"
+            "Accepted expression fragments for OPS-8, with `price` an `f64` in scope:\n\n"
+            "```hgl\nconvert<i64>(price)\n```\n\n"
             "Previously Accepted; deliberate rejection:\n\n"
             "```hgl\nREJECT\n```\n\n"
             "Accepted calls are shown above. This example is deliberately rejected:\n\n"
@@ -151,6 +153,14 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             "Accepted illustrations are shown above. This example is deliberately rejected:\n\n"
             "```hgl\nREJECT\n```\n\n"
             "Accepted illustration is deliberately rejected:\n\n"
+            "```hgl\nREJECT\n```\n\n"
+            "Accepted expression fragments for OPS-8 are shown above. "
+            "The next fragment is deliberately rejected:\n\n"
+            "```hgl\nREJECT\n```\n\n"
+            "Accepted fragments. The next fragment is deliberately rejected:\n\n"
+            "```hgl\nREJECT\n```\n\n"
+            "Accepted illustration:\n\n"
+            "## Rejected examples\n\n"
             "```hgl\nREJECT\n```\n"
         )
         fragments = check_spec_accepted.find_fragments(self.root)
@@ -162,6 +172,7 @@ class AcceptedSpecCheckTest(unittest.TestCase):
                 "const fn illustration() -> i64 => 3\n",
                 "const fn equality() -> bool => true\n",
                 "const fn nullable() -> i64? => null\n",
+                "convert<i64>(price)\n",
             ],
         )
         self.assertEqual(fragments[1].source_line, 19)
