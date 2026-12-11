@@ -1,0 +1,52 @@
+module conformance.language.rejected part collection_duplicate_entries
+
+const DUPLICATE_LOW: i64 = 1
+
+/**
+Two entries of a set that are the same constant reject at the later entry.
+`DUPLICATE_LOW` is a module `const` of 1, so `[DUPLICATE_LOW, 2, 1]` gives 1
+twice. The rejection is agreed (EXPR-9); the code `set.duplicate_member` is
+proposed there.
+
+Rules:
+    EXPR-9
+
+Status:
+    proposed
+*/
+const fn constant_set_duplicate() -> set<i64> {
+    # expect-error(type, "set.duplicate_member")
+    return [DUPLICATE_LOW, 2, 1]
+}
+
+/**
+Two entries of a set that are the same constant reject although another entry
+is a parameter the compiler cannot compare. `[k, "a", "b", "a"]` as a
+`set<str>` gives `"a"` twice. The rejection is agreed (EXPR-9); the code
+`set.duplicate_member` is proposed there.
+
+Rules:
+    EXPR-9
+
+Status:
+    proposed
+*/
+const fn parameter_set_duplicate(k: str) -> set<str> {
+    # expect-error(type, "set.duplicate_member")
+    return [k, "a", "b", "a"]
+}
+
+/**
+Two pairs of a dictionary whose keys are the same constant reject at the later
+key: `["a": 1, "b": 2, "a": 3]` gives `"a"` twice (`dict.duplicate_key`).
+
+Rules:
+    EXPR-9
+
+Status:
+    agreed
+*/
+const fn constant_dictionary_duplicate() -> dict<str, i64> {
+    # expect-error(type, "dict.duplicate_key")
+    return ["a": 1, "b": 2, "a": 3]
+}
