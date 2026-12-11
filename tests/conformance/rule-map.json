@@ -1,7 +1,7 @@
 {
   "cases_with_more_than_three_rules": 149,
   "generated_by": "python3 -B scripts/check_conformance.py",
-  "language_spec_revision": "cd1cd4d5a19b6b84b5f813cba11d4a5fa90ddb8c",
+  "language_spec_revision": "8f9f015708a82c4005ab5f6759cb055369bb45df",
   "rules": {
     "ASG-1": {
       "cases": {
@@ -2438,7 +2438,7 @@
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
-      "status": "mixed"
+      "status": "agreed"
     },
     "GEN-11": {
       "cases": {
@@ -2526,11 +2526,21 @@
           "conformance.language.accepted::type_pack_and_value_slot_resolve_type_by_kind"
         ],
         "language_rejected": [
+          "conformance.language.rejected::constant_in_annotation",
+          "conformance.language.rejected::constant_in_call",
+          "conformance.language.rejected::constant_in_constructor",
+          "conformance.language.rejected::constant_in_list_operand",
           "conformance.language.rejected::eastern",
           "conformance.language.rejected::entry",
+          "conformance.language.rejected::instantiate@189",
           "conformance.language.rejected::manifest",
           "conformance.language.rejected::measure_gauge",
           "conformance.language.rejected::notice",
+          "conformance.language.rejected::parameter_as_type",
+          "conformance.language.rejected::parameter_in_annotation",
+          "conformance.language.rejected::parameter_in_call",
+          "conformance.language.rejected::parameter_in_constructor",
+          "conformance.language.rejected::parameter_in_list_operand",
           "conformance.language.rejected::previous",
           "conformance.language.rejected::queue"
         ],
@@ -2606,7 +2616,7 @@
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
-      "status": "mixed"
+      "status": "agreed"
     },
     "GEN-17": {
       "cases": {
@@ -2724,7 +2734,7 @@
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
-      "status": "mixed"
+      "status": "agreed"
     },
     "GEN-21": {
       "cases": {
@@ -2741,7 +2751,95 @@
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "agreed"
+    },
+    "GEN-22": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
       "status": "mixed"
+    },
+    "GEN-23": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "mixed"
+    },
+    "GEN-24": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "mixed"
+    },
+    "GEN-25": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "mixed"
+    },
+    "GEN-26": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "mixed"
+    },
+    "GEN-27": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "mixed"
+    },
+    "GEN-28": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "mixed"
+    },
+    "GEN-29": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "proposed"
     },
     "GEN-3": {
       "cases": {
@@ -2789,6 +2887,83 @@
         "runtime": [
           "conformance.runtime::a_membership_admits_what_each_listed_type_has"
         ],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "mixed"
+    },
+    "GEN-30": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "proposed"
+    },
+    "GEN-31": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "proposed"
+    },
+    "GEN-32": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "proposed"
+    },
+    "GEN-33": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "mixed"
+    },
+    "GEN-34": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "mixed"
+    },
+    "GEN-35": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "mixed"
+    },
+    "GEN-36": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
@@ -2898,7 +3073,7 @@
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
-      "status": "mixed"
+      "status": "agreed"
     },
     "GEN-7": {
       "cases": {
@@ -5964,7 +6139,18 @@
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/types-and-values.md",
-      "status": "mixed"
+      "status": "agreed"
+    },
+    "TYPE-19": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/types-and-values.md",
+      "status": "proposed"
     },
     "TYPE-2": {
       "cases": {
@@ -5981,6 +6167,50 @@
       },
       "source": "spec/hgl_spec/spec/language/types-and-values.md",
       "status": "agreed"
+    },
+    "TYPE-20": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/types-and-values.md",
+      "status": "proposed"
+    },
+    "TYPE-21": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/types-and-values.md",
+      "status": "proposed"
+    },
+    "TYPE-22": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/types-and-values.md",
+      "status": "proposed"
+    },
+    "TYPE-23": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/types-and-values.md",
+      "status": "proposed"
     },
     "TYPE-3": {
       "cases": {
@@ -6104,13 +6334,14 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::parameter_as_type",
           "conformance.language.rejected::release"
         ],
         "runtime": [],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/units-and-names.md",
-      "status": "mixed"
+      "status": "agreed"
     },
     "UNIT-11": {
       "cases": {
@@ -6174,6 +6405,17 @@
       },
       "source": "spec/hgl_spec/spec/language/units-and-names.md",
       "status": "agreed"
+    },
+    "UNIT-15": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/units-and-names.md",
+      "status": "mixed"
     },
     "UNIT-2": {
       "cases": {
@@ -6312,6 +6554,21 @@
     "FN-19",
     "FN-20",
     "GEN-20",
+    "GEN-22",
+    "GEN-23",
+    "GEN-24",
+    "GEN-25",
+    "GEN-26",
+    "GEN-27",
+    "GEN-28",
+    "GEN-29",
+    "GEN-30",
+    "GEN-31",
+    "GEN-32",
+    "GEN-33",
+    "GEN-34",
+    "GEN-35",
+    "GEN-36",
     "NATIVE-1",
     "NATIVE-2",
     "NATIVE-3",
@@ -6377,6 +6634,11 @@
     "TYPE-8",
     "TYPE-10",
     "TYPE-13",
+    "TYPE-19",
+    "TYPE-20",
+    "TYPE-21",
+    "TYPE-22",
+    "TYPE-23",
     "UNIT-4",
     "UNIT-5",
     "UNIT-6",
@@ -6384,6 +6646,7 @@
     "UNIT-9",
     "UNIT-11",
     "UNIT-12",
+    "UNIT-15",
     "CAP-2",
     "CAP-8",
     "COLL-1",
@@ -6463,7 +6726,7 @@
   "suite_counts": {
     "core_conformance": 221,
     "language_accepted": 53,
-    "language_rejected": 169,
+    "language_rejected": 179,
     "runtime": 202,
     "runtime_realtime": 2
   }
