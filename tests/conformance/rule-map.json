@@ -4752,7 +4752,7 @@
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/program-execution.md",
-      "status": "agreed"
+      "status": "reviewed"
     },
     "RUN-6": {
       "cases": {
