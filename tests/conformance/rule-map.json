@@ -6501,7 +6501,7 @@
         "language_rejected": [
           "conformance.language.rejected::available",
           "conformance.language.rejected::duplicate_parameter",
-          "conformance.language.rejected::route"
+          "conformance.language.rejected::lane_slot"
         ],
         "runtime": [],
         "runtime_realtime": []
