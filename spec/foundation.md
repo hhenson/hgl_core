@@ -1,6 +1,7 @@
 # Core foundation
 
-Date: 2026-11-01. Status: agreed ownership; API details remain proposed.
+Date: 2026-11-01. Status: CORE-1 through CORE-9 are agreed. Core is defined
+by this charter and the contracts the [contract index](minimal-api.md) lists.
 
 ## Agreed
 
@@ -25,9 +26,13 @@ Date: 2026-11-01. Status: agreed ownership; API details remain proposed.
   no historical implementation or experiment record. Keep writing terse.
 - **CORE-8.** Decisions. Track open questions and pending decisions in issues,
   outside specification and explanation documents.
-
-## Proposed next scope
-
-Use the [minimal API inventory](minimal-api.md) to implement one
-[dense scalar eval slice](testing-and-eval.md). Choose public names and native
-signatures only as practical examples establish their necessity.
+- **CORE-9.** Scope. Core holds three kinds of operation: the identity a
+  syntax form binds; an operation on the language's own types or on the run
+  that cannot be written in HGL over the rest of core; and what `eval`
+  wires. By default core holds every native declaration, in `hgl/native/`:
+  an operation that needs a native is core's. An operation that can be
+  written in HGL over core belongs to the standard library, which by
+  default requires no native. A native of the standard library is an
+  exception the owner agrees, proposed with its reason. What core exported
+  when this rule was agreed, 2026-12-11, stays in core, those exports
+  written in HGL over core included.

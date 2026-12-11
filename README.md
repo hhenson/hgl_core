@@ -5,7 +5,7 @@ portable implementations, required native support, and language and runtime
 conformance.
 
 - [Foundation charter](spec/foundation.md)
-- [Minimal API inventory](spec/minimal-api.md)
+- [Contract index](spec/minimal-api.md)
 - [Numeric operators and policies](spec/numeric-operators.md)
 - [Scalar operators and conversion](spec/scalar-operators.md)
 - [Temporal addition and subtraction](spec/temporal-arithmetic.md)
@@ -24,7 +24,7 @@ conformance.
 - [Execution](spec/execution.md)
 - [Testing and eval contract](spec/testing-and-eval.md)
 - [Language specification](https://github.com/hhenson/hgl_spec)
-- [Open decisions](https://github.com/hhenson/hgl_core/issues/1)
+- [Open decisions](https://github.com/hhenson/hgl_core/issues)
 
 ## Resources
 
@@ -59,7 +59,8 @@ HGL, the candidates that move a date by a tenor.
 Providers implement only those native declarations. `replay` and `record`,
 which an eval's run is wired with, are HGL in `hgl/core/core.hgl`. [Core conformance tests](https://github.com/hhenson/hgl_core/blob/main/tests/core_conformance/README.md) cover
 scalar wrappers, identity arithmetic, list operations and tenors.
-A target adapter and eval runner are needed to run the shared expectations.
+[Running the packs](tests/conformance/README.md#running-the-packs) says how the
+shared cases are run.
 
 ## Validation
 

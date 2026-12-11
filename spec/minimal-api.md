@@ -1,56 +1,34 @@
-# Minimal core API
+# Core contracts
 
-Status: proposed capability inventory. No native signatures are accepted yet.
+Status: agreed index. The [foundation](foundation.md) and the 17 contracts
+below define core. A sentence that begins "Proposed:" stays proposed. Each
+contract's status names what `hgl/` does not declare yet; those declarations
+are still owed.
 
-Each row must gain a contract, examples, and conformance observations before it
-becomes mandatory. API names and representation choices remain open.
-The [numeric operator contract](numeric-operators.md) now defines the agreed
-numeric baseline and policy behavior; the
-[scalar operator contract](scalar-operators.md) defines the operator domains of
-the other scalar types, the comparison outcome, and conversion. Other
-inventory rows retain their status. The operators those two contracts cover
-are declared as HGL source in `hgl/core/core.hgl` and
-`hgl/native/scalar_operators.hgl`, but for those the scalar contract's
-status names.
-The [scalar endpoint contract](temporal-endpoints.md) defines publication,
-validity, notification, and retained data for directly bound scalar endpoints;
-its operations are declared in `hgl/native/endpoints.hgl`.
-The [capability contract](capabilities.md) defines the types of the clock,
-logger, scheduler, alarm, and global store, declared in
-`hgl/native/capabilities.hgl`, with logging, scheduling, and the store's
-operations.
-The [list operations](list-operations.md) `append` and `extend` are declared
-in `hgl/native/lists.hgl`.
-The [collection operations](collection-operations.md) `len`, `has` of a
-dictionary and of a set, and `remove` are not declared in `hgl/` yet.
-The [mapping and reduction contract](mapping.md) defines `map`, `reduce`,
-and the key-set operations; none is declared in `hgl/` yet.
-The [output contract](output.md) defines `write`, declared in
-`hgl/native/output.hgl`. The [formatting contract](formatting.md) defines
-`format`, whose native value candidate is declared in
-`hgl/native/formatting.hgl`. The [diagnostics contract](diagnostics.md)
-defines `debug_print`, which will use both.
-The [tenor contract](tenor-operations.md) defines a tenor's operators, the
-calendar and the rolling rule a date is moved with, declared in
-`hgl/native/tenors.hgl` and `hgl/core/calendar.hgl`.
-
-| Capability | HGL-facing need | Implementation-facing obligation |
+| Contract | Rules | Subject |
 | --- | --- | --- |
-| Values and types | Typed ordinary values and capability-constrained operations | Preserve type identity, value ownership, and admitted operations |
-| Temporal endpoints | Read values and publication metadata; publish outputs | Preserve validity, deltas, equal ticks, and modification times |
-| Admission and activity | React to admitted input changes; select input activity | Enforce subscriptions and validity guards without inventing ticks |
-| Time and execution | Evaluation time and ordered temporal computation | Define run bounds, cycle order, idle completion, and failure propagation: [execution](execution.md) |
-| Graph construction | Compose functions and bind typed connections | Validate descriptions and instantiate independent graphs |
-| Lifecycle and state | Start/stop hooks, persistent node state, reconstructible cache | Scope storage, initialization, teardown, and failure cleanup |
-| Scheduling and sources | Future publications and source suspension | Schedule, cancel where admitted, and resume in the defined time order |
-| Runtime capabilities | Clock, output access, logging, and run-wide keyed state | Expose only declared capabilities with defined lifetimes and access rules |
-| Dynamic structure | References, collection membership, and child graphs | Preserve identity, rebinding, child lifetime, and publication order |
-| Core operations | Syntax-bound operations and essential named functions | Supply baseline behavior over explicitly required types and phases |
-| Test execution | Eval, replay, recording, and observable outcomes | Isolate runs, retain captures, and report failures without masking them |
+| [Numeric operators](numeric-operators.md) | NUM-1 to NUM-12 | Numeric domains, operator options, division and comparison of numbers |
+| [Scalar operators](scalar-operators.md) | OPS-1 to OPS-14 | Operators of the other scalar types, the comparison outcome, conversion |
+| [Temporal arithmetic](temporal-arithmetic.md) | TADD-1 to TADD-3 | Addition and subtraction of temporal values with an `invalid` policy |
+| [Value-function lifting](value-function-lifting.md) | LIFT-1 to LIFT-23 | What a value function lifted onto temporal inputs observes |
+| [Temporal endpoints](temporal-endpoints.md) | END-1 to END-11 | Publication, validity, deltas, windows, references |
+| [Capabilities](capabilities.md) | CAP-1 to CAP-8 | Clock, logger, scheduler, alarm, global store |
+| [List operations](list-operations.md) | LIST-1 to LIST-3 | `append` and `extend` |
+| [Collection operations](collection-operations.md) | COLL-1 to COLL-6 | `len`, `has`, `remove`, `in_` |
+| [Indexing and members](indexing-and-members.md) | IDX-1 to IDX-7 | `getitem_`, `getattr_`, `setitem_`, `setattr_` |
+| [Compound assignment](compound-assignment.md) | ASG-1 to ASG-7 | `+=` and the other compound identities |
+| [Mapping and reduction](mapping.md) | MAP-1 to MAP-10, RED-1 to RED-7, SET-1 to SET-3 | `map`, `reduce`, key sets |
+| [Output](output.md) | OUT-1, OUT-2 | `write` |
+| [Formatting](formatting.md) | FMT-1 to FMT-9 | Format strings and `format` |
+| [Diagnostics](diagnostics.md) | DBG-1 to DBG-9 | `debug_print` |
+| [Tenors and calendars](tenor-operations.md) | TEN-1 to TEN-9 | A tenor's operators, calendars, rolling rules |
+| [Execution](execution.md) | CRUN-1 to CRUN-8 | A run: its configuration, cycles, end and output |
+| [Testing and eval](testing-and-eval.md) | CONF-1 to CONF-4, CEVAL-1 to CEVAL-6 | The conformance packs, `eval`, `replay`, `record` |
 
-## Proposed first slice
+## Without a contract
 
-Start with scalar input/output, a compute fixture, finite replay, recording,
-and independent run lifetime. Use `i64`, `bool`, and `str` to expose zero,
-false, and empty-text publications. This is an exercise profile, not a claim
-that the remaining inventory is optional for eventual HGL conformance.
+Core has no rules for these yet ([execution](execution.md)):
+
+- outside events delivered to a run in real time;
+- a stop a node asks for;
+- observers of a run.
