@@ -3,21 +3,23 @@ module conformance.runtime part selection_in_composition
 fn r5_record(value: i64) {
 }
 
-operator r5_visit<R>(f: fn(i64) -> R, a: i64) -> R
-impl fn r5_visit<R>(f: fn(i64) -> R, a: i64) -> R => f(a)
-impl fn r5_visit(f: fn(i64), a: i64) {
-    f(a)
-}
+# Both overloads of each operator give a `str`, so the call asks the same
+# outer result of either and both reach R5; the marker shows which is selected.
+operator r5_visit<R>(f: fn(i64) -> R, a: i64) -> str
+impl fn r5_visit<R>(f: fn(i64) -> R, a: i64) -> str => "result"
+impl fn r5_visit(f: fn(i64), a: i64) -> str => "outputless"
 
-fn r5_counted(count: i64) -> i64 => r5_visit(fn(x) => x + 1, count)
+operator r5_visit_generic<T, R>(f: fn(T) -> R, a: T) -> str
+impl fn r5_visit_generic<T, R>(f: fn(T) -> R, a: T) -> str => "result"
+impl fn r5_visit_generic(f: fn(i64), a: i64) -> str => "outputless"
 
-operator r5_visit_generic<T, R>(f: fn(T) -> R, a: T) -> R
-impl fn r5_visit_generic<T, R>(f: fn(T) -> R, a: T) -> R => f(a)
-impl fn r5_visit_generic(f: fn(i64), a: i64) {
-    f(a)
-}
+fn r5_counted(count: i64) -> str => r5_visit(fn(x) => x + 1, count)
 
-fn r5_counted_generic(count: i64) -> i64 => r5_visit_generic(fn(x) => x + 1, count)
+fn r5_recorded(count: i64) -> str => r5_visit(fn(x) => r5_record(x), count)
+
+fn r5_counted_generic(count: i64) -> str => r5_visit_generic(fn(x) => x + 1, count)
+
+fn r5_recorded_generic(count: i64) -> str => r5_visit_generic(fn(x) => r5_record(x), count)
 
 operator r8_joined<T>(a: T, b: T) -> str
 impl const fn r8_joined(a: i64, b: i64) -> str => "value"
@@ -37,8 +39,8 @@ fn r8_upper_mark(count: i64) -> str => r8_marked{upper: true}(count)
 
 /**
 R5 compares a function given as an argument by the result its function type
-gives. `fn(x) => x + 1` gives a value, so the candidate whose function type has a
-result is selected and R is `i64`.
+gives. `fn(x) => x + 1` gives a value, and both candidates admit the call, so
+the one whose function type has a result outranks the outputless one.
 
 Rules:
     GEN-5, FN-17
@@ -47,7 +49,22 @@ Status:
     agreed
 */
 test a_function_that_gives_a_value_selects_the_candidate_with_a_result {
-    assert eval r5_counted(count: [1, 2]) == [2, 3]
+    assert eval r5_counted(count: [1, 2]) == ["result", "result"]
+}
+
+/**
+An anonymous function whose body gives no result selects the candidate whose
+function type has none (GEN-6). `fn(x) => r5_record(x)` gives none, so
+`r5_visit` selects its outputless candidate.
+
+Rules:
+    GEN-5, FN-17
+
+Status:
+    agreed
+*/
+test a_function_that_gives_no_result_selects_the_outputless_candidate {
+    assert eval r5_recorded(count: [1, 2]) == ["outputless", "outputless"]
 }
 
 /**
@@ -62,7 +79,22 @@ Status:
     agreed
 */
 test a_generic_candidate_with_a_result_outranks_a_concrete_one_without {
-    assert eval r5_counted_generic(count: [1, 2]) == [2, 3]
+    assert eval r5_counted_generic(count: [1, 2]) == ["result", "result"]
+}
+
+/**
+With a generic first candidate, an anonymous function that gives no result still
+selects the outputless candidate: the generic one's function type has a result
+the function does not give.
+
+Rules:
+    GEN-5, FN-17
+
+Status:
+    agreed
+*/
+test a_function_that_gives_no_result_selects_the_outputless_candidate_over_a_generic_one {
+    assert eval r5_recorded_generic(count: [1, 2]) == ["outputless", "outputless"]
 }
 
 /**

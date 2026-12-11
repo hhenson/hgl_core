@@ -2261,6 +2261,8 @@
         ],
         "runtime": [
           "conformance.runtime::a_function_that_gives_a_value_selects_the_candidate_with_a_result",
+          "conformance.runtime::a_function_that_gives_no_result_selects_the_outputless_candidate",
+          "conformance.runtime::a_function_that_gives_no_result_selects_the_outputless_candidate_over_a_generic_one",
           "conformance.runtime::a_generic_candidate_with_a_result_outranks_a_concrete_one_without"
         ],
         "runtime_realtime": []
@@ -2954,6 +2956,8 @@
         ],
         "runtime": [
           "conformance.runtime::a_function_that_gives_a_value_selects_the_candidate_with_a_result",
+          "conformance.runtime::a_function_that_gives_no_result_selects_the_outputless_candidate",
+          "conformance.runtime::a_function_that_gives_no_result_selects_the_outputless_candidate_over_a_generic_one",
           "conformance.runtime::a_generic_candidate_with_a_result_outranks_a_concrete_one_without",
           "conformance.runtime::an_all_scalar_call_in_composition_selects_the_value_candidate",
           "conformance.runtime::an_option_left_out_leaves_the_temporal_candidate_selected",
@@ -6562,7 +6566,7 @@
     "core_conformance": 221,
     "language_accepted": 78,
     "language_rejected": 175,
-    "runtime": 208,
+    "runtime": 210,
     "runtime_realtime": 2
   }
 }
