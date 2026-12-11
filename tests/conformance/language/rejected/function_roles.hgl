@@ -105,8 +105,9 @@ fn when_makes_a_node(a: i64) -> i64 {
 
 /**
 Classification precedes phase checking, even when the trigger stands in an
-invalid nested position: the `state` inside the `if` makes the function a
-node, so the `if` rejects as a statement and the `state` as nested.
+invalid nested position: the `state` inside the `if` is the body's only
+trigger, and it makes the function a node, so the `if` rejects as a statement
+and the `state` as nested.
 
 Rules:
     FN-2
@@ -114,11 +115,10 @@ Rules:
 Status:
     agreed
 */
-fn nested_state_makes_a_node(a: i64) -> i64 {
+fn nested_state_makes_a_node(a: i64) {
     # expect-error(phase, "node.statement")
     if a > 1 {
         # expect-error(phase, "node.nested")
         state total: i64 = 0
     }
-    when modified(a) { return a }
 }
