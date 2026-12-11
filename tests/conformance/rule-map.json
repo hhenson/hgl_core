@@ -1189,7 +1189,8 @@
           "conformance.runtime::a_struct_is_all_valid_once_every_field_is",
           "conformance.runtime::a_struct_is_valid_once_one_field_is",
           "conformance.runtime::a_struct_with_an_optional_field_is_all_valid_and_read_whole",
-          "conformance.runtime::a_tuple_is_valid_once_one_position_is_and_all_valid_once_both_are"
+          "conformance.runtime::a_tuple_is_valid_once_one_position_is_and_all_valid_once_both_are",
+          "conformance.runtime::scalar_only_tuple_deltas_preserve_an_empty_fixed_list_child"
         ],
         "runtime_realtime": []
       },
@@ -5410,6 +5411,7 @@
           "conformance.runtime::removing_only_a_position_that_holds_no_value_is_no_tick",
           "conformance.runtime::removing_only_an_absent_key_is_no_tick",
           "conformance.runtime::removing_only_an_absent_member_is_no_tick",
+          "conformance.runtime::scalar_only_tuple_deltas_preserve_an_empty_fixed_list_child",
           "conformance.runtime::stop_can_distinguish_input_and_output_publication_times",
           "conformance.runtime::the_first_empty_fixed_list_input_wakes_its_reader"
         ],
@@ -5480,6 +5482,7 @@
           "conformance.runtime::rebinding_an_alarm_nodes_input_does_not_run_the_handler_again",
           "conformance.runtime::reducing_a_list_past_its_length_leaves_it_empty",
           "conformance.runtime::removing_a_position_that_never_held_a_value_is_ignored",
+          "conformance.runtime::scalar_only_tuple_deltas_preserve_an_empty_fixed_list_child",
           "conformance.runtime::the_first_empty_fixed_list_input_wakes_its_reader"
         ],
         "runtime_realtime": []
@@ -6465,7 +6468,7 @@
     "core_conformance": 221,
     "language_accepted": 53,
     "language_rejected": 169,
-    "runtime": 202,
+    "runtime": 203,
     "runtime_realtime": 2
   }
 }
