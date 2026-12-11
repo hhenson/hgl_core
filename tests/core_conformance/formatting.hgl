@@ -455,7 +455,7 @@ Status:
     agreed
 */
 test graph_format_borrowed_input_loses_validity {
-    fn quote{const both: bool}(bid: f64?, ask: f64) -> str =>
+    fn quote{const both: bool}(ask: f64, bid: f64?) -> str =>
         format{require_valid: both, not_valid: "missing", ticked: "!"}(
             "bid={*:.2f} ask={*ask:.2f}", format_bid_feed(bid), ask: ask)
     assert eval quote{both: false}(
