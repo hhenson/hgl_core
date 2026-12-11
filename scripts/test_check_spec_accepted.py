@@ -138,6 +138,8 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             "Accepted expression fragments:\n\n\n"
             "  ```hgl\n  1 + 2\n  ```\n\n"
             "Previously Accepted; deliberate rejection:\n\n"
+            "```hgl\nREJECT\n```\n\n"
+            "Accepted calls are shown above. This example is deliberately rejected:\n\n"
             "```hgl\nREJECT\n```\n"
         )
         fragments = check_spec_accepted.find_fragments(self.root)

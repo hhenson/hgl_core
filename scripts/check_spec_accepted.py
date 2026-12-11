@@ -61,7 +61,13 @@ def accepted_label(lines: list[str], opening: int) -> bool:
     start = previous
     while start > 0 and lines[start - 1].strip():
         start -= 1
-    return bool(re.match(r"^\s*(?:#{1,6}\s+)?Accepted\b", lines[start]))
+    return bool(
+        re.match(
+            r"^\s*(?:#{1,6}\s+)?Accepted "
+            r"(?:illustrations?|fragments?|expression fragments|value-function fragments?)\b",
+            lines[start],
+        )
+    )
 
 
 def find_fragments(root: Path) -> list[Fragment]:
