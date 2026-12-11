@@ -24,6 +24,8 @@ MODULE_SUITES = {
     "conformance.runtime": "runtime",
     "conformance.runtime.realtime": "runtime_realtime",
     "core_conformance": "core_conformance",
+    "core_conformance.business_days_always_less": "core_conformance",
+    "core_conformance.business_days_never_greater": "core_conformance",
     "core_conformance.cmp_result_always_equal": "core_conformance",
     "core_conformance.cmp_result_constant_conversion": "core_conformance",
     "core_conformance.cmp_result_name_conversion": "core_conformance",
@@ -114,6 +116,10 @@ def blank_noncode(text):
                 result.append(" ")
                 index += 1
                 state = "line_comment"
+            elif text.startswith('"""', index):
+                result.extend("   ")
+                index += 3
+                state = "text_block"
             elif char == '"':
                 result.append(" ")
                 index += 1
@@ -134,10 +140,27 @@ def blank_noncode(text):
             index += 1
             if char == "\n":
                 state = "code"
-        else:
+        elif state == "text_block":
             if char == "\\" and index + 1 < len(text):
+                result.append(" ")
+                result.append("\n" if text[index + 1] == "\n" else " ")
+                index += 2
+            elif text.startswith('"""', index):
+                result.extend("   ")
+                index += 3
+                state = "code"
+            else:
+                result.append("\n" if char == "\n" else " ")
+                index += 1
+        else:
+            # An ordinary string ends at its line break, even after a `\` (LEX-15).
+            if char == "\\" and index + 1 < len(text) and text[index + 1] != "\n":
                 result.extend("  ")
                 index += 2
+            elif char == "\n":
+                result.append("\n")
+                index += 1
+                state = "code"
             else:
                 result.append(" ")
                 index += 1

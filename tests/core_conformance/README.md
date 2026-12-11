@@ -34,6 +34,8 @@ source is `hgl/`.
 | `output` | Output to each process stream and publications from a writing handler |
 | `diagnostics` | Value-code diagnostic bytes, explicit marks, wall time, handler publications, and the graph and trigger forms' sampling, validity and marks |
 | `tenors` | Tenor arithmetic, text, calendar extension and rolling rules |
+| `business_days_never_greater` | Isolated module (`core_conformance.business_days_never_greater`) checking business-day counts with a test-scoped `gt_(i64, i64)` returning false |
+| `business_days_always_less` | Isolated module (`core_conformance.business_days_always_less`) checking business-day counts with a test-scoped `lt_(i64, i64)` returning true |
 | `zoned_datetimes` | A duration added to a zoned datetime, and equality by instant and zone or as UTC |
 
 Run `hgl test hgl tests/core_conformance --target hgraph --test-path tests/core_conformance`

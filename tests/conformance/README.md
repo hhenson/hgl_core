@@ -41,9 +41,10 @@ fixed before any run. A case's full name identifies its pack, for example
 `conformance.runtime::a_diamond_settles_before_its_join_runs`.
 
 One allowance keeps shared fixtures in one source definition (CONF-2): the
-four tests without `eval` in `runtime/fallible_reads.hgl` stay in the runtime
-pack beside the traces of ERR-5 and ERR-15. A coverage report lists these
-allowances rather than hiding them in the language count.
+five tests without `eval` in `runtime/fallible_reads.hgl` and the one in
+`runtime/nested_scalar_guards.hgl` stay in the runtime pack beside traces whose
+helpers they share. A coverage report lists these allowances rather than hiding
+them in the language count.
 
 ### Multi-module language programs
 
@@ -96,7 +97,7 @@ and leave the probe out of its subscriptions.
 | Generic references and projections | [Single-arrival ref trace](runtime/generic_references.hgl), [ref binding rejections](language/rejected/generic_references.hgl) and [projection rejections](language/rejected/projections.hgl) |
 | What a generic body is judged for where declared and in each instance (GEN-7's entries) | [Accepted instances](language/accepted/generic_instances.hgl), [rejections](language/rejected/generic_instances.hgl) and [instance traces](runtime/generic_instances.hgl) |
 | Requested and written generic results | [Place-first named arguments](language/accepted/balance.hgl), [written nullable and error projection](language/accepted/envelope.hgl), [requires-bound nullable places](language/accepted/tokens.hgl), [declared-order mismatch](language/rejected/balance.hgl), [unresolved membership](language/rejected/quota.hgl) and [written vs operator output rejections](language/rejected/gauges.hgl) |
-| Source rejections | [Collection children](language/rejected/collection_children.hgl), [references](language/rejected/references.hgl), [generic instances](language/rejected/generic_instances.hgl), [scheduled wakes](language/rejected/scheduled_wakes.hgl), [window reads](language/rejected/window_reads.hgl), [a test's value code](language/rejected/test_value_code.hgl), [delta constructors](language/rejected/delta_constructors.hgl), [run configuration and store keys](language/rejected/run_configuration.hgl), [format strings](language/rejected/formatting.hgl), [collection conversion](language/rejected/structural_conversion.hgl), [enum conversion](language/rejected/enum_conversion.hgl), [type values](language/rejected/type_values.hgl), [numeric constants](language/rejected/numeric_constants.hgl), [duration remainder](language/rejected/duration_remainder.hgl), [comparison defaults](language/rejected/comparison_defaults.hgl), [literal forms](language/rejected/literal_forms.hgl), [declaration names](language/rejected/declaration_names.hgl), [field type names](language/rejected/field_type_names.hgl) and [endpoint escapes](language/rejected/endpoint_escapes.hgl) |
+| Source rejections | [Collection children](language/rejected/collection_children.hgl), [references](language/rejected/references.hgl), [generic instances](language/rejected/generic_instances.hgl), [scheduled wakes](language/rejected/scheduled_wakes.hgl), [window reads](language/rejected/window_reads.hgl), [a test's value code](language/rejected/test_value_code.hgl), [delta constructors](language/rejected/delta_constructors.hgl), [run configuration and store keys](language/rejected/run_configuration.hgl), [format strings](language/rejected/formatting.hgl), [collection conversion](language/rejected/structural_conversion.hgl), [enum conversion](language/rejected/enum_conversion.hgl), [type values](language/rejected/type_values.hgl), [numeric constants](language/rejected/numeric_constants.hgl), [duration remainder](language/rejected/duration_remainder.hgl), [comparison defaults](language/rejected/comparison_defaults.hgl), [literal forms](language/rejected/literal_forms.hgl), [lexical literals](language/rejected/lexical_literals.hgl), [text blocks](language/rejected/text_blocks.hgl), [an unclosed string](language/rejected/unclosed_string.hgl), [an unclosed text block](language/rejected/unclosed_text_block.hgl), [an unclosed comment](language/rejected/unclosed_comment.hgl), [declaration names](language/rejected/declaration_names.hgl), [field type names](language/rejected/field_type_names.hgl), [endpoint escapes](language/rejected/endpoint_escapes.hgl), [source layout](language/rejected/source_layout.hgl), [line-break forms](language/rejected/line_breaks_mixed.hgl) and [characters that begin no token](language/rejected/stray_characters.hgl) |
 | Validity, silence and invalidation | [Scalar endpoint observers](runtime/scalar_endpoints.hgl) |
 | Notifications and admission | [Input activity](runtime/input_activity.hgl) and [handler order](runtime/handler_order.hgl) |
 | Fan-in and logical time | [Graph cycles](runtime/graph_cycles.hgl) |
@@ -107,6 +108,15 @@ and leave the probe out of its subscriptions.
 | Wakes and source suspension | [Scheduling](runtime/scheduled_wakes.hgl) and [source timing](runtime/source_timing.hgl) |
 | What a reader of a reference observes, and what wakes a node holding one | [References](runtime/reference_ticks.hgl) |
 | Type queries | [Cold node and graph metadata](runtime/type_queries.hgl) |
+
+## Byte-exact sources
+
+A few language-pack files hold line-break forms, a byte order mark or a form
+feed, the bytes LEX-15 and LEX-16 speak of: `line_breaks_*.hgl`, `bom_start.hgl`
+and `stray_characters.hgl`. `.gitattributes` marks them `-text` so git keeps
+their bytes. Edit them with a tool that does not rewrite line breaks. The
+harness reads files as UTF-8 text, so a source that is not well-formed UTF-8
+has no case here.
 
 ## Writing a case
 

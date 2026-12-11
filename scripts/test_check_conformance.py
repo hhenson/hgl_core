@@ -1316,6 +1316,18 @@ const BROKEN: i64 = 1
                     "cold.shared",
                 )
 
+    def test_unclosed_string_ends_at_its_line_break_and_text_blocks_span_lines(self):
+        unclosed = 'const a: str = "x\\\nconst b: i64 = 1\n'
+        blanked = check_conformance.blank_noncode(unclosed)
+        self.assertEqual(len(blanked), len(unclosed))
+        self.assertTrue(blanked.endswith("\nconst b: i64 = 1\n"))
+        block = 'let t = """\n  a "quote"\n  """\nconst c: i64 = 2\n'
+        blanked = check_conformance.blank_noncode(block)
+        self.assertEqual(len(blanked), len(block))
+        self.assertEqual(blanked.count("\n"), block.count("\n"))
+        self.assertNotIn("quote", blanked)
+        self.assertTrue(blanked.endswith("\nconst c: i64 = 2\n"))
+
 
 if __name__ == "__main__":
     unittest.main()

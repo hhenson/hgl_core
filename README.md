@@ -84,7 +84,9 @@ Run the tests with `python3 scripts/test_check_rule_heads.py`.
 
 Run `python3 -B scripts/check_spec_accepted.py` (with `hgl` on `PATH` or
 `--hgl`) to compile each `hgl` fence immediately labelled `Accepted` in
-`spec/*.md`, separately and against this checkout's `hgl/`. The checker wraps
+`spec/*.md`, and each fence whose first line is `module` under any other label,
+separately and against this checkout's `hgl/`. A module fence with an
+`# expect-error` line states a deliberate rejection and stays out. The checker wraps
 fragments in modules and maps compiler diagnostics back to their specification
 lines. `scripts/spec_accepted_fragments.json` supplies the scope stated by an
 expression or statement example and individually records compiler prerequisites
