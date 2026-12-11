@@ -133,6 +133,53 @@ class ScanTests(unittest.TestCase):
             ("after", "value function", 11),
         ])
 
+    def test_parameters_and_generic_lists_are_no_declarations(self):
+        text = (
+            "module m\n"
+            "fn scale(\n"
+            "    value: f64,\n"
+            "    const factor: f64,\n"
+            ") -> f64 => value * factor\n"
+            "const fn sized<\n"
+            "    const N: i64,\n"
+            "    T\n"
+            ">(items: list<T, N>) -> i64 => N\n"
+            "struct Box {\n"
+            "    const fn inner() -> i64 => 1\n"
+            "}\n"
+            "  const fn indented() -> i64 => 1\n"
+        )
+        self.assertEqual(names(text), [
+            ("scale", "temporal function", 2),
+            ("sized", "value function", 6),
+            ("Box", "struct", 10),
+        ])
+
+    def test_continued_headers(self):
+        text = (
+            "module m\n"
+            "const fn \\\n"
+            "raised(x: i64) -> i64 => x\n"
+            "export const fn\n"
+            "lowered(x: i64) -> i64 => x\n"
+            "test\n"
+            "{\n"
+            "    const fn helper() -> i64 => 1\n"
+            "}\n"
+        )
+        self.assertEqual(names(text), [
+            ("raised", "value function", 2),
+            ("lowered", "value function", 4),
+            ("helper", "value function", 8),
+        ])
+
+    def test_one_line_unnamed_context(self):
+        text = "module m\ntest { const fn raised(x: i64) -> i64 => x + 1 }\nconst fn after() -> i64 => 1\n"
+        self.assertEqual(names(text), [
+            ("raised", "value function", 2),
+            ("after", "value function", 3),
+        ])
+
     def test_no_module_line(self):
         self.assertEqual(names("const fn a() -> i64 => 1\n"), [])
 
@@ -312,6 +359,100 @@ class HeadTests(unittest.TestCase):
         code, out = r.check("a")
         self.assertEqual(code, 1)
         self.assertIn("a `one.hgl:3`, main `landed.hgl:3`", out)
+
+    def shared(self):
+        """Commit a shared file of two declarations on main."""
+        r = self.repo
+        r.write(ACCEPTED + "shared.hgl", accepted("shared", (
+            "const fn first() -> i64 => 1\n"
+            "\n"
+            "const fn second() -> i64 => 2\n"
+            "\n"
+            "const fn third() -> i64 => 3\n"
+        )))
+        r.commit("shared")
+
+    def test_one_insertion_at_two_places_in_one_file(self):
+        # r22: the merge keeps both insertions, so the module has two.
+        r = self.repo
+        self.shared()
+        r.head("a", {ACCEPTED + "shared.hgl": accepted("shared", (
+            "const fn first() -> i64 => 1\n\n" + RAISED + "\n"
+            "const fn second() -> i64 => 2\n\nconst fn third() -> i64 => 3\n"
+        ))})
+        r.head("b", {ACCEPTED + "shared.hgl": accepted("shared", (
+            "const fn first() -> i64 => 1\n\nconst fn second() -> i64 => 2\n\n"
+            "const fn third() -> i64 => 3\n\n" + RAISED
+        ))})
+        code, out = r.check("a", "b")
+        self.assertEqual(code, 1, out)
+        self.assertIn("a `shared.hgl:5`, b `shared.hgl:9`", out)
+
+    def test_one_insertion_at_two_places_against_what_has_landed(self):
+        r = self.repo
+        self.shared()
+        r.head("a", {ACCEPTED + "shared.hgl": accepted("shared", (
+            "const fn first() -> i64 => 1\n\n" + RAISED + "\n"
+            "const fn second() -> i64 => 2\n\nconst fn third() -> i64 => 3\n"
+        ))})
+        r.write(ACCEPTED + "shared.hgl", accepted("shared", (
+            "const fn first() -> i64 => 1\n\nconst fn second() -> i64 => 2\n\n"
+            "const fn third() -> i64 => 3\n\n" + RAISED
+        )))
+        r.commit("landed")
+        code, out = r.check("a")
+        self.assertEqual(code, 1, out)
+        self.assertIn("a `shared.hgl:5`, main `shared.hgl:9`", out)
+
+    def test_one_insertion_at_one_place_merges_to_one(self):
+        r = self.repo
+        self.shared()
+        text = accepted("shared", (
+            "const fn first() -> i64 => 1\n\n" + RAISED + "\n"
+            "const fn second() -> i64 => 2\n\nconst fn third() -> i64 => 3\n"
+        ))
+        r.head("a", {ACCEPTED + "shared.hgl": text})
+        r.head("b", {ACCEPTED + "shared.hgl": text, RUNTIME + "other.hgl": runtime("other", "")})
+        self.assertEqual(r.check("a", "b")[0], 0)
+
+    def test_siblings_on_a_shared_commit(self):
+        # r22: both inherit `raised` from an unlanded commit; one edits it.
+        r = self.repo
+        r.head("topic", {ACCEPTED + "one.hgl": accepted("one", RAISED)})
+        r.head("a", {ACCEPTED + "one.hgl": accepted("one", "const fn raised(x: i64) -> i64 => x + 2\n")}, start="topic")
+        r.head("b", {RUNTIME + "other.hgl": runtime("other", "")}, start="topic")
+        code, out = r.check("a", "b")
+        self.assertEqual(code, 0, out)
+
+    def test_one_line_unnamed_context_clashes(self):
+        r = self.repo
+        r.head("a", {ACCEPTED + "one.hgl": accepted("one", "test { " + RAISED.strip() + " }\n")})
+        r.head("b", {ACCEPTED + "two.hgl": accepted("two", RAISED)})
+        code, out = r.check("a", "b")
+        self.assertEqual(code, 1, out)
+        self.assertIn("a `one.hgl:3`, b `two.hgl:3`", out)
+
+    def test_continued_header_clashes(self):
+        r = self.repo
+        r.head("a", {ACCEPTED + "one.hgl": accepted("one", "const fn \\\nraised(x: i64) -> i64 => x\n")})
+        r.head("b", {ACCEPTED + "two.hgl": accepted("two", RAISED)})
+        code, out = r.check("a", "b")
+        self.assertEqual(code, 1, out)
+        self.assertIn("a `one.hgl:3`, b `two.hgl:3`", out)
+
+    def test_const_parameters_are_no_constants(self):
+        # Architect: `const factor` in two signatures binds no module name.
+        r = self.repo
+        r.head("a", {ACCEPTED + "a.hgl": accepted("a", (
+            "fn scale_a(\n    value: f64,\n    const factor: f64,\n) -> f64 => value * factor\n"
+        ))})
+        r.head("b", {ACCEPTED + "b.hgl": accepted("b", (
+            "fn scale_b(\n    value: f64,\n    const factor: f64,\n) -> f64 => value + factor\n"
+            "const fn sized<\n    const N: i64,\n>() -> i64 => N\n"
+        ))})
+        r.head("c", {ACCEPTED + "c.hgl": accepted("c", "const fn other_sized<\n    const N: i64,\n>() -> i64 => N\n")})
+        code, out = r.check("a", "b", "c")
+        self.assertEqual(code, 0, out)
 
     def test_a_merged_head_is_skipped(self):
         r = self.repo

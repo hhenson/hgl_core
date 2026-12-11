@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that open heads add no top-level name twice to one module (#462).
+r"""Check that open heads add no top-level name twice to one module (#462).
 
 Case pull requests written in parallel add helpers to the same shared modules,
 such as `conformance.language.accepted`. Each passes its own gate; the second
@@ -12,22 +12,32 @@ under the checked paths (default `tests/`) that its merge base with the base
 that merge base are compared too, so a head that would clash with what has
 already landed is reported against the base.
 
-A declaration counts when it stands at the top of its file, or directly in an
-unnamed test context (TST-1), whose helpers share the module's test scope.
-Helpers inside a named test are private to it and are not read. An operator
-candidate (`impl fn`, `impl const fn`) binds no name of its own (UNIT-3).
+A declaration counts when it starts an item at the top of its file (column
+0, no parenthesis or bracket open, the line before complete), or directly in
+an unnamed test context (TST-1), whose helpers share the module's test scope,
+one written on the context's own line included. A `\` continuation (LEX-26)
+and a line of declaration keywords alone join the next line. Helpers inside a
+named test are private to it and are not read. An operator candidate (`impl
+fn`, `impl const fn`) binds no name of its own (UNIT-3).
 
-Two declarations of one name in one module, added by two heads, clash
-unless:
-
-- exactly one is a test, whose name is no binding (UNIT-6);
-- both are the same declaration: the same file and the same text, as when one
-  head carries another's commits (a stack);
-- one head contains the other.
+Two declarations of one name in one module, added by two heads, are a
+candidate unless exactly one is a test, whose name is no binding (UNIT-6). A
+candidate is reported when git's merge of the two heads (`git merge-tree`,
+which writes objects and no ref) holds the name twice and neither head alone
+does. So a declaration both heads carry from one commit (a stack, or
+siblings on a shared commit) or insert at one place is one declaration, and
+one inserted at two places is two. When the merge conflicts, a candidate is
+reported unless both declarations have one file and one text. Heads where
+one contains the other are not compared.
 
 A temporal `fn` and a value `const fn` may share a name (UNIT-5), so one head
 may add both. Split across two heads the pair is reported: neither author
 chose it, and role selection would silently pick between them.
+
+Not read, and so left to the batch gate's compile: a declaration whose name
+LEX-5 joins across a line break other than those above; a second declaration
+on one line; a cherry-picked stack whose upper head edits the declaration
+it carries, which conflicts and is reported.
 
 Heads are revisions, `LABEL=REV` pairs, or `--pulls` for every local
 `refs/pull/N/head` the base does not contain; fetch the open heads first. Exit
@@ -52,6 +62,12 @@ DECL = re.compile(
 )
 CONSTANT = re.compile(r"(?:export\s+)?const\s+(?P<name>[A-Za-z_]\w*)\s*:")
 TEST_CONTEXT = re.compile(r"test\s*\{")
+KEYWORDS = {
+    "export", "native", "abstract", "impl", "const", "fn", "struct", "enum",
+    "operator", "type", "test", "integration_test",
+}
+NOT_A_START = "{})]>.-"
+CONTINUES = (",", "(", "[", "<", "=", "+", "-", "*", "/", "%", "&", "|", ":", ".", "->", "=>")
 PULL = re.compile(r"refs/pull/(\d+)/head")
 
 
@@ -111,36 +127,82 @@ def role_of(match):
     return kind
 
 
+def logical_lines(lines):
+    """Return [(first line number, text)], joining lines that continue.
+
+    A `\\` before a line break continues the line (LEX-26). A line of
+    declaration keywords alone, such as `export const fn`, is incomplete and
+    continues onto the next (LEX-5), as does a header before its brace.
+    """
+    out = []
+    i = 0
+    while i < len(lines):
+        number, text = i + 1, lines[i]
+        i += 1
+        while i < len(lines):
+            tail = text.rstrip()
+            words = tail.split()
+            if tail.endswith("\\"):
+                text = tail[:-1] + " " + lines[i].lstrip()
+            elif words and all(w in KEYWORDS for w in words) and lines[i].strip():
+                text = tail + " " + lines[i].lstrip()
+            else:
+                break
+            i += 1
+        out.append((number, text))
+    return out
+
+
 def declarations(text, path):
-    """Return the module-scope declarations of one file as Decls."""
+    """Return the module-scope declarations of one file as Decls.
+
+    An item starts on a line where no parenthesis or bracket is open and the
+    line before does not leave its item incomplete. At the top level it
+    starts in column 0; in an unnamed test context, at any indentation, and
+    on the context's own line after its brace.
+    """
     lines = strip(text).split("\n")
     module = None
     found = []
     starts = []
     depth = 0
+    nesting = 0
     in_context = False
-    for number, line in enumerate(lines, 1):
+    continues = False
+
+    def read(item, number):
+        m = DECL.match(item)
+        role = role_of(m) if m else None
+        if not m:
+            m = CONSTANT.match(item)
+            role = "constant" if m else None
+        if role:
+            found.append((number, m.group("name"), role))
+
+    for number, line in logical_lines(lines):
         s = line.strip()
-        at_scope = depth == 0 or (in_context and depth == 1)
-        if at_scope and s and s[0] not in "})]>":
+        if not s:
+            continues = False
+            continue
+        top = depth == 0 and not line[0].isspace()
+        at_scope = top or (in_context and depth == 1)
+        if at_scope and nesting == 0 and not continues and s[0] not in NOT_A_START:
             starts.append(number)
-            if depth == 0 and module is None:
+            if top and module is None:
                 m = MODULE.match(s)
                 if m:
                     module = m.group(1)
-            m = DECL.match(s)
-            role = role_of(m) if m else None
-            if not m:
-                m = CONSTANT.match(s)
-                role = "constant" if m else None
-            if role:
-                found.append((number, m.group("name"), role))
-            if depth == 0 and TEST_CONTEXT.match(s):
+            read(s, number)
+            m = TEST_CONTEXT.match(s) if top else None
+            if m:
                 in_context = True
+                read(s[m.end():].strip(), number)
         depth += s.count("{") - s.count("}")
+        nesting = max(0, nesting + s.count("(") + s.count("[") - s.count(")") - s.count("]"))
         if depth <= 0:
             depth = 0
             in_context = False
+        continues = s.endswith(CONTINUES)
     if module is None:
         return []
     starts.append(len(lines) + 1)
@@ -192,6 +254,11 @@ class Git:
             raise GitError(f"no merge base of {a} and {b}")
         return out.stdout.decode().strip()
 
+    def merge(self, a, b):
+        """Return (tree, clean) of merging a and b, writing no ref."""
+        out = self.run("merge-tree", "--write-tree", "--no-messages", a, b, codes=(0, 1))
+        return out.stdout.decode().split()[0], out.returncode == 0
+
     def contains(self, ancestor, descendant):
         out = self.run("merge-base", "--is-ancestor", ancestor, descendant, codes=(0, 1))
         return out.returncode == 0
@@ -215,6 +282,8 @@ class Git:
         self.blobs.stdin.write(f"{rev}:{path}\n".encode())
         self.blobs.stdin.flush()
         header = self.blobs.stdout.readline().decode().split()
+        if len(header) == 2 and header[1] == "missing":
+            return ""
         if len(header) != 3:
             raise GitError(f"cannot read {rev}:{path}")
         data = self.blobs.stdout.read(int(header[2]) + 1)
@@ -272,14 +341,49 @@ def label_of(arg):
 
 
 def compare(adds_a, adds_b):
-    """Yield (a, b) pairs of added Decls that clash."""
+    """Return [(a, b)] of added Decls of one name and module whose roles clash."""
     by_name = defaultdict(list)
     for d in adds_b:
         by_name[(d.module, d.name)].append(d)
-    for a in adds_a:
-        for b in by_name.get((a.module, a.name), []):
-            if (a.path, a.span) != (b.path, b.span) and clash(a.role, b.role):
-                yield a, b
+    return [
+        (a, b)
+        for a in adds_a
+        for b in by_name.get((a.module, a.name), [])
+        if clash(a.role, b.role)
+    ]
+
+
+def confirm(git, one, two, pairs):
+    """Return the pairs whose name the merge of commits one and two holds twice.
+
+    A name the merge holds once was one declaration: carried by both heads
+    from a shared commit or a stack, or inserted by both at one place. A name
+    either commit already holds twice is that head's own error, not a pair's.
+    When the merge conflicts, a pair counts unless both declarations have one
+    file and one text.
+    """
+    tree, clean = git.merge(one, two)
+    if not clean:
+        return [(a, b) for a, b in pairs if (a.path, a.span) != (b.path, b.span)]
+    by_key = defaultdict(list)
+    for a, b in pairs:
+        by_key[(a.module, a.name)].append((a, b))
+    kept = []
+    for key, group in by_key.items():
+        files = sorted({d.path for pair in group for d in pair})
+
+        def twice(rev):
+            decls = [
+                d
+                for path in files
+                for d in declarations(git.show(rev, path), path)
+                if (d.module, d.name) == key
+            ]
+            return any(clash(x.role, y.role) for x, y in itertools.combinations(decls, 2))
+
+        if twice(tree) and not twice(one) and not twice(two):
+            kept += group
+    return kept
 
 
 def find(git, heads, base, paths):
@@ -295,19 +399,20 @@ def find(git, heads, base, paths):
     landed = {}
     clashes = defaultdict(set)
 
-    def record(pairs, a_tag, b_tag):
-        for a, b in pairs:
+    def record(one, two, adds_a, adds_b, a_tag, b_tag):
+        pairs = compare(adds_a, adds_b)
+        for a, b in confirm(git, one, two, pairs) if pairs else []:
             clashes[(a.module, a.name)].add(a_tag + (a.path, a.line))
             clashes[(a.module, a.name)].add(b_tag + (b.path, b.line))
 
     for order, label, commit, mb, adds in entries:
         if mb not in landed:
             landed[mb] = added(git, mb, tip, paths) if mb != tip else []
-        record(compare(adds, landed[mb]), (order, label), (len(heads), base))
+        record(commit, tip, adds, landed[mb], (order, label), (len(heads), base))
     for one, two in itertools.combinations(entries, 2):
         if git.contains(one[2], two[2]) or git.contains(two[2], one[2]):
             continue
-        record(compare(one[4], two[4]), one[:2], two[:2])
+        record(one[2], two[2], one[4], two[4], one[:2], two[:2])
     return clashes
 
 
