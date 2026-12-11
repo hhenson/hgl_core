@@ -1720,6 +1720,7 @@
           "conformance.language.accepted::non_nullable_place_binds_bare_result_before_named_arguments"
         ],
         "language_rejected": [
+          "conformance.language.rejected::a_value_where_a_trace_is_taken",
           "conformance.language.rejected::ledger",
           "conformance.language.rejected::level",
           "conformance.language.rejected::manual",
@@ -2389,6 +2390,7 @@
         ],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_pack_of_signals_left_empty",
           "conformance.runtime::positional_pack_membership_stays_fixed_across_ticks"
         ],
         "runtime_realtime": []
@@ -2699,6 +2701,7 @@
         ],
         "language_rejected": [
           "conformance.language.rejected::Nursery",
+          "conformance.language.rejected::a_false_in_a_generic_signal_trace",
           "conformance.language.rejected::automatic",
           "conformance.language.rejected::extent",
           "conformance.language.rejected::gate",
@@ -5645,11 +5648,20 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::a_false_in_a_generic_signal_trace",
+          "conformance.language.rejected::a_null_for_a_nullable_input",
+          "conformance.language.rejected::a_null_in_a_signal_trace",
+          "conformance.language.rejected::a_null_in_an_optional_signal_trace",
+          "conformance.language.rejected::a_number_in_a_signal_trace",
+          "conformance.language.rejected::a_value_where_a_trace_is_taken",
           "conformance.language.rejected::an_eval_configured_with_a_field_it_has_not"
         ],
         "runtime": [
+          "conformance.runtime::a_null_trace_is_not_an_omitted_input",
+          "conformance.runtime::a_pack_of_signals_left_empty",
           "conformance.runtime::a_whole_dictionary_is_a_trace_cell",
-          "conformance.runtime::a_whole_struct_is_a_trace_cell"
+          "conformance.runtime::a_whole_struct_is_a_trace_cell",
+          "conformance.runtime::a_wrapper_gives_a_signal_its_connection"
         ],
         "runtime_realtime": []
       },
@@ -5776,7 +5788,9 @@
         "language_rejected": [
           "conformance.language.rejected::counted_ticks"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_wrapper_gives_a_signal_its_connection"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/types-and-values.md",
@@ -5801,7 +5815,10 @@
         "language_accepted": [
           "conformance.language.accepted::a_nullable_place_leaves_a_bare_result_to_the_arguments"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::a_null_for_a_nullable_input",
+          "conformance.language.rejected::a_null_for_a_required_signal"
+        ],
         "runtime": [
           "conformance.runtime::a_stored_null_is_distinct_from_an_absent_key"
         ],
@@ -5818,6 +5835,7 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_null_trace_is_not_an_omitted_input",
           "conformance.runtime::a_struct_with_an_optional_field_is_all_valid_and_read_whole"
         ],
         "runtime_realtime": []
@@ -6260,7 +6278,9 @@
         ],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_null_trace_is_not_an_omitted_input"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/units-and-names.md",
@@ -6463,8 +6483,8 @@
   "suite_counts": {
     "core_conformance": 221,
     "language_accepted": 53,
-    "language_rejected": 169,
-    "runtime": 202,
+    "language_rejected": 176,
+    "runtime": 205,
     "runtime_realtime": 2
   }
 }
