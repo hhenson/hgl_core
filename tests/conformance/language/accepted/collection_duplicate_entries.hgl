@@ -1,15 +1,15 @@
 module conformance.language.accepted part collection_duplicate_entries
 
-const fn set_with_parameter_member(k: i64) -> i64 {
-    let members: set<i64> = [k, 1]
-    return len(members)
+const fn parameter_member_and_one(k: i64) -> set<i64> {
+    return [k, 1]
 }
 
 /**
 Two entries of a set that the compiler does not see to be one are accepted,
 and the set holds the member once. `k` is a parameter, not a constant, so
-`[k, 1]` given 1 holds one member, and given 2 holds two. Only a duplicate
-between constants rejects.
+`[k, 1]` given 1 holds the one member 1, and given 2 holds 1 and 2. Only a
+duplicate between constants rejects. The public surface shows no member count,
+so the assertions read membership; that the set holds one member is not shown.
 
 Rules:
     EXPR-9
@@ -18,8 +18,11 @@ Status:
     agreed
 */
 test a_parameter_entry_equal_to_a_set_member_holds_it_once {
-    assert set_with_parameter_member(1) == 1
-    assert set_with_parameter_member(2) == 2
+    let same: set<i64> = parameter_member_and_one(1)
+    let other: set<i64> = parameter_member_and_one(2)
+    assert 1 in same
+    assert 1 in other
+    assert 2 in other
 }
 
 /**
@@ -35,6 +38,7 @@ Status:
 */
 test a_list_keeps_a_repeated_entry {
     let values: list<i64> = [6, 2, 6]
-    assert len(values) == 3
-    assert values[0] == values[2]
+    assert values[0] == 6
+    assert values[1] == 2
+    assert values[2] == 6
 }
