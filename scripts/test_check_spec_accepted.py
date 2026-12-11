@@ -112,13 +112,13 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         for location, links in {
             "spec/collection-operations.md#1": ("hgl_core#281", "#282", "hgl-compiler#1339"),
             "spec/compound-assignment.md#1": ("hgl_core#187", "hgl-compiler#1051"),
-            "spec/diagnostics.md#1": ("hgl-compiler#434",),
+            "spec/diagnostics.md#1": ("hgl_core#423",),
         }.items():
             for link in links:
                 self.assertIn(link, entries[location].unsupported)
         self.assertEqual(len(entries["spec/collection-operations.md#1"].diagnostics), 29)
         self.assertEqual(len(entries["spec/compound-assignment.md#1"].diagnostics), 13)
-        self.assertEqual(len(entries["spec/diagnostics.md#1"].diagnostics), 3)
+        self.assertEqual(len(entries["spec/diagnostics.md#1"].diagnostics), 1)
         self.assertEqual(len(entries["spec/scalar-operators.md#4"].diagnostics), 16)
         self.assertIn(
             check_spec_accepted.ExpectedDiagnostic("syntax.expected_token", 68),
