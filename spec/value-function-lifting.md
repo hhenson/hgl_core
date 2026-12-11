@@ -8,7 +8,8 @@ The [language rules FN-6 and FN-11 through FN-13](https://github.com/hhenson/hgl
 own source interpretation. Core owns the following runtime expectations.
 
 - **LIFT-1.** Ordinary validity comes from each input type's contract; lifting
-  adds no recursive full-validity or fixed-size condition to an unsized list.
+  adds no fixed-size condition to an unsized list and asks no element of it
+  to be valid. LIFT-11 gives the child that holds a helper back.
 
 ## Defaulted temporal argument
 
@@ -69,7 +70,11 @@ const fn total(values: list<f64>) -> f64 {
   publish 0.0.
 - **LIFT-11.** When a struct, tuple or fixed-size list that is not all valid
   (END-8), or a window that is not (END-9), is an input, there is no invocation:
-  lifting does not admit unreadable required data.
+  lifting does not admit unreadable required data. Nor is there one while a
+  child of an input, or a child of a child however deep, is a struct, tuple,
+  fixed-size list or window that is valid and not all valid: a field, a
+  position, an element of an unsized list and an entry of a dictionary
+  alike, optional or not (the language's FN-11).
 - **LIFT-12.** When a parameter with a default is given a struct, tuple,
   fixed-size list or window that is valid and not all valid, there is no
   invocation: the default binds for an input that is not valid, and not for
