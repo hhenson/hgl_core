@@ -10,4 +10,4 @@ Rules:
 Status:
     agreed
 */
-fn route{scheduled: i64}(arrow: bool) -> bool => arrow
+fn lane_slot{scheduled: i64}(arrow: bool) -> bool => arrow
