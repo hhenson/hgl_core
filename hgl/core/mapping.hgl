@@ -482,7 +482,8 @@ fn nullable_reduction_member<V>(member: V, wake: signal) -> V? {
         let present = valid(member)
         # The other input can wake a position for its first publication.
         # A later tick of that input alone leaves the member idle.
-        if !valid(out) || present != was_valid || (present && modified(member)) {
+        if !valid(out) || (present && !was_valid) || (!present && was_valid)
+                || (present && modified(member)) {
             was_valid = present
             if valid(member) { return member }
             return null

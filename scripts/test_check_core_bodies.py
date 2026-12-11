@@ -631,9 +631,9 @@ const fn _probe_safe_body<T>(a: T, b: T, flag: bool, maybe: i64?) -> bool
         )
         self.assertEqual(code, 1)
         probes = data["probe_verifications"]
-        # One probe per remaining operator signature of the #203 baseline:
-        # `format` on five operand lists and `ne_(bool, bool)`.
-        self.assertGreaterEqual(len(probes), 6)
+        # One probe per remaining concrete operator signature of the #203
+        # baseline: `format` on five operand lists.
+        self.assertGreaterEqual(len(probes), 5)
         self.assertTrue(
             all(p["probe_accepted_without_errors"] for p in probes),
             msg=json.dumps(probes, indent=2),
