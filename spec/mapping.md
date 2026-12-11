@@ -48,12 +48,33 @@ native impl fn map<K, R, ...Ps, ...As, const key: str = "key">{
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], dict<K, Ps[arg]>} }
           && (!(key in arg_keys(Ps)) || Ps[key] == K)
 
+# Keyed, for a parameter of `T?` given a `T` or a dictionary of `T`: a
+# call the first keyed candidate does not take.
+native impl fn map<K, R, ...Ps, ...As, const key: str = "key">{
+    const join: Join = .inner,
+    keys: set<K>? = null,
+}(f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> dict<K, R>
+    requires any arg in arg_keys(As) { As[arg] in {dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
+          && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
+                                                   dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
+          && !each arg in arg_keys(As) { As[arg] in {Ps[arg], dict<K, Ps[arg]>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == K)
+
 # By position: the same of a list.
 native impl fn map<R, ...Ps, ...As, const key: str = "key">{
     const join: Join = .inner,
 }(f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> list<R>
     requires any arg in arg_keys(As) { As[arg] == list<Ps[arg]> }
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg]>} }
+
+# By position, for a parameter of `T?` given a `T` or a list of `T`.
+native impl fn map<R, ...Ps, ...As, const key: str = "key">{
+    const join: Join = .inner,
+}(f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> list<R>
+    requires any arg in arg_keys(As) { As[arg] in {list<Ps[arg]>, list<strip_null(Ps[arg])>} }
+          && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
+                                                   list<Ps[arg]>, list<strip_null(Ps[arg])>} }
+          && !each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg]>} }
 
 # By position, over lists of one fixed size: written in HGL. One call of
 # `f` for each position, each given a pack made from `f`'s own parameters.
@@ -83,10 +104,34 @@ impl fn map<const N: i64, ...Ps, ...As, const key: str = "key">{
     }
 }
 
+# The two fixed-size candidates again, for a parameter of `T?` given a `T`
+# or a list of `T`: a call the first candidates do not take. Their bodies
+# are the first candidates'.
+impl fn map<R, N, ...Ps, ...As, const key: str = "key">{
+    const join: Join = .inner,
+}(f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> list<R, N>
+    requires any arg in arg_keys(As) { As[arg] in {list<Ps[arg], N>, list<strip_null(Ps[arg]), N>} }
+          && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
+                                                   list<Ps[arg], N>, list<strip_null(Ps[arg]), N>} }
+          && !each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg], N>} }
+
+impl fn map<const N: i64, ...Ps, ...As, const key: str = "key">{
+    const join: Join = .inner,
+}(f: fn(...{Ps}), args: ...{As for f without key})
+    requires any arg in arg_keys(As) { As[arg] in {list<Ps[arg], N>, list<strip_null(Ps[arg]), N>} }
+          && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
+                                                   list<Ps[arg], N>, list<strip_null(Ps[arg]), N>} }
+          && !each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg], N>} }
+
 # One argument at one position: its entry where it is split, itself where
 # it is whole, a function included (FN-17). The selection is built in: a
-# compiler selects it by type and gives no candidate. Not exported.
+# compiler selects it by type. Not exported.
 operator at_position<P, A>(arg: A, const at: i64) -> P
+
+# What the selection does not take: a `T`, or a list of `T`, for a
+# parameter of `T?` (MAP-2).
+impl fn at_position<T, N>(arg: list<T, N>, const at: i64) -> T? => arg[at]
+impl fn at_position<T>(arg: T, const at: i64) -> T? => arg
 
 # The operator: a function of what is accumulated and a member.
 export operator reduce<L, R, C,
@@ -246,11 +291,17 @@ native impl fn difference<T>(a: set<T>, b: set<T>) -> set<T>
 ```
 
 The candidates over lists of a fixed size are written in HGL, and the
-rest are native. `at_position` is core's own: an operator is private unless
-exported (the language's UNIT-3). It has no candidate: a compiler selects
-it by type, giving an argument of type `P` whole and one of type
-`list<P, N>` its entry at `at` (MAP-2). No candidate could give a whole
-function, which a candidate would take as a value and return (FN-17).
+rest are native. Each form has a second candidate for a parameter of `T?`
+given a `T` or a collection of `T` (MAP-2). Its `requires` names that `T`
+as `strip_null(Ps[arg])` (the language's GEN-3, GEN-10), and its `!each`
+conjunct leaves to the first candidate every call that one takes, so no
+call has two. `at_position` is core's own: an operator is private unless
+exported (the language's UNIT-3). A compiler selects it by type, giving
+an argument of type `P` whole and one of type `list<P, N>` its entry at
+`at` (MAP-2). No candidate could give a whole function, which a candidate
+would take as a value and return (FN-17). Its two candidates take what
+the selection does not: a `T`, or a `list<T, N>` read at `at`, for a `P`
+of `T?`.
 
 The hgraph target supports positional `map` over one split growing list
 with a child function that returns a result.
@@ -283,7 +334,12 @@ with a child function that returns a result.
   selects from the forwarded arguments. A split argument supplies its
   entry at that position. A whole argument supplies the original
   argument, including a function for a child parameter that takes it
-  (FN-17).
+  (FN-17). A parameter of `T?` also takes a `T` whole, and splits a
+  `dict<K, T>`, a `list<T>` or a `list<T, N>`, as a call gives a `T` to
+  a parameter of `T?`: `map(sum_or, xs, ys)`, with
+  `sum_or(a: i64?, b: i64?)`, takes two `dict<str, i64>`. A member is
+  never narrowed: a function of `i64` over a `dict<str, i64?>` has no
+  candidate.
 - **MAP-3.** At least one argument is split, which each candidate's `any`
   requires. A call in which every argument is whole has no candidate,
   with `keys` given or not.
@@ -311,7 +367,15 @@ with a child function that returns a result.
   graph is built and live as long as it does.
 - **MAP-8.** A child whose key, or position, a split argument has no entry
   for sees that input as not valid, until the entry arrives. This arises
-  under `.outer`, `.left` and `keys`, and never under `.inner`.
+  under `.outer`, `.left` and `keys`, and never under `.inner`. Where `f`
+  is a value function, its lifted parameter of `T?` with no default is
+  then given null (the language's FN-11), as it is at a position of a
+  fixed-size list whose entry is not valid: a child that another input
+  wakes runs with null there, where a parameter of `T` with no default
+  would wait. With `xs` as `{"x": 1, "y": 2}`
+  and `ys` as `{"y": 10}`, `map{join: .outer}(sum_or, xs, ys)` publishes
+  `{"x": 1, "y": 12}`. A node's parameter is not lifted: it sees the
+  input as not valid.
 - **MAP-9.** Where `f` has a parameter of the name `key` gives, `"key"`
   unless the call says otherwise, that parameter is the child's key: a
   connection of K, or of `i64` for a position, which publishes once, in
@@ -422,6 +486,16 @@ fn spreads(bids: dict<str, f64>, asks: dict<str, f64>) -> dict<str, f64> =>
 fn wanted_spreads(bids: dict<str, f64>, asks: dict<str, f64>, wanted: set<str>) -> dict<str, f64> =>
     map{keys: wanted}(spread, bids, asks)
 
+const fn or_zero(price: f64?) -> f64 {
+    if price != null { return price }
+    return 0.0
+}
+
+const fn spread_or_zero(bid: f64?, ask: f64?) -> f64 => or_zero(ask) - or_zero(bid)
+
+fn every_spread(bids: dict<str, f64>, asks: dict<str, f64>) -> dict<str, f64> =>
+    map{join: .outer}(spread_or_zero, bids, asks)
+
 fn by_position(prices: list<f64>, factor: f64) -> list<f64> =>
     map(scaled, prices, factor)
 
@@ -458,7 +532,10 @@ whole and `copies` publishes `[[3, 4], [3, 4]]` (MAP-2, MAP-3).
 `labelled` nothing for `key`, which is each child's key (MAP-9). `spreads`
 has a child for each key both dictionaries have (MAP-5), and
 `wanted_spreads` one for each member of `wanted`, where a child whose key
-`asks` has not sees `ask` as not valid (MAP-8). `by_position` is the form
+`asks` has not sees `ask` as not valid (MAP-8). `every_spread` has a
+child for each key either dictionary has; `spread_or_zero` takes each
+`f64` as an `f64?`, so a child whose key `asks` has not runs with `ask`
+null and publishes the negated bid (MAP-2, MAP-8). `by_position` is the form
 by position, and gives a `list<f64>` (MAP-1); `three_scaled` has its
 three children from the start, and gives a `list<f64, 3>` (MAP-7). `total` is the tree form:
 `add_` declares `associative` and `commutative` for `f64`, and `0.0` is its
@@ -471,6 +548,8 @@ arguments an `f64`, which splits nothing (MAP-3); `map(spread, bids,
 positions)` with `positions` a `list<f64>`, a dictionary and a list
 (MAP-1); `map{keys: wanted}(scaled, items, factor)` with `items` a
 `list<f64>`, since the form by position has no `keys`;
+`map(scaled, quotes, factor)` with `quotes` a `dict<str, f64?>`, whose
+members `scaled` would have to narrow (MAP-2);
 `reduce(applied, events)`, the ordered form with no `zero` (RED-5); and
 `reduce(spread, prices, 0.0)`, where `spread` is not known to be
 associative and `prices` is a dictionary (RED-4). No execution is claimed.
