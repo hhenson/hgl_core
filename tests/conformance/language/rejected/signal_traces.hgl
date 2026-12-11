@@ -23,8 +23,8 @@ fn seen(value: i64?) -> bool {
 fn scaled(value: f64, factor: f64 = 2.0) -> f64 => value * factor
 
 /**
-A cell of a `signal`'s trace that is a number is no tick: only the literal
-`true` or `_` is.
+A signal trace accepts literal `true` for a tick and `_` for silence. A
+numeric cell rejects with `type.mismatch`.
 
 Rules:
     TST-5
