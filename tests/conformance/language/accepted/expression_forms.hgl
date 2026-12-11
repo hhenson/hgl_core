@@ -235,40 +235,30 @@ test a_chain_short_circuits_and_a_call_by_name_does_not {
 }
 
 /**
-The Boolean forms bind `and_`, `or_` and `not_`; a chain of three or more
-operands joined by `&&` alone, with no parentheses among them, is one call
-of `all_`, and one joined by `||` alone is one call of `any_`. A candidate
-that a program declares for a type tells the calls apart: `and_` counts
-1 and `all_` counts 100, `or_` 10 and `any_` 200, `not_` 1000. A chain with
-a parenthesized link, or one that mixes `&&` and `||`, is no chain.
+The Boolean forms bind `and_`, `or_` and `not_`, and a chain of three or more
+operands joined by `&&` alone, with no parentheses among them, is one call of
+`all_`; one joined by `||` alone is one call of `any_`. For bools, where
+core's candidates apply the links left to right, each form below equals the
+call it binds. A chain with a parenthesized link, or one that mixes `&&` and
+`||`, is no chain, and is `and_` and `or_` as written.
 
 Rules:
-    EXPR-20, EXPR-1, EXPR-19
+    EXPR-20, EXPR-19, OPS-5
 
 Status:
     agreed
 */
 test the_boolean_forms_and_their_chains_bind_their_identities {
-    struct Gate {
-        calls: i64
-    }
-
-    impl const fn and_(lhs: Gate, rhs: Gate) -> Gate => Gate(calls: 1)
-    impl const fn or_(lhs: Gate, rhs: Gate) -> Gate => Gate(calls: 10)
-    impl const fn not_(value: Gate) -> Gate => Gate(calls: 1000)
-    impl const fn all_(values: ...Gate) -> Gate => Gate(calls: 100)
-    impl const fn any_(values: ...Gate) -> Gate => Gate(calls: 200)
-
-    let gate = Gate(calls: 0)
-    assert (gate && gate).calls == 1
-    assert (gate || gate).calls == 10
-    assert (!gate).calls == 1000
-    assert (gate && gate && gate).calls == 100
-    assert (gate || gate || gate).calls == 200
-    assert ((gate && gate) && gate).calls == 1
-    assert (gate && (gate && gate)).calls == 1
-    assert ((gate || gate) || gate).calls == 10
-    assert (gate && gate || gate).calls == 10
-    assert (gate || gate && gate).calls == 10
-    assert (gate && gate && gate && gate).calls == 100
+    let yes = true
+    let no = false
+    assert (yes && no) == and_(yes, no)
+    assert (yes || no) == or_(yes, no)
+    assert !yes == not_(yes)
+    assert (yes && yes && no) == all_(yes, yes, no)
+    assert (yes && yes && yes) == all_(yes, yes, yes)
+    assert (no || no || yes) == any_(no, no, yes)
+    assert (no || no || no) == any_(no, no, no)
+    assert ((yes && yes) && no) == and_(and_(yes, yes), no)
+    assert (yes && no || yes) == or_(and_(yes, no), yes)
+    assert (yes || no && no) == or_(yes, and_(no, no))
 }

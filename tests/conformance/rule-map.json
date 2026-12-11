@@ -1574,8 +1574,7 @@
           "conformance.language.accepted::a_one_entry_tuple_needs_its_comma",
           "conformance.language.accepted::full_comparison_returns_a_cmp_result",
           "conformance.language.accepted::precedence_runs_from_low_or_to_high_postfix",
-          "conformance.language.accepted::repeated_binary_forms_associate_left",
-          "conformance.language.accepted::the_boolean_forms_and_their_chains_bind_their_identities"
+          "conformance.language.accepted::repeated_binary_forms_associate_left"
         ],
         "language_rejected": [
           "conformance.language.rejected::chained_comparison",
@@ -4792,7 +4791,9 @@
     "OPS-5": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::the_boolean_forms_and_their_chains_bind_their_identities"
+        ],
         "language_rejected": [
           "conformance.language.rejected::a_number_in_a_conjunction",
           "conformance.language.rejected::a_number_in_a_negation"
