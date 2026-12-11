@@ -24,6 +24,8 @@ MODULE_SUITES = {
     "conformance.runtime": "runtime",
     "conformance.runtime.realtime": "runtime_realtime",
     "core_conformance": "core_conformance",
+    "core_conformance.business_days_always_less": "core_conformance",
+    "core_conformance.business_days_never_greater": "core_conformance",
     "core_conformance.cmp_result_always_equal": "core_conformance",
     "core_conformance.cmp_result_constant_conversion": "core_conformance",
     "core_conformance.cmp_result_name_conversion": "core_conformance",
