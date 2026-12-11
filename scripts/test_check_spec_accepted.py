@@ -84,7 +84,7 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             set(entries),
         )
         self.assertEqual(check_spec_accepted.manifest_errors(fragments, entries), [])
-        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 6)
+        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 7)
         self.assertEqual(sum(entry.scope is not None for entry in entries.values()), 7)
         self.assertIn("hgl_core#185", entries["spec/indexing-and-members.md:279"].unsupported)
         self.assertEqual(
@@ -96,6 +96,9 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             entries["spec/scalar-operators.md:472"].diagnostics,
             ("operator.no_candidate",),
         )
+        self.assertEqual(entries["spec/indexing-and-members.md:279"].supported_excludes, (307,))
+        self.assertEqual(entries["spec/scalar-operators.md:472"].supported_excludes, (486, 497))
+        self.assertIn("PR #336", entries["spec/value-function-lifting.md:88"].unsupported)
 
     def test_only_an_immediately_labelled_hgl_fence_is_accepted(self):
         self.write_spec(
@@ -180,6 +183,32 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("lacks expected diagnostics: operator.no_candidate", result.stderr)
         self.assertIn("spec/example.md:4: format.argument: rejected", result.stderr)
+
+    def test_unsupported_operation_is_excluded_only_from_the_supported_compilation(self):
+        entry = {
+            "spec/example.md:3": {
+                "unsupported": "Pending operation.",
+                "diagnostics": ["operator.no_candidate"],
+                "supported_excludes": [5],
+            }
+        }
+        self.write_spec(
+            "Accepted fragment:\n\n```hgl\n"
+            "const fn supported() -> i64 => 1\nREJECT\n```\n"
+        )
+        result = self.invoke(entry)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("1 known unsupported", result.stdout)
+        sources = self.compiler_sources()
+        self.assertEqual(len(sources), 2)
+        self.assertIn("REJECT", sources[0])
+        self.assertNotIn("REJECT", sources[1])
+        self.assertIn("const fn supported() -> i64 => 1", sources[1])
+
+        self.write_spec("Accepted fragment:\n\n```hgl\nREJECT\nREJECT\n```\n")
+        result = self.invoke(entry)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("supported portion was rejected", result.stderr)
 
     def test_stale_manifest_entry_is_rejected(self):
         self.write_spec("Accepted fragment:\n\n```hgl\nconst fn accepted() -> i64 => 1\n```\n")

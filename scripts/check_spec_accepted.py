@@ -39,6 +39,7 @@ class Entry:
     scope: Scope | None = None
     unsupported: str | None = None
     diagnostics: tuple[str, ...] | None = None
+    supported_excludes: tuple[int, ...] = ()
 
 
 def accepted_label(lines: list[str], opening: int) -> bool:
@@ -106,7 +107,12 @@ def load_manifest(path: Path) -> dict[str, Entry]:
         raise ValueError(f"{path}: fragments must be an object")
     entries = {}
     for location, raw in raw_entries.items():
-        if not isinstance(raw, dict) or not raw.keys() <= {"scope", "unsupported", "diagnostics"}:
+        if not isinstance(raw, dict) or not raw.keys() <= {
+            "scope",
+            "unsupported",
+            "diagnostics",
+            "supported_excludes",
+        }:
             raise ValueError(f"{path}: {location}: unknown entry fields")
         if not isinstance(location, str) or not re.fullmatch(r"spec/[^:]+\.md:[1-9][0-9]*", location):
             raise ValueError(f"{path}: invalid fragment location {location!r}")
@@ -133,35 +139,63 @@ def load_manifest(path: Path) -> dict[str, Entry]:
                 raise ValueError(f"{path}: {location}: invalid diagnostic code")
             if unsupported is None:
                 raise ValueError(f"{path}: {location}: diagnostics require unsupported")
-        entries[location] = Entry(scope, unsupported, diagnostics)
+        raw_excludes = raw.get("supported_excludes", [])
+        if not isinstance(raw_excludes, list) or any(
+            not isinstance(line, int) or isinstance(line, bool) or line < 1
+            for line in raw_excludes
+        ):
+            raise ValueError(f"{path}: {location}: supported_excludes must be source line numbers")
+        excludes = tuple(raw_excludes)
+        if len(set(excludes)) != len(excludes):
+            raise ValueError(f"{path}: {location}: duplicate supported_excludes line")
+        if excludes and unsupported is None:
+            raise ValueError(f"{path}: {location}: supported_excludes require unsupported")
+        entries[location] = Entry(scope, unsupported, diagnostics, excludes)
     return entries
 
 
 def manifest_errors(fragments: list[Fragment], entries: dict[str, Entry]) -> list[str]:
-    locations = {fragment.location for fragment in fragments}
-    if len(locations) != len(fragments):
+    by_location = {fragment.location: fragment for fragment in fragments}
+    if len(by_location) != len(fragments):
         raise ValueError("duplicate accepted fragment location")
-    return [
+    errors = [
         f"{location}: manifest entry has no accepted HGL fragment"
-        for location in sorted(entries.keys() - locations)
+        for location in sorted(entries.keys() - by_location.keys())
     ]
+    for location, entry in entries.items():
+        fragment = by_location.get(location)
+        if fragment is None:
+            continue
+        last_line = fragment.source_line + len(fragment.text.splitlines()) - 1
+        for excluded in entry.supported_excludes:
+            if not fragment.source_line <= excluded <= last_line:
+                errors.append(f"{location}: supported_excludes line {excluded} is outside the fragment")
+    return errors
 
 
-def render_fragment(fragment: Fragment, entry: Entry) -> tuple[str, dict[int, int]]:
-    if re.match(r"\s*module\b", fragment.text):
+def render_fragment(
+    fragment: Fragment,
+    entry: Entry,
+    excludes: frozenset[int] = frozenset(),
+) -> tuple[str, dict[int, int]]:
+    complete_module = bool(re.match(r"\s*module\b", fragment.text))
+    if complete_module and not excludes:
         return fragment.text, {
             index: fragment.source_line + index - 1
             for index in range(1, len(fragment.text.splitlines()) + 1)
         }
 
     stem = re.sub(r"[^A-Za-z0-9_]", "_", Path(fragment.path).stem)
-    lines = [f"module accepted_spec.{stem}_{fragment.line}", ""]
+    lines = [] if complete_module else [f"module accepted_spec.{stem}_{fragment.line}", ""]
     line_map: dict[int, int] = {}
     scope = entry.scope or Scope()
     lines.extend(scope.prefix)
     for offset, source in enumerate(fragment.text.splitlines()):
+        source_line = fragment.source_line + offset
+        if source_line in excludes:
+            continue
         generated_line = len(lines) + 1
-        line_map[generated_line] = fragment.source_line + offset
+        line_map[generated_line] = source_line
         if scope.body == "expressions" and source.strip():
             if source.lstrip().startswith("#"):
                 lines.append(f"    {source}")
@@ -233,36 +267,41 @@ def compile_fragment(
     fragment: Fragment,
     entry: Entry,
 ) -> tuple[int, str]:
-    case_dir = workspace / f"{Path(fragment.path).stem}_{fragment.line}"
-    case_dir.mkdir()
-    generated_path = case_dir / Path(fragment.path).with_suffix(".hgl").name
-    source, line_map = render_fragment(fragment, entry)
-    generated_path.write_text(source, encoding="utf-8")
-    try:
-        process = subprocess.run(
-            [hgl, "check", "--json", str(core_dir), str(case_dir)],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            check=False,
-        )
-    except OSError as error:
-        print(f"{fragment.location}: cannot invoke compiler: {error}", file=sys.stderr)
-        return 2, "error"
-    if process.returncode not in {0, 1}:
-        print(f"{fragment.location}: compiler exited {process.returncode}", file=sys.stderr)
-        print((process.stderr or process.stdout)[:12000], file=sys.stderr)
-        return 2, "error"
-    try:
-        document = json.loads(process.stdout)
-    except json.JSONDecodeError:
-        print(f"{fragment.location}: compiler produced no JSON diagnostics", file=sys.stderr)
-        print((process.stderr or process.stdout)[:12000], file=sys.stderr)
-        return 2, "error"
+    def invoke(suffix: str, excludes: frozenset[int] = frozenset()):
+        case_dir = workspace / f"{Path(fragment.path).stem}_{fragment.line}{suffix}"
+        case_dir.mkdir()
+        generated_path = case_dir / Path(fragment.path).with_suffix(".hgl").name
+        source, line_map = render_fragment(fragment, entry, excludes)
+        generated_path.write_text(source, encoding="utf-8")
+        try:
+            process = subprocess.run(
+                [hgl, "check", "--json", str(core_dir), str(case_dir)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+        except OSError as error:
+            print(f"{fragment.location}: cannot invoke compiler: {error}", file=sys.stderr)
+            return 2, {}, generated_path, line_map
+        if process.returncode not in {0, 1}:
+            print(f"{fragment.location}: compiler exited {process.returncode}", file=sys.stderr)
+            print((process.stderr or process.stdout)[:12000], file=sys.stderr)
+            return 2, {}, generated_path, line_map
+        try:
+            document = json.loads(process.stdout)
+        except json.JSONDecodeError:
+            print(f"{fragment.location}: compiler produced no JSON diagnostics", file=sys.stderr)
+            print((process.stderr or process.stdout)[:12000], file=sys.stderr)
+            return 2, {}, generated_path, line_map
+        return process.returncode, document, generated_path, line_map
 
+    returncode, document, generated_path, line_map = invoke("")
+    if returncode == 2:
+        return 2, "error"
     codes = diagnostic_codes(document)
     if entry.unsupported is not None:
-        if process.returncode == 0:
+        if returncode == 0:
             print(
                 f"{fragment.location}: stale unsupported entry: compiler now accepts the fragment",
                 file=sys.stderr,
@@ -277,12 +316,21 @@ def compile_fragment(
             )
             print_diagnostics(fragment, generated_path, line_map, document)
             return 1, "failed"
+        if entry.supported_excludes:
+            returncode, document, generated_path, line_map = invoke(
+                "_supported",
+                frozenset(entry.supported_excludes),
+            )
+            if returncode == 2:
+                return 2, "error"
+            if returncode != 0:
+                print(f"{fragment.location}: supported portion was rejected", file=sys.stderr)
+                print_diagnostics(fragment, generated_path, line_map, document)
+                return 1, "failed"
         return 0, "unsupported"
-    if process.returncode != 0:
+    if returncode != 0:
         print(f"{fragment.location}: accepted fragment was rejected", file=sys.stderr)
         print_diagnostics(fragment, generated_path, line_map, document)
-        if not document.get("diagnostics"):
-            print((process.stderr or process.stdout)[:12000], file=sys.stderr)
         return 1, "failed"
     return 0, "scoped" if entry.scope is not None else "passed"
 

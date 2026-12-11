@@ -16,9 +16,12 @@
       ]
     },
     "spec/indexing-and-members.md:279": {
-      "unsupported": "GEN-20 / hgl_core#185: core does not yet declare setitem_ or its candidates.",
+      "unsupported": "GEN-26 / hgl_core#185: the positional setitem_ call and its proposed outside option await the write identities.",
       "diagnostics": [
         "name.unknown"
+      ],
+      "supported_excludes": [
+        307
       ]
     },
     "spec/indexing-and-members.md:256": {
@@ -70,9 +73,13 @@
       ]
     },
     "spec/scalar-operators.md:472": {
-      "unsupported": "OPS-14 / hgl_core#198: core does not yet declare the tuple-order candidate used by pair_below.",
+      "unsupported": "OPS-14 / hgl_core#198: pair_below and its assertion await the tuple-order candidate; order remains checked.",
       "diagnostics": [
         "operator.no_candidate"
+      ],
+      "supported_excludes": [
+        486,
+        497
       ]
     },
     "spec/scalar-operators.md:507": {
@@ -97,6 +104,12 @@
           "}"
         ]
       }
+    },
+    "spec/value-function-lifting.md:88": {
+      "unsupported": "UNIT-8 / hgl_core#250: the fragment violates default.order; open PR #336 owns the parameter-order correction.",
+      "diagnostics": [
+        "default.order"
+      ]
     },
     "spec/tenor-operations.md:100": {
       "scope": {

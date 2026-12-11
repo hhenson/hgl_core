@@ -87,7 +87,9 @@ Run `python3 -B scripts/check_spec_accepted.py` (with `hgl` on `PATH` or
 fragments in modules and maps compiler diagnostics back to their specification
 lines. `scripts/spec_accepted_fragments.json` supplies the scope stated by an
 expression or statement example and individually records compiler prerequisites;
-a stale entry or changed expected diagnostic fails the check. Run its regression
+a stale entry or changed expected diagnostic fails the check. An unsupported
+fragment can also exclude its pending operation from a second compilation of
+the supported remainder. Run its regression
 suite with `python3 -B scripts/test_check_spec_accepted.py`.
 
 Run `python3 scripts/check_core_bodies.py` (with `hgl` on `PATH` or `--hgl`) to
