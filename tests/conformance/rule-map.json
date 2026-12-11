@@ -1,7 +1,7 @@
 {
-  "cases_with_more_than_three_rules": 178,
+  "cases_with_more_than_three_rules": 181,
   "generated_by": "python3 -B scripts/check_conformance.py",
-  "language_spec_revision": "8f9f015708a82c4005ab5f6759cb055369bb45df",
+  "language_spec_revision": "233b297e07315e16503d0078100e782958dd3a70",
   "rules": {
     "ASG-1": {
       "cases": {
@@ -679,9 +679,16 @@
     "CTRL-1": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_value_condition_runs_its_branch_in_place"
+        ],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_hook_condition_runs_its_branch_in_place",
+          "conformance.runtime::a_hook_loop_over_a_list_keeps_index_order",
+          "conformance.runtime::a_temporal_condition_selects_a_child_graph",
+          "conformance.runtime::a_wiring_time_condition_chooses_the_composed_branch"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/control-flow-and-sources.md",
@@ -690,8 +697,19 @@
     "CTRL-10": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_block_ending_in_an_expression_has_its_value",
+          "conformance.language.accepted::a_nullable_condition_is_read",
+          "conformance.language.accepted::an_if_used_as_a_value_has_its_branch_value",
+          "conformance.language.accepted::an_if_without_else_read_as_a_value_fails_for_its_null"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::ends_in_assignment",
+          "conformance.language.rejected::null_branch",
+          "conformance.language.rejected::numeric_if",
+          "conformance.language.rejected::numeric_while",
+          "conformance.language.rejected::two_branch_types"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -701,8 +719,20 @@
     "CTRL-11": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_nullable_var_holds_what_a_loop_last_gave_it",
+          "conformance.language.accepted::every_branch_that_does_not_return_assigns_a_var",
+          "conformance.language.accepted::every_case_that_does_not_return_assigns_a_var"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::assigned_by_a_for",
+          "conformance.language.rejected::assigned_by_a_while",
+          "conformance.language.rejected::assigned_by_one_branch",
+          "conformance.language.rejected::assigned_by_part_of_an_enum",
+          "conformance.language.rejected::assigned_by_some_cases",
+          "conformance.language.rejected::assigned_without_default",
+          "conformance.language.rejected::assigned_without_else"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -765,6 +795,8 @@
         ],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_list_made_by_a_loop_is_unrolled_over_its_range",
+          "conformance.runtime::a_list_made_by_a_loop_over_a_connection_follows_it",
           "conformance.runtime::a_switch_forwards_the_selected_connection"
         ],
         "runtime_realtime": []
@@ -811,13 +843,14 @@
           "conformance.runtime::a_conditional_child_restarts_only_after_leaving_its_branch",
           "conformance.runtime::a_plain_branch_window_delta_read_fails",
           "conformance.runtime::a_probe_reads_a_selected_producer_that_stayed_quiet",
+          "conformance.runtime::a_temporal_condition_selects_a_child_graph",
           "conformance.runtime::an_early_return_skips_the_continuation",
           "conformance.runtime::an_outer_producer_keeps_its_lifetime_across_branches"
         ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/control-flow-and-sources.md",
-      "status": "mixed"
+      "status": "agreed"
     },
     "CTRL-3": {
       "cases": {
@@ -864,9 +897,12 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
-          "conformance.language.accepted::an_instance_whose_generic_label_is_distinct"
+          "conformance.language.accepted::an_instance_whose_generic_label_is_distinct",
+          "conformance.language.accepted::every_case_that_does_not_return_assigns_a_var"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::assigned_by_part_of_an_enum"
+        ],
         "runtime": [
           "conformance.runtime::a_switch_forwards_the_selected_connection"
         ],
@@ -884,14 +920,18 @@
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/control-flow-and-sources.md",
-      "status": "mixed"
+      "status": "agreed"
     },
     "CTRL-8": {
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_rejected": [
+          "conformance.language.rejected::reference_traversal"
+        ],
+        "runtime": [
+          "conformance.runtime::a_hook_loop_over_a_list_keeps_index_order"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/control-flow-and-sources.md",
@@ -900,9 +940,15 @@
     "CTRL-9": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_brace_inside_parentheses_brackets_or_configuration_opens_no_body"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::braced_condition"
+        ],
+        "runtime": [
+          "conformance.runtime::a_parenthesized_block_is_a_hook_condition"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/control-flow-and-sources.md",
@@ -1404,7 +1450,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
-          "conformance.language.accepted::a_candidate_that_takes_nullable_operands_whole_outranks_one_that_reads_them"
+          "conformance.language.accepted::a_candidate_that_takes_nullable_operands_whole_outranks_one_that_reads_them",
+          "conformance.language.accepted::a_nullable_condition_is_read",
+          "conformance.language.accepted::an_if_without_else_read_as_a_value_fails_for_its_null"
         ],
         "language_rejected": [],
         "runtime": [
@@ -1495,7 +1543,8 @@
           "core_conformance::result_tuple_text_on_connections"
         ],
         "language_accepted": [
-          "conformance.language.accepted::a_candidate_that_reads_fewer_results_outranks_one_that_reads_more"
+          "conformance.language.accepted::a_candidate_that_reads_fewer_results_outranks_one_that_reads_more",
+          "conformance.language.accepted::a_constant_zero_policy_selects_the_result_type"
         ],
         "language_rejected": [
           "conformance.language.rejected::result_with_unwritten_error_format",
@@ -1664,8 +1713,17 @@
     "EXPR-1": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_chain_of_equalities_is_not_a_conjunction",
+          "conformance.language.accepted::a_one_entry_tuple_needs_its_comma",
+          "conformance.language.accepted::full_comparison_returns_a_cmp_result",
+          "conformance.language.accepted::precedence_runs_from_low_or_to_high_postfix",
+          "conformance.language.accepted::repeated_binary_forms_associate_left"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::chained_comparison",
+          "conformance.language.rejected::one_entry_without_its_comma"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -1678,6 +1736,8 @@
           "core_conformance::zoned_datetimes_compared_as_utc_are_equal_by_instant"
         ],
         "language_accepted": [
+          "conformance.language.accepted::a_brace_inside_parentheses_brackets_or_configuration_opens_no_body",
+          "conformance.language.accepted::a_symbol_is_the_call_of_its_identity",
           "conformance.language.accepted::generic_values_given_by_name_and_in_brackets"
         ],
         "language_rejected": [],
@@ -1690,9 +1750,18 @@
     "EXPR-11": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_symbol_is_the_call_of_its_identity",
+          "conformance.language.accepted::full_comparison_returns_a_cmp_result",
+          "conformance.language.accepted::the_other_comparisons_return_a_bool"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::bool_comparison_as_a_cmp_result",
+          "conformance.language.rejected::full_comparison_as_a_bool"
+        ],
+        "runtime": [
+          "conformance.runtime::a_graph_full_comparison_publishes_a_cmp_result"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
@@ -1701,8 +1770,12 @@
     "EXPR-12": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_constant_zero_policy_selects_the_result_type"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::ratio_under_a_runtime_policy"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -1742,6 +1815,9 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_graph_var_reassigned_from_itself_keeps_no_history",
+          "conformance.runtime::a_read_before_a_field_assignment_keeps_its_connection",
+          "conformance.runtime::assigning_a_field_of_a_graph_var_rebinds_it_to_a_new_connection",
           "conformance.runtime::compound_add_in_a_graph_builds_an_ordinary_value",
           "conformance.runtime::compound_add_into_a_field_of_a_connection_is_copy_on_write",
           "conformance.runtime::compound_add_leaves_an_earlier_alias_as_it_was"
@@ -1757,8 +1833,12 @@
         "language_accepted": [
           "conformance.language.accepted::an_instance_unrolls_its_range_and_judges_its_labels"
         ],
-        "language_rejected": [],
-        "runtime": [],
+        "language_rejected": [
+          "conformance.language.rejected::a_loop_bounded_by_a_connection"
+        ],
+        "runtime": [
+          "conformance.runtime::a_list_made_by_a_loop_is_unrolled_over_its_range"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
@@ -1768,8 +1848,13 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_rejected": [
+          "conformance.language.rejected::a_loop_bounded_by_a_connection"
+        ],
+        "runtime": [
+          "conformance.runtime::a_list_made_by_a_loop_is_unrolled_over_its_range",
+          "conformance.runtime::a_list_made_by_a_loop_over_a_connection_follows_it"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
@@ -1808,9 +1893,16 @@
     "EXPR-19": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_local_of_the_identitys_name_does_not_replace_the_call",
+          "conformance.language.accepted::a_symbol_is_the_call_of_its_identity",
+          "conformance.language.accepted::the_boolean_forms_and_their_chains_bind_their_identities"
+        ],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_graph_full_comparison_publishes_a_cmp_result",
+          "conformance.runtime::a_symbol_in_a_graph_is_the_lifted_call_of_its_identity"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
@@ -1821,7 +1913,9 @@
         "core_conformance": [
           "core_conformance::dictionary_get_evaluates_the_fallback_for_a_present_key"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_chain_short_circuits_and_a_call_by_name_does_not"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -1832,9 +1926,17 @@
     "EXPR-20": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_chain_short_circuits_and_a_call_by_name_does_not",
+          "conformance.language.accepted::the_boolean_forms_and_their_chains_bind_their_identities"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::a_number_in_a_conjunction",
+          "conformance.language.rejected::a_number_in_a_negation"
+        ],
+        "runtime": [
+          "conformance.runtime::the_boolean_forms_are_lifted_calls_in_a_graph"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
@@ -1873,6 +1975,10 @@
           "conformance.language.accepted::compound_assignment_updates_a_part_of_a_var"
         ],
         "language_rejected": [
+          "conformance.language.rejected::assigned_by_a_for",
+          "conformance.language.rejected::assigned_by_a_while",
+          "conformance.language.rejected::assigned_by_one_branch",
+          "conformance.language.rejected::assigned_by_some_cases",
           "conformance.language.rejected::assigned_graph_input",
           "conformance.language.rejected::assigned_hook_input",
           "conformance.language.rejected::assigned_iteration_element",
@@ -1882,6 +1988,8 @@
           "conformance.language.rejected::assigned_let_key",
           "conformance.language.rejected::assigned_parameter_element",
           "conformance.language.rejected::assigned_parameter_member",
+          "conformance.language.rejected::assigned_without_default",
+          "conformance.language.rejected::assigned_without_else",
           "conformance.language.rejected::assigned_wrong_element_value",
           "conformance.language.rejected::assigned_wrong_entry_value",
           "conformance.language.rejected::assigned_wrong_field_value",
@@ -1890,7 +1998,9 @@
         ],
         "runtime": [
           "conformance.runtime::a_hook_adds_and_replaces_keys_of_its_state",
-          "conformance.runtime::a_hook_assigns_into_its_state_and_its_var"
+          "conformance.runtime::a_hook_assigns_into_its_state_and_its_var",
+          "conformance.runtime::assigning_a_field_of_a_graph_var_rebinds_it_to_a_new_connection",
+          "conformance.runtime::reassigning_a_graph_var_leaves_an_earlier_alias_on_its_connection"
         ],
         "runtime_realtime": []
       },
@@ -1902,12 +2012,18 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::a_connection_assigned_to_a_scalar_var",
+          "conformance.language.rejected::a_scalar_assigned_to_a_connection_var",
           "conformance.language.rejected::add_to_a_connection_let"
         ],
         "runtime": [
+          "conformance.runtime::a_graph_var_reassigned_from_itself_keeps_no_history",
+          "conformance.runtime::a_read_before_a_field_assignment_keeps_its_connection",
+          "conformance.runtime::assigning_a_field_of_a_graph_var_rebinds_it_to_a_new_connection",
           "conformance.runtime::compound_add_leaves_an_earlier_alias_as_it_was",
           "conformance.runtime::compound_add_of_a_connection_keeps_no_running_total",
-          "conformance.runtime::each_compound_token_rebinds_a_connection"
+          "conformance.runtime::each_compound_token_rebinds_a_connection",
+          "conformance.runtime::reassigning_a_graph_var_leaves_an_earlier_alias_on_its_connection"
         ],
         "runtime_realtime": []
       },
@@ -1954,8 +2070,13 @@
           "core_conformance::an_and_chain_stops_at_the_first_false_operand",
           "core_conformance::an_or_chain_stops_at_the_first_true_operand"
         ],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_chain_short_circuits_and_a_call_by_name_does_not"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::a_number_in_a_conjunction",
+          "conformance.language.rejected::a_number_in_a_negation"
+        ],
         "runtime": [
           "conformance.runtime::named_inputs_and_conjoined_guards_match_different_ticks"
         ],
@@ -2004,9 +2125,12 @@
           "core_conformance::nested_tuple_text_matches_format",
           "core_conformance::tuple_text_preserves_member_order_and_singleton_syntax"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_one_entry_tuple_needs_its_comma"
+        ],
         "language_rejected": [
           "conformance.language.rejected::held_tuple",
+          "conformance.language.rejected::one_entry_without_its_comma",
           "conformance.language.rejected::optional_signal_in_tuple",
           "conformance.language.rejected::signal_in_tuple"
         ],
@@ -2031,7 +2155,8 @@
           "conformance.language.rejected::crossed_readings_of_concrete_candidates",
           "conformance.language.rejected::crossed_readings_with_a_generic_first_candidate",
           "conformance.language.rejected::optional_signal_in_list",
-          "conformance.language.rejected::signal_in_list"
+          "conformance.language.rejected::signal_in_list",
+          "conformance.language.rejected::two_branch_types"
         ],
         "runtime": [
           "conformance.runtime::an_entry_of_a_list_written_out_is_the_connection_given",
@@ -2363,7 +2488,8 @@
           "conformance.runtime::lifted_default_gives_way_to_a_publication",
           "conformance.runtime::lifted_default_still_requires_other_inputs",
           "conformance.runtime::lifted_nullable_binds_null_on_a_trigger",
-          "conformance.runtime::published_null_takes_precedence_over_a_default"
+          "conformance.runtime::published_null_takes_precedence_over_a_default",
+          "conformance.runtime::the_boolean_forms_are_lifted_calls_in_a_graph"
         ],
         "runtime_realtime": []
       },
@@ -2466,7 +2592,8 @@
           "conformance.language.rejected::manifest_ref_fn",
           "conformance.language.rejected::manifest_ref_operator",
           "conformance.language.rejected::marked_value_parameter",
-          "conformance.language.rejected::reference_delta"
+          "conformance.language.rejected::reference_delta",
+          "conformance.language.rejected::reference_traversal"
         ],
         "runtime": [
           "conformance.runtime::a_child_of_a_ref_input_is_designated",
@@ -2652,12 +2779,14 @@
           "conformance.runtime::a_composed_result_can_publish_null_on_failure",
           "conformance.runtime::a_connection_reads_a_fallible_nullable_success",
           "conformance.runtime::a_fallback_alone_does_not_tick",
+          "conformance.runtime::a_graph_full_comparison_publishes_a_cmp_result",
           "conformance.runtime::a_lifted_aggregate_helper_is_given_the_whole_list",
           "conformance.runtime::a_lifted_default_returns_after_invalidation",
           "conformance.runtime::a_lifted_unsized_list_is_not_held_back_by_an_invalid_child",
           "conformance.runtime::a_lifted_unsized_list_may_change_length",
           "conformance.runtime::a_membership_admits_what_each_listed_type_has",
           "conformance.runtime::a_struct_that_is_not_all_valid_is_not_lifted",
+          "conformance.runtime::a_symbol_in_a_graph_is_the_lifted_call_of_its_identity",
           "conformance.runtime::a_window_below_its_minimum_is_not_lifted",
           "conformance.runtime::an_all_scalar_call_in_composition_selects_the_value_candidate",
           "conformance.runtime::an_unpublished_optional_field_is_null_for_a_lifted_helper",
@@ -2665,7 +2794,8 @@
           "conformance.runtime::lifted_default_gives_way_to_a_publication",
           "conformance.runtime::lifted_default_still_requires_other_inputs",
           "conformance.runtime::lifted_nullable_binds_null_on_a_trigger",
-          "conformance.runtime::lifting_observes_the_complete_list_including_empty"
+          "conformance.runtime::lifting_observes_the_complete_list_including_empty",
+          "conformance.runtime::the_boolean_forms_are_lifted_calls_in_a_graph"
         ],
         "runtime_realtime": []
       },
@@ -2677,7 +2807,8 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::a_resultless_instance_rejects_a_return_of_a_value"
+          "conformance.language.rejected::a_resultless_instance_rejects_a_return_of_a_value",
+          "conformance.language.rejected::ends_in_assignment"
         ],
         "runtime": [
           "conformance.runtime::a_resultless_instance_composes_its_call_as_a_statement",
@@ -2725,7 +2856,7 @@
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/functions-and-phases.md",
-      "status": "mixed"
+      "status": "agreed"
     },
     "GEN-1": {
       "cases": {
@@ -3363,6 +3494,17 @@
       "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
       "status": "proposed"
     },
+    "GEN-37": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "proposed"
+    },
     "GEN-4": {
       "cases": {
         "core_conformance": [
@@ -3395,6 +3537,8 @@
     "GEN-5": {
       "cases": {
         "core_conformance": [
+          "core_conformance.business_days_always_less::business_days_always_less_does_not_affect_counts",
+          "core_conformance.business_days_never_greater::business_days_never_greater_does_not_affect_counts",
           "core_conformance::a_program_compare_for_the_parent_is_selected",
           "core_conformance::a_struct_own_compare_is_not_used_through_the_parent",
           "core_conformance::accepted_cases_run_on_cpp",
@@ -3459,6 +3603,7 @@
           "conformance.language.rejected::an_option_left_out_does_not_turn_the_integer_into_an_f64",
           "conformance.language.rejected::automatic",
           "conformance.language.rejected::board",
+          "conformance.language.rejected::bool_comparison_as_a_cmp_result",
           "conformance.language.rejected::collection_without_part_conversion",
           "conformance.language.rejected::crossed_readings_in_the_reverse_declaration_order",
           "conformance.language.rejected::crossed_readings_of_concrete_candidates",
@@ -3472,6 +3617,7 @@
           "conformance.language.rejected::drawer",
           "conformance.language.rejected::empty_tuple_with_invalid_policy",
           "conformance.language.rejected::format_needs_conversion",
+          "conformance.language.rejected::full_comparison_as_a_bool",
           "conformance.language.rejected::gate",
           "conformance.language.rejected::manifest_ref_operator",
           "conformance.language.rejected::morning",
@@ -3747,7 +3893,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::stray_accent"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3805,7 +3953,10 @@
     "LEX-14": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_full_comparison_continues_a_line",
+          "conformance.language.accepted::a_full_comparison_is_one_token"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -3816,8 +3967,26 @@
     "LEX-15": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::cr_line_breaks_are_equivalent",
+          "conformance.language.accepted::crlf_line_breaks_are_equivalent",
+          "conformance.language.accepted::mixed_line_breaks_are_equivalent"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::CRLF_UNCLOSED",
+          "conformance.language.rejected::CR_UNCLOSED",
+          "conformance.language.rejected::LF_UNCLOSED",
+          "conformance.language.rejected::MIXED_UNCLOSED",
+          "conformance.language.rejected::cr_counted_lines",
+          "conformance.language.rejected::cr_resumed",
+          "conformance.language.rejected::crlf_counted_lines",
+          "conformance.language.rejected::crlf_resumed",
+          "conformance.language.rejected::lf_resumed",
+          "conformance.language.rejected::mixed_counted_lines",
+          "conformance.language.rejected::mixed_cr_cr_lf",
+          "conformance.language.rejected::mixed_lf_cr",
+          "conformance.language.rejected::mixed_resumed"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3827,8 +3996,16 @@
     "LEX-16": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_leading_byte_order_mark_is_ignored"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::backslash_before_a_comment",
+          "conformance.language.rejected::backslash_before_a_token",
+          "conformance.language.rejected::stray_accent",
+          "conformance.language.rejected::stray_dollar",
+          "conformance.language.rejected::stray_form_feed"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3838,8 +4015,13 @@
     "LEX-17": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_full_comparison_is_one_token",
+          "conformance.language.accepted::generic_closers_are_separate_and_ge_is_one_token"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::closer_joined_to_equals"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3885,7 +4067,16 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::CRLF_UNCLOSED",
+          "conformance.language.rejected::CR_UNCLOSED",
+          "conformance.language.rejected::LF_UNCLOSED",
+          "conformance.language.rejected::MIXED_UNCLOSED",
+          "conformance.language.rejected::cr_resumed",
+          "conformance.language.rejected::crlf_resumed",
+          "conformance.language.rejected::lf_resumed",
+          "conformance.language.rejected::mixed_resumed"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3906,8 +4097,16 @@
     "LEX-21": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_block_comment_separates_tokens",
+          "conformance.language.accepted::a_block_comment_with_a_line_break_counts_as_one_break",
+          "conformance.language.accepted::cr_line_breaks_are_equivalent",
+          "conformance.language.accepted::crlf_line_breaks_are_equivalent",
+          "conformance.language.accepted::mixed_line_breaks_are_equivalent"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::comment_break_and_line_break"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3966,8 +4165,17 @@
     "LEX-26": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_continuation_joins_the_next_line",
+          "conformance.language.accepted::cr_line_breaks_are_equivalent",
+          "conformance.language.accepted::crlf_line_breaks_are_equivalent",
+          "conformance.language.accepted::lines_continue_where_the_statement_cannot_end",
+          "conformance.language.accepted::mixed_line_breaks_are_equivalent"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::backslash_before_a_comment",
+          "conformance.language.rejected::backslash_before_a_token"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3977,8 +4185,17 @@
     "LEX-27": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::an_opening_bracket_touches_what_it_applies_to",
+          "conformance.language.accepted::lines_continue_where_the_statement_cannot_end"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::a_spaced_cardinality",
+          "conformance.language.rejected::a_spaced_generic_parameter_list",
+          "conformance.language.rejected::spaced_call",
+          "conformance.language.rejected::spaced_index",
+          "conformance.language.rejected::spaced_type_arguments"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4003,7 +4220,9 @@
     "LEX-29": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_range_operator_follows_an_integer_directly"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -4014,7 +4233,13 @@
     "LEX-3": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_block_comment_ends_at_the_first_closer",
+          "conformance.language.accepted::a_line_comment_holds_no_tokens",
+          "conformance.language.accepted::cr_line_breaks_are_equivalent",
+          "conformance.language.accepted::crlf_line_breaks_are_equivalent",
+          "conformance.language.accepted::mixed_line_breaks_are_equivalent"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -4025,8 +4250,13 @@
     "LEX-4": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::indentation_is_non_semantic"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::semicolon_after_a_statement",
+          "conformance.language.rejected::two_statements_on_a_line"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4036,8 +4266,23 @@
     "LEX-5": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_block_comment_with_a_line_break_counts_as_one_break",
+          "conformance.language.accepted::a_full_comparison_continues_a_line",
+          "conformance.language.accepted::a_header_continues_onto_its_body_and_arrow",
+          "conformance.language.accepted::cr_line_breaks_are_equivalent",
+          "conformance.language.accepted::crlf_line_breaks_are_equivalent",
+          "conformance.language.accepted::line_breaks_inside_brackets_are_ignored",
+          "conformance.language.accepted::lines_continue_where_the_statement_cannot_end",
+          "conformance.language.accepted::mixed_line_breaks_are_equivalent"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::a_body_detached_by_a_blank_line",
+          "conformance.language.rejected::blank_line_after_an_operator",
+          "conformance.language.rejected::comment_break_and_line_break",
+          "conformance.language.rejected::mixed_cr_cr_lf",
+          "conformance.language.rejected::mixed_lf_cr"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4048,7 +4293,12 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::cr_counted_lines",
+          "conformance.language.rejected::crlf_counted_lines",
+          "conformance.language.rejected::mixed_counted_lines",
+          "conformance.language.rejected::two_statements_on_a_line"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -4069,7 +4319,9 @@
     "LEX-8": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::generic_closers_are_separate_and_ge_is_one_token"
+        ],
         "language_rejected": [
           "conformance.language.rejected::EXPONENT_WITH_UNIT"
         ],
@@ -4964,7 +5216,10 @@
           "core_conformance::contextual_literals_with_comparison_defaults",
           "core_conformance::unordered_outcome_is_only_unequal"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::full_comparison_returns_a_cmp_result",
+          "conformance.language.accepted::the_other_comparisons_return_a_bool"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -5025,8 +5280,12 @@
           "core_conformance::const_checked_division_matches_runtime",
           "core_conformance::duration_remainder_zero_policies"
         ],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_constant_zero_policy_selects_the_result_type"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::ratio_under_a_runtime_policy"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -5266,8 +5525,12 @@
           "core_conformance::an_and_chain_stops_at_the_first_false_operand",
           "core_conformance::an_or_chain_stops_at_the_first_true_operand"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::the_boolean_forms_and_their_chains_bind_their_identities"
+        ],
         "language_rejected": [
+          "conformance.language.rejected::a_number_in_a_conjunction",
+          "conformance.language.rejected::a_number_in_a_negation",
           "conformance.language.rejected::number_as_a_truth_value",
           "conformance.language.rejected::number_in_a_chain",
           "conformance.language.rejected::number_negated",
@@ -5935,6 +6198,8 @@
     "TEN-6": {
       "cases": {
         "core_conformance": [
+          "core_conformance.business_days_always_less::business_days_always_less_does_not_affect_counts",
+          "core_conformance.business_days_never_greater::business_days_never_greater_does_not_affect_counts",
           "core_conformance::business_days_start_from_a_business_day"
         ],
         "language_accepted": [],
@@ -6410,6 +6675,8 @@
     "TST-1": {
       "cases": {
         "core_conformance": [
+          "core_conformance.business_days_always_less::business_days_always_less_does_not_affect_counts",
+          "core_conformance.business_days_never_greater::business_days_never_greater_does_not_affect_counts",
           "core_conformance.cmp_result_always_equal::cmp_result_always_equal_does_not_affect_defaults",
           "core_conformance.cmp_result_constant_conversion::cmp_result_constant_conversion_does_not_affect_defaults",
           "core_conformance.cmp_result_name_conversion::cmp_result_name_conversion_does_not_recurse",
@@ -6771,7 +7038,8 @@
         ],
         "language_rejected": [
           "conformance.language.rejected::a_null_for_a_nullable_input",
-          "conformance.language.rejected::a_null_for_a_required_signal"
+          "conformance.language.rejected::a_null_for_a_required_signal",
+          "conformance.language.rejected::null_branch"
         ],
         "runtime": [
           "conformance.runtime::a_stored_null_is_distinct_from_an_absent_key"
@@ -7210,6 +7478,7 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
+          "conformance.language.accepted::a_local_of_the_identitys_name_does_not_replace_the_call",
           "conformance.language.accepted::member_named_scheduled_is_selected",
           "conformance.language.accepted::tally"
         ],
@@ -7417,23 +7686,12 @@
     }
   },
   "rules_named_nowhere": [
-    "CTRL-1",
     "CTRL-7",
-    "CTRL-8",
-    "CTRL-9",
-    "CTRL-10",
-    "CTRL-11",
     "ERR-1",
     "ERR-3",
     "ERR-11",
     "ERR-16",
     "ERR-10",
-    "EXPR-1",
-    "EXPR-11",
-    "EXPR-12",
-    "EXPR-17",
-    "EXPR-19",
-    "EXPR-20",
     "FN-1",
     "FN-2",
     "FN-5",
@@ -7454,6 +7712,7 @@
     "GEN-34",
     "GEN-35",
     "GEN-36",
+    "GEN-37",
     "NATIVE-1",
     "NATIVE-2",
     "NATIVE-3",
@@ -7474,28 +7733,14 @@
     "SDOC-8",
     "SDOC-9",
     "SDOC-10",
-    "LEX-1",
-    "LEX-2",
-    "LEX-3",
-    "LEX-4",
-    "LEX-5",
-    "LEX-6",
     "LEX-7",
-    "LEX-15",
     "LEX-10",
     "LEX-11",
     "LEX-12",
-    "LEX-14",
-    "LEX-29",
-    "LEX-16",
-    "LEX-17",
     "LEX-19",
     "LEX-20",
-    "LEX-21",
     "LEX-23",
     "LEX-25",
-    "LEX-26",
-    "LEX-27",
     "TST-4",
     "TST-8",
     "TST-10",
@@ -7546,10 +7791,10 @@
     "conformance.runtime::a_value_place_selects_the_result_form"
   ],
   "suite_counts": {
-    "core_conformance": 241,
-    "language_accepted": 121,
-    "language_rejected": 296,
-    "runtime": 327,
+    "core_conformance": 243,
+    "language_accepted": 159,
+    "language_rejected": 349,
+    "runtime": 341,
     "runtime_realtime": 2
   }
 }

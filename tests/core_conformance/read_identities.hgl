@@ -17,14 +17,17 @@ test explicit_read_identities_dispatch_to_test_local_candidates {
 
     impl const fn getitem_(container: FlagBox, key: bool) -> bool => key
 
-    impl const fn getattr_(value: FlagBox, const name: str) -> bool => value.flag
+    enum Side { buy, sell }
+
+    impl const fn getattr_(value: Side, const name: str) -> bool => convert<str>(value) == name
 
     let enabled = FlagBox(flag: true)
-    let disabled = FlagBox(flag: false)
+    let side = Side.buy
     assert getitem_(enabled, true)
     assert !getitem_(enabled, false)
-    assert getattr_(enabled, "flag")
-    assert !getattr_(disabled, "flag")
+    assert getattr_(side, "buy")
+    assert !getattr_(side, "sell")
+    assert enabled.flag
 }
 
 /**
