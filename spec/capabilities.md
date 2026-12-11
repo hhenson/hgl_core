@@ -32,6 +32,13 @@ dictionary `get` has a two-argument read and a three-argument fallback
 form, `get(dictionary, key, fallback)`
 ([indexing and members](indexing-and-members.md), IDX-4).
 
+A node calls `schedule` from a hook with its injected `scheduler` or
+`alarm`. The hook can also pass that capability to a `const fn` helper
+with a parameter of its type (TIME-8, FN-9). A source can inject only
+`clock`, `logger`, and `global_state`. It uses timed `yield` to publish
+and set its next evaluation
+([SOURCE-1](https://github.com/hhenson/hgl_spec/blob/main/spec/language/control-flow-and-sources.md#generators), agreed).
+
 ## Agreed rules
 
 - **CAP-1.** Each capability but `out` has a native type of core's module,
