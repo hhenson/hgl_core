@@ -114,7 +114,12 @@ test a_block_ending_in_an_expression_has_its_value {
 }
 
 const fn chosen(open: bool) -> i64 {
-    let value = if open { 3 + 1 } else { 7 }
+    let value = if open {
+        let base = 3
+        base + 1
+    } else {
+        7
+    }
     return value
 }
 
@@ -133,18 +138,13 @@ const fn read_without_else(open: bool) -> i64 {
     return value
 }
 
-const fn returned_branch(open: bool) -> i64 {
-    let value = if open { return 1 } else { 2 }
-    return value + 10
-}
-
 /**
 An `if` used as a value has the value of the branch that runs. A `null`
 branch makes it nullable, and with no `else` it is null where the condition
-does not hold. A branch that returns gives the `if` no value.
+does not hold.
 
 Rules:
-    CTRL-10, CTRL-5
+    CTRL-10
 
 Status:
     agreed
@@ -156,8 +156,6 @@ test an_if_used_as_a_value_has_its_branch_value {
     assert chosen_or_null(false) == null
     assert without_else(true) == 1
     assert without_else(false) == null
-    assert returned_branch(true) == 1
-    assert returned_branch(false) == 12
 }
 
 /**

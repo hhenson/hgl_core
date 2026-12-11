@@ -851,9 +851,7 @@
     "CTRL-5": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [
-          "conformance.language.accepted::an_if_used_as_a_value_has_its_branch_value"
-        ],
+        "language_accepted": [],
         "language_rejected": [],
         "runtime": [
           "conformance.runtime::an_early_return_skips_the_continuation"
