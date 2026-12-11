@@ -2058,7 +2058,9 @@
           "core_conformance::tuple_text_composes_nullable_and_compound_members",
           "core_conformance::tuple_text_preserves_member_order_and_singleton_syntax"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_nested_type_query_describes_type_without_evaluating"
+        ],
         "language_rejected": [
           "conformance.language.rejected::collection_with_fallible_marked_text",
           "conformance.language.rejected::collection_without_part_conversion",
@@ -2682,7 +2684,8 @@
           "core_conformance::type_identity_and_keys"
         ],
         "language_accepted": [
-          "conformance.language.accepted::a_call_makes_instances_to_a_bounded_depth"
+          "conformance.language.accepted::a_call_makes_instances_to_a_bounded_depth",
+          "conformance.language.accepted::a_field_and_a_local_named_type_look_up_the_bool_entry"
         ],
         "language_rejected": [
           "conformance.language.rejected::climbed",
@@ -6487,6 +6490,7 @@
           "conformance.language.accepted::set_deltas_can_be_stored_and_used_to_build_a_tuple_delta"
         ],
         "language_rejected": [
+          "conformance.language.rejected::BellRecord",
           "conformance.language.rejected::channel",
           "conformance.language.rejected::chart",
           "conformance.language.rejected::delta_member_without_text",
@@ -6596,8 +6600,12 @@
           "core_conformance::ordinary_type_field",
           "core_conformance::type_identity_and_keys"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_field_and_a_local_named_type_look_up_the_bool_entry",
+          "conformance.language.accepted::a_nested_type_query_describes_type_without_evaluating"
+        ],
         "language_rejected": [
+          "conformance.language.rejected::Type",
           "conformance.language.rejected::temporal_call_in_a_value_type_query"
         ],
         "runtime": [
@@ -7214,8 +7222,8 @@
   ],
   "suite_counts": {
     "core_conformance": 224,
-    "language_accepted": 94,
-    "language_rejected": 251,
+    "language_accepted": 96,
+    "language_rejected": 253,
     "runtime": 295,
     "runtime_realtime": 2
   }
