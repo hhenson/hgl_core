@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Compile the HGL fragments that core's specification calls accepted."""
+"""Compile the HGL fragments that core's specification calls accepted.
+
+Also compiles every complete module (a fence whose first line is `module`)
+that no label calls accepted, unless it holds an `# expect-error` line.
+"""
 
 from __future__ import annotations
 
@@ -85,6 +89,13 @@ def accepted_label(lines: list[str], opening: int) -> bool:
     )
 
 
+def complete_module(body: list[str]) -> bool:
+    """A fence whose first line opens a module and states no deliberate rejection."""
+    return bool(body) and bool(re.match(r"module\b", body[0])) and not any(
+        re.match(r"\s*#\s*expect-error\b", line) for line in body
+    )
+
+
 def find_fragments(root: Path) -> list[Fragment]:
     fragments = []
     ordinals = Counter()
@@ -105,10 +116,11 @@ def find_fragments(root: Path) -> list[Fragment]:
                 close += 1
             if close == len(lines):
                 raise ValueError(f"{path.relative_to(root)}:{index + 1}: unclosed HGL fence")
-            if accepted_label(lines, index):
-                body = []
-                for line in lines[index + 1 : close]:
-                    body.append(line[len(indent) :] if line.startswith(indent) else line)
+            body = [
+                line[len(indent) :] if line.startswith(indent) else line
+                for line in lines[index + 1 : close]
+            ]
+            if accepted_label(lines, index) or complete_module(body):
                 relative_path = path.relative_to(root).as_posix()
                 ordinals[relative_path] += 1
                 fragments.append(
