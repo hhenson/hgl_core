@@ -531,6 +531,7 @@
           "conformance.runtime::conflicting_run_bounds_fail_before_evaluation"
         ],
         "runtime_realtime": [
+          "conformance.runtime.realtime::a_run_publishes_what_the_simulation_does_no_sooner_than_scheduled",
           "conformance.runtime.realtime::a_run_stops_at_its_configurations_end"
         ]
       },
