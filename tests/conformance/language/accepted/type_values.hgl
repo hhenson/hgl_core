@@ -29,7 +29,7 @@ const fn damaged() -> i64 => 23 // 0
 
 const fn identify<V>(sample: V) -> str => convert<str>(type(sample))
 
-const fn manifest() -> str => identify(type(damaged()))
+const fn cold_type_name() -> str => identify(type(damaged()))
 
 /**
 A type query evaluates nothing of its operand, and the query of a Type describes Type.
@@ -42,5 +42,5 @@ Status:
     agreed
 */
 test a_nested_type_query_describes_type_without_evaluating {
-    assert manifest() == "Type"
+    assert cold_type_name() == "Type"
 }
