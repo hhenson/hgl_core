@@ -1,0 +1,138 @@
+module core_conformance part positional_mapping
+
+# What each child sees of its two split entries: 1 for the left, 2 for the right.
+const fn entries_present(left: i64?, right: i64?) -> i64 {
+    var seen: i64 = 0
+    if left != null { seen += 1 }
+    if right != null { seen += 2 }
+    return seen
+}
+
+fn inner_positions(left: list<i64>, right: list<i64>) -> list<i64> =>
+    map{join: .inner}(entries_present, left, right)
+
+fn outer_positions(left: list<i64>, right: list<i64>) -> list<i64> =>
+    map{join: .outer}(entries_present, left, right)
+
+fn left_positions(left: list<i64>, right: list<i64>) -> list<i64> =>
+    map{join: .left}(entries_present, left, right)
+
+/**
+In the form by position the positions run from 0 to one less than the join of the lengths.
+With a left list of three and a right list of two, `.inner` has the shortest
+length, two positions; `.outer` the longest, three, where the third child
+sees no right entry; `.left` the first's, three. With the lists the other
+way round, `.left` has two positions and `.outer` three.
+
+Rules:
+    MAP-6, MAP-1, MAP-2
+
+Status:
+    agreed
+*/
+test positional_map_joins_the_lengths_of_its_lists {
+    assert eval inner_positions(left: [[10, 20, 30]], right: [[1, 2]]) == [[3, 3]]
+    assert eval outer_positions(left: [[10, 20, 30]], right: [[1, 2]]) == [[3, 3, 1]]
+    assert eval left_positions(left: [[10, 20, 30]], right: [[1, 2]]) == [[3, 3, 1]]
+    assert eval inner_positions(left: [[10, 20]], right: [[1, 2, 3]]) == [[3, 3]]
+    assert eval outer_positions(left: [[10, 20]], right: [[1, 2, 3]]) == [[3, 3, 2]]
+    assert eval left_positions(left: [[10, 20]], right: [[1, 2, 3]]) == [[3, 3]]
+}
+
+const fn sum_pair(left: i64, right: i64) -> i64 => left + right
+
+fn fixed_pairs(left: list<i64, 3>, right: list<i64, 3>) -> list<i64, 3> =>
+    map(sum_pair, left, right)
+
+/**
+Lists of a fixed size share one `N`, which is the number of positions.
+The join has nothing to choose, so the result has the lists' size and one child
+for each position.
+
+Rules:
+    MAP-6, MAP-1
+
+Status:
+    agreed
+*/
+test fixed_lists_share_their_size_as_the_position_count {
+    assert eval fixed_pairs(left: [[1, 2, 3]], right: [[10, 20, 30]]) == [[11, 22, 33]]
+}
+
+fn tree_sum_i64(items: list<i64, 3>) -> i64 => reduce(add_, items)
+
+fn tree_product_i64(items: list<i64, 3>) -> i64 => reduce(mul_, items)
+
+fn tree_sum_f64(items: list<f64, 3>) -> f64 => reduce(add_, items)
+
+fn tree_product_f64(items: list<f64, 3>) -> f64 => reduce(mul_, items)
+
+fn ordered_sum_f64(items: list<f64, 3>) -> f64 => reduce{associative: false}(add_, items, 0.0)
+
+fn tree_sum_with_identity_i64(items: list<i64, 3>) -> i64 => reduce(add_, items, 0)
+
+fn tree_product_with_identity_i64(items: list<i64, 3>) -> i64 => reduce(mul_, items, 1)
+
+fn tree_sum_with_identity_f64(items: list<f64, 3>) -> f64 => reduce(add_, items, 0.0)
+
+fn tree_product_with_identity_f64(items: list<f64, 3>) -> f64 => reduce(mul_, items, 1.0)
+
+fn set_sum_i64(items: set<i64>) -> i64 => reduce(add_, items)
+
+fn set_product_i64(items: set<i64>) -> i64 => reduce(mul_, items)
+
+/**
+`add_` and `mul_` declare associativity, so a tree reduction takes them without an option.
+Over `i64` and over `f64` each reduces a fixed list, in the tree form, with
+no `{associative: true}`. The `f64` values are exact in binary, so the
+grouping the tree chooses changes no digit. A caller that needs one grouping
+asks for the ordered form, which folds in position order from its `zero`.
+
+Rules:
+    RED-7, RED-3, GEN-9
+
+Status:
+    agreed
+*/
+test add_and_mul_are_associative_tree_callbacks {
+    assert eval tree_sum_i64(items: [[2, 3, 4]]) == [9]
+    assert eval tree_product_i64(items: [[2, 3, 4]]) == [24]
+    assert eval tree_sum_f64(items: [[0.5, 0.25, 2.0]]) == [2.75]
+    assert eval tree_product_f64(items: [[0.5, 4.0, 2.0]]) == [4.0]
+    assert eval ordered_sum_f64(items: [[0.5, 0.25, 2.0]]) == [2.75]
+}
+
+/**
+`add_` and `mul_` declare an identity, which a tree reduction may take as its `zero`.
+The identity is 0 for `add_` and 1 for `mul_`, over `i64` and over `f64`. A
+`zero` that is an identity of the callback changes no result, whether or not
+the reduction combines it with the members.
+
+Rules:
+    RED-7, RED-6
+
+Status:
+    agreed
+*/
+test add_and_mul_declare_an_identity {
+    assert eval tree_sum_with_identity_i64(items: [[2, 3, 4]]) == [9]
+    assert eval tree_product_with_identity_i64(items: [[2, 3, 4]]) == [24]
+    assert eval tree_sum_with_identity_f64(items: [[0.5, 0.25, 2.0]]) == [2.75]
+    assert eval tree_product_with_identity_f64(items: [[0.5, 4.0, 2.0]]) == [4.0]
+}
+
+/**
+`add_` and `mul_` declare commutativity, so a tree reduction takes a set of them.
+A set has no order: only a callback that is associative and commutative
+reduces one. `add_` and `mul_` over `i64` need no option.
+
+Rules:
+    RED-7, RED-4
+
+Status:
+    agreed
+*/
+test add_and_mul_are_commutative_for_a_set {
+    assert eval set_sum_i64(items: [[2, 3, 4]]) == [9]
+    assert eval set_product_i64(items: [[2, 3, 4]]) == [24]
+}

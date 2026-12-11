@@ -1,0 +1,59 @@
+module conformance.language.rejected part boolean_operands
+
+/**
+A number has no truth value, so `&&` rejects one.
+`&&` takes bools; core declares no candidate of `and_` for an `i64`.
+
+Rules:
+    OPS-5, OPS-1
+
+Status:
+    agreed
+*/
+const fn number_as_a_truth_value(flag: bool) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return 1 && flag
+}
+
+/**
+A string has no truth value, so `||` rejects one.
+
+Rules:
+    OPS-5, OPS-1
+
+Status:
+    agreed
+*/
+const fn string_as_a_truth_value(flag: bool) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return flag || "yes"
+}
+
+/**
+`!` takes a bool, so a number has no negation.
+
+Rules:
+    OPS-5, OPS-1
+
+Status:
+    agreed
+*/
+const fn number_negated(count: i64) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return !count
+}
+
+/**
+A chain of three or more joined by `&&` alone is `all_`, which takes bools too.
+A number anywhere in the chain leaves it with no candidate.
+
+Rules:
+    OPS-5, OPS-1
+
+Status:
+    agreed
+*/
+const fn number_in_a_chain(first: bool, second: bool) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return first && second && 0
+}
