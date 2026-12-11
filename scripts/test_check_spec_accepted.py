@@ -84,8 +84,18 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             set(entries),
         )
         self.assertEqual(check_spec_accepted.manifest_errors(fragments, entries), [])
-        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 4)
+        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 6)
         self.assertEqual(sum(entry.scope is not None for entry in entries.values()), 7)
+        self.assertIn("hgl_core#185", entries["spec/indexing-and-members.md:279"].unsupported)
+        self.assertEqual(
+            entries["spec/indexing-and-members.md:279"].diagnostics,
+            ("name.unknown",),
+        )
+        self.assertIn("hgl_core#198", entries["spec/scalar-operators.md:472"].unsupported)
+        self.assertEqual(
+            entries["spec/scalar-operators.md:472"].diagnostics,
+            ("operator.no_candidate",),
+        )
 
     def test_only_an_immediately_labelled_hgl_fence_is_accepted(self):
         self.write_spec(

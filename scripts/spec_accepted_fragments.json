@@ -15,6 +15,12 @@
         "format.argument"
       ]
     },
+    "spec/indexing-and-members.md:279": {
+      "unsupported": "GEN-20 / hgl_core#185: core does not yet declare setitem_ or its candidates.",
+      "diagnostics": [
+        "name.unknown"
+      ]
+    },
     "spec/indexing-and-members.md:256": {
       "scope": {
         "body": "statements",
@@ -58,7 +64,13 @@
           ""
         ]
       },
-      "unsupported": "OPS-2: the current compiler has no collection-order candidates.",
+      "unsupported": "OPS-14 / hgl_core#198: core does not yet declare the collection-order candidates.",
+      "diagnostics": [
+        "operator.no_candidate"
+      ]
+    },
+    "spec/scalar-operators.md:472": {
+      "unsupported": "OPS-14 / hgl_core#198: core does not yet declare the tuple-order candidate used by pair_below.",
       "diagnostics": [
         "operator.no_candidate"
       ]
