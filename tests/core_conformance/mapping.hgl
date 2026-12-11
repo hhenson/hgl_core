@@ -1196,3 +1196,143 @@ Status:
 test growing_ordered_fold_waits_for_its_seed {
     assert eval ordered_growing_last(items: [[7], _, [9]], seed: [_, 0, _]) == [_, 7, 9]
 }
+
+const fn member_or_zero(member: i64?) -> i64 {
+    if member != null { return member }
+    return 0
+}
+
+const fn sum_or_zero(first: i64?, second: i64?) -> i64 =>
+    member_or_zero(first) + member_or_zero(second)
+
+const fn length_and_member(name: str, member: i64?) -> i64 =>
+    name.len() * 100 + member_or_zero(member)
+
+const fn member_and_length(member: i64?, name: str?) -> i64 {
+    let length = if name == null { 0 } else { name.len() }
+    return member_or_zero(member) * 100 + length
+}
+
+fn nullable_fixed_sums(first: list<i64, 2>, second: list<i64, 2>) -> list<i64, 2> =>
+    map(sum_or_zero, first, second)
+
+fn nullable_fixed_whole(names: list<str, 2>, member: i64) -> list<i64, 2> =>
+    map(length_and_member, names, member)
+
+fn nullable_fixed_mixed(member: i64, names: list<str, 2>) -> list<i64, 2> =>
+    map(member_and_length, member, names)
+
+fn nullable_fixed_own(members: list<i64?, 2>, member: i64) -> list<i64, 2> =>
+    map(sum_or_zero, members, member)
+
+/**
+A fixed-size map gives a parameter of `T?` null at a position that is not valid.
+
+Each input has one valid position. A function of `i64` would wait at both
+positions; the nullable function publishes both at once. A later entry
+replaces the null at its position.
+
+Rules:
+    MAP-2, MAP-8, FN-11
+
+Status:
+    agreed
+*/
+test fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position {
+    assert eval nullable_fixed_sums(
+        first: [delta<list<i64, 2>>(updated: [0: 1]), _],
+        second: [delta<list<i64, 2>>(updated: [1: 20]), delta<list<i64, 2>>(updated: [0: 10])],
+    ) == [[1, 20], delta<list<i64, 2>>(updated: [0: 11])]
+}
+
+/**
+A fixed-size map takes a `T` or a list of `T` for each parameter of `T?`.
+
+A whole `i64` goes to every child's `i64?` parameter, beside a list split
+for a parameter of its own type or of a nullable one. A list of `i64?`
+splits for a parameter of `i64?` with a whole `i64` beside it.
+
+Rules:
+    MAP-2, MAP-3
+
+Status:
+    agreed
+*/
+test fixed_map_takes_members_and_whole_values_for_nullable_parameters {
+    assert eval nullable_fixed_whole(names: [["a", "bcd"]], member: [7]) == [[107, 307]]
+    assert eval nullable_fixed_mixed(member: [7], names: [["a", "bcd"]]) == [[701, 703]]
+    assert eval nullable_fixed_own(members: [[1, null]], member: [5]) == [[6, 5]]
+}
+
+fn record_nullable_member(key: i64, member: i64?) {
+    inject global_state
+    when {
+        let recorded = if member == null { -1 } else { member }
+        if key == 0 { put(global_state, "nullable.first", recorded) }
+        else { put(global_state, "nullable.second", recorded) }
+    }
+}
+
+fn nullable_recorded(probe: bool) -> list<i64, 2> {
+    inject global_state
+    when {
+        return [get<i64>(global_state, "nullable.first"), get<i64>(global_state, "nullable.second")]
+    }
+}
+
+fn map_resultless_nullable(members: list<i64, 2>, probe: bool) -> list<i64, 2> {
+    map(record_nullable_member, members)
+    return nullable_recorded(probe)
+}
+
+/**
+A resultless fixed-size map gives a parameter of `T?` null at a position that is not valid.
+
+Only the second position is valid. A probe on the next cycle reads what
+each child recorded, `-1` for the null.
+
+Rules:
+    MAP-2, MAP-8, MAP-10, FN-11
+
+Status:
+    agreed
+*/
+test fixed_map_runs_resultless_children_with_a_null_member {
+    assert eval map_resultless_nullable(
+        members: [delta<list<i64, 2>>(updated: [1: 5]), _],
+        probe: [_, true],
+    ) == [_, [-1, 5]]
+}
+
+fn nullable_outer_sums(first: dict<str, i64>, second: dict<str, i64>) -> dict<str, i64> =>
+    map{join: .outer}(sum_or_zero, first, second)
+
+/**
+A keyed map gives a parameter of `T?` null for a key its input lacks.
+
+Rules:
+    MAP-2, MAP-5, MAP-8, FN-11
+
+Status:
+    agreed
+*/
+test keyed_map_gives_a_nullable_parameter_null_for_a_missing_entry {
+    assert eval nullable_outer_sums(first: [["x": 1, "y": 2]], second: [["y": 10]]) ==
+        [["x": 1, "y": 12]]
+}
+
+fn nullable_growing_sums(members: list<i64>, offset: i64) -> list<i64> =>
+    map(sum_or_zero, members, offset)
+
+/**
+A map by position takes a list of `T` and a `T` for parameters of `T?`.
+
+Rules:
+    MAP-2, MAP-6
+
+Status:
+    agreed
+*/
+test growing_map_takes_members_for_nullable_parameters {
+    assert eval nullable_growing_sums(members: [[1, 2]], offset: [10]) == [[11, 12]]
+}

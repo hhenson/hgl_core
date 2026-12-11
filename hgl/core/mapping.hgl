@@ -172,10 +172,55 @@ impl fn map<const N: i64, ...Ps, ...As, const key: str = "key">{
     }
 }
 
+# By position, over lists of one fixed size, for a parameter of `T?` given
+# a `T` or a list of `T`: a call the first candidate does not take. The
+# child is given null at a position whose entry is not valid (MAP-8).
+impl fn map<R, N, ...Ps, ...As, const key: str = "key">{
+    const join: Join = .inner,
+}(f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> list<R, N>
+    requires any arg in arg_keys(As) { As[arg] in {list<Ps[arg], N>, list<strip_null(Ps[arg]), N>} }
+          && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
+                                                   list<Ps[arg], N>, list<strip_null(Ps[arg]), N>} }
+          && !each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg], N>} }
+{
+    return [for i in 0..<N:
+        f(...{for arg in arg_keys(Ps):
+            if arg == key { i }
+            else if arg in arg_keys(As) { at_position<Ps[arg]>(args[arg], i) }})]
+}
+
+/**
+Run one child with no result for each fixed position, for a parameter of
+`T?` given a `T` or a list of `T`.
+
+Rules:
+    MAP-2, MAP-8, MAP-10, GEN-6
+*/
+impl fn map<const N: i64, ...Ps, ...As, const key: str = "key">{
+    const join: Join = .inner,
+}(f: fn(...{Ps}), args: ...{As for f without key})
+    requires any arg in arg_keys(As) { As[arg] in {list<Ps[arg], N>, list<strip_null(Ps[arg]), N>} }
+          && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
+                                                   list<Ps[arg], N>, list<strip_null(Ps[arg]), N>} }
+          && !each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg], N>} }
+{
+    for i in 0..<N {
+        f(...{for arg in arg_keys(Ps):
+            if arg == key { i }
+            else if arg in arg_keys(As) { at_position<Ps[arg]>(args[arg], i) }})
+    }
+}
+
 # One argument at one position: its entry where it is split, itself where
 # it is whole, a function included (FN-17). The selection is built in: a
-# compiler selects it by type and gives no candidate. Not exported.
+# compiler selects it by type. Not exported.
 operator at_position<P, A>(arg: A, const at: i64) -> P
+
+# What the selection does not take: a `T`, or a list of `T`, for a
+# parameter of `T?` (MAP-2). An entry that is not valid stays not valid,
+# and the child's parameter binds null there (MAP-8, FN-11).
+impl fn at_position<T, N>(arg: list<T, N>, const at: i64) -> T? => arg[at]
+impl fn at_position<T>(arg: T, const at: i64) -> T? => arg
 
 /**
 Combine a collection's valid members into one value.
