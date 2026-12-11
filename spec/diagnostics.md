@@ -1,9 +1,10 @@
 # Diagnostics
 
 Status: DBG-1 through DBG-9 are agreed. The operator and its value
-candidate are declared in `hgl/core/diagnostics.hgl`. The graph candidate
-below is its reference declaration. `hgl/` does not declare the option
-`print_delta` (DBG-4) yet.
+candidate, and its graph and trigger candidates, are declared in
+`hgl/core/diagnostics.hgl`. The single graph declaration below is the
+reference; `hgl/` splits it into the two candidates and does not declare
+the option `print_delta` (DBG-4) yet.
 
 ## Scope and API
 
