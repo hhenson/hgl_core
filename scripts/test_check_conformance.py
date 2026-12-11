@@ -1141,6 +1141,35 @@ const BROKEN: i64 = 1
             first.unlink()
             second.unlink()
 
+        with self.subTest("rejected test repeats an accepted test's name"):
+            path = self.write(
+                "language/rejected/programs/twin/a.hgl",
+                "cold.twin",
+                case("cold.twin", "test", "same", "AAA-1", "    assert true\n")
+                + '\n# expect-error(name, "test.duplicate_name")\n'
+                + case("cold.twin", "test", "same", "AAA-1", "    assert true\n"),
+            )
+            result = self.invoke()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            document = json.loads(
+                (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(
+                document["rules"]["AAA-1"]["cases"]["language_accepted"].count("cold.twin::same"), 1
+            )
+            self.assertEqual(
+                document["rules"]["AAA-1"]["cases"]["language_rejected"].count("cold.twin::same"), 1
+            )
+            path.write_text(
+                "module cold.twin\n\n"
+                + '# expect-error(name, "test.duplicate_name")\n'
+                + case("cold.twin", "test", "same", "AAA-1", "    assert true\n")
+                + '\n# expect-error(name, "test.duplicate_name")\n'
+                + case("cold.twin", "test", "same", "AAA-1", "    assert true\n")
+            )
+            self.assert_rejected(self.invoke(), "duplicate case name cold.twin::same")
+            path.unlink()
+
     def test_canonical_module_path_checks_ownership_collision_and_case_identity(self):
         with self.subTest("spaced dotted split-part collides across programs"):
             first = self.write(
