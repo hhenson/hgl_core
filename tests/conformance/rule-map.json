@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 154,
+  "cases_with_more_than_three_rules": 161,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "8f9f015708a82c4005ab5f6759cb055369bb45df",
   "rules": {
@@ -1086,7 +1086,8 @@
         ],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::arrival_read_plainly"
+          "conformance.language.rejected::arrival_read_plainly",
+          "conformance.language.rejected::unadmitted_delta"
         ],
         "runtime": [
           "conformance.runtime::a_bound_child_is_read_in_the_form_of_each_use",
@@ -1114,6 +1115,7 @@
           "conformance.runtime::invalidate_then_restore_agrees_with_downstream_on_unchanged_siblings",
           "conformance.runtime::nested_output_observers_cancel_silently_and_keep_equal_updates",
           "conformance.runtime::nested_withdraw_and_restore_resets_child_members",
+          "conformance.runtime::nullable_form_observes_publication_and_silence",
           "conformance.runtime::only_the_first_removal_of_a_present_key_ticks",
           "conformance.runtime::output_all_valid_and_delta_observers_cancel_silently",
           "conformance.runtime::output_observer_read_results_track_staged_state",
@@ -1124,6 +1126,7 @@
           "conformance.runtime::removing_only_an_absent_key_is_no_tick",
           "conformance.runtime::removing_only_an_absent_member_is_no_tick",
           "conformance.runtime::replay_preserves_equal_ticks",
+          "conformance.runtime::result_form_observes_publication_and_silence",
           "conformance.runtime::set_delta_observer_cancels_silently",
           "conformance.runtime::staged_set_invalidate_then_unchanged_restore_publishes_empty_delta"
         ],
@@ -1143,7 +1146,10 @@
           "core_conformance::repeated_invalidation_is_silent"
         ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::invalidate_ref_input",
+          "conformance.language.rejected::invalidate_value_input"
+        ],
         "runtime": [
           "conformance.runtime::a_later_probe_does_not_replay_a_passive_invalidation",
           "conformance.runtime::a_lifted_default_returns_after_invalidation",
@@ -1344,13 +1350,30 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
-          "conformance.language.accepted::a_candidate_that_takes_nullable_operands_whole_outranks_one_that_reads_them"
+          "conformance.language.accepted::a_candidate_that_takes_nullable_operands_whole_outranks_one_that_reads_them",
+          "conformance.language.accepted::dictionary_forms"
         ],
         "language_rejected": [],
         "runtime": [
           "conformance.runtime::a_connection_reads_a_fallible_nullable_success",
           "conformance.runtime::a_null_read_fails_with_value_null",
-          "conformance.runtime::a_value_place_reads_a_fallible_nullable_success"
+          "conformance.runtime::a_value_place_reads_a_fallible_nullable_success",
+          "conformance.runtime::all_present_guards",
+          "conformance.runtime::child_null_guards",
+          "conformance.runtime::contextual_returns",
+          "conformance.runtime::contextual_yield_times",
+          "conformance.runtime::forms",
+          "conformance.runtime::mixed_guards",
+          "conformance.runtime::negated_scalar_guards_run",
+          "conformance.runtime::negated_scalar_subtree_in_temporal_logic",
+          "conformance.runtime::negated_value_short_circuit_control",
+          "conformance.runtime::phase_and_short_circuit_controls",
+          "conformance.runtime::phase_failures",
+          "conformance.runtime::reads_after_guards_run",
+          "conformance.runtime::reads_in_the_consumer",
+          "conformance.runtime::reads_interleaved_run",
+          "conformance.runtime::reads_mixed_run",
+          "conformance.runtime::store_result_forms"
         ],
         "runtime_realtime": []
       },
@@ -1397,24 +1420,43 @@
           "conformance.runtime::a_branch_window_delta_in_a_nullable_place_is_null",
           "conformance.runtime::a_branch_window_delta_in_a_result_is_unset",
           "conformance.runtime::a_branch_window_value_read_gives_the_whole_window",
+          "conformance.runtime::a_child_binding_captures_the_dictionary_key",
+          "conformance.runtime::a_child_binding_does_not_read_or_check_its_position",
           "conformance.runtime::a_dynamic_nested_child_delta_checks_the_child_tick",
+          "conformance.runtime::a_growing_list_with_a_gap_has_a_result_form",
           "conformance.runtime::a_nullable_child_delta_read_observes_only_the_current_cycle",
           "conformance.runtime::a_nullable_duration_window_delta_shows_arrivals_and_exits",
+          "conformance.runtime::a_partial_dictionary_tuple_entry_reads_as_err",
           "conformance.runtime::a_partial_dictionary_whole_reads_as_err",
           "conformance.runtime::a_partial_dictionary_whole_reads_as_null",
           "conformance.runtime::a_partial_tuple_entry_reads_as_null",
           "conformance.runtime::a_plain_branch_window_delta_read_fails",
+          "conformance.runtime::a_plain_child_failure_points_to_the_read",
           "conformance.runtime::a_result_accepts_the_read_of_a_window_before_it_is_all_valid",
           "conformance.runtime::a_result_accepts_the_read_of_an_invalid_child",
+          "conformance.runtime::a_runtime_tuple_child_takes_result_and_nullable_forms",
           "conformance.runtime::a_whole_dictionary_distinguishes_unset_and_partial_entries",
           "conformance.runtime::a_whole_list_with_a_gap_reads_as_null",
           "conformance.runtime::a_window_below_its_minimum_reads_as_null",
           "conformance.runtime::a_window_of_a_duration_has_no_delta_where_a_value_only_leaves",
           "conformance.runtime::an_arrival_at_a_full_window_of_ticks_pushes_out_its_oldest_value",
+          "conformance.runtime::bound_nested_child_failure_points_to_the_read",
+          "conformance.runtime::bound_single_child_failure_points_to_the_read",
+          "conformance.runtime::child_equality_raises_for_an_unset_operand",
+          "conformance.runtime::child_null_checks_read_the_nullable_form",
+          "conformance.runtime::child_null_guards",
+          "conformance.runtime::child_operator_calls_select_the_plain_value_candidate",
+          "conformance.runtime::child_tag_guards",
+          "conformance.runtime::generic_nullable_child_compares_the_payload",
+          "conformance.runtime::generic_nullable_child_still_raises_if_unset",
+          "conformance.runtime::generic_nullable_duration_delta",
+          "conformance.runtime::generic_nullable_whole_dictionary_read",
+          "conformance.runtime::generic_nullable_whole_list_read",
           "conformance.runtime::guarded_dynamic_nested_dictionary_payload_read",
           "conformance.runtime::output_observer_read_results_track_staged_state",
           "conformance.runtime::reading_an_invalid_child_at_a_runtime_index_fails",
-          "conformance.runtime::the_delta_of_a_type_parameter_is_its_instances"
+          "conformance.runtime::the_delta_of_a_type_parameter_is_its_instances",
+          "conformance.runtime::unset_child_diagnostic_names_the_child"
         ],
         "runtime_realtime": []
       },
@@ -1434,7 +1476,8 @@
           "core_conformance::result_tuple_text_on_connections"
         ],
         "language_accepted": [
-          "conformance.language.accepted::a_candidate_that_reads_fewer_results_outranks_one_that_reads_more"
+          "conformance.language.accepted::a_candidate_that_reads_fewer_results_outranks_one_that_reads_more",
+          "conformance.language.accepted::dictionary_forms"
         ],
         "language_rejected": [
           "conformance.language.rejected::result_with_unwritten_error_format",
@@ -1448,12 +1491,31 @@
           "conformance.runtime::a_composed_call_can_raise_at_its_node",
           "conformance.runtime::a_composed_result_can_publish_null_on_failure",
           "conformance.runtime::a_connection_reads_a_fallible_nullable_success",
+          "conformance.runtime::a_growing_list_with_a_gap_has_a_result_form",
           "conformance.runtime::a_held_failure_returns_the_same_error",
           "conformance.runtime::a_nullable_success_is_distinct_from_a_failure",
           "conformance.runtime::a_partial_dictionary_whole_reads_as_err",
           "conformance.runtime::a_partial_dictionary_whole_reads_as_null",
+          "conformance.runtime::a_runtime_tuple_child_takes_result_and_nullable_forms",
           "conformance.runtime::a_value_place_reads_a_fallible_nullable_success",
-          "conformance.runtime::a_value_place_selects_the_result_form"
+          "conformance.runtime::a_value_place_selects_the_result_form",
+          "conformance.runtime::child_equality_raises_for_an_unset_operand",
+          "conformance.runtime::child_null_checks_read_the_nullable_form",
+          "conformance.runtime::child_operator_calls_keep_the_result",
+          "conformance.runtime::child_operator_calls_select_the_plain_value_candidate",
+          "conformance.runtime::contextual_returns",
+          "conformance.runtime::contextual_yield_times",
+          "conformance.runtime::fewer_result_reads_includes_checked_children",
+          "conformance.runtime::forms",
+          "conformance.runtime::generic_nullable_child_compares_the_payload",
+          "conformance.runtime::generic_nullable_child_still_raises_if_unset",
+          "conformance.runtime::generic_nullable_duration_delta",
+          "conformance.runtime::generic_nullable_whole_dictionary_read",
+          "conformance.runtime::generic_nullable_whole_list_read",
+          "conformance.runtime::operator_prefers_fewer_result_reads",
+          "conformance.runtime::phase_failures",
+          "conformance.runtime::reads_in_the_consumer",
+          "conformance.runtime::store_result_forms"
         ],
         "runtime_realtime": []
       },
@@ -1489,7 +1551,18 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::all_present_guards",
+          "conformance.runtime::child_null_guards",
+          "conformance.runtime::child_tag_guards",
+          "conformance.runtime::mixed_guards",
+          "conformance.runtime::negated_scalar_guards_run",
+          "conformance.runtime::negated_scalar_subtree_in_temporal_logic",
+          "conformance.runtime::negated_value_short_circuit_control",
+          "conformance.runtime::reads_after_guards_run",
+          "conformance.runtime::reads_interleaved_run",
+          "conformance.runtime::reads_mixed_run"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/errors-and-diagnostics.md",
@@ -1511,7 +1584,9 @@
     "ERR-5": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::dictionary_forms"
+        ],
         "language_rejected": [],
         "runtime": [
           "conformance.runtime::a_captured_failure_keeps_the_child_live",
@@ -1523,7 +1598,12 @@
           "conformance.runtime::a_returned_error_is_a_value_at_a_capture_boundary",
           "conformance.runtime::a_value_place_reads_a_fallible_nullable_success",
           "conformance.runtime::a_value_place_selects_the_result_form",
-          "conformance.runtime::eval_preserves_failure"
+          "conformance.runtime::contextual_returns",
+          "conformance.runtime::eval_preserves_failure",
+          "conformance.runtime::forms",
+          "conformance.runtime::phase_failures",
+          "conformance.runtime::reads_in_the_consumer",
+          "conformance.runtime::store_result_forms"
         ],
         "runtime_realtime": []
       },
@@ -1537,11 +1617,15 @@
           "core_conformance::lifted_value_getitem_failures_raise_expected_codes",
           "core_conformance::lifted_value_getitem_reads_lookup_and_repeat"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::dictionary_forms"
+        ],
         "language_rejected": [],
         "runtime": [
           "conformance.runtime::a_removed_key_is_absent_until_added_again",
-          "conformance.runtime::removing_an_absent_key_is_ignored"
+          "conformance.runtime::contextual_returns",
+          "conformance.runtime::removing_an_absent_key_is_ignored",
+          "conformance.runtime::store_result_forms"
         ],
         "runtime_realtime": []
       },
@@ -1561,8 +1645,13 @@
           "conformance.runtime::a_zero_duration_asked_of_the_scheduler_fails",
           "conformance.runtime::an_entry_at_or_past_the_size_written_with_it_fails",
           "conformance.runtime::an_entry_past_a_fixed_lists_end_fails",
+          "conformance.runtime::captures_a_composition_candidate",
+          "conformance.runtime::captures_values_and_errors_from_a_candidate_node",
+          "conformance.runtime::direct_keys_follow_entries",
           "conformance.runtime::propagating_a_retained_error_preserves_its_origin",
-          "conformance.runtime::stop_failures_cross_a_capture_boundary"
+          "conformance.runtime::stop_failures_cross_a_capture_boundary",
+          "conformance.runtime::value_updates_leave_keys_silent",
+          "conformance.runtime::wrapped_keys_follow_entries"
         ],
         "runtime_realtime": []
       },
@@ -1578,6 +1667,7 @@
           "conformance.runtime::a_captured_error_ticks_again_then_stays_valid",
           "conformance.runtime::a_captured_failure_keeps_the_child_live",
           "conformance.runtime::a_start_failure_escapes_without_an_input_tick",
+          "conformance.runtime::captures_values_and_errors_from_a_candidate_node",
           "conformance.runtime::propagating_a_retained_error_preserves_its_origin",
           "conformance.runtime::stop_failures_cross_a_capture_boundary"
         ],
@@ -1736,7 +1826,9 @@
         ],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::output_reads_keep_argument_order"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
@@ -1833,7 +1925,16 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
-          "conformance.runtime::named_inputs_and_conjoined_guards_match_different_ticks"
+          "conformance.runtime::all_present_guards",
+          "conformance.runtime::mixed_guards",
+          "conformance.runtime::named_inputs_and_conjoined_guards_match_different_ticks",
+          "conformance.runtime::negated_scalar_guards_run",
+          "conformance.runtime::negated_scalar_subtree_in_temporal_logic",
+          "conformance.runtime::negated_value_short_circuit_control",
+          "conformance.runtime::phase_and_short_circuit_controls",
+          "conformance.runtime::reads_after_guards_run",
+          "conformance.runtime::reads_interleaved_run",
+          "conformance.runtime::reads_mixed_run"
         ],
         "runtime_realtime": []
       },
@@ -2284,7 +2385,13 @@
         ],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_callback_can_return_its_capture",
+          "conformance.runtime::a_forwarded_callback_keeps_its_capture",
+          "conformance.runtime::an_ordered_fold_captures_a_connection",
+          "conformance.runtime::an_ordered_fold_captures_a_value",
+          "conformance.runtime::an_ordered_fold_captures_a_value_and_a_connection"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/functions-and-phases.md",
@@ -2369,6 +2476,7 @@
           "conformance.language.rejected::mixed_membership_rejects_a_callback_match_one_listed_type_misses"
         ],
         "runtime": [
+          "conformance.runtime::a_forwarded_callback_keeps_its_capture",
           "conformance.runtime::a_function_that_gives_a_value_selects_the_candidate_with_a_result",
           "conformance.runtime::a_function_that_gives_no_result_selects_the_outputless_candidate",
           "conformance.runtime::a_function_that_gives_no_result_selects_the_outputless_candidate_over_a_generic_one",
@@ -2443,7 +2551,8 @@
           "conformance.language.rejected::temporal_call_in_a_value_type_query"
         ],
         "runtime": [
-          "conformance.runtime::constant_keyed_collections_publish_on_graph_start"
+          "conformance.runtime::constant_keyed_collections_publish_on_graph_start",
+          "conformance.runtime::phase_and_short_circuit_controls"
         ],
         "runtime_realtime": []
       },
@@ -2507,7 +2616,10 @@
           "conformance.runtime::lifted_default_gives_way_to_a_publication",
           "conformance.runtime::lifted_default_still_requires_other_inputs",
           "conformance.runtime::lifted_nullable_binds_null_on_a_trigger",
-          "conformance.runtime::lifting_observes_the_complete_list_including_empty"
+          "conformance.runtime::lifting_observes_the_complete_list_including_empty",
+          "conformance.runtime::negated_scalar_guards_run",
+          "conformance.runtime::negated_scalar_subtree_in_temporal_logic",
+          "conformance.runtime::phase_and_short_circuit_controls"
         ],
         "runtime_realtime": []
       },
@@ -3291,6 +3403,7 @@
           "conformance.runtime::an_all_scalar_call_in_composition_selects_the_value_candidate",
           "conformance.runtime::an_option_left_out_leaves_the_temporal_candidate_selected",
           "conformance.runtime::an_option_only_the_value_candidate_declares_selects_it_lifted",
+          "conformance.runtime::child_operator_calls_select_the_plain_value_candidate",
           "conformance.runtime::composition_with_a_temporal_argument_selects_the_temporal_candidate"
         ],
         "runtime_realtime": []
@@ -3369,6 +3482,12 @@
           "conformance.runtime::a_membership_admits_what_each_listed_type_has",
           "conformance.runtime::a_pass_over_a_pack_gives_each_named_argument",
           "conformance.runtime::a_resultless_instance_composes_its_call_as_a_statement",
+          "conformance.runtime::child_operator_calls_keep_the_result",
+          "conformance.runtime::generic_nullable_child_compares_the_payload",
+          "conformance.runtime::generic_nullable_child_still_raises_if_unset",
+          "conformance.runtime::generic_nullable_duration_delta",
+          "conformance.runtime::generic_nullable_whole_dictionary_read",
+          "conformance.runtime::generic_nullable_whole_list_read",
           "conformance.runtime::the_delta_of_a_type_parameter_is_its_instances"
         ],
         "runtime_realtime": []
@@ -4891,7 +5010,10 @@
         ],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_silent_cycle_reads_null",
+          "conformance.runtime::nullable_is_whole"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/scalar-operators.md",
@@ -5142,7 +5264,9 @@
         ],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_returning_member_restarts_its_callback"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/mapping.md",
@@ -5203,7 +5327,14 @@
           "conformance.language.rejected::growing_ordered_without_a_zero",
           "conformance.language.rejected::ordered_without_a_zero"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_callback_can_return_its_capture",
+          "conformance.runtime::a_forwarded_callback_keeps_its_capture",
+          "conformance.runtime::a_returning_member_restarts_its_callback",
+          "conformance.runtime::an_ordered_fold_captures_a_connection",
+          "conformance.runtime::an_ordered_fold_captures_a_value",
+          "conformance.runtime::an_ordered_fold_captures_a_value_and_a_connection"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/mapping.md",
@@ -5432,7 +5563,10 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
-          "conformance.runtime::a_boolean_dictionary_key_set"
+          "conformance.runtime::a_boolean_dictionary_key_set",
+          "conformance.runtime::direct_keys_follow_entries",
+          "conformance.runtime::value_updates_leave_keys_silent",
+          "conformance.runtime::wrapped_keys_follow_entries"
         ],
         "runtime_realtime": []
       },
@@ -5480,6 +5614,7 @@
         "runtime": [
           "conformance.runtime::a_delayed_yield_keeps_its_payload_until_it_wakes",
           "conformance.runtime::a_resumed_source_keeps_its_locals_until_it_returns",
+          "conformance.runtime::contextual_yield_times",
           "conformance.runtime::yield_payload_failure_precedes_target_validation"
         ],
         "runtime_realtime": [
@@ -5688,6 +5823,7 @@
           "conformance.runtime::a_bound_child_is_read_in_the_form_of_each_use",
           "conformance.runtime::a_nested_child_is_observed_without_reading_its_parent",
           "conformance.runtime::a_nullable_child_delta_read_observes_only_the_current_cycle",
+          "conformance.runtime::a_partial_dictionary_tuple_entry_reads_as_err",
           "conformance.runtime::a_partial_dictionary_whole_reads_as_err",
           "conformance.runtime::a_partial_dictionary_whole_reads_as_null",
           "conformance.runtime::a_partial_tuple_entry_reads_as_null",
@@ -5867,11 +6003,14 @@
         "language_rejected": [
           "conformance.language.rejected::bid_without_admission",
           "conformance.language.rejected::quote_without_admission",
-          "conformance.language.rejected::second_without_admission"
+          "conformance.language.rejected::second_without_admission",
+          "conformance.language.rejected::unadmitted_delta"
         ],
         "runtime": [
           "conformance.runtime::a_modified_test_guards_the_read_of_its_input",
-          "conformance.runtime::each_handler_checks_its_own_validity_requirements"
+          "conformance.runtime::each_handler_checks_its_own_validity_requirements",
+          "conformance.runtime::nullable_form_observes_publication_and_silence",
+          "conformance.runtime::result_form_observes_publication_and_silence"
         ],
         "runtime_realtime": []
       },
@@ -5882,7 +6021,10 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::activate_in_stop",
+          "conformance.language.rejected::passivate_in_stop"
+        ],
         "runtime": [
           "conformance.runtime::a_cache_is_initialized_from_state_before_start",
           "conformance.runtime::runs_are_independent",
@@ -5977,6 +6119,7 @@
           "conformance.runtime::output_observations_see_the_staged_write",
           "conformance.runtime::output_observer_read_results_track_staged_state",
           "conformance.runtime::output_observers_preserve_equal_dictionary_publication",
+          "conformance.runtime::output_reads_keep_argument_order",
           "conformance.runtime::publication_establishes_validity",
           "conformance.runtime::published_null_takes_precedence_over_a_default",
           "conformance.runtime::removing_every_position_and_resizing_to_zero_ticks",
@@ -5987,6 +6130,7 @@
           "conformance.runtime::removing_the_last_valid_position_invalidates_a_fixed_list",
           "conformance.runtime::resizing_a_nonempty_list_to_zero_ticks",
           "conformance.runtime::scalar_only_tuple_deltas_preserve_an_empty_fixed_list_child",
+          "conformance.runtime::scalar_out_reads_the_staged_or_retained_value",
           "conformance.runtime::scalar_valid_empty_publishes_once_and_cancels_silently",
           "conformance.runtime::set_cancellation_is_silent_after_validity",
           "conformance.runtime::set_control_publishes_the_last_addition",
@@ -6386,6 +6530,7 @@
           "conformance.runtime::a_window_of_a_duration_has_no_delta_where_a_value_only_leaves",
           "conformance.runtime::a_zero_minimum_is_held_by_the_first_value",
           "conformance.runtime::an_arrival_at_a_full_window_of_ticks_pushes_out_its_oldest_value",
+          "conformance.runtime::generic_nullable_duration_delta",
           "conformance.runtime::reading_a_window_before_it_is_all_valid_fails"
         ],
         "runtime_realtime": []
@@ -6445,7 +6590,11 @@
           "conformance.language.rejected::a_null_for_a_required_signal"
         ],
         "runtime": [
-          "conformance.runtime::a_stored_null_is_distinct_from_an_absent_key"
+          "conformance.runtime::a_silent_cycle_reads_null",
+          "conformance.runtime::a_stored_null_is_distinct_from_an_absent_key",
+          "conformance.runtime::null_and_number",
+          "conformance.runtime::nullable_is_whole",
+          "conformance.runtime::silent_cycles_publish_nothing"
         ],
         "runtime_realtime": []
       },
@@ -6461,7 +6610,11 @@
         "language_rejected": [],
         "runtime": [
           "conformance.runtime::a_null_trace_is_not_an_omitted_input",
-          "conformance.runtime::a_struct_with_an_optional_field_is_all_valid_and_read_whole"
+          "conformance.runtime::a_silent_cycle_reads_null",
+          "conformance.runtime::a_struct_with_an_optional_field_is_all_valid_and_read_whole",
+          "conformance.runtime::null_and_number",
+          "conformance.runtime::nullable_is_whole",
+          "conformance.runtime::silent_cycles_publish_nothing"
         ],
         "runtime_realtime": []
       },
@@ -7046,7 +7199,6 @@
     "CTRL-11",
     "SOURCE-1",
     "ERR-1",
-    "ERR-3",
     "ERR-11",
     "ERR-16",
     "ERR-10",
@@ -7218,13 +7370,15 @@
     "conformance.runtime::a_held_failure_returns_the_same_error",
     "conformance.runtime::a_nullable_success_is_distinct_from_a_failure",
     "conformance.runtime::a_value_place_reads_a_fallible_nullable_success",
-    "conformance.runtime::a_value_place_selects_the_result_form"
+    "conformance.runtime::a_value_place_selects_the_result_form",
+    "conformance.runtime::contextual_returns",
+    "conformance.runtime::negated_value_short_circuit_control"
   ],
   "suite_counts": {
     "core_conformance": 224,
-    "language_accepted": 96,
-    "language_rejected": 253,
-    "runtime": 295,
+    "language_accepted": 97,
+    "language_rejected": 258,
+    "runtime": 351,
     "runtime_realtime": 2
   }
 }

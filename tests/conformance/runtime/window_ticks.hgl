@@ -456,3 +456,21 @@ test a_branch_window_value_read_gives_the_whole_window {
         readings: [1,     2, 3, _,         4],
     ) ==          [_,     _, _, [1, 2, 3], [2, 3, 4]]
 }
+
+fn nullable_arrival<T>(value: T) -> delta<T>? {
+    when modified(value) { return delta_value(value) }
+}
+fn observe_arrival(reading: i64) -> i64? => nullable_arrival(collect_recent(reading))
+/**
+A specialized generic nullable delta observes window arrival and expiry-only cycles.
+
+Rules:
+    ERR-14, ERR-15, GEN-7, TYPE-11
+
+Status:
+    agreed
+*/
+test generic_nullable_duration_delta {
+    assert eval{length: 6us} observe_arrival(reading: [1, 2, _, _, _, 3]) ==
+        [1, 2, _, _, null, 3]
+}
