@@ -1751,6 +1751,8 @@
           "conformance.language.accepted::non_nullable_place_binds_bare_result_before_named_arguments"
         ],
         "language_rejected": [
+          "conformance.language.rejected::held_struct",
+          "conformance.language.rejected::held_tuple",
           "conformance.language.rejected::ledger",
           "conformance.language.rejected::level",
           "conformance.language.rejected::manual",
@@ -1795,6 +1797,7 @@
           "conformance.runtime::a_lifted_read_of_a_fixed_list_can_select_its_last_entry",
           "conformance.runtime::a_ticking_negative_index_reads_from_the_end",
           "conformance.runtime::an_atomic_quote_wakes_its_bid_projection",
+          "conformance.runtime::an_entry_of_a_list_written_out_is_the_connection_given",
           "conformance.runtime::changing_a_sibling_field_does_not_publish_a_bid",
           "conformance.runtime::fixed_list_children_become_readable_independently"
         ],
@@ -1811,7 +1814,11 @@
           "core_conformance::tuple_text_preserves_member_order_and_singleton_syntax"
         ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::held_tuple",
+          "conformance.language.rejected::optional_signal_in_tuple",
+          "conformance.language.rejected::signal_in_tuple"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -1822,8 +1829,13 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_rejected": [
+          "conformance.language.rejected::optional_signal_in_list",
+          "conformance.language.rejected::signal_in_list"
+        ],
+        "runtime": [
+          "conformance.runtime::an_entry_of_a_list_written_out_is_the_connection_given"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
@@ -2747,7 +2759,13 @@
           "conformance.language.rejected::manifest_ref_fn",
           "conformance.language.rejected::manual",
           "conformance.language.rejected::quota",
-          "conformance.language.rejected::signal_mark"
+          "conformance.language.rejected::signal_decides_field",
+          "conformance.language.rejected::signal_decides_nullable_field",
+          "conformance.language.rejected::signal_first_field",
+          "conformance.language.rejected::signal_mark",
+          "conformance.language.rejected::signal_to_decided_field",
+          "conformance.language.rejected::signal_to_expected_parameter",
+          "conformance.language.rejected::signal_to_written_parameter"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -5877,7 +5895,15 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::counted_ticks"
+          "conformance.language.rejected::counted_ticks",
+          "conformance.language.rejected::optional_signal_in_list",
+          "conformance.language.rejected::optional_signal_in_tuple",
+          "conformance.language.rejected::signal_decides_field",
+          "conformance.language.rejected::signal_decides_nullable_field",
+          "conformance.language.rejected::signal_first_field",
+          "conformance.language.rejected::signal_in_list",
+          "conformance.language.rejected::signal_in_tuple",
+          "conformance.language.rejected::signal_to_float_field"
         ],
         "runtime": [
           "conformance.runtime::a_branch_signal_wakes_on_entry_if_it_has_ticked"
@@ -6125,7 +6151,16 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::held_struct",
+          "conformance.language.rejected::signal_decides_field",
+          "conformance.language.rejected::signal_decides_nullable_field",
+          "conformance.language.rejected::signal_first_field",
+          "conformance.language.rejected::signal_to_decided_field",
+          "conformance.language.rejected::signal_to_expected_parameter",
+          "conformance.language.rejected::signal_to_float_field",
+          "conformance.language.rejected::signal_to_written_parameter"
+        ],
         "runtime": [
           "conformance.runtime::a_store_write_retains_the_value_at_the_write"
         ],
@@ -6420,7 +6455,6 @@
     "ERR-10",
     "EXPR-1",
     "EXPR-4",
-    "EXPR-9",
     "EXPR-11",
     "EXPR-12",
     "EXPR-13",
@@ -6579,8 +6613,8 @@
   "suite_counts": {
     "core_conformance": 221,
     "language_accepted": 61,
-    "language_rejected": 195,
-    "runtime": 227,
+    "language_rejected": 208,
+    "runtime": 228,
     "runtime_realtime": 2
   }
 }
