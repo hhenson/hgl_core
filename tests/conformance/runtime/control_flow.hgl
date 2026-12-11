@@ -80,7 +80,7 @@ test a_wiring_time_condition_chooses_the_composed_branch {
     assert eval wired_choice(value: [3, 5], increment: false) == [6, 10]
 }
 
-fn digits(items: list<i64>) -> i64 {
+fn hook_index_digits(items: list<i64>) -> i64 {
     when {
         var outcome = 0
         for item in items {
@@ -101,7 +101,7 @@ Status:
     agreed
 */
 test a_hook_loop_over_a_list_keeps_index_order {
-    assert eval digits(items: [[1, 2, 3], [3, 1, 2]]) == [123, 312]
+    assert eval hook_index_digits(items: [[1, 2, 3], [3, 1, 2]]) == [123, 312]
 }
 
 fn braced_hook_condition(ready: bool, value: i64) -> i64 {
