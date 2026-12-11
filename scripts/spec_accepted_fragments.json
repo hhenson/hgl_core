@@ -178,20 +178,20 @@
         }
       ]
     },
-    "spec/diagnostics.md:95": {
+    "spec/diagnostics.md:96": {
       "unsupported": "The accepted debug_print graph illustration, including its clock places, marks, and trigger options, is hgl-compiler#434 step 3.",
       "diagnostics": [
         {
           "code": "format.argument",
-          "line": 101
+          "line": 102
         },
         {
           "code": "format.specifier",
-          "line": 101
+          "line": 102
         },
         {
           "code": "format.unused",
-          "line": 106
+          "line": 107
         }
       ]
     },
@@ -218,7 +218,7 @@
         ]
       }
     },
-    "spec/numeric-operators.md:134": {
+    "spec/numeric-operators.md:135": {
       "scope": {
         "body": "expressions",
         "prefix": [
@@ -229,7 +229,7 @@
         ]
       }
     },
-    "spec/scalar-operators.md:339": {
+    "spec/scalar-operators.md:341": {
       "scope": {
         "body": "expressions",
         "prefix": [
@@ -240,7 +240,7 @@
         ]
       }
     },
-    "spec/scalar-operators.md:434": {
+    "spec/scalar-operators.md:436": {
       "scope": {
         "prefix": [
           "struct Point {",
@@ -254,27 +254,19 @@
       "diagnostics": [
         {
           "code": "operator.no_candidate",
-          "line": 436
+          "line": 438
         },
         {
           "code": "operator.no_candidate",
-          "line": 439
+          "line": 441
         },
         {
           "code": "operator.no_candidate",
-          "line": 439
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 440
+          "line": 441
         },
         {
           "code": "operator.no_candidate",
           "line": 442
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 443
         },
         {
           "code": "operator.no_candidate",
@@ -286,15 +278,11 @@
         },
         {
           "code": "operator.no_candidate",
-          "line": 450
+          "line": 446
         },
         {
           "code": "operator.no_candidate",
-          "line": 450
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 451
+          "line": 447
         },
         {
           "code": "operator.no_candidate",
@@ -306,32 +294,44 @@
         },
         {
           "code": "operator.no_candidate",
-          "line": 457
+          "line": 453
         },
         {
           "code": "operator.no_candidate",
-          "line": 458
+          "line": 454
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 454
         },
         {
           "code": "operator.no_candidate",
           "line": 459
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 460
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 461
         }
       ]
     },
-    "spec/scalar-operators.md:472": {
+    "spec/scalar-operators.md:474": {
       "unsupported": "OPS-14 / hgl_core#198: pair_below and its assertion await the tuple-order candidate; order remains checked.",
       "diagnostics": [
         {
           "code": "operator.no_candidate",
-          "line": 486
+          "line": 488
         }
       ],
       "supported_excludes": [
-        486,
-        497
+        488,
+        499
       ]
     },
-    "spec/scalar-operators.md:507": {
+    "spec/scalar-operators.md:509": {
       "scope": {
         "body": "expressions",
         "prefix": [

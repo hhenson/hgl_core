@@ -100,33 +100,33 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             entries["spec/indexing-and-members.md:279"].diagnostics,
             (check_spec_accepted.ExpectedDiagnostic("name.unknown", 307),),
         )
-        self.assertIn("hgl_core#198", entries["spec/scalar-operators.md:472"].unsupported)
+        self.assertIn("hgl_core#198", entries["spec/scalar-operators.md:474"].unsupported)
         self.assertEqual(
-            entries["spec/scalar-operators.md:472"].diagnostics,
-            (check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 486),),
+            entries["spec/scalar-operators.md:474"].diagnostics,
+            (check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 488),),
         )
         self.assertEqual(entries["spec/indexing-and-members.md:279"].supported_excludes, (307,))
-        self.assertEqual(entries["spec/scalar-operators.md:472"].supported_excludes, (486, 497))
+        self.assertEqual(entries["spec/scalar-operators.md:474"].supported_excludes, (488, 499))
         self.assertNotIn("spec/value-function-lifting.md:88", entries)
         self.assertIn("spec/temporal-endpoints.md:330", entries)
         for location, links in {
             "spec/collection-operations.md:109": ("hgl_core#281", "#282", "hgl-compiler#1339"),
             "spec/compound-assignment.md:151": ("hgl_core#187", "hgl-compiler#1051"),
-            "spec/diagnostics.md:95": ("hgl-compiler#434",),
+            "spec/diagnostics.md:96": ("hgl-compiler#434",),
         }.items():
             for link in links:
                 self.assertIn(link, entries[location].unsupported)
         self.assertEqual(len(entries["spec/collection-operations.md:109"].diagnostics), 29)
         self.assertEqual(len(entries["spec/compound-assignment.md:151"].diagnostics), 13)
-        self.assertEqual(len(entries["spec/diagnostics.md:95"].diagnostics), 3)
-        self.assertEqual(len(entries["spec/scalar-operators.md:434"].diagnostics), 16)
+        self.assertEqual(len(entries["spec/diagnostics.md:96"].diagnostics), 3)
+        self.assertEqual(len(entries["spec/scalar-operators.md:436"].diagnostics), 16)
         self.assertIn(
             check_spec_accepted.ExpectedDiagnostic("syntax.expected_token", 177),
             entries["spec/collection-operations.md:109"].diagnostics,
         )
         self.assertEqual(
-            entries["spec/scalar-operators.md:434"].diagnostics.count(
-                check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 452)
+            entries["spec/scalar-operators.md:436"].diagnostics.count(
+                check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 454)
             ),
             2,
         )
