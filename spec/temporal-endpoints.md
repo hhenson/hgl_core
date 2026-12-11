@@ -158,6 +158,10 @@ selectors follow the language contract rather than this one-endpoint table.
   has no child. `all_valid(x)` of a type with children that is not valid
   returns false. It takes only a type with children and a window (END-9; the
   language's TIME-9).
+  The nullable of a type with children, `Quote?`, has its V's children (the
+  language's TYPE-9). While it holds a published null, `valid(x)` and
+  `all_valid(x)` return true and `valid` of each child returns false. While
+  it holds none, each returns what it does for the V.
   The [collection validity cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/collection_ticks.hgl)
   check a fixed list, a tuple and a struct, and a struct with an optional
   field.
@@ -174,6 +178,10 @@ selectors follow the language contract rather than this one-endpoint table.
   of one that is not all valid takes the same three forms. An unset optional
   part of an otherwise readable whole is null, and its own `valid`
   tells that case from a published null.
+  A value required of a child of a nullable that holds a published null
+  fails with `value.null`, whatever its place takes: the nullable is read
+  where its V is expected, and no child is reached (the language's
+  TIME-9, ERR-12).
   A dictionary or unsized list is admitted for a whole read where it
   is valid. The dictionary omits wholly unset entries. An entry that
   is valid but not all valid makes the whole dictionary read take the
