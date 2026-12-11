@@ -3423,7 +3423,6 @@
           "conformance.language.rejected::backslash_before_a_comment",
           "conformance.language.rejected::backslash_before_a_token",
           "conformance.language.rejected::stray_accent",
-          "conformance.language.rejected::stray_byte_order_mark",
           "conformance.language.rejected::stray_dollar",
           "conformance.language.rejected::stray_form_feed"
         ],
@@ -6940,7 +6939,7 @@
   "suite_counts": {
     "core_conformance": 221,
     "language_accepted": 79,
-    "language_rejected": 231,
+    "language_rejected": 230,
     "runtime": 227,
     "runtime_realtime": 2
   }

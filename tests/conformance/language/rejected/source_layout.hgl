@@ -71,7 +71,8 @@ const fn comment_break_and_line_break(first: i64) -> i64 {
 
 /**
 A body's opening brace continues its header across one line break, not across
-a blank line: the blank line ends the incomplete header.
+a blank line: the blank line ends the incomplete header, and the rejection is
+at the brace the header cannot take.
 
 Rules:
     LEX-5
@@ -80,9 +81,9 @@ Status:
     agreed
 */
 test a_body_detached_by_a_blank_line {
-    # expect-error(parse, "syntax.expected_token")
     fn detached<T>(a: T, b: T) -> T requires T in {i64, f64}
 
+    # expect-error(parse, "syntax.expected_token")
     { 0 }
 }
 
