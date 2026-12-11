@@ -1205,22 +1205,22 @@ const fn member_or_zero(member: i64?) -> i64 {
 const fn sum_or_zero(first: i64?, second: i64?) -> i64 =>
     member_or_zero(first) + member_or_zero(second)
 
-const fn length_and_member(name: str, member: i64?) -> i64 =>
-    name.len() * 100 + member_or_zero(member)
+const fn flag_and_member(flag: bool, member: i64?) -> i64 =>
+    (if flag { 100 } else { 200 }) + member_or_zero(member)
 
-const fn member_and_length(member: i64?, name: str?) -> i64 {
-    let length = if name == null { 0 } else { name.len() }
-    return member_or_zero(member) * 100 + length
+const fn member_and_flag(member: i64?, flag: bool?) -> i64 {
+    let marked = if flag == null { 0 } else if flag { 1 } else { 2 }
+    return member_or_zero(member) * 100 + marked
 }
 
 fn nullable_fixed_sums(first: list<i64, 2>, second: list<i64, 2>) -> list<i64, 2> =>
     map(sum_or_zero, first, second)
 
-fn nullable_fixed_whole(names: list<str, 2>, member: i64) -> list<i64, 2> =>
-    map(length_and_member, names, member)
+fn nullable_fixed_whole(flags: list<bool, 2>, member: i64) -> list<i64, 2> =>
+    map(flag_and_member, flags, member)
 
-fn nullable_fixed_mixed(member: i64, names: list<str, 2>) -> list<i64, 2> =>
-    map(member_and_length, member, names)
+fn nullable_fixed_mixed(member: i64, flags: list<bool, 2>) -> list<i64, 2> =>
+    map(member_and_flag, member, flags)
 
 fn nullable_fixed_own(members: list<i64?, 2>, member: i64) -> list<i64, 2> =>
     map(sum_or_zero, members, member)
@@ -1259,15 +1259,15 @@ Status:
     agreed
 */
 test fixed_map_takes_members_and_whole_values_for_nullable_parameters {
-    assert eval nullable_fixed_whole(names: [["a", "bcd"]], member: [7]) == [[107, 307]]
-    assert eval nullable_fixed_mixed(member: [7], names: [["a", "bcd"]]) == [[701, 703]]
+    assert eval nullable_fixed_whole(flags: [[true, false]], member: [7]) == [[107, 207]]
+    assert eval nullable_fixed_mixed(member: [7], flags: [[true, false]]) == [[701, 702]]
     assert eval nullable_fixed_own(members: [[1, null]], member: [5]) == [[6, 5]]
 }
 
-fn record_nullable_member(key: i64, member: i64?) {
+fn record_nullable_member(key: i64, tick: bool, member: i64?) {
     inject global_state
-    when {
-        let recorded = if member == null { -1 } else { member }
+    when valid(key, tick) {
+        let recorded = if valid(member) { member_or_zero(member) } else { -1 }
         if key == 0 { put(global_state, "nullable.first", recorded) }
         else { put(global_state, "nullable.second", recorded) }
     }
@@ -1280,26 +1280,28 @@ fn nullable_recorded(probe: bool) -> list<i64, 2> {
     }
 }
 
-fn map_resultless_nullable(members: list<i64, 2>, probe: bool) -> list<i64, 2> {
-    map(record_nullable_member, members)
+fn map_resultless_nullable(members: list<i64, 2>, tick: bool, probe: bool) -> list<i64, 2> {
+    map(record_nullable_member, member: members, tick: tick)
     return nullable_recorded(probe)
 }
 
 /**
-A resultless fixed-size map gives a parameter of `T?` null at a position that is not valid.
+A resultless fixed-size map runs a child for a parameter of `T?` at every position.
 
-Only the second position is valid. A probe on the next cycle reads what
-each child recorded, `-1` for the null.
+Only the second position is valid. A node's child is not lifted: it sees
+the first position's input as not valid and records `-1`. A probe on the
+next cycle reads what each child recorded.
 
 Rules:
-    MAP-2, MAP-8, MAP-10, FN-11
+    MAP-2, MAP-8, MAP-10
 
 Status:
     agreed
 */
-test fixed_map_runs_resultless_children_with_a_null_member {
+test fixed_map_runs_resultless_children_for_a_nullable_parameter {
     assert eval map_resultless_nullable(
         members: [delta<list<i64, 2>>(updated: [1: 5]), _],
+        tick: [true, _],
         probe: [_, true],
     ) == [_, [-1, 5]]
 }

@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 151,
+  "cases_with_more_than_three_rules": 150,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "cd1cd4d5a19b6b84b5f813cba11d4a5fa90ddb8c",
   "rules": {
@@ -2086,7 +2086,6 @@
       "cases": {
         "core_conformance": [
           "core_conformance::fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position",
-          "core_conformance::fixed_map_runs_resultless_children_with_a_null_member",
           "core_conformance::fixed_nullable_ordered_keeps_member_and_seed_ticks_separate",
           "core_conformance::fixed_nullable_tree_leaves_an_unchanged_pair_idle",
           "core_conformance::keyed_map_gives_a_nullable_parameter_null_for_a_missing_entry",
@@ -3709,6 +3708,7 @@
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::map_mixed_split_shapes",
+          "conformance.language.rejected::map_nullable_lists_of_two_sizes",
           "conformance.language.rejected::map_positional_with_keys"
         ],
         "runtime": [],
@@ -3724,7 +3724,7 @@
           "core_conformance::fixed_map_propagates_child_failure",
           "core_conformance::fixed_map_propagates_resultless_child_failure",
           "core_conformance::fixed_map_runs_resultless_children",
-          "core_conformance::fixed_map_runs_resultless_children_with_a_null_member",
+          "core_conformance::fixed_map_runs_resultless_children_for_a_nullable_parameter",
           "core_conformance::keyed_inner_join_updates_members_and_removes_departing_keys",
           "core_conformance::keyed_map_ignores_unpublished_children",
           "core_conformance::keyed_map_keeps_nested_result_deltas",
@@ -3754,7 +3754,7 @@
           "core_conformance::fixed_map_binds_positional_and_named_arguments",
           "core_conformance::fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position",
           "core_conformance::fixed_map_runs_resultless_children",
-          "core_conformance::fixed_map_runs_resultless_children_with_a_null_member",
+          "core_conformance::fixed_map_runs_resultless_children_for_a_nullable_parameter",
           "core_conformance::fixed_map_selects_compatible_callback_arguments",
           "core_conformance::fixed_map_takes_members_and_whole_values_for_nullable_parameters",
           "core_conformance::growing_map_takes_members_for_nullable_parameters",
@@ -3769,6 +3769,9 @@
         ],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::map_narrowing_nullable_members",
+          "conformance.language.rejected::map_nullable_lists_of_two_sizes",
+          "conformance.language.rejected::map_nullable_parameters_given_other_types",
           "conformance.language.rejected::map_resultless_whole_function_of_another_signature",
           "conformance.language.rejected::map_whole_function_of_another_signature"
         ],
@@ -3840,7 +3843,9 @@
           "core_conformance::growing_map_takes_members_for_nullable_parameters"
         ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::map_nullable_lists_of_two_sizes"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3875,7 +3880,7 @@
       "cases": {
         "core_conformance": [
           "core_conformance::fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position",
-          "core_conformance::fixed_map_runs_resultless_children_with_a_null_member",
+          "core_conformance::fixed_map_runs_resultless_children_for_a_nullable_parameter",
           "core_conformance::keyed_map_gives_a_nullable_parameter_null_for_a_missing_entry",
           "core_conformance::keyed_map_ignores_unpublished_children",
           "core_conformance::keyed_map_joins_three_split_dictionaries",
@@ -6478,7 +6483,7 @@
   "suite_counts": {
     "core_conformance": 226,
     "language_accepted": 53,
-    "language_rejected": 169,
+    "language_rejected": 172,
     "runtime": 202,
     "runtime_realtime": 2
   }
