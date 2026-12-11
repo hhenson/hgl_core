@@ -1,29 +1,197 @@
 {
   "fragments": {
     "spec/collection-operations.md:109": {
-      "unsupported": "COLL-6 / hgl-compiler#1339: the compiler does not parse the first `in` membership assertion.",
+      "unsupported": "The example states that its collection operations are undeclared; COLL-6's `in` parser gap is hgl-compiler#1339.",
       "diagnostics": [
         {
-          "code": "parse.expected",
+          "code": "name.unknown",
+          "line": 112
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 114
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 116
+        },
+        {
+          "code": "name.unknown",
+          "line": 119
+        },
+        {
+          "code": "name.unknown",
+          "line": 123
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 127
+        },
+        {
+          "code": "name.unknown",
+          "line": 142
+        },
+        {
+          "code": "name.unknown",
+          "line": 143
+        },
+        {
+          "code": "name.unknown",
+          "line": 144
+        },
+        {
+          "code": "name.unknown",
+          "line": 145
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 150
+        },
+        {
+          "code": "name.unknown",
+          "line": 159
+        },
+        {
+          "code": "name.unknown",
+          "line": 161
+        },
+        {
+          "code": "type.mismatch",
           "line": 177
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 177
+        },
+        {
+          "code": "name.unknown",
+          "line": 177
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 177
+        },
+        {
+          "code": "type.mismatch",
+          "line": 178
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 178
+        },
+        {
+          "code": "name.unknown",
+          "line": 178
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 178
+        },
+        {
+          "code": "type.mismatch",
+          "line": 179
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 179
+        },
+        {
+          "code": "type.mismatch",
+          "line": 180
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 180
+        },
+        {
+          "code": "type.mismatch",
+          "line": 181
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 181
+        },
+        {
+          "code": "name.unknown",
+          "line": 181
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 181
         }
       ]
     },
     "spec/compound-assignment.md:151": {
-      "unsupported": "OPS-1: the current compiler has no integer // candidate taking the zero: .fail option.",
+      "unsupported": "OPS-1 and the collection compound forms await the candidates and configured-operator parsing used by this conformance-planned example.",
       "diagnostics": [
         {
           "code": "operator.no_candidate",
           "line": 158
+        },
+        {
+          "code": "name.unknown",
+          "line": 158
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 158
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 162
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 163
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 167
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 168
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 176
+        },
+        {
+          "code": "name.unknown",
+          "line": 176
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 176
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 178
+        },
+        {
+          "code": "name.unknown",
+          "line": 178
+        },
+        {
+          "code": "syntax.expected_token",
+          "line": 178
         }
       ]
     },
     "spec/diagnostics.md:95": {
-      "unsupported": "FMT-9: the current compiler rejects an evaluation-time format place in value code.",
+      "unsupported": "FMT-9: the current compiler rejects the value-code evaluation-time place and mark, and the configured book argument.",
       "diagnostics": [
         {
           "code": "format.argument",
           "line": 101
+        },
+        {
+          "code": "format.specifier",
+          "line": 101
+        },
+        {
+          "code": "format.unused",
+          "line": 106
         }
       ]
     },
@@ -87,6 +255,66 @@
         {
           "code": "operator.no_candidate",
           "line": 436
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 439
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 439
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 440
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 442
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 443
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 444
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 445
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 450
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 450
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 451
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 452
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 452
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 457
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 458
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 459
         }
       ]
     },

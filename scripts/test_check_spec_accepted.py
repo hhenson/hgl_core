@@ -105,9 +105,19 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         self.assertEqual(entries["spec/indexing-and-members.md:279"].supported_excludes, (307,))
         self.assertEqual(entries["spec/scalar-operators.md:472"].supported_excludes, (486, 497))
         self.assertIn("PR #336", entries["spec/value-function-lifting.md:88"].unsupported)
-        self.assertEqual(
+        self.assertEqual(len(entries["spec/collection-operations.md:109"].diagnostics), 29)
+        self.assertEqual(len(entries["spec/compound-assignment.md:151"].diagnostics), 13)
+        self.assertEqual(len(entries["spec/diagnostics.md:95"].diagnostics), 3)
+        self.assertEqual(len(entries["spec/scalar-operators.md:434"].diagnostics), 16)
+        self.assertIn(
+            check_spec_accepted.ExpectedDiagnostic("syntax.expected_token", 177),
             entries["spec/collection-operations.md:109"].diagnostics,
-            (check_spec_accepted.ExpectedDiagnostic("parse.expected", 177),),
+        )
+        self.assertEqual(
+            entries["spec/scalar-operators.md:434"].diagnostics.count(
+                check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 452)
+            ),
+            2,
         )
 
     def test_only_an_immediately_labelled_hgl_fence_is_accepted(self):
