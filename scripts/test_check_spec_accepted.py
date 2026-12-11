@@ -146,6 +146,9 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             "```hgl\nconst fn nullable() -> i64? => null\n```\n\n"
             "Accepted expression fragments for OPS-8, with `price` an `f64` in scope:\n\n"
             "```hgl\nconvert<i64>(price)\n```\n\n"
+            "## Examples\n"
+            "### Accepted illustration\n\n"
+            "```hgl\nconst fn adjacent_heading() -> i64 => 4\n```\n\n"
             "Previously Accepted; deliberate rejection:\n\n"
             "```hgl\nREJECT\n```\n\n"
             "Accepted calls are shown above. This example is deliberately rejected:\n\n"
@@ -177,6 +180,7 @@ class AcceptedSpecCheckTest(unittest.TestCase):
                 "const fn equality() -> bool => true\n",
                 "const fn nullable() -> i64? => null\n",
                 "convert<i64>(price)\n",
+                "const fn adjacent_heading() -> i64 => 4\n",
             ],
         )
         self.assertEqual(fragments[1].source_line, 19)

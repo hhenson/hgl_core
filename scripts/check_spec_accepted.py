@@ -61,7 +61,7 @@ def accepted_label(lines: list[str], opening: int) -> bool:
     start = previous
     while start > 0 and lines[start - 1].strip():
         start -= 1
-    for index in range(start, previous + 1):
+    for index in range(previous, start - 1, -1):
         if re.match(r"^\s*#{1,6}\s+", lines[index]):
             return index == previous and bool(
                 re.fullmatch(r"#{1,6}\s+Accepted illustration", lines[index].strip())
