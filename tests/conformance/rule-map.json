@@ -6317,8 +6317,7 @@
           "core_conformance::delta_text_from_collection_ticks",
           "core_conformance::delta_text_from_nullable_list_ticks",
           "core_conformance::delta_text_uses_property_iteration_order",
-          "core_conformance::keyed_map_keeps_nested_result_deltas",
-          "core_conformance::ordinary_type_field"
+          "core_conformance::keyed_map_keeps_nested_result_deltas"
         ],
         "language_accepted": [
           "conformance.language.accepted::a_dictionary_delta_accepts_a_bare_atomic_payload",
@@ -6436,14 +6435,6 @@
         ],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::reject_dict_delta",
-          "conformance.language.rejected::reject_generic_delta",
-          "conformance.language.rejected::reject_list_delta",
-          "conformance.language.rejected::reject_nullable_delta",
-          "conformance.language.rejected::reject_set_delta",
-          "conformance.language.rejected::reject_struct_delta",
-          "conformance.language.rejected::reject_tuple_delta",
-          "conformance.language.rejected::reject_type_delta",
           "conformance.language.rejected::temporal_call_in_a_value_type_query"
         ],
         "runtime": [
@@ -6459,7 +6450,16 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::reject_dict_delta",
+          "conformance.language.rejected::reject_generic_delta",
+          "conformance.language.rejected::reject_list_delta",
+          "conformance.language.rejected::reject_nullable_delta",
+          "conformance.language.rejected::reject_set_delta",
+          "conformance.language.rejected::reject_struct_delta",
+          "conformance.language.rejected::reject_tuple_delta",
+          "conformance.language.rejected::reject_type_delta"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6950,7 +6950,6 @@
     "TYPE-8",
     "TYPE-10",
     "TYPE-13",
-    "TYPE-19",
     "TYPE-20",
     "TYPE-21",
     "TYPE-22",
