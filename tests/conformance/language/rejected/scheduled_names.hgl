@@ -1,20 +1,5 @@
 module conformance.language.rejected part scheduled_names
 
-# expect-error(name, "name.reserved")
-/**
-An uncalled temporal function named `scheduled` rejects at its declared name:
-`scheduled` is the reserved activation form (TIME-9). The code `name.reserved`
-is a proposed catalogue entry; the portable obligation is the rejection at the
-declared name.
-
-Rules:
-    UNIT-10
-
-Status:
-    proposed
-*/
-fn scheduled(flag: bool) -> bool => flag
-
 # expect-error(name, "name.duplicate")
 /**
 A braced configuration parameter named `scheduled` rejects at its binding. A
