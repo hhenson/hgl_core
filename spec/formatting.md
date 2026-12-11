@@ -4,6 +4,7 @@ Status: FMT-1 through FMT-9 are agreed. The [reference](#reference)
 lists every form in one place. The operator, its value candidate and `Marked` are declared in
 [`hgl/native/formatting.hgl`](../hgl/native/formatting.hgl).
 The scalar graph candidates are in [hgl/core/formatting.hgl](../hgl/core/formatting.hgl).
+`hgl/` does not declare the option `print_delta` (FMT-8) yet.
 
 ## Scope and API
 

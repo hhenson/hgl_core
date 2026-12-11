@@ -451,7 +451,7 @@ checks the `W` trace.
 
 ## Multiple writes in one cycle
 
-This illustration of END-5 uses proposed set delta syntax and semantics.
+This illustration of END-5 uses a set's delta (the language's TYPE-16).
 `C` is the command input, `S` is the output of `change_members`, and `R` is
 the output of `read_delta`.
 
@@ -491,9 +491,10 @@ At `t2`, the addition and removal of `2` cancel in the set delta. The
 [core eval fixture](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/set_endpoints.hgl)
 checks the published `R` trace.
 
-## Proposed examples and conformance observations
+## Scalar observations
 
-Bounded scalar-output trace at increasing evaluation times:
+These follow END-1 to END-6. Bounded scalar-output trace at increasing
+evaluation times:
 
 | Event | valid | modified | Retained payload | last_modified |
 | --- | --- | --- | --- | --- |
