@@ -1706,8 +1706,10 @@ Options:
 Returns:
     The quotient, of the type the table gives, or under `.error` a
     `result` of it: `ok` even where the quotient is a NaN or an infinity.
-    An `err` given where its T is expected raises (ERR-5): the enclosing
-    value function gives that error as its failure, and a `when` node fails.
+    An `err` given where its T is expected raises (ERR-5): a value function
+    that gives a `result<U, error>` gives that error as its own failure; one
+    that gives a plain value or nothing has an execution failure; a `when`
+    node fails.
 
 Raises:
     - `numeric.division_by_zero`: a zero divisor under `.fail`.
@@ -1826,9 +1828,10 @@ Options:
 
 Returns:
     The floored quotient, of the type the table gives, or under `.error` a
-    `result` of it. An `err` given where its T is expected raises (ERR-5):
-    the enclosing value function gives that error as its failure, and a
-    `when` node fails.
+    `result` of it. An `err` given where its T is expected raises (ERR-5): a
+    value function that gives a `result<U, error>` gives that error as its
+    own failure; one that gives a plain value or nothing has an execution
+    failure; a `when` node fails.
 
 Raises:
     - `numeric.division_by_zero`: a zero divisor under `.fail`.
@@ -1950,9 +1953,10 @@ Options:
 
 Returns:
     The remainder, of the type the table gives, or under `.error` a
-    `result` of it. An `err` given where its T is expected raises (ERR-5):
-    the enclosing value function gives that error as its failure, and a
-    `when` node fails.
+    `result` of it. An `err` given where its T is expected raises (ERR-5): a
+    value function that gives a `result<U, error>` gives that error as its
+    own failure; one that gives a plain value or nothing has an execution
+    failure; a `when` node fails.
 
 Raises:
     - `numeric.division_by_zero`: a zero divisor under `.fail`.
