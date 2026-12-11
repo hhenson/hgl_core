@@ -36,25 +36,28 @@ test a_binding_holds_a_dynamic_child_endpoint {
     }
 }
 
-fn read_bound_slot_as_forms(pair: list<i64, 2>, slot: i64) -> tuple<i64?, str> {
+fn read_bound_slot_as_forms(pair: list<i64, 2>, slot: i64) -> tuple<i64?, str, i64?> {
     when {
         let entry = pair[slot]
         let nullable: i64? = entry
         let checked: result<i64, error> = entry
-        return (nullable, outcome_code(checked))
+        let change: i64? = delta_value(entry)
+        return (nullable, value_or_code(checked), change)
     }
 }
 
-fn bound_slot_forms(position: i64, reading: i64, slot: i64) -> tuple<i64?, str> =>
+fn bound_slot_forms(position: i64, reading: i64, slot: i64) -> tuple<i64?, str, i64?> =>
     read_bound_slot_as_forms(set_one_position(position, reading), slot)
 
 /**
 Each use of a bound endpoint chooses its own read form.
-The valid child gives a value and `ok`. The unset child gives null in the
-nullable form and `err` coded `value.unset_read` in the result form.
+The valid child gives a value and `ok(3)`. The unset child gives null in the
+nullable form and `err` coded `value.unset_read` in the result form. Selecting
+the valid child again without a fresh publication retains its value but gives
+a null delta.
 
 Rules:
-    TIME-1, ERR-14, ERR-15, END-8
+    TIME-1, ERR-14, ERR-15, END-3, END-8, TYPE-16
 
 Status:
     agreed
@@ -64,7 +67,7 @@ test a_bound_child_is_read_in_the_form_of_each_use {
         position: [0, _, _],
         reading:  [3, _, _],
         slot:     [0, 1, 0],
-    ) == [(3, "ok"), (null, "value.unset_read"), (3, "ok")]
+    ) == [(3, "3", 3), (null, "value.unset_read", null), (3, "3", null)]
 }
 
 fn read_slot_delta_as_nullable(pair: list<i64, 2>, slot: i64) -> i64? {

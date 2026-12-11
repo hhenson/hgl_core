@@ -249,6 +249,9 @@ it by type, giving an argument of type `P` whole and one of type
 `list<P, N>` its entry at `at` (MAP-2). No candidate could give a whole
 function, which a candidate would take as a value and return (FN-17).
 
+The hgraph target supports positional `map` over one split growing list
+with a child function that returns a result.
+
 ## Rules
 
 ### Mapping
