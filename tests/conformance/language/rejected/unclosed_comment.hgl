@@ -1,0 +1,16 @@
+module conformance.language.rejected part unclosed_comment
+
+# This file holds one case, last: a block comment the file ends inside swallows
+# the source after it, so the case has a file of its own.
+
+# expect-error(parse, "comment.unclosed")
+/**
+A block comment that reaches the end of the file with no closing delimiter is a source error.
+
+Rules:
+    LEX-2
+
+Status:
+    agreed
+*/
+const BEFORE_AN_UNCLOSED_COMMENT: i64 = 1 /* never closed
