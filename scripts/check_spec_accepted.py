@@ -61,11 +61,18 @@ def accepted_label(lines: list[str], opening: int) -> bool:
     start = previous
     while start > 0 and lines[start - 1].strip():
         start -= 1
+    label = "\n".join(lines[start : previous + 1]).strip()
+    if re.fullmatch(r"#{1,6}\s+Accepted illustration", label):
+        return True
     return bool(
         re.match(
-            r"^\s*(?:#{1,6}\s+)?Accepted "
-            r"(?:illustrations?|fragments?|expression fragments|value-function fragments?)\b",
-            lines[start],
+            r"^Accepted (?:"
+            r"illustration(?:\s*[:,;.]| of\b)"
+            r"|fragments?(?:\s*[:,;.]| in\b| for\b| with\b)"
+            r"|expression fragments(?:\s*[:,;.]| for\b| with\b)"
+            r"|value-function fragments?(?:\s*[:,;.]| using\b)"
+            r")",
+            label,
         )
     )
 

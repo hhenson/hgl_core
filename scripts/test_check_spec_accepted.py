@@ -133,19 +133,38 @@ class AcceptedSpecCheckTest(unittest.TestCase):
     def test_discovery_skips_blank_lines_and_rejects_non_label_prose(self):
         self.write_spec(
             "# Accepted illustration\n\n"
+            "```hgl\nconst fn heading() -> i64 => 1\n```\n\n"
             "```sh\nnot HGL\n```\n\n"
             "```hgl\nconst fn not_labelled() -> i64 => 1\n```\n\n"
             "Accepted expression fragments:\n\n\n"
             "  ```hgl\n  1 + 2\n  ```\n\n"
+            "Accepted illustration, complete module:\n\n"
+            "```hgl\nconst fn illustration() -> i64 => 3\n```\n\n"
+            "Accepted illustration of equality between values:\n\n"
+            "```hgl\nconst fn equality() -> bool => true\n```\n\n"
+            "Accepted value-function fragment using the language's `T?` annotation:\n\n"
+            "```hgl\nconst fn nullable() -> i64? => null\n```\n\n"
             "Previously Accepted; deliberate rejection:\n\n"
             "```hgl\nREJECT\n```\n\n"
             "Accepted calls are shown above. This example is deliberately rejected:\n\n"
+            "```hgl\nREJECT\n```\n\n"
+            "Accepted illustrations are shown above. This example is deliberately rejected:\n\n"
+            "```hgl\nREJECT\n```\n\n"
+            "Accepted illustration is deliberately rejected:\n\n"
             "```hgl\nREJECT\n```\n"
         )
         fragments = check_spec_accepted.find_fragments(self.root)
-        self.assertEqual(len(fragments), 1)
-        self.assertEqual(fragments[0].text, "1 + 2\n")
-        self.assertEqual(fragments[0].source_line, 15)
+        self.assertEqual(
+            [fragment.text for fragment in fragments],
+            [
+                "const fn heading() -> i64 => 1\n",
+                "1 + 2\n",
+                "const fn illustration() -> i64 => 3\n",
+                "const fn equality() -> bool => true\n",
+                "const fn nullable() -> i64? => null\n",
+            ],
+        )
+        self.assertEqual(fragments[1].source_line, 19)
 
     def test_expression_scope_preserves_source_lines(self):
         fragment = check_spec_accepted.Fragment("spec/example.md", 3, 4, "1 + 2\nconvert<f64>(count)\n")
