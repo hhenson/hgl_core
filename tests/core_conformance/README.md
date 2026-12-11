@@ -32,7 +32,7 @@ source is `hgl/`.
 | `structural_conversion` | Collection text, component conversions and iteration order |
 | `nullable_result_text` | The text of a nullable, an `error` and a result, alone and as parts, and the `convert(T) -> str` requirement over them |
 | `output` | Output to each process stream and publications from a writing handler |
-| `diagnostics` | Value-code diagnostic bytes, explicit marks, wall time and handler publications |
+| `diagnostics` | Value-code diagnostic bytes, explicit marks, wall time, handler publications, and the graph and trigger forms' sampling, validity and marks |
 | `tenors` | Tenor arithmetic, text, calendar extension and rolling rules |
 | `zoned_datetimes` | A duration added to a zoned datetime, and equality by instant and zone or as UTC |
 

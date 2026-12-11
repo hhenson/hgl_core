@@ -1,0 +1,46 @@
+module conformance.language.accepted part type_values
+
+struct FreightTag {
+    Type: Type
+    dock: str
+}
+
+const fn locate() -> str {
+    let Type = FreightTag(Type: type(false), dock: "south")
+    let bins: dict<Type, str> = [type(9): "north", type(true): Type.dock]
+    return bins[Type.Type]
+}
+
+/**
+Type is an ordinary name for a field and a local, and equal types are one dictionary key.
+The field holds the bool descriptor, so it finds the entry written under type(true).
+
+Rules:
+    TYPE-18, GEN-13
+
+Status:
+    agreed
+*/
+test a_field_and_a_local_named_type_look_up_the_bool_entry {
+    assert locate() == "south"
+}
+
+const fn damaged() -> i64 => 23 // 0
+
+const fn identify<V>(sample: V) -> str => convert<str>(type(sample))
+
+const fn cold_type_name() -> str => identify(type(damaged()))
+
+/**
+A type query evaluates nothing of its operand, and the query of a Type describes Type.
+The floor division by zero in damaged stays unevaluated.
+
+Rules:
+    TYPE-18, FMT-5
+
+Status:
+    agreed
+*/
+test a_nested_type_query_describes_type_without_evaluating {
+    assert cold_type_name() == "Type"
+}

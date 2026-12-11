@@ -69,7 +69,7 @@ The first tick publishes an empty list. The next two snapshots are [1, 2]
 and [1, 5]. The intervening silence has no snapshot to process.
 
 Rules:
-    TIME-7, FN-6, FN-12
+    TIME-7, FN-6, FN-12, LIFT-1, LIFT-9, LIFT-10
 
 Status:
     agreed
@@ -121,7 +121,7 @@ Save [1, 2], then change the second reading to 7 and read the stored 2.
 Saving the latest result makes the last read return 7.
 
 Rules:
-    FN-12, FN-13, TIME-7
+    FN-12, FN-13, TIME-7, LIFT-14, LIFT-22
 
 Status:
     agreed
