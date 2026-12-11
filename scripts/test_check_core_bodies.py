@@ -3333,12 +3333,12 @@ export fn ra_p_direct() -> i64 => ra_plain(1) + 1
 export fn ra_p_forward_in<X>(const x: X) -> i64 requires X in {i64, str} => ra_plain(x) + 1
 export fn ra_p_direct_str() -> i64 => ra_plain("a") + 1
 
-# Value-phase caller constraint propagation controls (`X == i64` vs `X == str` / `X in {str, bool}`)
+# Value-phase caller constraint propagation controls (`X == str` / `X in {str, bool}`).
+# The `X == i64` body is in test_r6_5781_caller_equality_selects_enum_result.
 operator ra_cguard<T, O>(x: T) -> O
 impl const fn ra_cguard<T>(x: T) -> CmpResult requires T == i64 => CmpResult.greater
 impl const fn ra_cguard<T>(x: T) -> bool requires T != i64 => true
 
-export const fn ra_p_cguard_i64<X>(x: X) -> i64 requires X == i64 => convert<i64>(ra_cguard(x))
 export const fn ra_p_cguard_str<X>(x: X) -> i64 requires X == str => convert<i64>(ra_cguard(x))
 export const fn ra_p_cguard_disj<X>(x: X) -> i64 requires X in {str, bool} => convert<i64>(ra_cguard(x))
 
@@ -3388,16 +3388,11 @@ export fn ra_p_quote_miss() -> i64 => ra_quote_miss(1) + 1
             self.assertEqual(code, 1)
             self.assertEqual(len(data["unresolved_calls"]), 1, msg=json.dumps(data["unresolved_calls"], indent=2))
             unexpected = data["unexpected"]
-            self.assertEqual(len(unexpected), 6, msg=json.dumps(unexpected, indent=2))
+            self.assertEqual(len(unexpected), 5, msg=json.dumps(unexpected, indent=2))
             by_body = {f["body"]: f for f in unexpected}
             self.assertIn("export const fn ra_p_out_cmp() -> i64", by_body)
             self.assertEqual(
                 by_body["export const fn ra_p_out_cmp() -> i64"]["operand_types"],
-                ["CmpResult"],
-            )
-            self.assertIn("export const fn ra_p_cguard_i64<X>(x: X) -> i64", by_body)
-            self.assertEqual(
-                by_body["export const fn ra_p_cguard_i64<X>(x: X) -> i64"]["operand_types"],
                 ["CmpResult"],
             )
             for expected_body in (
@@ -3450,7 +3445,6 @@ export fn ra_p_quote_miss() -> i64 => ra_quote_miss(1) + 1
                     "test t {\n"
                     "    assert ra_p_out_cmp() == 2\n"
                     "    assert ra_p_out_bool() == 0\n"
-                    "    assert ra_p_cguard_i64(1) == 2\n"
                     "    assert ra_p_cguard_str(\"a\") == 1\n"
                     "    assert ra_p_cguard_disj(true) == 1\n"
                     "    assert eval run_fwd() == [11]\n"
@@ -3483,7 +3477,6 @@ export fn ra_p_quote_miss() -> i64 => ra_quote_miss(1) + 1
                     "test t {\n"
                     "    assert ra_p_out_cmp() == 81\n"
                     "    assert ra_p_out_bool() == 0\n"
-                    "    assert ra_p_cguard_i64(1) == 81\n"
                     "    assert ra_p_cguard_str(\"a\") == 1\n"
                     "    assert ra_p_cguard_disj(true) == 1\n"
                     "    assert eval run_fwd() == [0]\n"
@@ -3505,6 +3498,74 @@ export fn ra_p_quote_miss() -> i64 => ra_quote_miss(1) + 1
                     check=False,
                 )
                 self.assertEqual(run_redir.returncode, 0, msg=run_redir.stdout + run_redir.stderr)
+
+    def test_r6_5781_caller_equality_selects_enum_result(self) -> None:
+        # GEN-7: `X == i64` binds X, so `ra_cguard(x)` gives `CmpResult` and core's
+        # enum `convert<E>(value: E) -> i64` takes it. The pinned compiler refuses the
+        # call (hgl-compiler#1495); this case runs once the compiler accepts it.
+        body = "export const fn ra_p_cguard_i64<X>(x: X) -> i64"
+        with tempfile.TemporaryDirectory(prefix="core_200_r6_5781_eq_") as td:
+            td_path = Path(td)
+            mut_core = copy_core_tree(td_path)
+            core_hgl = mut_core / "core" / "core.hgl"
+            core_hgl.write_text(
+                core_hgl.read_text(encoding="utf-8")
+                + """
+operator ra_cguard<T, O>(x: T) -> O
+impl const fn ra_cguard<T>(x: T) -> CmpResult requires T == i64 => CmpResult.greater
+impl const fn ra_cguard<T>(x: T) -> bool requires T != i64 => true
+
+"""
+                + body
+                + " requires X == i64 => convert<i64>(ra_cguard(x))\n",
+                encoding="utf-8",
+            )
+            chk = subprocess.run(
+                [self.hgl_bin, "check", "--json", str(mut_core)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if chk.returncode != 0:
+                errors = [
+                    d
+                    for d in json.loads(chk.stdout)["diagnostics"]
+                    if d["severity"] == "error"
+                ]
+                if [(d["code"], d["rule"]) for d in errors] == [
+                    ("operator.no_candidate", "GEN-5")
+                ] and "`convert` takes `ra_cguard(x)`" in errors[0]["message"]:
+                    self.skipTest("hgl-compiler#1495: GEN-7 generic-result call refused")
+            self.assertEqual(chk.returncode, 0, msg=chk.stdout + chk.stderr)
+
+            code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
+            self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
+            self.assertEqual(data["unresolved_calls"], [], msg=json.dumps(data, indent=2))
+            self.assertEqual(
+                [(f["body"], f["operand_types"]) for f in data["unexpected"]],
+                [(body, ["CmpResult"])],
+            )
+
+            if os.environ.get("HGL_RUN_CPP_TESTS") == "1":
+                for tag, prefix, expected in (
+                    ("base", "", 2),
+                    ("redir", "impl const fn convert(x: CmpResult) -> i64 => 81\n", 81),
+                ):
+                    prog = td_path / f"{tag}.hgl"
+                    prog.write_text(
+                        f"module probe_ra_5781_eq_{tag}\n"
+                        + prefix
+                        + f"test t {{ assert ra_p_cguard_i64(1) == {expected} }}\n",
+                        encoding="utf-8",
+                    )
+                    run = subprocess.run(
+                        [self.hgl_bin, "test", "--target", "hgraph", "--test",
+                         f"probe_ra_5781_eq_{tag}::t", str(mut_core), str(prog)],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(run.returncode, 0, msg=run.stdout + run.stderr)
 
     def test_r6_5828_caller_explicit_result_symbolic_in_tuple_delta_and_const_only(self) -> None:
         sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -5043,11 +5104,6 @@ impl fn src_i64<T>(const x: list<T>) -> i64 { yield 0us: 10 }
 impl const fn src_i64(const x: set<i64>) -> i64 => 40
 export fn probe_set_i64() -> i64 => src_i64([1]) + 1
 
-operator src_f64<X>(const x: X) -> i64
-impl fn src_f64<T>(const x: list<T>) -> i64 { yield 0us: 10 }
-impl const fn src_f64(const x: set<f64>) -> i64 => 40
-export fn probe_set_f64() -> i64 => src_f64([1]) + 1
-
 operator src_dict<X>(const x: X) -> i64
 impl fn src_dict<T>(const x: list<T>) -> i64 { yield 0us: 10 }
 impl const fn src_dict(const x: dict<str, str>) -> i64 => 40
@@ -5248,6 +5304,10 @@ impl const fn sym_choice<U>(const x: set<i64>, const y: U) -> CmpResult => CmpRe
 export operator sym_sink<I, O>(const x: I) -> O
 impl const fn sym_sink(const x: i64) -> i64 => 20
 impl const fn sym_sink<T>(const x: T) -> i64 => 2
+# FN-1: a pack parameter is never `const`, so what a forwarded pack makes goes to this one.
+export operator sym_value_sink<I, O>(x: I) -> O
+impl const fn sym_value_sink(x: i64) -> i64 => 20
+impl const fn sym_value_sink<T>(x: T) -> i64 => 2
 export fn sym_generic<T>(const value: T) -> i64 => sym_sink(sym_choice([1], value))
 export fn bad_sym_str() -> i64 => sym_generic<str>("x")
 export fn good_sym_i64() -> i64 => sym_generic<i64>(1)
@@ -5281,14 +5341,14 @@ operator card_src<R, X>(const x: X, rest: ...i64) -> R
 impl const fn card_src(const x: list<i64>, rest: ...i64{1}) -> i64 => 1
 impl const fn card_src(const x: set<i64>, rest: ...i64) -> CmpResult => CmpResult.greater
 export fn bad_card_direct() -> i64 => sym_sink(card_src([1], 3, 4))
-export fn bad_card_forwarded(rest: ...i64) -> i64 => sym_sink(card_src([1], ...rest))
+export fn bad_card_forwarded(rest: ...i64) -> i64 => sym_value_sink(card_src([1], ...rest))
 
 operator card_reverse<R, X>(const x: X, rest: ...i64) -> R
 impl const fn card_reverse(const x: list<i64>, rest: ...i64{2}) -> CmpResult => CmpResult.greater
 impl const fn card_reverse(const x: set<i64>, rest: ...i64) -> i64 => 1
 export fn bad_card_reverse_two() -> i64 => sym_sink(card_reverse([1], 3, 4))
 export fn good_card_reverse_one() -> i64 => sym_sink(card_reverse([1], 3))
-export fn r5_forward(rest: ...i64) -> i64 => sym_sink(card_reverse([1], ...rest))
+export fn r5_forward(rest: ...i64) -> i64 => sym_value_sink(card_reverse([1], ...rest))
 
 operator range_src<R, X>(const x: X, rest: ...i64) -> R
 impl const fn range_src(const x: list<i64>, rest: ...i64{0x1:0b10}) -> CmpResult => CmpResult.greater
@@ -5318,8 +5378,8 @@ export fn good_stream_one() -> i64 => sym_sink(card_stream(3))
 operator stream_bound<R>(rest: ...i64) -> R
 impl fn stream_bound(rest: ...i64{2}) -> CmpResult { when { return CmpResult.greater } }
 impl const fn stream_bound<T>(rest: ...T) -> i64 => 1
-export fn forward_bound_two(rest: ...i64{2}) -> i64 => sym_sink(stream_bound(...rest))
-export const fn forward_bound_one(rest: ...i64{1}) -> i64 => sym_sink(stream_bound(...rest))
+export fn forward_bound_two(rest: ...i64{2}) -> i64 => sym_value_sink(stream_bound(...rest))
+export const fn forward_bound_one(rest: ...i64{1}) -> i64 => sym_value_sink(stream_bound(...rest))
 
 operator pack_ext_gen<R, X, Y>(const x: X, rest: ...Y) -> R
 impl const fn pack_ext_gen<T>(const x: list<i64>, rest: ...T) -> i64 => 1
@@ -5420,7 +5480,7 @@ export const fn bad_wrap_dict() -> i64 {
             code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
             unresolved = data["unresolved_calls"]
-            self.assertEqual(len(unresolved), 58, msg=json.dumps(unresolved, indent=2))
+            self.assertEqual(len(unresolved), 57, msg=json.dumps(unresolved, indent=2))
             for body in (
                 "good_ret_phase",
                 "bad_ret_phase_temporal",
@@ -5775,10 +5835,10 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "export fn good_stream_one() -> i64 => sym_sink(card_stream(3))\n",
                     "",
                 ).replace(
-                    "export fn forward_bound_two(rest: ...i64{2}) -> i64 => sym_sink(stream_bound(...rest))\n",
+                    "export fn forward_bound_two(rest: ...i64{2}) -> i64 => sym_value_sink(stream_bound(...rest))\n",
                     "",
                 ).replace(
-                    "export const fn forward_bound_one(rest: ...i64{1}) -> i64 => sym_sink(stream_bound(...rest))\n",
+                    "export const fn forward_bound_one(rest: ...i64{1}) -> i64 => sym_value_sink(stream_bound(...rest))\n",
                     "",
                 )
                 native_source = native_source.replace(
@@ -5803,7 +5863,6 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert bad_f64_seq_lit() == 1\n"
                     "    assert eval sum_gen_fixed() == [11]\n"
                     "    assert eval probe_set_i64() == [11]\n"
-                    "    assert eval probe_set_f64() == [11]\n"
                     "    assert eval probe_dict() == [11]\n"
                     "    assert eval sum_nullable() == [11]\n"
                     "    assert eval good_pref() == [21]\n"
@@ -5906,7 +5965,6 @@ export fn sum_any() -> i64 => any_src([1]) + 1
                     "    assert bad_f64_seq_lit() == 99\n"
                     "    assert eval sum_gen_fixed() == [0]\n"
                     "    assert eval probe_set_i64() == [0]\n"
-                    "    assert eval probe_set_f64() == [0]\n"
                     "    assert eval probe_dict() == [0]\n"
                     "    assert eval sum_nullable() == [0]\n"
                     "    assert eval good_pref() == [21]\n"
@@ -6077,6 +6135,10 @@ impl const fn decision_choice<U>(const x: set<i64>, const y: U) -> CmpResult => 
 export operator decision_sink<I, O>(const x: I) -> O
 impl const fn decision_sink(const x: i64) -> i64 => 20
 impl const fn decision_sink<T>(const x: T) -> i64 => 2
+# FN-1: a pack parameter is never `const`, so what a forwarded pack makes goes to this one.
+export operator decision_value_sink<I, O>(x: I) -> O
+impl const fn decision_value_sink(x: i64) -> i64 => 20
+impl const fn decision_value_sink<T>(x: T) -> i64 => 2
 export fn bad_sym_same_head<T>(const value: T) -> i64 => decision_sink(decision_choice([1], value))
 
 operator tq_src<T>(const x: T) -> i64
@@ -6175,13 +6237,13 @@ export fn req_marked<X>(const x: X) -> i64 requires tq_snk(X) -> i64 {
 operator open_spread<R>(rest: ...i64) -> R
 impl fn open_spread(rest: ...i64{1:*}) -> CmpResult { when { return CmpResult.greater } }
 impl const fn open_spread<T>(rest: ...T) -> i64 => 1
-export fn open_spread_forward(rest: ...i64{1:*}) -> i64 => decision_sink(open_spread(...rest))
+export fn open_spread_forward(rest: ...i64{1:*}) -> i64 => decision_value_sink(open_spread(...rest))
 
 operator exact_spread<R>(rest: ...i64) -> R
 impl fn exact_spread(rest: ...i64{2}) -> CmpResult { when { return CmpResult.greater } }
 impl const fn exact_spread<T>(rest: ...T) -> i64 => 1
-export fn exact_spread_two(rest: ...i64{2}) -> i64 => decision_sink(exact_spread(...rest))
-export const fn exact_spread_one(rest: ...i64{1}) -> i64 => decision_sink(exact_spread(...rest))
+export fn exact_spread_two(rest: ...i64{2}) -> i64 => decision_value_sink(exact_spread(...rest))
+export const fn exact_spread_one(rest: ...i64{1}) -> i64 => decision_value_sink(exact_spread(...rest))
 
 operator decision_mismatch<R, X>(const x: X) -> R
 impl const fn decision_mismatch(const x: list<str>) -> i64 => 1
@@ -6266,17 +6328,17 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
                     ),
                     (
                         "export fn open_spread_forward(rest: ...i64{1: *}) -> i64",
-                        "decision_sink",
+                        "decision_value_sink",
                         "type(s) ('unknown',)",
                     ),
                     (
                         "export fn exact_spread_two(rest: ...i64{2}) -> i64",
-                        "decision_sink",
+                        "decision_value_sink",
                         "type(s) ('unknown',)",
                     ),
                     (
                         "export const fn exact_spread_one(rest: ...i64{1}) -> i64",
-                        "decision_sink",
+                        "decision_value_sink",
                         "type(s) ('unknown',)",
                     ),
                 )

@@ -13,11 +13,19 @@ fn lost_four(readings: list<i64>) -> bool {
     }
 }
 
+fn lost_exactly_zero_and_one(readings: list<i64>) -> bool {
+    when modified(readings) {
+        let expected: set<i64> = [0, 1]
+        return delta_value(readings).removed == expected
+    }
+}
+
 /**
 A list delta reports its new size and names the tail positions dropped on a shrink.
-Both observers receive the same six cycles. Adjacent and sparse updates
+All three observers receive the same six cycles. Adjacent and sparse updates
 extend the list, removing the unset position 2 is silent, and shrinking to
-size 2 drops position 4. The excessive reduction reports size zero.
+size 2 drops position 4. The excessive reduction reports size zero and drops
+exactly positions 0 and 1, compared as a set.
 
 Rules:
     TYPE-16, END-3, TIME-7
@@ -42,6 +50,14 @@ test a_list_delta_reports_its_size_and_dropped_positions {
         delta<list<i64>>(size_modified: 2),
         delta<list<i64>>(size_modified: -6),
     ]) == [false, false, false, _, true, false]
+    assert eval lost_exactly_zero_and_one(readings: [
+        [8],
+        delta<list<i64>>(updated: [1: 11]),
+        delta<list<i64>>(updated: [4: 19]),
+        delta<list<i64>>(removed: [2]),
+        delta<list<i64>>(size_modified: 2),
+        delta<list<i64>>(size_modified: -6),
+    ]) == [false, false, false, _, false, true]
 }
 
 struct Berth {

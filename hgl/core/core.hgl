@@ -665,7 +665,7 @@ fn replay<T>(const items: list<tuple<datetime, delta<T>>>) -> T {
 # adds no tuple (END-3, END-9). A run wires one to its entry's result
 # under the run's key (CRUN-8).
 fn record<T>(input: T, const key: str) {
-    cache entries: list<tuple<datetime, delta<T>>> = []
+    state entries: list<tuple<datetime, delta<T>>> = []
     inject clock, global_state
     when valid(input) && modified(input) {
         let change: result<delta<T>, error> = delta_value(input)
@@ -679,9 +679,13 @@ Ask the node's scheduler or alarm for a wake, after a duration or at a datetime.
 
 When the wake comes the node is evaluated, and `scheduled()` holds there:
 with a scheduler whether or not an input ticks then, and with an alarm
-only where no input does. A node calls it in its hooks, and a source in
-its body, with the capability it injects, and so does a `const fn` given
-that capability; a graph and a value function inject neither.
+only where no input does.
+
+A node calls `schedule` from a hook with its injected `scheduler` or
+`alarm`. The hook can also pass that capability to a `const fn` helper
+with a parameter of its type. A source can inject only `clock`, `logger`,
+and `global_state`. It uses timed `yield` to publish and set its next
+evaluation (SOURCE-1).
 
 | `at` | What results |
 | --- | --- |
@@ -833,7 +837,7 @@ Examples:
     ~~~
 
 Rules:
-    CAP-4, CAP-5, CAP-8, TIME-8, TIME-9, FN-9, GEN-3
+    CAP-4, CAP-5, CAP-8, TIME-8, TIME-9, FN-9, GEN-3, SOURCE-1
 */
 export operator schedule<C, W>(capability: C, at: W)
     requires C in {Scheduler, Alarm} && W in {duration, datetime}
@@ -1706,8 +1710,10 @@ Options:
 Returns:
     The quotient, of the type the table gives, or under `.error` a
     `result` of it: `ok` even where the quotient is a NaN or an infinity.
-    `?` on an `err` returns it from the enclosing value function, or fails
-    the node in a `when`.
+    An `err` given where its T is expected raises (ERR-5): a value function
+    that gives a `result<U, error>` gives that error as its own failure; one
+    that gives a plain value or nothing has an execution failure; a `when`
+    node fails.
 
 Raises:
     - `numeric.division_by_zero`: a zero divisor under `.fail`.
@@ -1826,8 +1832,10 @@ Options:
 
 Returns:
     The floored quotient, of the type the table gives, or under `.error` a
-    `result` of it. `?` on an `err` returns it from the enclosing value
-    function, or fails the node in a `when`.
+    `result` of it. An `err` given where its T is expected raises (ERR-5): a
+    value function that gives a `result<U, error>` gives that error as its
+    own failure; one that gives a plain value or nothing has an execution
+    failure; a `when` node fails.
 
 Raises:
     - `numeric.division_by_zero`: a zero divisor under `.fail`.
@@ -1949,8 +1957,10 @@ Options:
 
 Returns:
     The remainder, of the type the table gives, or under `.error` a
-    `result` of it. `?` on an `err` returns it from the enclosing value
-    function, or fails the node in a `when`.
+    `result` of it. An `err` given where its T is expected raises (ERR-5): a
+    value function that gives a `result<U, error>` gives that error as its
+    own failure; one that gives a plain value or nothing has an execution
+    failure; a `when` node fails.
 
 Raises:
     - `numeric.division_by_zero`: a zero divisor under `.fail`.

@@ -6,9 +6,11 @@ struct; it does not yet declare OPS-14's other candidates. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the
 domains of the conversion operator, what each conversion yields, its
-options, and generic temporal identity handling. Runtime conformance
-execution and the native ABI remain pending. The sentences of OPS-2 and
-OPS-7 that begin "Proposed:" are proposed.
+options, and generic temporal identity handling. No native ABI is
+specified. The [rule map](../tests/conformance/rule-map.json) lists each
+rule's cases. The sentences of OPS-2 and OPS-7 that begin "Proposed:" are
+proposed: OPS-2 admits, and `hgl/` declares, the comparison of two
+`civil_datetime` values; which of the two is below is proposed.
 
 ## Contract
 

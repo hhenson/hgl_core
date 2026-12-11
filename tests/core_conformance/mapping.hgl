@@ -36,13 +36,14 @@ fn map_whole_results(flags: list<bool, 2>, xs: list<i64, 2>) -> list<list<i64, 2
 A bare callback selects member types where they fit its required result.
 
 The nested result requires the whole list for the second parameter. The flags
-input still splits, so there are two children in both calls.
+input still splits, so there are two children in both calls. The case rests
+on MAP-2's proposed selection of a function given bare.
 
 Rules:
     MAP-2, MAP-3, FN-17, GEN-3
 
 Status:
-    agreed
+    proposed
 */
 test fixed_map_selects_compatible_callback_arguments {
     assert eval map_member_results(flags: [[true, false]], xs: [[3, 4]]) == [[3, 4]]
@@ -1196,3 +1197,123 @@ Status:
 test growing_ordered_fold_waits_for_its_seed {
     assert eval ordered_growing_last(items: [[7], _, [9]], seed: [_, 0, _]) == [_, 7, 9]
 }
+
+const fn member_or_zero(member: i64?) -> i64 {
+    if member != null { return member }
+    return 0
+}
+
+const fn sum_or_zero(first: i64?, second: i64?) -> i64 =>
+    member_or_zero(first) + member_or_zero(second)
+
+const fn flag_and_member(flag: bool, member: i64?) -> i64 =>
+    (if flag { 100 } else { 200 }) + member_or_zero(member)
+
+const fn member_and_flag(member: i64?, flag: bool?) -> i64 {
+    let marked = if flag == null { 0 } else if flag { 1 } else { 2 }
+    return member_or_zero(member) * 100 + marked
+}
+
+fn nullable_fixed_sums(first: list<i64, 2>, second: list<i64, 2>) -> list<i64, 2> =>
+    map(sum_or_zero, first, second)
+
+fn nullable_fixed_whole(flags: list<bool, 2>, member: i64) -> list<i64, 2> =>
+    map(flag_and_member, flags, member)
+
+fn nullable_fixed_mixed(member: i64, flags: list<bool, 2>) -> list<i64, 2> =>
+    map(member_and_flag, member, flags)
+
+fn nullable_fixed_own(members: list<i64?, 2>, member: i64) -> list<i64, 2> =>
+    map(sum_or_zero, members, member)
+
+/**
+A fixed-size map gives a parameter of `T?` null at a position that is not valid.
+
+Each input has one valid position. A function of `i64` would wait at both
+positions; the nullable function publishes both at once. A later entry
+replaces the null at its position.
+
+Rules:
+    MAP-2, MAP-8, FN-11
+
+Status:
+    agreed
+*/
+test fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position {
+    assert eval nullable_fixed_sums(
+        first: [delta<list<i64, 2>>(updated: [0: 1]), _],
+        second: [delta<list<i64, 2>>(updated: [1: 20]), delta<list<i64, 2>>(updated: [0: 10])],
+    ) == [[1, 20], delta<list<i64, 2>>(updated: [0: 11])]
+}
+
+/**
+A fixed-size map takes a `T` or a list of `T` for each parameter of `T?`.
+
+A whole `i64` goes to every child's `i64?` parameter, beside a list split
+for a parameter of its own type or of a nullable one. A list of `i64?`
+splits for a parameter of `i64?` with a whole `i64` beside it.
+
+Rules:
+    MAP-2, MAP-3
+
+Status:
+    agreed
+*/
+test fixed_map_takes_members_and_whole_values_for_nullable_parameters {
+    assert eval nullable_fixed_whole(flags: [[true, false]], member: [7]) == [[107, 207]]
+    assert eval nullable_fixed_mixed(member: [7], flags: [[true, false]]) == [[701, 702]]
+    assert eval nullable_fixed_own(members: [[1, null]], member: [5]) == [[6, 5]]
+}
+
+fn record_nullable_member(key: i64, tick: bool, member: i64?) {
+    inject global_state
+    when valid(key, tick) {
+        let recorded = if valid(member) { member_or_zero(member) } else { -1 }
+        if key == 0 { put(global_state, "nullable.first", recorded) }
+        else { put(global_state, "nullable.second", recorded) }
+    }
+}
+
+fn nullable_recorded(probe: bool) -> list<i64, 2> {
+    inject global_state
+    when {
+        return [get<i64>(global_state, "nullable.first"), get<i64>(global_state, "nullable.second")]
+    }
+}
+
+fn map_resultless_nullable(members: list<i64, 2>, tick: bool, probe: bool) -> list<i64, 2> {
+    map(record_nullable_member, member: members, tick: tick)
+    return nullable_recorded(probe)
+}
+
+/**
+A resultless fixed-size map runs a child for a parameter of `T?` at every position.
+
+Only the second position is valid. A node's child is not lifted: it sees
+the first position's input as not valid and records `-1`. A probe on the
+next cycle reads what each child recorded.
+
+Rules:
+    MAP-2, MAP-8, MAP-10
+
+Status:
+    agreed
+*/
+test fixed_map_runs_resultless_children_for_a_nullable_parameter {
+    assert eval map_resultless_nullable(
+        members: [delta<list<i64, 2>>(updated: [1: 5]), _],
+        tick: [true, _],
+        probe: [_, true],
+    ) == [_, [-1, 5]]
+}
+
+# The native candidates of `map` for a parameter of `T?`, keyed and by
+# position. The pack's check selects them; the hgraph target does not write
+# them yet (hgl-compiler#1562), so their traces are not cases here. Keyed,
+# with `first` as `["x": 1, "y": 2]` and `second` as `["y": 10]`, the
+# expected trace is `[["x": 1, "y": 12]]` (MAP-2, MAP-8).
+fn nullable_outer_sums(first: dict<str, i64>, second: dict<str, i64>) -> dict<str, i64> =>
+    map{join: .outer}(sum_or_zero, first, second)
+
+fn nullable_growing_sums(members: list<i64>, offset: i64) -> list<i64> =>
+    map(sum_or_zero, members, offset)
