@@ -458,6 +458,17 @@
       "source": "spec/foundation.md",
       "status": "agreed"
     },
+    "CORE-10": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/foundation.md",
+      "status": "agreed"
+    },
     "CORE-2": {
       "cases": {
         "core_conformance": [],
@@ -8050,6 +8061,7 @@
     "CORE-7",
     "CORE-8",
     "CORE-9",
+    "CORE-10",
     "IDX-7",
     "SET-2",
     "SET-3",
