@@ -1,7 +1,7 @@
 {
   "cases_with_more_than_three_rules": 181,
   "generated_by": "python3 -B scripts/check_conformance.py",
-  "language_spec_revision": "8f9f015708a82c4005ab5f6759cb055369bb45df",
+  "language_spec_revision": "233b297e07315e16503d0078100e782958dd3a70",
   "rules": {
     "ASG-1": {
       "cases": {
@@ -817,7 +817,7 @@
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/control-flow-and-sources.md",
-      "status": "mixed"
+      "status": "agreed"
     },
     "CTRL-3": {
       "cases": {
@@ -884,7 +884,7 @@
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/control-flow-and-sources.md",
-      "status": "mixed"
+      "status": "agreed"
     },
     "CTRL-8": {
       "cases": {
@@ -2725,7 +2725,7 @@
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/functions-and-phases.md",
-      "status": "mixed"
+      "status": "agreed"
     },
     "GEN-1": {
       "cases": {
@@ -3353,6 +3353,17 @@
       "status": "proposed"
     },
     "GEN-36": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "proposed"
+    },
+    "GEN-37": {
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
@@ -7560,6 +7571,7 @@
     "GEN-34",
     "GEN-35",
     "GEN-36",
+    "GEN-37",
     "NATIVE-1",
     "NATIVE-2",
     "NATIVE-3",
