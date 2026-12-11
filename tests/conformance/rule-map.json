@@ -6467,11 +6467,13 @@
           "conformance.qualified_alias.reader::a_use_before_a_local_can_qualify_an_import"
         ],
         "language_rejected": [
+          "cold.wharf::scheduled",
           "conformance.bare_alias.reader::read_bare_alias_before_local",
           "conformance.language.rejected::parameter_as_type",
           "conformance.language.rejected::read_before_later_let",
           "conformance.language.rejected::read_in_own_initializer",
-          "conformance.language.rejected::release"
+          "conformance.language.rejected::release",
+          "conformance.language.rejected::scheduled"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -6493,9 +6495,13 @@
     "UNIT-12": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::member_named_scheduled_is_selected"
+        ],
         "language_rejected": [
-          "conformance.language.rejected::duplicate_parameter"
+          "conformance.language.rejected::available",
+          "conformance.language.rejected::duplicate_parameter",
+          "conformance.language.rejected::route"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -6855,8 +6861,8 @@
   ],
   "suite_counts": {
     "core_conformance": 221,
-    "language_accepted": 61,
-    "language_rejected": 205,
+    "language_accepted": 62,
+    "language_rejected": 209,
     "runtime": 227,
     "runtime_realtime": 2
   }
