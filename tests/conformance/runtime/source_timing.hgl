@@ -117,3 +117,50 @@ test a_resumed_source_keeps_its_locals_until_it_returns {
     assert eval finish_or_resume(finish_early: false) == [_, _, 10, _, 20]
     assert eval finish_or_resume(finish_early: true) == [_, _, 10]
 }
+
+fn unbounded_ticks(const period: duration) -> i64 {
+    while {
+        yield period: 1
+    }
+}
+
+/**
+A source's `while` with no condition repeats until the run ends. The end is
+exclusive, so a run of 3s has no third publication.
+
+Rules:
+    SOURCE-3, SOURCE-4, CRUN-2
+
+Status:
+    proposed
+*/
+test an_unbounded_source_publishes_until_the_run_ends {
+    assert eval{length: 3s} unbounded_ticks(period: 1s) == [1s: 1, 2s: 1]
+}
+
+fn divide_at_source_stop(const period: duration, const given: i64) -> i64 {
+    state count: i64 = 0
+    while {
+        count += 1
+        yield period: count
+    }
+    stop { let quotient = 1 // (count - given) }
+}
+
+/**
+A source's stop hook runs when the run ends with the source suspended at a
+yield. The third payload is evaluated and never due, so stop reads a count
+of 3: only the second run divides by zero.
+
+Rules:
+    SOURCE-1, SOURCE-2, SOURCE-4, CRUN-6
+
+Status:
+    proposed
+*/
+test a_suspended_source_is_stopped_when_the_run_ends {
+    assert eval{length: 3s} divide_at_source_stop(period: 1s, given: 2) == [1s: 1, 2s: 2]
+    assert raises("numeric.division_by_zero") {
+        eval{length: 3s} divide_at_source_stop(period: 1s, given: 3)
+    }
+}
