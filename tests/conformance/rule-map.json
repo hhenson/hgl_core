@@ -6,7 +6,9 @@
     "ASG-1": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::compound_assignment_to_a_var_parameter_assigns_the_callers_place"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -32,7 +34,9 @@
           "conformance.language.accepted::compound_add_updates_a_number_and_text",
           "conformance.language.accepted::each_compound_token_assigns_its_result"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::divide_an_integer_in_place"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -2036,7 +2040,8 @@
           "conformance.language.rejected::add_to_a_hook_parameter",
           "conformance.language.rejected::add_to_a_let",
           "conformance.language.rejected::add_to_out_in_stop",
-          "conformance.language.rejected::bind_a_compound_assignment"
+          "conformance.language.rejected::bind_a_compound_assignment",
+          "conformance.language.rejected::divide_an_integer_in_place"
         ],
         "runtime": [
           "conformance.runtime::compound_add_in_a_graph_builds_an_ordinary_value",
@@ -7191,7 +7196,10 @@
           "conformance.language.rejected::literal_asked_valid",
           "conformance.language.rejected::quote_without_admission",
           "conformance.language.rejected::reference_delta",
-          "conformance.language.rejected::second_without_admission"
+          "conformance.language.rejected::scheduled_in_start",
+          "conformance.language.rejected::scheduled_in_stop",
+          "conformance.language.rejected::second_without_admission",
+          "conformance.language.rejected::wake_without_a_source"
         ],
         "runtime": [
           "conformance.runtime::a_fixed_list_is_all_valid_once_every_position_is",
@@ -8449,7 +8457,6 @@
     "COLL-4",
     "COLL-5",
     "COLL-6",
-    "ASG-1",
     "ASG-2",
     "ASG-4",
     "ASG-5",
@@ -8483,7 +8490,7 @@
   "suite_counts": {
     "core_conformance": 250,
     "language_accepted": 209,
-    "language_rejected": 459,
+    "language_rejected": 463,
     "runtime": 412,
     "runtime_realtime": 2
   }
