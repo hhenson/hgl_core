@@ -8162,7 +8162,10 @@
           "conformance.language.accepted::nested",
           "conformance.language.accepted::values"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::dictionary_float_key",
+          "conformance.language.rejected::set_float_element"
+        ],
         "runtime": [
           "conformance.runtime::other_places"
         ],
@@ -8311,7 +8314,9 @@
         "language_rejected": [
           "conformance.language.rejected::a_null_for_a_nullable_input",
           "conformance.language.rejected::a_null_for_a_required_signal",
-          "conformance.language.rejected::null_branch"
+          "conformance.language.rejected::dictionary_nullable_key",
+          "conformance.language.rejected::null_branch",
+          "conformance.language.rejected::set_nullable_element"
         ],
         "runtime": [
           "conformance.runtime::a_branch_uses_the_present_and_retained_payload",
@@ -9172,7 +9177,7 @@
   "suite_counts": {
     "core_conformance": 255,
     "language_accepted": 290,
-    "language_rejected": 567,
+    "language_rejected": 571,
     "runtime": 526,
     "runtime_realtime": 2
   }
