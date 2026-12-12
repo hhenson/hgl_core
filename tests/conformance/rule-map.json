@@ -6789,7 +6789,10 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::source_with_a_temporal_parameter",
+          "conformance.language.rejected::ticking_without_a_result"
+        ],
         "runtime": [
           "conformance.runtime::a_source_assigns_into_its_cache",
           "conformance.runtime::a_source_evaluates_a_loop_let_again_after_each_yield",
@@ -6850,7 +6853,10 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::source_binding_a_yield",
+          "conformance.language.rejected::source_with_a_valued_return"
+        ],
         "runtime": [
           "conformance.runtime::a_resumed_source_keeps_its_locals_until_it_returns",
           "conformance.runtime::a_suspended_source_is_stopped_when_the_run_ends",
@@ -8802,7 +8808,7 @@
   "suite_counts": {
     "core_conformance": 255,
     "language_accepted": 243,
-    "language_rejected": 492,
+    "language_rejected": 496,
     "runtime": 475,
     "runtime_realtime": 2
   }
