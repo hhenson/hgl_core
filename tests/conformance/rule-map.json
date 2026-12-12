@@ -1559,6 +1559,7 @@
           "conformance.runtime::contextual_returns",
           "conformance.runtime::contextual_yield_times",
           "conformance.runtime::forms",
+          "conformance.runtime::lifted_null_before_admission",
           "conformance.runtime::mixed_guards",
           "conformance.runtime::negated_scalar_guards_run",
           "conformance.runtime::negated_scalar_subtree_in_temporal_logic",
@@ -1569,7 +1570,10 @@
           "conformance.runtime::reads_in_the_consumer",
           "conformance.runtime::reads_interleaved_run",
           "conformance.runtime::reads_mixed_run",
-          "conformance.runtime::store_result_forms"
+          "conformance.runtime::result_then_nullable",
+          "conformance.runtime::store_result_forms",
+          "conformance.runtime::unpublished_and_retained",
+          "conformance.runtime::unread_pack_entries"
         ],
         "runtime_realtime": []
       },
@@ -1715,6 +1719,7 @@
           "conformance.runtime::operator_prefers_fewer_result_reads",
           "conformance.runtime::phase_failures",
           "conformance.runtime::reads_in_the_consumer",
+          "conformance.runtime::result_then_nullable",
           "conformance.runtime::store_result_forms"
         ],
         "runtime_realtime": []
@@ -1730,7 +1735,9 @@
           "conformance.language.rejected::a_raises_code_no_module_declares",
           "conformance.language.rejected::a_raises_code_that_is_no_execution_code"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::result_then_nullable"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/errors-and-diagnostics.md",
@@ -1854,8 +1861,11 @@
           "conformance.runtime::captures_a_composition_candidate",
           "conformance.runtime::captures_values_and_errors_from_a_candidate_node",
           "conformance.runtime::direct_keys_follow_entries",
+          "conformance.runtime::lifted_null_before_admission",
           "conformance.runtime::propagating_a_retained_error_preserves_its_origin",
           "conformance.runtime::stop_failures_cross_a_capture_boundary",
+          "conformance.runtime::unpublished_and_retained",
+          "conformance.runtime::unread_pack_entries",
           "conformance.runtime::value_updates_leave_keys_silent",
           "conformance.runtime::wrapped_keys_follow_entries"
         ],
@@ -2840,6 +2850,7 @@
           "conformance.runtime::fixed_list_children_become_readable_independently",
           "conformance.runtime::lifted_default_gives_way_to_a_publication",
           "conformance.runtime::lifted_default_still_requires_other_inputs",
+          "conformance.runtime::lifted_null_before_admission",
           "conformance.runtime::lifted_nullable_binds_null_on_a_trigger",
           "conformance.runtime::published_null_takes_precedence_over_a_default",
           "conformance.runtime::the_boolean_forms_are_lifted_calls_in_a_graph"
@@ -8621,7 +8632,7 @@
     "core_conformance": 250,
     "language_accepted": 223,
     "language_rejected": 452,
-    "runtime": 463,
+    "runtime": 467,
     "runtime_realtime": 2
   }
 }
