@@ -1,7 +1,7 @@
 {
   "cases_with_more_than_three_rules": 190,
   "generated_by": "python3 -B scripts/check_conformance.py",
-  "language_spec_revision": "233b297e07315e16503d0078100e782958dd3a70",
+  "language_spec_revision": "eeb0775aafc37713f8138e207fdc9e8e20500f00",
   "rules": {
     "ASG-1": {
       "cases": {
@@ -403,6 +403,22 @@
       "source": "spec/collection-operations.md",
       "status": "agreed"
     },
+    "COLL-7": {
+      "cases": {
+        "core_conformance": [
+          "core_conformance::make_dict_lifted",
+          "core_conformance::make_dict_of_values",
+          "core_conformance::make_set_lifted",
+          "core_conformance::make_set_of_values"
+        ],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/collection-operations.md",
+      "status": "agreed"
+    },
     "CONF-1": {
       "cases": {
         "core_conformance": [],
@@ -468,6 +484,21 @@
       },
       "source": "spec/foundation.md",
       "status": "agreed"
+    },
+    "CORE-11": {
+      "cases": {
+        "core_conformance": [
+          "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_graph_lines",
+          "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines",
+          "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal"
+        ],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/foundation.md",
+      "status": "proposed"
     },
     "CORE-2": {
       "cases": {
@@ -1086,6 +1117,8 @@
     "DBG-9": {
       "cases": {
         "core_conformance": [
+          "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_graph_lines",
+          "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines",
           "core_conformance::debug_print_marks_the_arguments_that_ticked",
           "core_conformance::debug_print_require_valid_waits_for_every_argument",
           "core_conformance::debug_print_sample_writes_one_line_in_every_n",
@@ -1103,7 +1136,7 @@
         "runtime_realtime": []
       },
       "source": "spec/diagnostics.md",
-      "status": "agreed"
+      "status": "mixed"
     },
     "END-1": {
       "cases": {
@@ -2005,7 +2038,7 @@
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
-      "status": "mixed"
+      "status": "agreed"
     },
     "EXPR-19": {
       "cases": {
@@ -2074,6 +2107,94 @@
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
       "status": "agreed"
     },
+    "EXPR-22": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
+      "status": "proposed"
+    },
+    "EXPR-23": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
+      "status": "proposed"
+    },
+    "EXPR-24": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
+      "status": "proposed"
+    },
+    "EXPR-25": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
+      "status": "proposed"
+    },
+    "EXPR-26": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
+      "status": "proposed"
+    },
+    "EXPR-27": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
+      "status": "proposed"
+    },
+    "EXPR-28": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
+      "status": "proposed"
+    },
+    "EXPR-29": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
+      "status": "proposed"
+    },
     "EXPR-3": {
       "cases": {
         "core_conformance": [
@@ -2121,6 +2242,50 @@
           "conformance.runtime::assigning_a_field_of_a_graph_var_rebinds_it_to_a_new_connection",
           "conformance.runtime::reassigning_a_graph_var_leaves_an_earlier_alias_on_its_connection"
         ],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
+      "status": "agreed"
+    },
+    "EXPR-30": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
+      "status": "proposed"
+    },
+    "EXPR-31": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
+      "status": "proposed"
+    },
+    "EXPR-32": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
+      "status": "proposed"
+    },
+    "EXPR-33": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
@@ -2299,7 +2464,7 @@
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
-      "status": "mixed"
+      "status": "agreed"
     },
     "FMT-1": {
       "cases": {
@@ -6058,6 +6223,7 @@
     "RED-5": {
       "cases": {
         "core_conformance": [
+          "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal",
           "core_conformance::fixed_nullable_ordered_keeps_member_and_seed_ticks_separate",
           "core_conformance::fixed_ordered_reduction_requires_a_valid_seed",
           "core_conformance::fixed_reduce_selects_tree_and_ordered_folds",
@@ -6849,7 +7015,8 @@
           "core_conformance::keyed_map_ignores_unpublished_children",
           "core_conformance::keyed_map_keeps_nested_result_deltas",
           "core_conformance::keyed_map_publishes_an_empty_child_dictionary",
-          "core_conformance::keyed_map_republishes_an_empty_child_dictionary"
+          "core_conformance::keyed_map_republishes_an_empty_child_dictionary",
+          "core_conformance::make_set_lifted"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -7031,7 +7198,10 @@
           "core_conformance.cmp_result_always_equal::cmp_result_always_equal_does_not_affect_defaults",
           "core_conformance.cmp_result_constant_conversion::cmp_result_constant_conversion_does_not_affect_defaults",
           "core_conformance.cmp_result_name_conversion::cmp_result_name_conversion_does_not_recurse",
-          "core_conformance.cmp_result_ordering::cmp_result_user_order_does_not_recurse"
+          "core_conformance.cmp_result_ordering::cmp_result_user_order_does_not_recurse",
+          "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_graph_lines",
+          "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines",
+          "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal"
         ],
         "language_accepted": [
           "cold.register::proof",
@@ -7155,6 +7325,28 @@
       "source": "spec/hgl_spec/spec/language/tests-and-eval.md",
       "status": "agreed"
     },
+    "TST-18": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/tests-and-eval.md",
+      "status": "agreed"
+    },
+    "TST-19": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/tests-and-eval.md",
+      "status": "agreed"
+    },
     "TST-2": {
       "cases": {
         "core_conformance": [],
@@ -7165,6 +7357,28 @@
           "conformance.language.rejected::production_count",
           "twin.audits::twice_named_audit"
         ],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/tests-and-eval.md",
+      "status": "agreed"
+    },
+    "TST-20": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/tests-and-eval.md",
+      "status": "agreed"
+    },
+    "TST-21": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -8085,6 +8299,18 @@
   "rules_named_nowhere": [
     "CTRL-7",
     "ERR-16",
+    "EXPR-22",
+    "EXPR-23",
+    "EXPR-24",
+    "EXPR-32",
+    "EXPR-33",
+    "EXPR-25",
+    "EXPR-26",
+    "EXPR-27",
+    "EXPR-28",
+    "EXPR-29",
+    "EXPR-30",
+    "EXPR-31",
     "FN-20",
     "GEN-22",
     "GEN-23",
@@ -8127,6 +8353,10 @@
     "TST-12",
     "TST-13",
     "TST-15",
+    "TST-18",
+    "TST-19",
+    "TST-20",
+    "TST-21",
     "TYPE-13",
     "TYPE-20",
     "TYPE-21",
@@ -8171,7 +8401,7 @@
     "conformance.runtime::negated_value_short_circuit_control"
   ],
   "suite_counts": {
-    "core_conformance": 243,
+    "core_conformance": 250,
     "language_accepted": 205,
     "language_rejected": 442,
     "runtime": 400,
