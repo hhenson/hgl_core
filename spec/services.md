@@ -358,17 +358,26 @@ Each is decided on its own (hgl_core#566).
   call live or not (CSVC-19). This excepts CSVC-2, item 3, and CSVC-12,
   item 2.
 - **CSVC-12.** Proposed: an arrival that an HGL adaptor makes (SVC-9) is
-  pending from the end of the cycle it is made in. Where the instance's
-  call is live as that cycle ends (CSVC-19), the arrival is due one
-  smallest step later, and the run schedules that time as it does a
+  pending from the end of the cycle it is made in. Where a cycle ends
+  with the instance's call live (CSVC-19) and an arrival pending, one
+  made in that cycle or one that an earlier cycle left, a take is due
+  one smallest step later, and the run schedules that time as it does a
   fed-back value's (CSVC-5), in simulation and in real time alike.
 
-  1. An HGL adaptor makes at most one arrival in a cycle, and the next
-     cycle takes it under every form. So such an instance, with its call
-     live in every cycle, never meets its bound.
+  1. An HGL adaptor makes at most one arrival in a cycle. One made with
+     the call live and no other pending is taken by the next cycle
+     under every form. So an instance whose call is live in every cycle
+     of the run never meets its bound.
   2. An arrival that finds the instance at its bound as that cycle ends
      is refused, and so dropped: an HGL adaptor has no offer that
      waits.
+  3. A call that is live again with arrivals pending (CSVC-19) takes
+     as its form says (CSVC-3) in that cycle and then in consecutive
+     cycles, each one smallest step after the one before, until none is
+     pending: each cycle that leaves one pending schedules the next,
+     with nothing newly assigned. An arrival made behind others is
+     taken in its turn: under the plain call after every one before
+     it, and so not by the next cycle.
 - **CSVC-19.** Proposed: a channel call that is not live in a cycle, one
   in a branch not selected then (the language's CTRL-2), takes nothing
   in it.
@@ -382,7 +391,10 @@ Each is decided on its own (hgl_core#566).
      schedule none, however many are pending and whenever each was
      made.
   3. The call takes as CSVC-3 says in the first cycle it is live again,
-     and what that cycle leaves pending makes the next one due.
+     and what that cycle leaves pending makes the next one due: as
+     CSVC-1 says where a native adaptor serves the instance, and at the
+     time CSVC-12 schedules, one smallest step later, where an HGL
+     adaptor does.
   4. Its result, as a branch's, is the language's (CTRL-2).
 - **CSVC-20.** Proposed: a value crosses a channel whole. A tick sends,
   and a tick makes an arrival, only where it leaves the connection
@@ -400,12 +412,16 @@ Each is decided on its own (hgl_core#566).
      leaves the connection readable whole crosses as items 1 and 2
      say.
   4. An offer gives a whole value of the result type.
-  5. This rule is for a channel whose types are written with no
-     `rolling_window` and no `signal` at any depth, which is every
-     channel under the language's proposal SVC-41. A window takes one
-     value at a time and is read as a list (TYPE-11), so what an offer
-     of one gives and what a take publishes are not one value: core
-     states nothing for such a channel.
+  5. This rule is for every channel that the language's proposal
+     SVC-41 admits: one whose types are written with no
+     `rolling_window` and no `signal` at any depth, the argument of a
+     `delta` aside (TYPE-12). A
+     `delta<dict<i64, rolling_window<i64, 2>>>` is an ordinary value
+     type (TYPE-16), and a value of it crosses whole as any other
+     does. A window takes one value at a time and is read as a list
+     (TYPE-11), so what an offer of one gives and what a take publishes
+     are not one value: core states nothing for a channel that SVC-41
+     rejects.
   6. Which result types `burst` admits, so that its list is an ordinary
      value's, is the language's (SVC-16, TYPE-12).
 
@@ -638,6 +654,21 @@ selected. Neither arrival schedules a cycle.
 | --- | --- | --- |
 | `conflate(wire(x))` | `b`: it replaces `a` | `b` |
 | `wire(x)` | `a`: `b` finds the bound and is dropped | `a` |
+
+Proposed illustration (CSVC-12, CSVC-19), the same in simulation under
+`max_pending: 2` and `wire(x)`: `a` and `b` are both pending, and the
+branch is selected again in the cycle at T, in which the adaptor
+assigns `c` and after which it assigns nothing.
+
+| Time | Taken | Pending as the cycle ends |
+| --- | --- | --- |
+| T | `a` | `b`, `c`: the take left room for `c` |
+| T + 1us | `b` | `c` |
+| T + 2us | `c` | None |
+
+Each of T and T + 1us ends with the call live and an arrival pending,
+and schedules the next. `c` is not taken by the cycle after the one it
+was made in. T + 3us is not scheduled.
 
 ### A status
 
