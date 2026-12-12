@@ -207,6 +207,73 @@ test debug_print_trigger_without_arguments_writes_at_each_tick {
     assert eval diagnostic_beat(beat: [_, true, _, false]) == [_, true, _, false]
 }
 
+fn diagnostic_double(value: i64) -> i64 {
+    when {
+        debug_print("first {}", value)
+        return value * 2
+    }
+}
+
+fn diagnostic_add_one(value: i64) -> i64 {
+    when {
+        debug_print("second {}", value)
+        return value + 1
+    }
+}
+
+fn diagnostic_chain(value: i64) -> i64 {
+    return diagnostic_add_one(value: diagnostic_double(value: value))
+}
+
+fn diagnostic_quiet_chain(value: i64) -> i64 {
+    return value * 2 + 1
+}
+
+/**
+Lines from two dependent handlers stand in dependency order. The process
+writes `first 4`, `second 8`, `first 9` and `second 18`, in that order.
+The trace matches a control that prints nothing.
+
+Rules:
+    DBG-3, DBG-7
+
+Status:
+    agreed
+*/
+test debug_print_lines_follow_dependency_order {
+    assert eval diagnostic_chain(value: [4, _, 9]) == [9, _, 19]
+    assert eval diagnostic_quiet_chain(value: [4, _, 9]) == [9, _, 19]
+}
+
+const fn diagnostic_successor(value: i64) -> i64 {
+    debug_print("value {}", value)
+    return value + 1
+}
+
+fn diagnostic_around(value: i64) -> i64 {
+    when {
+        debug_print("before {}", value)
+        let next = diagnostic_successor(value)
+        debug_print("after {}", next)
+        return next
+    }
+}
+
+/**
+A value helper called in a handler writes its line where it is called.
+The process writes `before 4`, `value 4`, `after 5`, `before 9`,
+`value 9` and `after 10`, in that order.
+
+Rules:
+    DBG-3, DBG-7
+
+Status:
+    agreed
+*/
+test debug_print_in_a_called_value_function_writes_in_place {
+    assert eval diagnostic_around(value: [4, _, 9]) == [5, _, 10]
+}
+
 fn diagnostic_sampled_beat(price: i64, beat: bool) -> i64 {
     debug_print{trigger: beat, sample: 2, require_valid: true}("sample {*}", price)
     return price
