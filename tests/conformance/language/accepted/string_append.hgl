@@ -1,0 +1,20 @@
+module conformance.language.accepted part string_append
+
+const fn invoke(callback: const fn() -> str) -> str => callback()
+
+/**
+`+=` appends to a `str` `var` declared in an anonymous function's body.
+
+Rules:
+    EXPR-3, TYPE-1
+
+Status:
+    agreed
+*/
+test nested {
+    assert invoke(fn() -> str {
+        var text = "lambda"
+        text += "a" + "b" + "c"
+        return text
+    }) == "lambdaabc"
+}
