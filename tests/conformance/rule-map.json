@@ -1060,6 +1060,8 @@
     "DBG-3": {
       "cases": {
         "core_conformance": [
+          "core_conformance::debug_print_in_a_called_value_function_writes_in_place",
+          "core_conformance::debug_print_lines_follow_dependency_order",
           "core_conformance::debug_print_uses_explicit_marks_and_wall_time",
           "core_conformance::debug_print_writes_in_a_handler",
           "core_conformance::debug_print_writes_value_lines"
@@ -1119,6 +1121,8 @@
     "DBG-7": {
       "cases": {
         "core_conformance": [
+          "core_conformance::debug_print_in_a_called_value_function_writes_in_place",
+          "core_conformance::debug_print_lines_follow_dependency_order",
           "core_conformance::debug_print_writes_a_line_when_an_argument_ticks",
           "core_conformance::debug_print_writes_in_a_handler"
         ],
@@ -8773,7 +8777,7 @@
     "conformance.runtime::negated_value_short_circuit_control"
   ],
   "suite_counts": {
-    "core_conformance": 250,
+    "core_conformance": 252,
     "language_accepted": 243,
     "language_rejected": 492,
     "runtime": 473,
