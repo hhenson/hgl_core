@@ -2175,7 +2175,9 @@
         "language_accepted": [
           "conformance.language.accepted::a_chain_short_circuits_and_a_call_by_name_does_not"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::watch_positional_to_a_named_pack"
+        ],
         "runtime": [
           "conformance.runtime::output_reads_keep_argument_order"
         ],
@@ -3076,17 +3078,37 @@
           "core_conformance::keyed_map_passes_lexical_captures"
         ],
         "language_accepted": [
+          "conformance.language.accepted::a_const_function_parameter_takes_an_anonymous_value_function",
+          "conformance.language.accepted::a_function_parameter_is_called_by_name_and_given_on",
+          "conformance.language.accepted::a_function_parameter_takes_a_named_or_anonymous_function",
           "conformance.language.accepted::a_function_that_writes_a_nullable_parameter_selects_the_widened_candidate",
+          "conformance.language.accepted::a_function_type_matches_by_position_and_the_names_it_writes",
+          "conformance.language.accepted::a_function_type_result_is_none_or_the_given_function_result",
+          "conformance.language.accepted::a_generic_function_given_is_fitted_to_the_parameter_type",
           "conformance.language.accepted::an_anonymous_function_takes_the_type_the_call_gives_it",
           "conformance.language.accepted::pack_membership_is_an_inferred_local",
           "conformance.language.accepted::reflected_pack_keeps_remaining_parameter_order"
         ],
         "language_rejected": [
           "conformance.language.rejected::callback_local_is_not_a_parameter_key",
+          "conformance.language.rejected::gauges_nothing_decides",
+          "conformance.language.rejected::gauges_written_arguments_misfit",
+          "conformance.language.rejected::holds_names_turned",
+          "conformance.language.rejected::holds_one_name_turned",
+          "conformance.language.rejected::holds_other_result",
+          "conformance.language.rejected::ledgers_half_named",
+          "conformance.language.rejected::ledgers_listed",
+          "conformance.language.rejected::ledgers_returned",
+          "conformance.language.rejected::logs_result_to_resultless",
+          "conformance.language.rejected::logs_resultless_where_a_type_is_needed",
           "conformance.language.rejected::map_resultless_whole_function_of_another_signature",
           "conformance.language.rejected::map_whole_function_of_another_signature",
           "conformance.language.rejected::mixed_membership_rejects_a_callback_match_one_listed_type_misses",
+          "conformance.language.rejected::pilots_by_call",
+          "conformance.language.rejected::pilots_by_connection",
           "conformance.language.rejected::positional_pack_function_type",
+          "conformance.language.rejected::signals_temporal_in_a_const_body",
+          "conformance.language.rejected::signals_temporal_to_const",
           "conformance.language.rejected::stored_function_parameter"
         ],
         "runtime": [
@@ -3094,7 +3116,10 @@
           "conformance.runtime::a_function_that_gives_a_value_selects_the_candidate_with_a_result",
           "conformance.runtime::a_function_that_gives_no_result_selects_the_outputless_candidate",
           "conformance.runtime::a_function_that_gives_no_result_selects_the_outputless_candidate_over_a_generic_one",
-          "conformance.runtime::a_generic_candidate_with_a_result_outranks_a_concrete_one_without"
+          "conformance.runtime::a_generic_candidate_with_a_result_outranks_a_concrete_one_without",
+          "conformance.runtime::a_temporal_function_given_to_a_graph_function_type_is_composed",
+          "conformance.runtime::a_value_function_given_to_a_graph_function_type_is_lifted",
+          "conformance.runtime::an_anonymous_function_given_to_a_graph_function_type_composes_a_node"
         ],
         "runtime_realtime": []
       },
@@ -3132,9 +3157,23 @@
     "FN-19": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_pack_for_a_function_keys_each_entry",
+          "conformance.language.accepted::a_pack_given_with_spread_binds_after_explicit_arguments",
+          "conformance.language.accepted::a_pack_made_by_a_loop_is_given_to_a_call"
+        ],
         "language_rejected": [
-          "conformance.language.rejected::a_pass_over_a_pack_gives_a_parameter_the_wrong_type"
+          "conformance.language.rejected::a_pass_over_a_pack_gives_a_parameter_the_wrong_type",
+          "conformance.language.rejected::blasts_charge_not_given",
+          "conformance.language.rejected::blasts_depth_left_out",
+          "conformance.language.rejected::fares_short",
+          "conformance.language.rejected::lading_tail_too_long",
+          "conformance.language.rejected::lading_tail_too_short",
+          "conformance.language.rejected::lading_unknown_field",
+          "conformance.language.rejected::routes_miles_left_out",
+          "conformance.language.rejected::stacks_empty_position",
+          "conformance.language.rejected::stacks_layers_by_name",
+          "conformance.language.rejected::stacks_notes_by_name"
         ],
         "runtime": [
           "conformance.runtime::a_pass_over_a_pack_gives_each_named_argument",
@@ -3186,6 +3225,7 @@
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::a_graph_called_outside_an_eval",
+          "conformance.language.rejected::signals_temporal_in_a_const_body",
           "conformance.language.rejected::temporal_call_in_a_value_type_query"
         ],
         "runtime": [
@@ -3268,6 +3308,7 @@
           "conformance.runtime::a_membership_admits_what_each_listed_type_has",
           "conformance.runtime::a_struct_that_is_not_all_valid_is_not_lifted",
           "conformance.runtime::a_symbol_in_a_graph_is_the_lifted_call_of_its_identity",
+          "conformance.runtime::a_value_function_given_to_a_graph_function_type_is_lifted",
           "conformance.runtime::a_window_below_its_minimum_is_not_lifted",
           "conformance.runtime::an_all_scalar_call_in_composition_selects_the_value_candidate",
           "conformance.runtime::an_unpublished_optional_field_is_null_for_a_lifted_helper",
@@ -3310,16 +3351,47 @@
           "core_conformance::join_positional_strings"
         ],
         "language_accepted": [
+          "conformance.language.accepted::a_pack_for_a_function_holds_the_parameters_a_call_gives",
+          "conformance.language.accepted::a_pack_for_a_function_keys_each_entry",
+          "conformance.language.accepted::a_pack_made_by_a_loop_is_given_to_a_call",
+          "conformance.language.accepted::a_pack_takes_the_arguments_the_fixed_parameters_leave",
+          "conformance.language.accepted::after_without_a_positional_argument_goes_to_the_next_parameter_left",
           "conformance.language.accepted::membership_guards_lookup_of_a_defaulted_argument",
+          "conformance.language.accepted::one_positional_and_one_named_pack_in_a_declaration",
           "conformance.language.accepted::pack_membership_is_a_function_result",
           "conformance.language.accepted::prelude_neg_candidate_and_const_braced_pack_operator",
           "conformance.language.accepted::reflected_named_pack_uses_each_calls_names",
-          "conformance.language.accepted::reflected_positional_tail_has_zero_based_keys"
+          "conformance.language.accepted::reflected_positional_tail_has_zero_based_keys",
+          "conformance.language.accepted::without_follows_the_name_a_call_gives_it",
+          "conformance.language.accepted::without_leaves_the_named_parameters_out_of_the_matching",
+          "conformance.language.accepted::without_several_names_matches_the_parameters_left_in_order"
         ],
         "language_rejected": [
+          "conformance.language.rejected::berths_const_pack",
+          "conformance.language.rejected::berths_fixed_after_a_pack",
+          "conformance.language.rejected::berths_pack_with_a_default",
+          "conformance.language.rejected::berths_two_named_packs",
+          "conformance.language.rejected::blasts_charge_not_given",
+          "conformance.language.rejected::blasts_depth_left_out",
+          "conformance.language.rejected::blasts_text_where_face_stood",
+          "conformance.language.rejected::cargo_mixed",
           "conformance.language.rejected::endpoint_kept_by_a_body",
           "conformance.language.rejected::endpoint_returned",
-          "conformance.language.rejected::freight_one_weight"
+          "conformance.language.rejected::fares_short",
+          "conformance.language.rejected::freight_one_weight",
+          "conformance.language.rejected::loads_named_left_out",
+          "conformance.language.rejected::loads_one_too_many",
+          "conformance.language.rejected::loads_site_missing",
+          "conformance.language.rejected::routes_argument_where_port_stood",
+          "conformance.language.rejected::routes_miles_left_out",
+          "conformance.language.rejected::stacks_empty_position",
+          "conformance.language.rejected::stacks_layers_by_name",
+          "conformance.language.rejected::stacks_notes_by_name",
+          "conformance.language.rejected::tolls_no_tons",
+          "conformance.language.rejected::tolls_twice_tons",
+          "conformance.language.rejected::watch_constant_to_an_endpoint_pack",
+          "conformance.language.rejected::watch_endpoint_pack_with_a_body",
+          "conformance.language.rejected::watch_positional_to_a_named_pack"
         ],
         "runtime": [
           "conformance.runtime::a_pack_of_signals_left_empty",
@@ -3710,6 +3782,7 @@
           "conformance.language.rejected::automatic",
           "conformance.language.rejected::extent",
           "conformance.language.rejected::gate",
+          "conformance.language.rejected::gauges_nothing_decides",
           "conformance.language.rejected::ledger",
           "conformance.language.rejected::level",
           "conformance.language.rejected::manifest_ref_fn",
@@ -7441,7 +7514,8 @@
           "conformance.language.rejected::scheduled_in_start",
           "conformance.language.rejected::scheduled_in_stop",
           "conformance.language.rejected::second_without_admission",
-          "conformance.language.rejected::wake_without_a_source"
+          "conformance.language.rejected::wake_without_a_source",
+          "conformance.language.rejected::watch_constant_to_an_endpoint_pack"
         ],
         "runtime": [
           "conformance.runtime::a_fixed_list_is_all_valid_once_every_position_is",
@@ -7956,7 +8030,8 @@
           "conformance.language.rejected::signal_first_field",
           "conformance.language.rejected::signal_in_list",
           "conformance.language.rejected::signal_in_tuple",
-          "conformance.language.rejected::signal_to_float_field"
+          "conformance.language.rejected::signal_to_float_field",
+          "conformance.language.rejected::watch_endpoint_pack_with_a_body"
         ],
         "runtime": [
           "conformance.runtime::a_branch_signal_wakes_on_entry_if_it_has_ticked",
@@ -8811,9 +8886,9 @@
   ],
   "suite_counts": {
     "core_conformance": 255,
-    "language_accepted": 243,
-    "language_rejected": 499,
-    "runtime": 475,
+    "language_accepted": 259,
+    "language_rejected": 538,
+    "runtime": 478,
     "runtime_realtime": 2
   }
 }
