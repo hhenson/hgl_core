@@ -1766,11 +1766,15 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
+          "conformance.language.accepted::result_equality_compares_tag_then_payload",
           "conformance.language.accepted::tagged_collection_readings"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::an_untyped_local_gives_ok_no_context"
+        ],
         "runtime": [
-          "conformance.runtime::a_returned_error_is_a_value_at_a_capture_boundary"
+          "conformance.runtime::a_returned_error_is_a_value_at_a_capture_boundary",
+          "conformance.runtime::tagged_outcomes_publish_each_repeat"
         ],
         "runtime_realtime": []
       },
@@ -1923,10 +1927,13 @@
     "ERR-9": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_helper_division_by_zero_raises_when_called"
+        ],
         "language_rejected": [
           "conformance.language.rejected::OVERFLOWING_CONSTANT",
-          "conformance.language.rejected::ZERO_DIVISOR_CONSTANT"
+          "conformance.language.rejected::ZERO_DIVISOR_CONSTANT",
+          "conformance.language.rejected::ZeroDivisorField"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -5801,9 +5808,12 @@
           "core_conformance::const_ieee_division_matches_runtime",
           "core_conformance::const_remainder_matches_runtime"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_helper_division_by_zero_raises_when_called"
+        ],
         "language_rejected": [
-          "conformance.language.rejected::ZERO_DIVISOR_CONSTANT"
+          "conformance.language.rejected::ZERO_DIVISOR_CONSTANT",
+          "conformance.language.rejected::ZeroDivisorField"
         ],
         "runtime": [
           "conformance.runtime::a_failed_run_leaves_no_store_for_the_next_run",
@@ -8596,7 +8606,9 @@
           "core_conformance::fixed_map_runs_resultless_children"
         ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::ZeroDivisorField"
+        ],
         "runtime": [
           "conformance.runtime::a_null_trace_is_not_an_omitted_input",
           "conformance.runtime::optional_configurations",
@@ -8727,9 +8739,9 @@
   ],
   "suite_counts": {
     "core_conformance": 250,
-    "language_accepted": 236,
-    "language_rejected": 483,
-    "runtime": 468,
+    "language_accepted": 238,
+    "language_rejected": 485,
+    "runtime": 469,
     "runtime_realtime": 2
   }
 }
