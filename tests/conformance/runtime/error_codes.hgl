@@ -1,0 +1,4 @@
+module conformance.runtime part error_codes
+
+# ERR-16: the runtime pack's one registry of its own failure codes.
+errors { "other.failed" }
