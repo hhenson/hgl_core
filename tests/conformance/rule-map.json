@@ -2894,7 +2894,8 @@
           "conformance.language.accepted::compound_assignment_to_a_var_parameter_assigns_the_callers_place"
         ],
         "language_rejected": [
-          "conformance.language.rejected::an_instance_selects_a_var_candidate_its_argument_cannot_take"
+          "conformance.language.rejected::an_instance_selects_a_var_candidate_its_argument_cannot_take",
+          "conformance.language.rejected::held_configuration_every"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -2914,6 +2915,7 @@
           "conformance.language.rejected::latest_price",
           "conformance.language.rejected::manifest_ref_fn",
           "conformance.language.rejected::manifest_ref_operator",
+          "conformance.language.rejected::marked_configuration_option",
           "conformance.language.rejected::marked_value_parameter",
           "conformance.language.rejected::reference_delta",
           "conformance.language.rejected::reference_traversal"
@@ -2962,7 +2964,9 @@
           "conformance.language.rejected::callback_local_is_not_a_parameter_key",
           "conformance.language.rejected::map_resultless_whole_function_of_another_signature",
           "conformance.language.rejected::map_whole_function_of_another_signature",
-          "conformance.language.rejected::mixed_membership_rejects_a_callback_match_one_listed_type_misses"
+          "conformance.language.rejected::mixed_membership_rejects_a_callback_match_one_listed_type_misses",
+          "conformance.language.rejected::positional_pack_function_type",
+          "conformance.language.rejected::stored_function_parameter"
         ],
         "runtime": [
           "conformance.runtime::a_forwarded_callback_keeps_its_capture",
@@ -2984,7 +2988,10 @@
         ],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::join_with_a_connection_as_separator"
+          "conformance.language.rejected::configured_rounding",
+          "conformance.language.rejected::held_configuration_every",
+          "conformance.language.rejected::join_with_a_connection_as_separator",
+          "conformance.language.rejected::marked_configuration_option"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -3227,8 +3234,11 @@
         ],
         "language_rejected": [
           "conformance.language.rejected::dispatch_bundle",
+          "conformance.language.rejected::empty_field_types",
+          "conformance.language.rejected::literal_field_types",
           "conformance.language.rejected::parameter_field_types_name",
           "conformance.language.rejected::tuple_without_part_conversion",
+          "conformance.language.rejected::two_field_types",
           "conformance.language.rejected::unbound_field_types_name"
         ],
         "runtime": [],
@@ -3417,13 +3427,15 @@
           "conformance.language.rejected::result_with_unwritten_error_format",
           "conformance.language.rejected::result_with_unwritten_error_requirement",
           "conformance.language.rejected::result_with_unwritten_error_text",
+          "conformance.language.rejected::set_requirement_operand",
           "conformance.language.rejected::string_nullable_text",
           "conformance.language.rejected::temporal_compare_alone_gives_no_default",
           "conformance.language.rejected::temporal_compare_alone_gives_no_graph_default",
           "conformance.language.rejected::tuple_without_part_conversion",
           "conformance.language.rejected::unwritten_part_nullable_text",
           "conformance.language.rejected::unwritten_part_result_format",
-          "conformance.language.rejected::unwritten_part_result_text"
+          "conformance.language.rejected::unwritten_part_result_text",
+          "conformance.language.rejected::value_requirement_operand"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -3449,6 +3461,7 @@
         "language_rejected": [
           "conformance.language.rejected::callback_local_is_not_a_parameter_key",
           "conformance.language.rejected::ordinary_addition_declares_no_associative_law",
+          "conformance.language.rejected::positional_pack_function_type",
           "conformance.language.rejected::supplied_argument_has_wrong_reflected_type"
         ],
         "runtime": [
@@ -4010,6 +4023,7 @@
         ],
         "language_rejected": [
           "conformance.language.rejected::an_option_left_out_does_not_turn_the_integer_into_an_f64",
+          "conformance.language.rejected::configured_rounding",
           "conformance.language.rejected::custom_eq_option_does_not_configure_ne",
           "conformance.language.rejected::empty_tuple_with_invalid_policy",
           "conformance.language.rejected::option_membership_rejects_a_missing_string_front_candidate"
@@ -4129,6 +4143,7 @@
           "conformance.language.accepted::recorded_associative_law_preserves_explicit_f64_grouping"
         ],
         "language_rejected": [
+          "conformance.language.rejected::generic_domain_joined",
           "conformance.language.rejected::stock"
         ],
         "runtime": [],
@@ -8468,7 +8483,7 @@
   "suite_counts": {
     "core_conformance": 250,
     "language_accepted": 209,
-    "language_rejected": 448,
+    "language_rejected": 459,
     "runtime": 412,
     "runtime_realtime": 2
   }

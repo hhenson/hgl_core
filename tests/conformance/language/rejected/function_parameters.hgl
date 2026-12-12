@@ -1,0 +1,30 @@
+module conformance.language.rejected part function_parameters
+
+/**
+A parameter that takes a function is called or given on, never read: `let g = f`
+stores it and rejects.
+
+Rules:
+    FN-17
+
+Status:
+    agreed
+*/
+const fn stored_function_parameter(f: const fn(i64) -> i64, value: i64) -> i64 {
+    # expect-error(type, "function.value")
+    let g = f
+    return f(value)
+}
+
+# expect-error(type, "pack.function_type")
+/**
+The one pack a function type writes is a named pack: a positional pack,
+`fn(...Ts)`, rejects.
+
+Rules:
+    FN-17, GEN-17
+
+Status:
+    agreed
+*/
+const fn positional_pack_function_type<R, ...Ts>(f: const fn(...Ts) -> R) -> i64 => 0
