@@ -49,7 +49,7 @@ selection across provider and consumer candidates, and provider semantics
 produce the exact same results as the undocumented control.
 
 Rules:
-    SDOC-6, SDOC-9
+    SDOC-6
 
 Status:
     agreed

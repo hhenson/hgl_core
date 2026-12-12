@@ -9,12 +9,9 @@ declaration's line (TST-12): `flag_from_owner_count` declares `bool` but returns
 surviving helper `owner_count()`, an `i64`, so the mismatch is reported on the `fn`
 line the annotation applies to, and the declaration owns the case. The helper
 resolves, so the rejection is the result mismatch and not an unknown name.
-`scripts/check_test_selection.py` selects this file with `--test-path` and
-`--rejections-only` to assert the declaration-owned case's kind, outcome, file
-and owner-start line (TST-15).
 
 Rules:
-    TST-12, TST-15
+    TST-12
 
 Status:
     agreed

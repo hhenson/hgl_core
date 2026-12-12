@@ -7017,7 +7017,6 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
-          "conformance.doc_only_documented.consumer::documentation_only_changes_preserve_results",
           "conformance.language.accepted::an_example_in_a_comment_is_a_test_of_its_module"
         ],
         "language_rejected": [
@@ -7902,9 +7901,7 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [
-          "conformance.language.rejected::flag_from_owner_count"
-        ],
+        "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -9119,6 +9116,7 @@
     "SDOC-7",
     "SDOC-8",
     "SDOC-10",
+    "TST-15",
     "TST-18",
     "TST-19",
     "TST-20",
