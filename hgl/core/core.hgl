@@ -3134,10 +3134,15 @@ export operator any_(values: ...bool) -> bool
 Read an element or entry by index or key: `x[k]` is `getitem_(x, k)`.
 
 Core's read contract covers lists, ordinary tuples, and dictionaries,
-alongside candidates a program declares for its own types. An assignment
-into a place, `x[k] = v`, calls `setitem_` rather than `getitem_`. In a
-hook, a child of a type with children (the language's TIME-9) such as
-`parts[i]` is an endpoint and makes no call, and `get` provides fallback and `result` dictionary reads.
+alongside candidates a program declares for its own types. Of a list, a
+dictionary or an ordinary tuple, the brackets and the written
+`getitem_(x, k)` bind core's candidate whatever a program declares
+(GEN-19d, condition 1), of an ordinary value, of a structural connection
+and of an atomic one. An assignment into a place, `x[k] = v`, calls
+`setitem_` rather than `getitem_`. In a hook, a child of a type with
+children (the language's TIME-9) such as `parts[i]` is an endpoint and
+makes no call (GEN-19c). `get` provides fallback and `result` dictionary
+reads.
 
 | Container | Key | Result |
 | --- | --- | --- |
@@ -3222,12 +3227,14 @@ as an enum. A struct's or an `error`'s dot binds core's candidate
 whatever is declared, a generic candidate included, or, of a hook's
 child, calls none (GEN-19c); a candidate naming one of them as its first
 parameter's type rejects (GEN-19, condition 6).
-The member name is a constant `str`. An assignment into a field,
-`x.name = v`, calls `setattr_` rather than `getattr_`, and an `error`'s
-fields are read-only. Properties of a capability, a native type, or a `delta<T>`,
-`.value` and `.error` of a `result` or `capture`, and a child of a type
-with children (the language's TIME-9) in a hook (`quote.bid`) take no
-candidate.
+The member name is a constant `str`. Written with one,
+`getattr_(x, "name")` is the read `x.name` and binds as it does (GEN-19b):
+of a structural connection's field it is the structural projection. An
+assignment into a field, `x.name = v`, calls `setattr_` rather than
+`getattr_`, and an `error`'s fields are read-only. Properties of a
+capability, a native type, or a `delta<T>`, `.value` and `.error` of a
+`result` or `capture`, and a child of a type with children (the language's
+TIME-9) in a hook (`quote.bid`) take no candidate.
 
 | Value | Member | Result |
 | --- | --- | --- |
