@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 203,
+  "cases_with_more_than_three_rules": 215,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "7912e5815b791782484868f76a1f95d3c3f20a6c",
   "rules": {
@@ -196,8 +196,19 @@
           "conformance.runtime::a_store_write_does_not_wake_a_reader",
           "conformance.runtime::a_store_write_retains_the_value_at_the_write",
           "conformance.runtime::a_stored_null_is_distinct_from_an_absent_key",
+          "conformance.runtime::aliases_share_the_run_store_within_one_child",
           "conformance.runtime::an_ordered_reader_sees_the_latest_store_write",
-          "conformance.runtime::the_first_node_to_start_is_the_last_to_stop"
+          "conformance.runtime::an_unselected_child_does_not_read_the_store",
+          "conformance.runtime::different_arms_use_the_same_run_store",
+          "conformance.runtime::selected_child_can_write_without_a_result",
+          "conformance.runtime::selected_graph_call_composes_on_the_live_store",
+          "conformance.runtime::selected_lowered_graphs_compose_on_the_live_store",
+          "conformance.runtime::selected_switch_branch_orders_its_start",
+          "conformance.runtime::selected_test_scoped_graph",
+          "conformance.runtime::store_aliases_keep_the_capability_type",
+          "conformance.runtime::store_read_selects_wiring_on_each_activation",
+          "conformance.runtime::the_first_node_to_start_is_the_last_to_stop",
+          "conformance.runtime::writes_before_dependent_start_on_each_selection"
         ],
         "runtime_realtime": []
       },
@@ -715,7 +726,18 @@
           "conformance.runtime::a_failed_run_leaves_no_store_for_the_next_run",
           "conformance.runtime::a_store_write_does_not_wake_a_reader",
           "conformance.runtime::a_stored_null_is_distinct_from_an_absent_key",
-          "conformance.runtime::an_ordered_reader_sees_the_latest_store_write"
+          "conformance.runtime::aliases_share_the_run_store_within_one_child",
+          "conformance.runtime::an_ordered_reader_sees_the_latest_store_write",
+          "conformance.runtime::an_unselected_child_does_not_read_the_store",
+          "conformance.runtime::different_arms_use_the_same_run_store",
+          "conformance.runtime::selected_child_can_write_without_a_result",
+          "conformance.runtime::selected_graph_call_composes_on_the_live_store",
+          "conformance.runtime::selected_lowered_graphs_compose_on_the_live_store",
+          "conformance.runtime::selected_switch_branch_orders_its_start",
+          "conformance.runtime::selected_test_scoped_graph",
+          "conformance.runtime::store_aliases_keep_the_capability_type",
+          "conformance.runtime::store_read_selects_wiring_on_each_activation",
+          "conformance.runtime::writes_before_dependent_start_on_each_selection"
         ],
         "runtime_realtime": []
       },
@@ -832,7 +854,13 @@
           "conformance.runtime::a_branch_runs_once_with_the_values_held_when_it_starts",
           "conformance.runtime::a_conditional_child_restarts_only_after_leaving_its_branch",
           "conformance.runtime::a_probe_reads_a_selected_producer_that_stayed_quiet",
-          "conformance.runtime::an_outer_producer_keeps_its_lifetime_across_branches"
+          "conformance.runtime::an_outer_producer_keeps_its_lifetime_across_branches",
+          "conformance.runtime::an_unselected_child_does_not_read_the_store",
+          "conformance.runtime::selected_child_can_write_without_a_result",
+          "conformance.runtime::selected_graph_call_composes_on_the_live_store",
+          "conformance.runtime::specialized_failure_waits_for_selection",
+          "conformance.runtime::store_read_selects_wiring_on_each_activation",
+          "conformance.runtime::writes_before_dependent_start_on_each_selection"
         ],
         "runtime_realtime": []
       },
@@ -869,6 +897,8 @@
           "conformance.runtime::a_list_made_by_a_loop_over_a_connection_follows_it",
           "conformance.runtime::a_switch_forwards_the_selected_connection",
           "conformance.runtime::abstract_parent_fields",
+          "conformance.runtime::different_arms_use_the_same_run_store",
+          "conformance.runtime::selected_switch_branch_orders_its_start",
           "conformance.runtime::switch_captures_each_binding",
           "conformance.runtime::value_loops_compose"
         ],
@@ -920,8 +950,18 @@
           "conformance.runtime::a_plain_branch_window_delta_read_fails",
           "conformance.runtime::a_probe_reads_a_selected_producer_that_stayed_quiet",
           "conformance.runtime::a_temporal_condition_selects_a_child_graph",
+          "conformance.runtime::aliases_share_the_run_store_within_one_child",
           "conformance.runtime::an_early_return_skips_the_continuation",
-          "conformance.runtime::an_outer_producer_keeps_its_lifetime_across_branches"
+          "conformance.runtime::an_outer_producer_keeps_its_lifetime_across_branches",
+          "conformance.runtime::an_unselected_child_does_not_read_the_store",
+          "conformance.runtime::different_arms_use_the_same_run_store",
+          "conformance.runtime::selected_child_can_write_without_a_result",
+          "conformance.runtime::selected_graph_call_composes_on_the_live_store",
+          "conformance.runtime::selected_switch_branch_orders_its_start",
+          "conformance.runtime::specialized_failure_waits_for_selection",
+          "conformance.runtime::store_aliases_keep_the_capability_type",
+          "conformance.runtime::store_read_selects_wiring_on_each_activation",
+          "conformance.runtime::writes_before_dependent_start_on_each_selection"
         ],
         "runtime_realtime": []
       },
@@ -1878,11 +1918,13 @@
           "conformance.runtime::a_returned_error_is_a_value_at_a_capture_boundary",
           "conformance.runtime::a_value_place_reads_a_fallible_nullable_success",
           "conformance.runtime::a_value_place_selects_the_result_form",
+          "conformance.runtime::an_unselected_child_does_not_read_the_store",
           "conformance.runtime::contextual_returns",
           "conformance.runtime::eval_preserves_failure",
           "conformance.runtime::forms",
           "conformance.runtime::phase_failures",
           "conformance.runtime::reads_in_the_consumer",
+          "conformance.runtime::specialized_failure_waits_for_selection",
           "conformance.runtime::store_result_forms"
         ],
         "runtime_realtime": []
@@ -3088,7 +3130,8 @@
           "conformance.runtime::a_forwarded_callback_keeps_its_capture",
           "conformance.runtime::an_ordered_fold_captures_a_connection",
           "conformance.runtime::an_ordered_fold_captures_a_value",
-          "conformance.runtime::an_ordered_fold_captures_a_value_and_a_connection"
+          "conformance.runtime::an_ordered_fold_captures_a_value_and_a_connection",
+          "conformance.runtime::selected_lowered_graphs_compose_on_the_live_store"
         ],
         "runtime_realtime": []
       },
@@ -3215,7 +3258,10 @@
           "conformance.runtime::a_generic_candidate_with_a_result_outranks_a_concrete_one_without",
           "conformance.runtime::a_temporal_function_given_to_a_graph_function_type_is_composed",
           "conformance.runtime::a_value_function_given_to_a_graph_function_type_is_lifted",
-          "conformance.runtime::an_anonymous_function_given_to_a_graph_function_type_composes_a_node"
+          "conformance.runtime::an_anonymous_function_given_to_a_graph_function_type_composes_a_node",
+          "conformance.runtime::selected_lowered_graphs_compose_on_the_live_store",
+          "conformance.runtime::selected_test_scoped_graph",
+          "conformance.runtime::specialized_failure_waits_for_selection"
         ],
         "runtime_realtime": []
       },
@@ -3518,7 +3564,20 @@
         "language_rejected": [
           "conformance.language.rejected::reading_bounded_by_its_run"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::aliases_share_the_run_store_within_one_child",
+          "conformance.runtime::an_unselected_child_does_not_read_the_store",
+          "conformance.runtime::different_arms_use_the_same_run_store",
+          "conformance.runtime::selected_child_can_write_without_a_result",
+          "conformance.runtime::selected_graph_call_composes_on_the_live_store",
+          "conformance.runtime::selected_lowered_graphs_compose_on_the_live_store",
+          "conformance.runtime::selected_switch_branch_orders_its_start",
+          "conformance.runtime::selected_test_scoped_graph",
+          "conformance.runtime::specialized_failure_waits_for_selection",
+          "conformance.runtime::store_aliases_keep_the_capability_type",
+          "conformance.runtime::store_read_selects_wiring_on_each_activation",
+          "conformance.runtime::writes_before_dependent_start_on_each_selection"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/functions-and-phases.md",
@@ -3916,7 +3975,9 @@
           "conformance.language.rejected::signal_to_written_parameter",
           "conformance.language.rejected::spare_spool"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::selected_lowered_graphs_compose_on_the_live_store"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
@@ -7488,11 +7549,13 @@
         "runtime": [
           "conformance.runtime::a_cache_is_initialized_from_state_before_start",
           "conformance.runtime::runs_are_independent",
+          "conformance.runtime::selected_switch_branch_orders_its_start",
           "conformance.runtime::start_failures_escape_an_empty_run",
           "conformance.runtime::start_runs_after_initialization_and_before_ticks",
           "conformance.runtime::stop_can_distinguish_input_and_output_publication_times",
           "conformance.runtime::stop_reads_the_final_input_of_an_outputless_node",
-          "conformance.runtime::the_first_node_to_start_is_the_last_to_stop"
+          "conformance.runtime::the_first_node_to_start_is_the_last_to_stop",
+          "conformance.runtime::writes_before_dependent_start_on_each_selection"
         ],
         "runtime_realtime": []
       },
@@ -7638,7 +7701,10 @@
           "conformance.runtime::a_zero_duration_asked_of_the_scheduler_fails",
           "conformance.runtime::a_zero_duration_in_start_wakes_the_alarm_at_the_first_evaluation",
           "conformance.runtime::a_zero_duration_in_start_wakes_the_first_evaluation",
+          "conformance.runtime::aliases_share_the_run_store_within_one_child",
+          "conformance.runtime::different_arms_use_the_same_run_store",
           "conformance.runtime::scheduler_operations_change_the_pending_wakes",
+          "conformance.runtime::store_aliases_keep_the_capability_type",
           "conformance.runtime::the_clock_properties_follow_their_definitions",
           "conformance.runtime::the_evaluation_time_is_one_instant_for_a_cycle",
           "conformance.runtime::the_logger_level_is_one_of_the_levels"
@@ -7735,7 +7801,8 @@
         ],
         "runtime": [
           "conformance.runtime::first_helpers",
-          "conformance.runtime::second_helpers"
+          "conformance.runtime::second_helpers",
+          "conformance.runtime::selected_test_scoped_graph"
         ],
         "runtime_realtime": []
       },
@@ -9099,7 +9166,7 @@
     "core_conformance": 255,
     "language_accepted": 288,
     "language_rejected": 567,
-    "runtime": 513,
+    "runtime": 525,
     "runtime_realtime": 2
   }
 }
