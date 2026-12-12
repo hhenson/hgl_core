@@ -82,8 +82,9 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   `getitem_` for its own types, selected by GEN-5 (GEN-19). Of `getattr_`, it
   may declare one for a type with no member of its own, an enum, or a generic
   one; a struct's or an `error`'s dot binds core's candidate whatever is
-  declared, and a candidate naming one of them as its first parameter's type
-  rejects where declared (GEN-19, condition 6). A list's, a dictionary's and
+  declared, or, of a hook's child, calls none (GEN-19c), and a candidate
+  naming one of them as its first parameter's type rejects where declared
+  (GEN-19, condition 6). A list's, a dictionary's and
   a tuple's brackets bind core's candidate whatever is declared, or, of a
   hook's child, call none (GEN-19c), and a
   candidate of `getitem_` declared outside core that writes one of them as
