@@ -805,10 +805,10 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_struct_with_no_field_runs_no_pass",
           "conformance.runtime::field_types_and_order",
           "conformance.runtime::guarded_hook_reads_ordinary_fields",
-          "conformance.runtime::source_finishes_after_field_traversal",
-          "conformance.runtime::whole_struct_is_held_once"
+          "conformance.runtime::source_finishes_after_field_traversal"
         ],
         "runtime_realtime": []
       },
@@ -8608,14 +8608,14 @@
   "runtime_tests_without_eval_or_run": [
     "conformance.runtime::a_held_failure_returns_the_same_error",
     "conformance.runtime::a_nullable_success_is_distinct_from_a_failure",
+    "conformance.runtime::a_struct_with_no_field_runs_no_pass",
     "conformance.runtime::a_value_place_reads_a_fallible_nullable_success",
     "conformance.runtime::a_value_place_selects_the_result_form",
     "conformance.runtime::abstract_parent_fields",
     "conformance.runtime::contextual_returns",
     "conformance.runtime::field_types_and_order",
     "conformance.runtime::generic_specializations_use_one_list_type",
-    "conformance.runtime::negated_value_short_circuit_control",
-    "conformance.runtime::whole_struct_is_held_once"
+    "conformance.runtime::negated_value_short_circuit_control"
   ],
   "suite_counts": {
     "core_conformance": 250,
