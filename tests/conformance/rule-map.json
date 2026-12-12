@@ -1,12 +1,14 @@
 {
   "cases_with_more_than_three_rules": 197,
   "generated_by": "python3 -B scripts/check_conformance.py",
-  "language_spec_revision": "eeb0775aafc37713f8138e207fdc9e8e20500f00",
+  "language_spec_revision": "7912e5815b791782484868f76a1f95d3c3f20a6c",
   "rules": {
     "ASG-1": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::compound_assignment_to_a_var_parameter_assigns_the_callers_place"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -32,7 +34,9 @@
           "conformance.language.accepted::compound_add_updates_a_number_and_text",
           "conformance.language.accepted::each_compound_token_assigns_its_result"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::divide_an_integer_in_place"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -2075,7 +2079,8 @@
           "conformance.language.rejected::add_to_a_hook_parameter",
           "conformance.language.rejected::add_to_a_let",
           "conformance.language.rejected::add_to_out_in_stop",
-          "conformance.language.rejected::bind_a_compound_assignment"
+          "conformance.language.rejected::bind_a_compound_assignment",
+          "conformance.language.rejected::divide_an_integer_in_place"
         ],
         "runtime": [
           "conformance.runtime::compound_add_in_a_graph_builds_an_ordinary_value",
@@ -3914,6 +3919,17 @@
       "status": "proposed"
     },
     "GEN-37": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "proposed"
+    },
+    "GEN-38": {
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
@@ -7271,7 +7287,10 @@
           "conformance.language.rejected::literal_asked_valid",
           "conformance.language.rejected::quote_without_admission",
           "conformance.language.rejected::reference_delta",
-          "conformance.language.rejected::second_without_admission"
+          "conformance.language.rejected::scheduled_in_start",
+          "conformance.language.rejected::scheduled_in_stop",
+          "conformance.language.rejected::second_without_admission",
+          "conformance.language.rejected::wake_without_a_source"
         ],
         "runtime": [
           "conformance.runtime::a_fixed_list_is_all_valid_once_every_position_is",
@@ -8555,6 +8574,7 @@
     "GEN-35",
     "GEN-36",
     "GEN-37",
+    "GEN-38",
     "NATIVE-1",
     "NATIVE-2",
     "NATIVE-3",
@@ -8593,7 +8613,6 @@
     "COLL-4",
     "COLL-5",
     "COLL-6",
-    "ASG-1",
     "ASG-2",
     "ASG-4",
     "ASG-5",
@@ -8631,7 +8650,7 @@
   "suite_counts": {
     "core_conformance": 250,
     "language_accepted": 223,
-    "language_rejected": 452,
+    "language_rejected": 456,
     "runtime": 467,
     "runtime_realtime": 2
   }
