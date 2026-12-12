@@ -6755,6 +6755,8 @@
         "language_rejected": [],
         "runtime": [
           "conformance.runtime::a_source_assigns_into_its_cache",
+          "conformance.runtime::a_source_evaluates_a_loop_let_again_after_each_yield",
+          "conformance.runtime::a_source_for_holds_its_list_across_appends_and_yields",
           "conformance.runtime::a_suspended_source_is_stopped_when_the_run_ends",
           "conformance.runtime::source_finishes_after_field_traversal"
         ],
@@ -6774,6 +6776,8 @@
           "conformance.runtime::a_delayed_yield_keeps_its_payload_until_it_wakes",
           "conformance.runtime::a_resumed_source_keeps_its_locals_until_it_returns",
           "conformance.runtime::a_source_assigns_into_its_cache",
+          "conformance.runtime::a_source_evaluates_a_loop_let_again_after_each_yield",
+          "conformance.runtime::a_source_for_holds_its_list_across_appends_and_yields",
           "conformance.runtime::a_suspended_source_is_stopped_when_the_run_ends",
           "conformance.runtime::contextual_yield_times",
           "conformance.runtime::generic_yield_time",
@@ -8760,7 +8764,7 @@
     "core_conformance": 250,
     "language_accepted": 241,
     "language_rejected": 490,
-    "runtime": 470,
+    "runtime": 472,
     "runtime_realtime": 2
   }
 }
