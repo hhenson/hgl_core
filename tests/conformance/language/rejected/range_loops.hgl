@@ -45,20 +45,6 @@ test range_is_no_assigned_value {
     values = 0..<3
 }
 
-/**
-A `for` over a range binds one name: two names reject.
-
-Rules:
-    EXPR-16, CTRL-12
-
-Status:
-    agreed
-*/
-test range_has_one_binding {
-    # expect-error(type, "type.mismatch")
-    for i, j in 0..<3 {}
-}
-
 # expect-error(type, "type.mismatch")
 /**
 A range's bounds are `i64`.

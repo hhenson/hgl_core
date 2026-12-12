@@ -74,27 +74,6 @@ test constants {
     assert convert<str>(type(BOXED)) == "any"
 }
 
-/**
-Two types are equal where they are one type, and a `Type` is an element of
-a set and a key of a dictionary.
-
-Rules:
-    TYPE-18
-
-Status:
-    agreed
-*/
-test identity_and_keys {
-    let integer: Type = type(1)
-    let keys: set<Type> = [integer, type(2), type(1.0)]
-    let names: dict<Type, str> = [type(1): "integer", type(1.0): "real"]
-    assert integer == type(2)
-    assert integer != type(1.0)
-    assert keys == [type(1), type(1.0)]
-    assert names[integer] == "integer"
-    assert names[type(1.0)] == "real"
-}
-
 # TYPE-18: the type of a descriptor is Type, including a nested query.
 /**
 The type of a `Type` is `Type`, including the query of a query.

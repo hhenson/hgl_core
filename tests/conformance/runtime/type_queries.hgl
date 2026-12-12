@@ -62,8 +62,9 @@ fn labelled(value: i64, probe: bool) -> str {
 }
 
 /**
-A handler that admits only the probe queries the type of the silent input
-in each cycle, without reading its payload.
+A handler that requires no valid input queries the type of `value` in each
+cycle the probe ticks, while `value` is silent as well as when it ticks, and
+reads no payload.
 
 Rules:
     TYPE-18, FMT-5

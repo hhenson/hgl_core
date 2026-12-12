@@ -27,8 +27,9 @@ test value_loops_compose {
 }
 
 /**
-A list made by a loop in composition, over a range or over a connection of a
-fixed-size list, is a connection whose entries follow their inputs.
+A list made by a loop in composition is a connection whose entries follow
+their inputs where an entry is a connection, over a range (`x + i`) or over a
+connection of a fixed-size list.
 
 Rules:
     EXPR-17, TYPE-10
