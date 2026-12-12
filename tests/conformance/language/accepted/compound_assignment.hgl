@@ -121,7 +121,7 @@ A compound assignment to a `var` parameter assigns the caller's place, and a
 value taken from that place before is unchanged.
 
 Rules:
-    EXPR-18, FN-15
+    EXPR-18, ASG-1, FN-15
 
 Status:
     agreed
