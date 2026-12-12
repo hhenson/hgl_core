@@ -833,6 +833,7 @@
           "core_conformance::inherited_fields_compare_first"
         ],
         "language_accepted": [
+          "conformance.language.accepted::a_field_loop_visits_inherited_then_own_fields",
           "conformance.language.accepted::pack_membership_in_a_conjunction_bypasses_in_operator",
           "conformance.language.accepted::reflected_named_pack_uses_each_calls_names",
           "conformance.language.accepted::reflected_pack_keeps_remaining_parameter_order"
@@ -3173,7 +3174,8 @@
         ],
         "language_rejected": [
           "conformance.language.rejected::endpoint_kept_by_a_body",
-          "conformance.language.rejected::endpoint_returned"
+          "conformance.language.rejected::endpoint_returned",
+          "conformance.language.rejected::freight_one_weight"
         ],
         "runtime": [
           "conformance.runtime::a_pack_of_signals_left_empty",
@@ -3217,14 +3219,23 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
+          "conformance.language.accepted::a_field_loop_visits_inherited_then_own_fields",
           "conformance.language.accepted::a_fixed_tuple_pattern_outranks_one_with_a_pack",
+          "conformance.language.accepted::a_mutually_recursive_field_requirement_holds",
+          "conformance.language.accepted::a_prebound_generic_is_tested_and_an_unbound_one_is_bound",
+          "conformance.language.accepted::an_empty_pack_and_a_fieldless_struct_meet_each_and_not_any",
+          "conformance.language.accepted::an_operator_requires_admits_through_its_other_disjunct",
           "conformance.language.accepted::category_field_and_strip_null_requirements_accept",
           "conformance.language.accepted::positive_any_binds_piece_before_out",
           "conformance.language.accepted::requires_equality_and_positive_any_bind_bare_results_in_nullable_places"
         ],
         "language_rejected": [
           "conformance.language.rejected::dispatch_bundle",
+          "conformance.language.rejected::freight_one_weight",
           "conformance.language.rejected::parameter_field_types_name",
+          "conformance.language.rejected::relocate",
+          "conformance.language.rejected::spare_spool",
+          "conformance.language.rejected::stamp_manifest_routes",
           "conformance.language.rejected::tuple_without_part_conversion",
           "conformance.language.rejected::unbound_field_types_name"
         ],
@@ -3363,6 +3374,7 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
+          "conformance.language.accepted::an_operator_requires_admits_through_its_other_disjunct",
           "conformance.language.accepted::conjunction_groups_before_disjunction_in_requires",
           "conformance.language.accepted::conjunctive_equalities_bind_in_reverse_source_order",
           "conformance.language.accepted::equality_outside_disjunction_binds_a_constant",
@@ -3402,7 +3414,9 @@
           "core_conformance::tuple_text_admits_nullable_compound_members"
         ],
         "language_accepted": [
+          "conformance.language.accepted::a_mutually_recursive_field_requirement_holds",
           "conformance.language.accepted::a_named_requirement_admits_each_instance_its_candidate",
+          "conformance.language.accepted::an_operator_requires_admits_through_its_other_disjunct",
           "conformance.language.accepted::named_operator_requirement_admits_morning"
         ],
         "language_rejected": [
@@ -3516,6 +3530,7 @@
           "conformance.language.accepted::a_later_repeated_variable_mismatch_eliminates_a_candidate",
           "conformance.language.accepted::a_nullable_place_leaves_a_bare_result_to_the_arguments",
           "conformance.language.accepted::a_plain_function_uses_its_generic_default_after_the_result_place",
+          "conformance.language.accepted::a_prebound_generic_is_tested_and_an_unbound_one_is_bound",
           "conformance.language.accepted::a_written_type_leaves_the_generic_size_to_the_result_place",
           "conformance.language.accepted::argument_and_requirement_bind_before_generic_defaults",
           "conformance.language.accepted::declared_order_binds_reordered_named_arguments",
@@ -3533,13 +3548,15 @@
           "conformance.language.rejected::manifest_ref_fn",
           "conformance.language.rejected::manual",
           "conformance.language.rejected::quota",
+          "conformance.language.rejected::relocate",
           "conformance.language.rejected::signal_decides_field",
           "conformance.language.rejected::signal_decides_nullable_field",
           "conformance.language.rejected::signal_first_field",
           "conformance.language.rejected::signal_mark",
           "conformance.language.rejected::signal_to_decided_field",
           "conformance.language.rejected::signal_to_expected_parameter",
-          "conformance.language.rejected::signal_to_written_parameter"
+          "conformance.language.rejected::signal_to_written_parameter",
+          "conformance.language.rejected::spare_spool"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -3713,6 +3730,7 @@
           "conformance.language.accepted::a_caller_that_states_its_callee_requires_is_admitted",
           "conformance.language.accepted::a_condition_on_a_type_is_counted_with_the_types_at_r3",
           "conformance.language.accepted::a_nullable_place_leaves_a_bare_result_to_the_arguments",
+          "conformance.language.accepted::an_empty_pack_and_a_fieldless_struct_meet_each_and_not_any",
           "conformance.language.accepted::argument_and_requirement_bind_before_generic_defaults",
           "conformance.language.accepted::category_field_and_strip_null_requirements_accept",
           "conformance.language.accepted::enum_type_argument_satisfies_struct_requirement",
@@ -3743,6 +3761,7 @@
           "conformance.language.rejected::quota",
           "conformance.language.rejected::release",
           "conformance.language.rejected::result_with_unwritten_error_requirement",
+          "conformance.language.rejected::stamp_manifest_routes",
           "conformance.language.rejected::supplied_argument_has_wrong_reflected_type",
           "conformance.language.rejected::vault",
           "conformance.language.rejected::volume",
@@ -3911,6 +3930,7 @@
           "conformance.language.accepted::a_list_reading_outranks_a_set_reading",
           "conformance.language.accepted::a_list_reading_selects_the_candidate_that_takes_the_integer_as_an_f64",
           "conformance.language.accepted::a_literal_no_list_candidate_takes_is_read_as_a_set",
+          "conformance.language.accepted::a_mutually_recursive_field_requirement_holds",
           "conformance.language.accepted::a_nullable_candidate_keeps_the_call_where_a_condition_excludes_the_other",
           "conformance.language.accepted::a_nullable_parameter_takes_an_integer_literal_as_an_i64",
           "conformance.language.accepted::a_sized_list_pattern_outranks_an_unsized_one",
@@ -8446,8 +8466,8 @@
   ],
   "suite_counts": {
     "core_conformance": 250,
-    "language_accepted": 209,
-    "language_rejected": 448,
+    "language_accepted": 214,
+    "language_rejected": 452,
     "runtime": 409,
     "runtime_realtime": 2
   }
