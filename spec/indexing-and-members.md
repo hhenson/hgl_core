@@ -83,7 +83,11 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   may declare one for a type with no member of its own, an enum, or a generic
   one; a struct's or an `error`'s dot binds core's candidate whatever is
   declared, and a candidate naming one of them as its first parameter's type
-  rejects where declared (GEN-19, condition 6). In
+  rejects where declared (GEN-19, condition 6). A list's, a dictionary's and
+  a tuple's brackets bind core's candidate whatever is declared, or, of a
+  hook's child, call none (GEN-19c), and a
+  candidate of `getitem_` declared outside core that writes one of them as
+  its first parameter's type rejects where declared (GEN-19d). In
   composition, a structural projection selects the child connection through
   the temporal candidate, or lifts the value candidate (FN-6) where the type
   declares no temporal one; an atomic projection lifts the value candidate
@@ -93,7 +97,9 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   input must satisfy ordinary `valid`, silent valid inputs retain their
   values, and a struct, tuple, fixed-size list, or window read whole
   requires `all_valid` (an incomplete one binds no fallback and invokes no
-  call), while an unsized list or dictionary requires ordinary `valid`. Core's
+  call), while an unsized list or dictionary requires ordinary `valid`; a
+  child at any depth that is a struct, tuple, fixed-size list or window,
+  valid and not all valid, also holds the call back (LIFT-11). Core's
   structural candidates select a child connection without creating a node
   for a constant struct field, tuple index, in-bounds `list<V, N>` index,
   or non-negative constant `list<V>` index (EXPR-7, GEN-19, GEN-21). Core's
@@ -183,7 +189,7 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   `value.index_out_of_range`, or under the option GEN-20 gives leaves
   the output what the original holds. A constant index outside an
   `atomic<list<V, N>>` does not run: it rejects where it is compiled,
-  whatever option the call gives (EXPR-3), as its read does, and a
+  whatever option the call gives (EXPR-7), as its read does, and a
   position outside a tuple rejects as its read does (`tuple.index`).
   What follows is the contract of core's candidates for a structural
   dictionary and a structural list; a candidate a program declares leaves its `var` what its
