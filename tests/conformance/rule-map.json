@@ -2023,11 +2023,18 @@
     "EXPR-14": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_relative_tolerance_varies_across_value_calls",
+          "conformance.language.accepted::an_absolute_tolerance_varies_across_value_calls"
+        ],
         "language_rejected": [
+          "conformance.language.rejected::a_named_tolerance_from_a_connection",
+          "conformance.language.rejected::an_infix_tolerance_from_a_connection",
           "conformance.language.rejected::join_with_a_connection_as_separator"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_const_argument_configures_an_infix_comparison"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
@@ -3086,6 +3093,7 @@
           "conformance.language.rejected::places_named_in_parentheses"
         ],
         "runtime": [
+          "conformance.runtime::a_const_argument_configures_an_infix_comparison",
           "conformance.runtime::optional_configurations",
           "conformance.runtime::required_configurations"
         ],
@@ -5734,9 +5742,17 @@
           "core_conformance::const_equality_matches_runtime",
           "core_conformance::const_inequality_matches_runtime"
         ],
-        "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_relative_tolerance_varies_across_value_calls",
+          "conformance.language.accepted::an_absolute_tolerance_varies_across_value_calls"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::a_named_tolerance_from_a_connection",
+          "conformance.language.rejected::an_infix_tolerance_from_a_connection"
+        ],
+        "runtime": [
+          "conformance.runtime::a_const_argument_configures_an_infix_comparison"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/numeric-operators.md",
@@ -8734,9 +8750,9 @@
   ],
   "suite_counts": {
     "core_conformance": 250,
-    "language_accepted": 239,
-    "language_rejected": 487,
-    "runtime": 468,
+    "language_accepted": 241,
+    "language_rejected": 489,
+    "runtime": 469,
     "runtime_realtime": 2
   }
 }

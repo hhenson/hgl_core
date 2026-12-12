@@ -81,3 +81,25 @@ test an_error_policy_publishes_its_err_whole {
     assert eval checked_quotient(numerator: [6.0, 6.0], divisor: [2.0, 3.0]) ==
         [ok(3.0), ok(2.0)]
 }
+
+fn close_within(left: f64, right: f64, const tolerance: f64) -> bool =>
+    left =={abs: tolerance} right
+
+/**
+A graph's `const` parameter is fixed when the graph is built, so it can
+configure an infix comparison in composition. The absolute tolerance 0.25
+holds for every tick: gaps of 0.125 compare equal and a gap of 0.5 does not.
+
+Rules:
+    NUM-11, EXPR-14, FN-18
+
+Status:
+    agreed
+*/
+test a_const_argument_configures_an_infix_comparison {
+    assert eval close_within(
+        left:  [  1.0,   1.0,   2.0],
+        right: [1.125,   1.5, 2.125],
+        tolerance: 0.25,
+    )  ==      [ true, false,  true]
+}
