@@ -1716,8 +1716,12 @@
           "conformance.language.accepted::dictionary_forms"
         ],
         "language_rejected": [
+          "conformance.language.rejected::a_str_result_read_by_a_test",
           "conformance.language.rejected::result_with_unwritten_error_format",
           "conformance.language.rejected::result_with_unwritten_error_text",
+          "conformance.language.rejected::str_result_from_a_handler",
+          "conformance.language.rejected::str_result_from_a_scalar_function",
+          "conformance.language.rejected::str_result_read_under_a_bool_error",
           "conformance.language.rejected::unwritten_part_result_format",
           "conformance.language.rejected::unwritten_part_result_text"
         ],
@@ -1858,7 +1862,12 @@
         "language_accepted": [
           "conformance.language.accepted::dictionary_forms"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::a_str_result_read_by_a_test",
+          "conformance.language.rejected::str_result_from_a_handler",
+          "conformance.language.rejected::str_result_from_a_scalar_function",
+          "conformance.language.rejected::str_result_read_under_a_bool_error"
+        ],
         "runtime": [
           "conformance.runtime::a_captured_failure_keeps_the_child_live",
           "conformance.runtime::a_composed_call_can_raise_at_its_node",
@@ -9089,7 +9098,7 @@
   "suite_counts": {
     "core_conformance": 255,
     "language_accepted": 288,
-    "language_rejected": 563,
+    "language_rejected": 567,
     "runtime": 513,
     "runtime_realtime": 2
   }
