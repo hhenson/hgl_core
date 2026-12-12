@@ -2828,9 +2828,12 @@
         "core_conformance": [],
         "language_accepted": [
           "conformance.language.accepted::a_const_fn_computes_ordinary_values",
-          "conformance.language.accepted::a_function_parameter_is_an_exception_to_ordinary_value_types"
+          "conformance.language.accepted::a_function_parameter_is_an_exception_to_ordinary_value_types",
+          "conformance.language.accepted::a_projection_of_a_constant_is_a_constant_argument"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::indexed"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3062,12 +3065,17 @@
           "core_conformance::join_lists",
           "core_conformance::join_positional_strings"
         ],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_configuration_parameter_takes_its_default_or_a_brace_argument"
+        ],
         "language_rejected": [
           "conformance.language.rejected::configured_rounding",
+          "conformance.language.rejected::every_left_out",
           "conformance.language.rejected::held_configuration_every",
           "conformance.language.rejected::join_with_a_connection_as_separator",
-          "conformance.language.rejected::marked_configuration_option"
+          "conformance.language.rejected::marked_configuration_option",
+          "conformance.language.rejected::places_given_by_position",
+          "conformance.language.rejected::places_named_in_parentheses"
         ],
         "runtime": [
           "conformance.runtime::optional_configurations",
@@ -8699,8 +8707,8 @@
   ],
   "suite_counts": {
     "core_conformance": 250,
-    "language_accepted": 229,
-    "language_rejected": 475,
+    "language_accepted": 231,
+    "language_rejected": 479,
     "runtime": 468,
     "runtime_realtime": 2
   }
