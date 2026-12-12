@@ -2030,11 +2030,18 @@
     "EXPR-14": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_relative_tolerance_varies_across_value_calls",
+          "conformance.language.accepted::an_absolute_tolerance_varies_across_value_calls"
+        ],
         "language_rejected": [
+          "conformance.language.rejected::a_named_tolerance_from_a_connection",
+          "conformance.language.rejected::an_infix_tolerance_from_a_connection",
           "conformance.language.rejected::join_with_a_connection_as_separator"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_const_argument_configures_an_infix_comparison"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
@@ -2522,11 +2529,14 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
+          "conformance.language.accepted::a_dictionary_delta_with_distinct_keys_is_accepted",
+          "conformance.language.accepted::a_list_delta_with_distinct_positions_is_accepted",
           "conformance.language.accepted::a_list_keeps_a_repeated_entry",
           "conformance.language.accepted::a_list_reading_outranks_a_set_reading",
           "conformance.language.accepted::a_list_reading_selects_the_candidate_that_takes_the_integer_as_an_f64",
           "conformance.language.accepted::a_literal_no_list_candidate_takes_is_read_as_a_set",
           "conformance.language.accepted::a_parameter_entry_equal_to_a_set_member_holds_it_once",
+          "conformance.language.accepted::a_set_delta_with_distinct_members_is_accepted",
           "conformance.language.accepted::a_typed_binding_selects_a_set_or_a_dictionary",
           "conformance.language.accepted::contextual_collections",
           "conformance.language.accepted::shared_brackets_in_explicit_collections",
@@ -2538,8 +2548,12 @@
           "conformance.language.rejected::crossed_readings_in_the_reverse_declaration_order",
           "conformance.language.rejected::crossed_readings_of_concrete_candidates",
           "conformance.language.rejected::crossed_readings_with_a_generic_first_candidate",
+          "conformance.language.rejected::dictionary_delta_updated_duplicate",
+          "conformance.language.rejected::list_delta_updated_duplicate",
           "conformance.language.rejected::optional_signal_in_list",
           "conformance.language.rejected::parameter_set_duplicate",
+          "conformance.language.rejected::set_delta_added_duplicate",
+          "conformance.language.rejected::set_delta_removed_duplicate",
           "conformance.language.rejected::signal_in_list",
           "conformance.language.rejected::two_branch_types"
         ],
@@ -3086,6 +3100,7 @@
           "conformance.language.rejected::places_named_in_parentheses"
         ],
         "runtime": [
+          "conformance.runtime::a_const_argument_configures_an_infix_comparison",
           "conformance.runtime::optional_configurations",
           "conformance.runtime::required_configurations"
         ],
@@ -5734,9 +5749,17 @@
           "core_conformance::const_equality_matches_runtime",
           "core_conformance::const_inequality_matches_runtime"
         ],
-        "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_relative_tolerance_varies_across_value_calls",
+          "conformance.language.accepted::an_absolute_tolerance_varies_across_value_calls"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::a_named_tolerance_from_a_connection",
+          "conformance.language.rejected::an_infix_tolerance_from_a_connection"
+        ],
+        "runtime": [
+          "conformance.runtime::a_const_argument_configures_an_infix_comparison"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/numeric-operators.md",
@@ -8739,9 +8762,9 @@
   ],
   "suite_counts": {
     "core_conformance": 250,
-    "language_accepted": 238,
-    "language_rejected": 485,
-    "runtime": 469,
+    "language_accepted": 243,
+    "language_rejected": 491,
+    "runtime": 470,
     "runtime_realtime": 2
   }
 }
