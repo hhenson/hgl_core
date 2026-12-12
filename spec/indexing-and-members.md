@@ -183,7 +183,7 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   `value.index_out_of_range`, or under the option GEN-20 gives leaves
   the output what the original holds. A constant index outside an
   `atomic<list<V, N>>` does not run: it rejects where it is compiled,
-  whatever option the call gives (EXPR-3), as its read does, and a
+  whatever option the call gives (EXPR-7), as its read does, and a
   position outside a tuple rejects as its read does (`tuple.index`).
   What follows is the contract of core's candidates for a structural
   dictionary and a structural list; a candidate a program declares leaves its `var` what its
