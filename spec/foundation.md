@@ -73,6 +73,17 @@ proposed; `hgl/` does not declare its example's `_dict_get` yet
      body asks for the candidate the instance selects, a program's
      included.
 
+  Brackets on a list, a dictionary or a tuple, and a dot on a struct, are
+  the language's and need none of the four ways: a read or an assignment
+  through one binds core's candidate whatever a program declares, and a
+  program's candidate of `getitem_` or `setitem_` for a list, a dictionary
+  or a tuple, or of `getattr_` or `setattr_` for a struct, rejects where
+  declared (GEN-19d; GEN-19, condition 6; GEN-20, condition 4). This does
+  not cover an operand whose own type is `T?` or a `result` of one of those,
+  `maybe[0]` for a `list<i64>?`: a program's
+  `impl const fn getitem_<C>(container: C, key: i64)` takes it whole and
+  outranks core's. Such a read is not closed until hgl_spec#438 says so.
+
   A generic body that needs core's own result of an exported operator,
   over types that name its parameters, has no concrete candidate to rely
   on. It calls a private function that holds the implementation. Core's

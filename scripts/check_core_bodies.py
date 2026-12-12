@@ -22,9 +22,13 @@ candidate. Unresolved calls cannot be absorbed by the baseline.
 
 Optionally (`--check-switch-eq`), it also checks `switch` statements whose
 selector type is a core-owned type lacking a concrete `eq_` candidate (CTRL-6).
-Once core declares `getitem_`, `getattr_`, `setitem_`, and `setattr_` (GEN-19,
-GEN-20; hhenson/hgl_core#185), indexing, field access, and place assignments
-should also be checked against those exported operators.
+Brackets on a list, a dictionary or a tuple and dots on a struct are not
+judged: a read or an assignment through one binds core's candidate whatever a
+program declares (GEN-19d; GEN-19, condition 6; GEN-20, condition 4; CORE-11).
+A bracket or a dot whose operand is a `T?` or a `result` of one of those is not
+judged yet: a program's candidate generic in its first parameter takes that
+operand whole and outranks core's, and the language has not decided whether
+such a read is closed (hhenson/hgl_spec#438).
 
 Exit codes:
   0  No unexpected findings, stale baseline entries, or unresolved calls.
