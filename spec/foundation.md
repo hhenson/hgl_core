@@ -75,7 +75,8 @@ proposed; `hgl/` does not declare its example's `_dict_get` yet
 
   Brackets on a list, a dictionary or a tuple, and a dot on a struct, are
   the language's and need none of the four ways: a read or an assignment
-  through one binds core's candidate whatever a program declares, and a
+  through one binds core's candidate whatever a program declares, but for
+  a read of a hook's child, which calls none (GEN-19c), and a
   program's candidate of `getitem_` or `setitem_` for a list, a dictionary
   or a tuple, or of `getattr_` or `setattr_` for a struct, rejects where
   declared (GEN-19d; GEN-19, condition 6; GEN-20, condition 4). This does

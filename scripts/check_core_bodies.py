@@ -24,7 +24,8 @@ Optionally (`--check-switch-eq`), it also checks `switch` statements whose
 selector type is a core-owned type lacking a concrete `eq_` candidate (CTRL-6).
 Brackets on a list, a dictionary or a tuple and dots on a struct are not
 judged: a read or an assignment through one binds core's candidate whatever a
-program declares (GEN-19d; GEN-19, condition 6; GEN-20, condition 4; CORE-11).
+program declares, but for a read of a hook's child, which calls none (GEN-19c;
+GEN-19d; GEN-19, condition 6; GEN-20, condition 4; CORE-11).
 A bracket or a dot whose operand is a `T?` or a `result` of one of those is not
 judged yet: a program's candidate generic in its first parameter takes that
 operand whole and outranks core's, and the language has not decided whether
