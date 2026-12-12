@@ -201,3 +201,53 @@ test generic_yield_time {
     assert eval{start: opening} timed(t: 2us) == [_, _, 21]
     assert eval{start: opening} after_opening() == [_, _, _, _, 44]
 }
+
+fn append_to_the_iterated_state() -> i64 {
+    state seen: list<i64> = [1, 2]
+    for item in seen {
+        append(seen, item + 10)
+        yield 1us: item
+    }
+}
+
+/**
+A source's `for` over a `state` list runs its passes over the elements the
+list held when the loop began, though each pass appends to that list before
+it suspends. The pinned specification admits this `for` (SOURCE-1) and does
+not yet say what it holds, and the publication instants use SOURCE-2's
+proposed timing.
+
+Rules:
+    SOURCE-1, SOURCE-2
+
+Status:
+    proposed
+*/
+test a_source_for_holds_its_list_across_appends_and_yields {
+    assert eval append_to_the_iterated_state() == [_, 1, 2]
+}
+
+fn read_step_on_each_pass() -> i64 {
+    state step: i64 = 1
+    for item in [2, 3] {
+        let read = step + item
+        step += 2
+        yield 1us: read
+    }
+}
+
+/**
+A `let` in a source's loop holds a working value that is evaluated again on
+each pass, after the source has suspended and resumed: the second pass reads
+the `state` as the first left it. The publication instants use SOURCE-2's
+proposed timing.
+
+Rules:
+    SOURCE-1, SOURCE-2
+
+Status:
+    proposed
+*/
+test a_source_evaluates_a_loop_let_again_after_each_yield {
+    assert eval read_step_on_each_pass() == [_, 3, 6]
+}
