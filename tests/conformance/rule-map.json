@@ -1701,12 +1701,27 @@
     "ERR-16": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.imported_codes.desk::an_imported_code_is_accepted",
+          "conformance.language.accepted::a_block_declares_a_code_that_is_no_execution_code",
+          "conformance.language.accepted::a_code_given_by_a_constant_name_is_not_checked",
+          "conformance.language.accepted::a_code_taken_from_another_error_is_not_checked",
+          "conformance.language.accepted::an_execution_code_is_accepted_undeclared",
+          "conformance.language.accepted::errors_is_a_name_outside_its_block"
+        ],
         "language_rejected": [
           "conformance.language.rejected::a_raises_code_no_module_declares",
-          "conformance.language.rejected::a_raises_code_that_is_no_execution_code"
+          "conformance.language.rejected::a_raises_code_that_is_no_execution_code",
+          "conformance.language.rejected::a_raises_code_that_no_block_declares",
+          "conformance.language.rejected::an_error_code_that_no_block_declares",
+          "conformance.language.rejected::errors@13",
+          "conformance.language.rejected::errors@29",
+          "conformance.redeclared_code.desk::errors@12",
+          "conformance.second_block.depot::errors@12"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_declared_code_stops_the_run"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/errors-and-diagnostics.md",
@@ -1750,9 +1765,18 @@
     "ERR-4": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
+        "language_accepted": [
+          "conformance.imported_codes.desk::an_imported_code_is_accepted",
+          "conformance.language.accepted::a_block_declares_a_code_that_is_no_execution_code",
+          "conformance.language.accepted::a_code_given_by_a_constant_name_is_not_checked",
+          "conformance.language.accepted::a_code_taken_from_another_error_is_not_checked",
+          "conformance.language.accepted::an_execution_code_is_accepted_undeclared"
+        ],
+        "language_rejected": [
+          "conformance.language.rejected::an_error_code_that_no_block_declares"
+        ],
         "runtime": [
+          "conformance.runtime::a_declared_code_stops_the_run",
           "conformance.runtime::propagating_a_retained_error_preserves_its_origin"
         ],
         "runtime_realtime": []
@@ -7254,15 +7278,18 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
+          "conformance.imported_codes.desk::an_imported_code_is_accepted",
           "conformance.language.accepted::a_raises_block_runs_once_and_the_test_goes_on",
           "conformance.language.accepted::a_returned_err_does_not_escape_a_raises_block"
         ],
         "language_rejected": [
           "conformance.language.rejected::a_raises_argument_that_is_no_string_literal",
           "conformance.language.rejected::a_raises_code_no_module_declares",
-          "conformance.language.rejected::a_raises_code_that_is_no_execution_code"
+          "conformance.language.rejected::a_raises_code_that_is_no_execution_code",
+          "conformance.language.rejected::a_raises_code_that_no_block_declares"
         ],
         "runtime": [
+          "conformance.runtime::a_declared_code_stops_the_run",
           "conformance.runtime::a_nested_read_of_an_unset_bound_child_fails",
           "conformance.runtime::a_plain_read_of_an_unset_child_fails",
           "conformance.runtime::a_plain_read_of_an_unset_scalar_child_fails",
@@ -8467,9 +8494,9 @@
   ],
   "suite_counts": {
     "core_conformance": 250,
-    "language_accepted": 209,
-    "language_rejected": 448,
-    "runtime": 412,
+    "language_accepted": 215,
+    "language_rejected": 454,
+    "runtime": 413,
     "runtime_realtime": 2
   }
 }
