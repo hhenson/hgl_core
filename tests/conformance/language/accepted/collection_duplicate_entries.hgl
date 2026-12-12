@@ -40,3 +40,54 @@ test a_list_keeps_a_repeated_entry {
     assert values[1] == 2
     assert values[2] == 6
 }
+
+/**
+A set delta whose `added` and `removed` each hold distinct constant members is
+accepted, and each property holds the members written. Only a member written
+twice within one property rejects (EXPR-9).
+
+Rules:
+    EXPR-9
+
+Status:
+    agreed
+*/
+test a_set_delta_with_distinct_members_is_accepted {
+    let change = delta<set<i64>>(added: [1, 2], removed: [3, 4])
+    let added: set<i64> = [1, 2]
+    let removed: set<i64> = [3, 4]
+    assert change.added == added
+    assert change.removed == removed
+}
+
+/**
+A list delta whose `updated` holds distinct constant positions is accepted,
+and `updated` holds each position with its value. Only a position written
+twice rejects (EXPR-9).
+
+Rules:
+    EXPR-9
+
+Status:
+    agreed
+*/
+test a_list_delta_with_distinct_positions_is_accepted {
+    let change = delta<list<i64>>(updated: [0: 4, 1: 5])
+    assert change.updated == [0: 4, 1: 5]
+}
+
+/**
+A dictionary delta whose `updated` holds distinct constant keys is accepted,
+and `updated` holds each key with its value. Only a key written twice rejects
+(EXPR-9).
+
+Rules:
+    EXPR-9
+
+Status:
+    agreed
+*/
+test a_dictionary_delta_with_distinct_keys_is_accepted {
+    let change = delta<dict<i64, i64>>(updated: [7: 10, 8: 11])
+    assert change.updated == [7: 10, 8: 11]
+}
