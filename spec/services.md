@@ -214,7 +214,9 @@ flowchart LR
      run takes a response where an entry of it ticks, in that cycle.
      The entry's `ok` or `err` is the response's outcome as it stands.
   6. A removal of an entry is no response. A tick of an entry whose id
-     is not outstanding is dropped, and is no failure.
+     is not outstanding is dropped, and is no failure: a reply that
+     comes after its request timed out answers no later request
+     (CSVC-14).
 - **CSVC-7.** `response<Req, Resp>` is core's struct of two fields:
   `request`, the request that was sent, and `outcome`, a
   `result<Resp, error>` (SVC-7). A response is one tick of the whole
