@@ -87,12 +87,21 @@ fn watch_named(wind: f64, tide: i64) -> i64 {
     }
 }
 
+native const fn watch_lit_south<...Ks>(const tag: str, lamps: ...{endpoint<Ks>}) -> i64
+    requires any k in arg_keys(Ks) { k == "south" && Ks[k] == i64 }
+
+# Accepted: a named endpoint pack binds each name to its input's payload type,
+# so `Ks["south"]` is `i64`, the type of `tide`.
+fn watch_named_payloads(wind: f64, tide: i64) -> i64 {
+    when modified(wind) { return watch_lit_south("w", north: wind, south: tide) }
+}
+
 /**
 An endpoint pack written `...{endpoint<Ks>}` is a named pack: a positional
 argument after the fixed `tag` has no parameter left to take it.
 
 Rules:
-    FN-8, TIME-9
+    FN-8, EXPR-2
 
 Status:
     agreed
@@ -107,7 +116,7 @@ fn watch_positional_to_a_named_pack(wind: f64) -> i64 {
 Only a native value function has an endpoint pack.
 
 Rules:
-    FN-8, TIME-9
+    FN-8, TYPE-12
 
 Status:
     agreed

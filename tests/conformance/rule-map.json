@@ -2175,7 +2175,9 @@
         "language_accepted": [
           "conformance.language.accepted::a_chain_short_circuits_and_a_call_by_name_does_not"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::watch_positional_to_a_named_pack"
+        ],
         "runtime": [
           "conformance.runtime::output_reads_keep_argument_order"
         ],
@@ -7513,9 +7515,7 @@
           "conformance.language.rejected::scheduled_in_stop",
           "conformance.language.rejected::second_without_admission",
           "conformance.language.rejected::wake_without_a_source",
-          "conformance.language.rejected::watch_constant_to_an_endpoint_pack",
-          "conformance.language.rejected::watch_endpoint_pack_with_a_body",
-          "conformance.language.rejected::watch_positional_to_a_named_pack"
+          "conformance.language.rejected::watch_constant_to_an_endpoint_pack"
         ],
         "runtime": [
           "conformance.runtime::a_fixed_list_is_all_valid_once_every_position_is",
@@ -8024,7 +8024,8 @@
           "conformance.language.rejected::signal_first_field",
           "conformance.language.rejected::signal_in_list",
           "conformance.language.rejected::signal_in_tuple",
-          "conformance.language.rejected::signal_to_float_field"
+          "conformance.language.rejected::signal_to_float_field",
+          "conformance.language.rejected::watch_endpoint_pack_with_a_body"
         ],
         "runtime": [
           "conformance.runtime::a_branch_signal_wakes_on_entry_if_it_has_ticked",
