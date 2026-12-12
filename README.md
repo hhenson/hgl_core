@@ -54,6 +54,8 @@ scheduling, and the global store's candidates,
 `hgl/native/endpoints.hgl` the endpoint operations,
 `hgl/native/lists.hgl` the operations that give a list more entries, and
 `hgl/native/tenors.hgl` a tenor's arithmetic, order, and text.
+`hgl/core/collections.hgl` has `make_set_` and `make_dict_`, the calls a
+set and a dictionary written with connections are, as HGL.
 `hgl/core/calendar.hgl` has the calendar and rolling-rule operators and, as
 HGL, the candidates that move a date by a tenor.
 Providers implement only those native declarations. `replay` and `record`,
@@ -84,7 +86,9 @@ Run the tests with `python3 scripts/test_check_rule_heads.py`.
 
 Run `python3 -B scripts/check_spec_accepted.py` (with `hgl` on `PATH` or
 `--hgl`) to compile each `hgl` fence immediately labelled `Accepted` in
-`spec/*.md`, separately and against this checkout's `hgl/`. The checker wraps
+`spec/*.md`, and each fence whose first line is `module` under any other label,
+separately and against this checkout's `hgl/`. A module fence with an
+`# expect-error` line states a deliberate rejection and stays out. The checker wraps
 fragments in modules and maps compiler diagnostics back to their specification
 lines. `scripts/spec_accepted_fragments.json` supplies the scope stated by an
 expression or statement example and individually records compiler prerequisites
@@ -102,3 +106,10 @@ program candidate can redirect under GEN-5 (`scripts/known_redirectable_calls.js
 tracks pre-existing sites under #203; pass `--no-baseline` for the full list and
 `--check-switch-eq` for CTRL-6 `switch` checks). Run
 `python3 scripts/test_check_core_bodies.py` for the checker's regression suite.
+
+Run `python3 -B scripts/check_case_names.py HEAD...` (or `--pulls` for every
+fetched `refs/pull/N/head`) before a batch opens and at Ready of a case pull
+request. It needs only git. It fails when two heads, or a head and what has
+landed on `origin/main` since its merge base, add one top-level name to one
+module under `tests/`, which the compiler rejects as `name.duplicate` once both
+land. Run `python3 -B scripts/test_check_case_names.py` for its tests.

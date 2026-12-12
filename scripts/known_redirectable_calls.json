@@ -5,46 +5,6 @@
   "entries": [
     {
       "kind": "operator_call",
-      "file": "hgl/core/calendar.hgl",
-      "body": "const fn business_days_on<C>(day: date, count: i64, calendar: C) -> date",
-      "operator": "gt_",
-      "call": "left > 0",
-      "operand_types": ["i64", "i64"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/calendar.hgl",
-      "body": "const fn business_days_back<C>(day: date, count: i64, calendar: C) -> date",
-      "operator": "gt_",
-      "call": "left > 0",
-      "operand_types": ["i64", "i64"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/calendar.hgl",
-      "body": "const fn moved_on<C>(day: date, by: tenor, calendar: C) -> date",
-      "operator": "lt_",
-      "call": "count < 0",
-      "operand_types": ["i64", "i64"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/calendar.hgl",
-      "body": "const fn moved_back<C>(day: date, by: tenor, calendar: C) -> date",
-      "operator": "lt_",
-      "call": "count < 0",
-      "operand_types": ["i64", "i64"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
       "file": "hgl/core/collection_text.hgl",
       "body": "impl const fn collection_text_part(value: str) -> str",
       "operator": "format",
@@ -70,6 +30,16 @@
       "operator": "format",
       "call": "format(\"{}\", value)",
       "operand_types": ["str", "T"],
+      "target_type": null,
+      "count": 1
+    },
+    {
+      "kind": "operator_call",
+      "file": "hgl/core/collections.hgl",
+      "body": "impl const fn make_set_<T>(members: ...T) -> set<T>",
+      "operator": "keys",
+      "call": "keys(seen)",
+      "operand_types": ["dict<T, bool>"],
       "target_type": null,
       "count": 1
     },
@@ -150,36 +120,6 @@
       "operator": "format",
       "call": "format(fmt_str, ...args, ...kwargs)",
       "operand_types": ["str", "...As", "...{Ks}"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/diagnostics.hgl",
-      "body": "impl fn debug_print<...As, ...Ks>{ const sample: i64 = 1, const require_valid: bool = false, }(const fmt_str: str, args: ...As, kwargs: ...{Ks})",
-      "operator": "format",
-      "call": "format{sample: sample, require_valid: require_valid}(fmt_str + \"\\n\", ...args, ...kwargs)",
-      "operand_types": ["str", "...As", "...{Ks}"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/diagnostics.hgl",
-      "body": "impl fn debug_print<...As, ...Ks>{ trigger: signal, const sample: i64 = 1, const require_valid: bool = false, }(const fmt_str: str, args: ...As, kwargs: ...{Ks})",
-      "operator": "format",
-      "call": "format{trigger: trigger, sample: sample, require_valid: require_valid}(fmt_str + \"\\n\", ...args, ...kwargs)",
-      "operand_types": ["str", "...As", "...{Ks}"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/mapping.hgl",
-      "body": "fn nullable_reduction_member<V>(member: V, wake: signal) -> V?",
-      "operator": "ne_",
-      "call": "present != was_valid",
-      "operand_types": ["bool", "bool"],
       "target_type": null,
       "count": 1
     }

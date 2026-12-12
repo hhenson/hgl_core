@@ -1141,6 +1141,35 @@ const BROKEN: i64 = 1
             first.unlink()
             second.unlink()
 
+        with self.subTest("rejected test repeats an accepted test's name"):
+            path = self.write(
+                "language/rejected/programs/twin/a.hgl",
+                "cold.twin",
+                case("cold.twin", "test", "same", "AAA-1", "    assert true\n")
+                + '\n# expect-error(name, "test.duplicate_name")\n'
+                + case("cold.twin", "test", "same", "AAA-1", "    assert true\n"),
+            )
+            result = self.invoke()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            document = json.loads(
+                (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(
+                document["rules"]["AAA-1"]["cases"]["language_accepted"].count("cold.twin::same"), 1
+            )
+            self.assertEqual(
+                document["rules"]["AAA-1"]["cases"]["language_rejected"].count("cold.twin::same"), 1
+            )
+            path.write_text(
+                "module cold.twin\n\n"
+                + '# expect-error(name, "test.duplicate_name")\n'
+                + case("cold.twin", "test", "same", "AAA-1", "    assert true\n")
+                + '\n# expect-error(name, "test.duplicate_name")\n'
+                + case("cold.twin", "test", "same", "AAA-1", "    assert true\n")
+            )
+            self.assert_rejected(self.invoke(), "duplicate case name cold.twin::same")
+            path.unlink()
+
     def test_canonical_module_path_checks_ownership_collision_and_case_identity(self):
         with self.subTest("spaced dotted split-part collides across programs"):
             first = self.write(
@@ -1286,6 +1315,18 @@ const BROKEN: i64 = 1
                     check_conformance.module_name(text, Path("example.hgl")),
                     "cold.shared",
                 )
+
+    def test_unclosed_string_ends_at_its_line_break_and_text_blocks_span_lines(self):
+        unclosed = 'const a: str = "x\\\nconst b: i64 = 1\n'
+        blanked = check_conformance.blank_noncode(unclosed)
+        self.assertEqual(len(blanked), len(unclosed))
+        self.assertTrue(blanked.endswith("\nconst b: i64 = 1\n"))
+        block = 'let t = """\n  a "quote"\n  """\nconst c: i64 = 2\n'
+        blanked = check_conformance.blank_noncode(block)
+        self.assertEqual(len(blanked), len(block))
+        self.assertEqual(blanked.count("\n"), block.count("\n"))
+        self.assertNotIn("quote", blanked)
+        self.assertTrue(blanked.endswith("\nconst c: i64 = 2\n"))
 
 
 if __name__ == "__main__":

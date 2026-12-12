@@ -87,13 +87,13 @@ class AcceptedSpecCheckTest(unittest.TestCase):
     def test_repository_discovers_every_accepted_fragment_and_manifest_is_current(self):
         fragments = check_spec_accepted.find_fragments(REPO_ROOT)
         entries = check_spec_accepted.load_manifest(SCRIPTS / "spec_accepted_fragments.json")
-        self.assertEqual(len(fragments), 25)
+        self.assertEqual(len(fragments), 44)
         self.assertEqual(
             {fragment.key for fragment in fragments} & entries.keys(),
             set(entries),
         )
         self.assertEqual(check_spec_accepted.manifest_errors(fragments, entries), [])
-        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 6)
+        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 7)
         self.assertEqual(sum(entry.scope is not None for entry in entries.values()), 7)
         self.assertIn("hgl_core#185", entries["spec/indexing-and-members.md#3"].unsupported)
         self.assertEqual(
@@ -112,13 +112,13 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         for location, links in {
             "spec/collection-operations.md#1": ("hgl_core#281", "#282", "hgl-compiler#1339"),
             "spec/compound-assignment.md#1": ("hgl_core#187", "hgl-compiler#1051"),
-            "spec/diagnostics.md#1": ("hgl-compiler#434",),
+            "spec/diagnostics.md#1": ("hgl_core#423",),
         }.items():
             for link in links:
                 self.assertIn(link, entries[location].unsupported)
         self.assertEqual(len(entries["spec/collection-operations.md#1"].diagnostics), 29)
         self.assertEqual(len(entries["spec/compound-assignment.md#1"].diagnostics), 13)
-        self.assertEqual(len(entries["spec/diagnostics.md#1"].diagnostics), 3)
+        self.assertEqual(len(entries["spec/diagnostics.md#1"].diagnostics), 1)
         self.assertEqual(len(entries["spec/scalar-operators.md#4"].diagnostics), 16)
         self.assertIn(
             check_spec_accepted.ExpectedDiagnostic("syntax.expected_token", 68),
@@ -185,6 +185,33 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             ],
         )
         self.assertEqual(fragments[1].source_line, 19)
+
+    def test_unlabelled_complete_modules_are_selected_in_page_order(self):
+        self.write_spec(
+            "Illustration, complete module:\n\n"
+            "```hgl\nmodule examples.first\n\nconst fn one() -> i64 => 1\n```\n\n"
+            "Accepted illustration:\n\n"
+            "```hgl\nconst fn labelled() -> i64 => 2\n```\n\n"
+            "```hgl\nmodule examples.second\n```\n\n"
+            "```hgl\nconst fn bare() -> i64 => 3\n```\n\n"
+            "```hgl\n# module examples.comment\n```\n\n"
+            "```hgl\nmodule examples.rejected\n\n"
+            "# expect-error(type, \"type.mismatch\")\nREJECT\n```\n"
+        )
+        fragments = check_spec_accepted.find_fragments(self.root)
+        self.assertEqual(
+            [(fragment.key, fragment.source_line) for fragment in fragments],
+            [("spec/example.md#1", 4), ("spec/example.md#2", 12), ("spec/example.md#3", 16)],
+        )
+        self.assertEqual(self.invoke().returncode, 0)
+        self.assertEqual(len(self.compiler_sources()), 3)
+
+    def test_unlabelled_module_is_rejected_at_its_spec_line(self):
+        self.write_spec("```hgl\nmodule examples.broken\n\nREJECT\n```\n")
+        result = self.invoke()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("spec/example.md:4: operator.no_candidate", result.stderr)
+        self.assertIn("1 failed", result.stdout)
 
     def test_expression_scope_preserves_source_lines(self):
         fragment = check_spec_accepted.Fragment("spec/example.md", 3, 4, "1 + 2\nconvert<f64>(count)\n")

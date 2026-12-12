@@ -1,7 +1,9 @@
 # Core foundation
 
-Date: 2026-11-01. Status: CORE-1 through CORE-9 are agreed. Core is defined
-by this charter and the contracts the [contract index](minimal-api.md) lists.
+Date: 2026-11-01. Status: CORE-1 through CORE-10 are agreed. CORE-11 is
+proposed; `hgl/` does not declare its example's `_dict_get` yet
+(hgl_core#498). Core is defined by this charter and the contracts the
+[contract index](minimal-api.md) lists.
 
 ## Agreed
 
@@ -39,3 +41,56 @@ by this charter and the contracts the [contract index](minimal-api.md) lists.
   with the owner case by case. What core exported when this rule was
   agreed, 2026-12-11, stays in core, those exports written in HGL over core
   included.
+- **CORE-10.** Value functions first. A `const fn` (FN-1) that temporal code
+  reaches by lifting (core's LIFT rules) is the preferred implementation,
+  chosen where possible. An operation that controls no activation, keeps no
+  state between invocations and needs no `start` or `stop` is a candidate
+  for one. A `const fn`
+  nests inside other value functions and any code can call it; it has no
+  knowledge of the graph. The preference does not apply to graph-style
+  temporal operations. Owner, 2026-12-11.
+
+  ```hgl
+  const fn midpoint(a: f64, b: f64) -> f64 => (a + b) / 2.0
+  ```
+
+  `midpoint(1.0, 3.0)` is `2.0` in any value function. In composition,
+  `midpoint(bid, ask)` over two temporal inputs is lifted: once both are
+  valid, it publishes when either input does (LIFT-2, LIFT-4). A running total keeps state between invocations, so it
+  cannot be a `const fn`.
+
+## Proposed
+
+- **CORE-11.** Closed calls. No declaration outside core changes what a
+  call in a core body selects, but for the candidate the body's `requires`
+  asks for (way 4). A call is closed in one of four ways:
+  1. It calls a function. A function has one body and no candidates.
+  2. It calls a private operator of core. No other module names it.
+  3. It calls an exported operator, and a concrete core candidate of the
+     call's setting takes each operand as the type it is. A program's
+     equal candidate is ambiguous with it, and none outranks it (GEN-5).
+  4. It calls an exported operator that the body's `requires` states. The
+     body asks for the candidate the instance selects, a program's
+     included.
+
+  A generic body that needs core's own result of an exported operator,
+  over types that name its parameters, has no concrete candidate to rely
+  on. It calls a private function that holds the implementation. Core's
+  candidate of the operator stays for programs and gives what the function
+  gives: a candidate written in HGL is the call of the function, and a
+  native candidate has beside it a private native function of its
+  signature and contract.
+
+  ```hgl
+  native impl const fn get<K, T>(store: dict<K, T>, key: K) -> result<T, error>
+  native const fn _dict_get<K, T>(store: dict<K, T>, key: K) -> result<T, error>
+
+  impl const fn get<K, T>(store: dict<K, T>, key: K, fallback: T) -> T {
+      let found: result<T, error> = _dict_get(store, key)
+      if is_ok(found) { return found.value }
+      return fallback
+  }
+  ```
+
+  `scripts/check_core_bodies.py` checks the four ways. Its baseline lists
+  the calls not yet closed.

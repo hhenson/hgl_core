@@ -21,3 +21,21 @@ test a_default_reads_the_declaring_scope {
     assert advance(1) == 6
     assert advance_from(1) == 6
 }
+
+const fn advance_by_width<const width: i64>(value: i64, by: i64 = width) -> i64 =>
+    value + by
+
+/**
+A default resolves with its function's generic environment: `by` reads the
+generic value parameter `width`, as each call binds it.
+
+Rules:
+    UNIT-7
+
+Status:
+    agreed
+*/
+test a_default_reads_a_generic_value_parameter {
+    assert advance_by_width<3>(1) == 4
+    assert advance_by_width<10>(1) == 11
+}
