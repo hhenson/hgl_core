@@ -289,8 +289,8 @@ count one to four, so the process writes `sample 8` in the fourth cycle and
 those cycles. The trace holds `price` as given. Core's tests cannot read
 the process stream, so the lines are asserted through `format` with the
 same options, whose text `debug_print` writes (DBG-9): it ticks only in
-the fourth and seventh cycles, unmarked. The process's own lines are for
-an external harness.
+the fourth and seventh cycles, unmarked. `run_output.json` holds the
+process's own lines for `scripts/check_run_output.py`.
 
 Rules:
     DBG-4, DBG-5, DBG-6, DBG-8, DBG-9, FMT-8
@@ -325,7 +325,7 @@ the line with `<not valid>`, and a later one writes the held value. With
 tick of `price` alone in the second cycle writes nothing. The trace holds
 `price` as given. The lines are asserted through `format` with the same
 options and `require_valid: false`, `debug_print`'s default, as in the
-case above; the process's own lines are for an external harness.
+case above; `run_output.json` holds the process's own lines.
 
 Rules:
     DBG-5, DBG-8, DBG-9, FMT-7
@@ -356,8 +356,8 @@ fn diagnostic_sample_zero(value: i64) -> i64 {
 A `sample` below 1 fails the simulation as it starts with
 `numeric.out_of_range`, as `format`'s does, and no line is written. The
 test observes the failure of the call and of `format` with the same
-option, which precedes every cycle. It cannot read the process stream,
-where an external harness finds no line.
+option, which precedes every cycle. `run_output.json` asserts that the
+process writes no line.
 
 Rules:
     DBG-4, DBG-9, FMT-8

@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Tests for scripts/check_run_output.py (hgl_core#553).
+
+Fake test executables stand in for the hgraph target's: each writes the
+bytes a behaviour file gives for the case it is asked to run and records a
+result as the target's do. The checks show that a changed expected line, a
+dropped, reordered or redirected write, a line where silence is expected and
+a failing case are each reported.
+"""
+
+import contextlib
+import io
+import json
+import stat
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPTS.parent
+sys.path.insert(0, str(SCRIPTS))
+import check_run_output
+
+FAKE_EXECUTABLE = f"""#!{sys.executable}
+import json, sys
+from pathlib import Path
+results, name = sys.argv[1], sys.argv[2]
+behaviour = json.loads((Path(__file__).parent / "behaviour.json").read_text())
+case = behaviour.get(name)
+with open(results, "w") as out:
+    out.write("start 0\\n")
+    if case is None:
+        out.write("unloaded 0 the program has no test\\n")
+        sys.exit(0)
+    sys.stdout.write(case.get("stdout", ""))
+    sys.stdout.flush()
+    sys.stderr.write(case.get("stderr", ""))
+    sys.stderr.flush()
+    out.write("passed 0\\n" if case.get("passed", True) else "failed 0 7 assertion\\n")
+"""
+
+MODULE = "core_conformance"
+NAME = "core_conformance::lines"
+QUIET = "core_conformance::quiet"
+EXPECTED = {
+    NAME: {"stdout": ["first 4", "second 8"], "stderr": ["note"]},
+    QUIET: {"stdout": [], "stderr": []},
+}
+CONFORMING = {
+    NAME: {"stdout": "first 4\nsecond 8\n", "stderr": "note\n"},
+    QUIET: {},
+}
+
+
+class RunOutputTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        self.keep = self.root / "keep"
+        (self.keep / "bin").mkdir(parents=True)
+        binary = self.keep / "bin" / f"test-{MODULE}"
+        binary.write_text(FAKE_EXECUTABLE)
+        binary.chmod(binary.stat().st_mode | stat.S_IXUSR)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def run_check(self, behaviour, expected=EXPECTED, extra=()):
+        (self.keep / "bin" / "behaviour.json").write_text(json.dumps(behaviour))
+        path = self.root / "expected.json"
+        path.write_text(json.dumps(expected))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            status = check_run_output.main(
+                ["--no-build", "--keep", str(self.keep), "--expectations", str(path), *extra]
+            )
+        return status, out.getvalue()
+
+    def changed(self, **streams):
+        return {**CONFORMING, NAME: {**CONFORMING[NAME], **streams}}
+
+    def test_conforming_lines_pass(self):
+        status, out = self.run_check(CONFORMING)
+        self.assertEqual(status, 0, out)
+        self.assertIn("run output cases: 2 passed, 0 failed", out)
+
+    def test_changed_expected_line_fails(self):
+        expected = {**EXPECTED, NAME: {"stdout": ["first 4", "second 9"], "stderr": ["note"]}}
+        status, out = self.run_check(CONFORMING, expected)
+        self.assertEqual(status, 1, out)
+        self.assertIn("FAILED   core_conformance::lines", out)
+        self.assertIn("-second 9", out)
+        self.assertIn("+second 8", out)
+
+    def test_dropped_write_fails(self):
+        status, out = self.run_check(self.changed(stdout="first 4\n"))
+        self.assertEqual(status, 1, out)
+        self.assertIn("-second 8", out)
+
+    def test_reordered_lines_fail(self):
+        status, out = self.run_check(self.changed(stdout="second 8\nfirst 4\n"))
+        self.assertEqual(status, 1, out)
+
+    def test_write_to_the_other_stream_fails(self):
+        status, out = self.run_check(
+            self.changed(stdout="first 4\n", stderr="note\nsecond 8\n")
+        )
+        self.assertEqual(status, 1, out)
+        self.assertIn("expected stdout", out)
+        self.assertIn("expected stderr", out)
+
+    def test_missing_line_end_fails(self):
+        status, out = self.run_check(self.changed(stdout="first 4\nsecond 8"))
+        self.assertEqual(status, 1, out)
+
+    def test_line_where_silence_is_expected_fails(self):
+        status, out = self.run_check({**CONFORMING, QUIET: {"stdout": "value 1\n"}})
+        self.assertEqual(status, 1, out)
+        self.assertIn("FAILED   core_conformance::quiet", out)
+        self.assertIn("+value 1", out)
+
+    def test_failing_case_fails_with_its_lines(self):
+        status, out = self.run_check({**CONFORMING, QUIET: {"passed": False}})
+        self.assertEqual(status, 1, out)
+        self.assertIn("did not pass: start 0 | failed 0 7 assertion", out)
+
+    def test_unknown_case_fails(self):
+        status, out = self.run_check({QUIET: {}})
+        self.assertEqual(status, 1, out)
+        self.assertIn("did not pass: start 0 | unloaded 0", out)
+
+    def test_missing_executable_fails(self):
+        expected = {"core_conformance.other::case": {"stdout": [], "stderr": []}}
+        status, out = self.run_check(CONFORMING, expected)
+        self.assertEqual(status, 1, out)
+        self.assertIn("test-core_conformance-other", out)
+
+    def test_malformed_expectations_are_rejected(self):
+        for expected in (
+            {},
+            {"lines": {"stdout": [], "stderr": []}},
+            {NAME: {"stdout": []}},
+            {NAME: {"stdout": ["two\nlines"], "stderr": []}},
+            {NAME: {"stdout": "first 4", "stderr": []}},
+        ):
+            with self.subTest(expected=expected):
+                status, out = self.run_check(CONFORMING, expected)
+                self.assertEqual(status, 2, out)
+
+    def test_failing_build_fails(self):
+        hgl = self.root / "hgl"
+        hgl.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(1)\n")
+        hgl.chmod(hgl.stat().st_mode | stat.S_IXUSR)
+        (self.keep / "bin" / "behaviour.json").write_text(json.dumps(CONFORMING))
+        path = self.root / "expected.json"
+        path.write_text(json.dumps(EXPECTED))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            status = check_run_output.main(
+                ["--hgl", str(hgl), "--keep", str(self.keep), "--expectations", str(path)]
+            )
+        self.assertEqual(status, 1, out.getvalue())
+        self.assertIn("hgl test exited 1", out.getvalue())
+
+    def test_repository_expectations_load(self):
+        cases = check_run_output.load_expectations(REPO_ROOT / check_run_output.EXPECTATIONS)
+        self.assertTrue(cases)
+        sources = "".join(
+            path.read_text(encoding="utf-8")
+            for path in (REPO_ROOT / check_run_output.TEST_ROOT).glob("*.hgl")
+        )
+        for case in cases:
+            with self.subTest(case=case.name):
+                test = case.name.split("::", 1)[1]
+                self.assertRegex(sources, rf"(?m)^test {test} \{{")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -45,6 +45,20 @@ Run `hgl test hgl tests/core_conformance --target hgraph --test-path tests/core_
 from the core checkout with that target installed; omitting `--test-path` also
 runs core documentation examples (TST-14, SDOC-9) and counts them with the
 suite. Shared runtime observations live in
-[the conformance suite](../conformance/README.md). The output cases describe
-the expected stream bytes for an external harness, as do the diagnostic
-cases. A trace assertion in those cases observes the publications.
+[the conformance suite](../conformance/README.md).
+
+A test cannot read the process streams, so a trace assertion in the output
+and diagnostic cases observes the publications. Their lines are compared
+outside the program: [`run_output.json`](run_output.json) maps a case's full
+name to the exact lines it writes to stdout and to stderr, in order, and an
+empty list to no output. With the hgraph SDK set as for `hgl test`, run
+
+```sh
+python3 -B scripts/check_run_output.py --hgl HGL
+```
+
+It builds the listed cases, runs each alone through the target's test
+executable and compares its streams byte for byte. Its own tests are
+`python3 -B scripts/test_check_run_output.py`. A line that differs by run,
+such as `debug_print_uses_explicit_marks_and_wall_time`'s wall-clock year,
+has no entry.
