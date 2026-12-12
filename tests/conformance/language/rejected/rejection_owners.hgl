@@ -2,6 +2,7 @@ module conformance.language.rejected part rejection_owners
 
 const fn owner_count() -> i64 => 3
 
+# expect-error(type, "type.mismatch")
 /**
 An annotation before a declaration's documentation comment applies to the
 declaration's line (TST-12): `flag_from_owner_count` declares `bool` but returns the
