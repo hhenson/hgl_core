@@ -1,7 +1,7 @@
 {
   "cases_with_more_than_three_rules": 191,
   "generated_by": "python3 -B scripts/check_conformance.py",
-  "language_spec_revision": "eeb0775aafc37713f8138e207fdc9e8e20500f00",
+  "language_spec_revision": "7912e5815b791782484868f76a1f95d3c3f20a6c",
   "rules": {
     "ASG-1": {
       "cases": {
@@ -3834,6 +3834,17 @@
       "status": "proposed"
     },
     "GEN-37": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/generics-and-operators.md",
+      "status": "proposed"
+    },
+    "GEN-38": {
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
@@ -8375,6 +8386,7 @@
     "GEN-35",
     "GEN-36",
     "GEN-37",
+    "GEN-38",
     "NATIVE-1",
     "NATIVE-2",
     "NATIVE-3",
