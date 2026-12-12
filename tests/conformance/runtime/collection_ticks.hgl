@@ -894,6 +894,41 @@ test removing_only_an_absent_member_is_no_tick {
     assert eval member_wakes(step: [1, 3, 2]) == [true, _, true]
 }
 
+# 3 writes a delta that only removes 9, which the set does not hold; any
+# other step invalidates the set.
+fn write_ignored_member_removal(step: i64) -> set<i64> {
+    inject out
+    when {
+        if step == 3 { return delta<set<i64>>(removed: [9]) }
+        invalidate(out)
+    }
+}
+
+fn is_empty_member_delta(members: set<i64>) -> bool {
+    when modified(members) { return delta_value(members) == delta<set<i64>>() }
+}
+
+fn reads_empty_member_delta(step: i64) -> bool =>
+    is_empty_member_delta(write_ignored_member_removal(step))
+
+/**
+A removal of an absent member that makes a set valid reads back as no change.
+The set is never published. Its first delta removes 9, which the set does
+not hold: the set becomes valid, empty and modified, and `delta_value`
+returns the empty delta, not the delta written. The same delta on the valid
+set is no tick. After an invalidation, a write makes the set valid again and
+still reads back empty.
+
+Rules:
+    END-3, TYPE-16, TIME-7
+
+Status:
+    agreed
+*/
+test a_removal_of_an_absent_member_reads_back_as_no_change {
+    assert eval reads_empty_member_delta(step: [3, 3, 4, 3]) == [true, _, _, true]
+}
+
 /**
 A set given, whole, the members it holds is no tick.
 The set [1] is published whole twice, then [1, 2] twice. The second of
@@ -998,6 +1033,41 @@ Status:
 */
 test removing_only_a_position_that_holds_no_value_is_no_tick {
     assert eval reading_wakes(step: [1, 2, 3, 1]) == [true, true, _, true]
+}
+
+# 3 writes a delta that only removes position 0, which the list does not
+# hold; any other step invalidates the list.
+fn write_ignored_position_removal(step: i64) -> list<i64> {
+    inject out
+    when {
+        if step == 3 { return delta<list<i64>>(removed: [0]) }
+        invalidate(out)
+    }
+}
+
+fn is_empty_readings_delta(readings: list<i64>) -> bool {
+    when modified(readings) { return delta_value(readings) == delta<list<i64>>() }
+}
+
+fn reads_empty_readings_delta(step: i64) -> bool =>
+    is_empty_readings_delta(write_ignored_position_removal(step))
+
+/**
+A removal of a position that holds no value from a never-published list
+reads back as no change. The delta removes position 0, which the list does
+not hold: the list becomes valid, empty and modified, and `delta_value`
+returns the empty delta, not the delta written. The same delta on the valid
+list is no tick. After an invalidation, a write makes the list valid again
+and still reads back empty.
+
+Rules:
+    END-3, TYPE-16, TIME-7
+
+Status:
+    agreed
+*/
+test a_removal_of_a_position_that_holds_no_value_reads_back_as_no_change {
+    assert eval reads_empty_readings_delta(step: [3, 3, 4, 3]) == [true, _, _, true]
 }
 
 fn readings_complete(probe: i64, readings: list<i64>) -> bool {
