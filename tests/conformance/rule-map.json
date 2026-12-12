@@ -2160,7 +2160,8 @@
           "conformance.language.accepted::compound_add_updates_a_number_and_text",
           "conformance.language.accepted::compound_assignment_to_a_var_parameter_assigns_the_callers_place",
           "conformance.language.accepted::compound_assignment_updates_a_part_of_a_var",
-          "conformance.language.accepted::each_compound_token_assigns_its_result"
+          "conformance.language.accepted::each_compound_token_assigns_its_result",
+          "conformance.language.accepted::values"
         ],
         "language_rejected": [
           "conformance.language.rejected::add_to_a_connection_let",
@@ -2358,7 +2359,8 @@
           "conformance.language.accepted::a_write_replaces_an_existing_key_and_adds_a_new_one",
           "conformance.language.accepted::compound_add_updates_a_number_and_text",
           "conformance.language.accepted::compound_assignment_updates_a_part_of_a_var",
-          "conformance.language.accepted::nested"
+          "conformance.language.accepted::nested",
+          "conformance.language.accepted::values"
         ],
         "language_rejected": [
           "conformance.language.rejected::assigned_by_a_for",
@@ -3563,6 +3565,7 @@
           "conformance.language.accepted::generic_fixed_extents",
           "conformance.language.accepted::in_an_index",
           "conformance.language.accepted::in_arithmetic",
+          "conformance.language.accepted::late_type_generic_arguments",
           "conformance.language.accepted::reflected_field_layout",
           "conformance.language.accepted::via_a_let"
         ],
@@ -4331,6 +4334,7 @@
           "conformance.language.accepted::in_an_index",
           "conformance.language.accepted::in_arithmetic",
           "conformance.language.accepted::instance_selected_field_layout",
+          "conformance.language.accepted::late_type_generic_arguments",
           "conformance.language.accepted::option_membership_admits_both_integer_plate_faces",
           "conformance.language.accepted::specific_candidate_field_layout",
           "conformance.language.accepted::type_and_option_memberships_select_each_instance",
@@ -7961,7 +7965,8 @@
           "core_conformance::text_boolean_and_duration_order"
         ],
         "language_accepted": [
-          "conformance.language.accepted::nested"
+          "conformance.language.accepted::nested",
+          "conformance.language.accepted::values"
         ],
         "language_rejected": [],
         "runtime": [
@@ -8292,11 +8297,13 @@
           "conformance.language.accepted::constants",
           "conformance.language.accepted::default_selected_in_instance",
           "conformance.language.accepted::generic_defaults_can_name_types_that_share_a_field_or_formal_name",
+          "conformance.language.accepted::identity_and_keys",
           "conformance.language.accepted::inherited_named_query_defaults",
           "conformance.language.accepted::inherited_packed_query_defaults",
           "conformance.language.accepted::inherited_type_dependent_default",
           "conformance.language.accepted::instance_selected_field_layout",
           "conformance.language.accepted::instance_selected_grandparent",
+          "conformance.language.accepted::late_type_generic_arguments",
           "conformance.language.accepted::layout_in_callback_only",
           "conformance.language.accepted::nested_descriptor_queries",
           "conformance.language.accepted::ordinary_default_field_fit",
@@ -8969,7 +8976,7 @@
   ],
   "suite_counts": {
     "core_conformance": 250,
-    "language_accepted": 269,
+    "language_accepted": 272,
     "language_rejected": 517,
     "runtime": 508,
     "runtime_realtime": 2
