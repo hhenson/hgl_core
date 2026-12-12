@@ -7159,7 +7159,10 @@
           "conformance.language.rejected::literal_asked_valid",
           "conformance.language.rejected::quote_without_admission",
           "conformance.language.rejected::reference_delta",
-          "conformance.language.rejected::second_without_admission"
+          "conformance.language.rejected::scheduled_in_start",
+          "conformance.language.rejected::scheduled_in_stop",
+          "conformance.language.rejected::second_without_admission",
+          "conformance.language.rejected::wake_without_a_source"
         ],
         "runtime": [
           "conformance.runtime::a_fixed_list_is_all_valid_once_every_position_is",
@@ -8447,7 +8450,7 @@
   "suite_counts": {
     "core_conformance": 250,
     "language_accepted": 209,
-    "language_rejected": 448,
+    "language_rejected": 451,
     "runtime": 409,
     "runtime_realtime": 2
   }
