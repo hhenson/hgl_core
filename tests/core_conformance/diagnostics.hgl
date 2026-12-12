@@ -219,19 +219,30 @@ toward the sample, and neither do the cycles in which only `price` ticks.
 The valid trigger ticks in the second, fourth, fifth and seventh cycles
 count one to four, so the process writes `sample 8` in the fourth cycle and
 `sample 11` in the seventh. Neither is marked: `price` did not tick in
-those cycles. The trace holds `price` as given.
+those cycles. The trace holds `price` as given. Core's tests cannot read
+the process stream, so the lines are asserted through `format` with the
+same options, whose text `debug_print` writes (DBG-9): it ticks only in
+the fourth and seventh cycles, unmarked. The process's own lines are for
+an external harness.
 
 Rules:
-    DBG-4, DBG-5, DBG-6, DBG-8, FMT-8
+    DBG-4, DBG-5, DBG-6, DBG-8, DBG-9, FMT-8
 
 Status:
     agreed
 */
 test debug_print_trigger_sample_and_require_valid_combine {
+    fn line(price: i64, beat: bool) -> str =>
+        format{trigger: beat, sample: 2, require_valid: true}("sample {*}", price)
+
     assert eval diagnostic_sampled_beat(
         price: [_, 7, 8, _, 10, 11, _],
         beat: [true, true, _, true, true, _, true],
     ) == [_, 7, 8, _, 10, 11, _]
+    assert eval line(
+        price: [_, 7, 8, _, 10, 11, _],
+        beat: [true, true, _, true, true, _, true],
+    ) == [_, _, _, "sample 8", _, _, "sample 11"]
 }
 
 fn diagnostic_ungated_beat(price: i64, beat: bool) -> i64 {
@@ -245,19 +256,28 @@ the line with `<not valid>`, and a later one writes the held value. With
 `price` `[_, 7, _]` and `beat` `[true, _, false]` the process writes
 `ungated <not valid>` in the first cycle and `ungated 7` in the third. The
 tick of `price` alone in the second cycle writes nothing. The trace holds
-`price` as given.
+`price` as given. The lines are asserted through `format` with the same
+options and `require_valid: false`, `debug_print`'s default, as in the
+case above; the process's own lines are for an external harness.
 
 Rules:
-    DBG-5, DBG-8, FMT-7
+    DBG-5, DBG-8, DBG-9, FMT-7
 
 Status:
     agreed
 */
 test debug_print_trigger_writes_invalid_marker_then_held_value {
+    fn line(price: i64, beat: bool) -> str =>
+        format{trigger: beat, require_valid: false}("ungated {}", price)
+
     assert eval diagnostic_ungated_beat(
         price: [_, 7, _],
         beat: [true, _, false],
     ) == [_, 7, _]
+    assert eval line(
+        price: [_, 7, _],
+        beat: [true, _, false],
+    ) == ["ungated <not valid>", _, "ungated 7"]
 }
 
 fn diagnostic_sample_zero(value: i64) -> i64 {
@@ -267,14 +287,20 @@ fn diagnostic_sample_zero(value: i64) -> i64 {
 
 /**
 A `sample` below 1 fails the simulation as it starts with
-`numeric.out_of_range`, as `format`'s does, and no line is written.
+`numeric.out_of_range`, as `format`'s does, and no line is written. The
+test observes the failure of the call and of `format` with the same
+option, which precedes every cycle. It cannot read the process stream,
+where an external harness finds no line.
 
 Rules:
-    DBG-4, FMT-8
+    DBG-4, DBG-9, FMT-8
 
 Status:
     agreed
 */
 test debug_print_sample_below_one_fails_at_start {
+    fn line(value: i64) -> str => format{sample: 0}("value {}", value)
+
     assert raises("numeric.out_of_range") { eval diagnostic_sample_zero(value: [1, 2]) }
+    assert raises("numeric.out_of_range") { eval line(value: [1, 2]) }
 }
