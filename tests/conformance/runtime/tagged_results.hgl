@@ -1,0 +1,22 @@
+module conformance.runtime part tagged_results
+
+const fn signed_outcome(value: i64) -> result<i64, i64> {
+    if value >= 0 { return ok(7) }
+    return err(7)
+}
+
+/**
+A lifted call publishes its whole tagged outcome for each input. Equal
+successes and equal failures each publish again, and the tag alone tells
+the success and the failure with payload 7 apart.
+
+Rules:
+    ERR-2
+
+Status:
+    agreed
+*/
+test tagged_outcomes_publish_each_repeat {
+    assert eval signed_outcome(value: [1, 1, -1, -1, 1]) ==
+        [ok(7), ok(7), err(7), err(7), ok(7)]
+}
