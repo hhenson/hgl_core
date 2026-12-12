@@ -197,6 +197,16 @@ hgl test hgl tests/conformance/language --target NAME --test-path tests/conforma
 hgl test hgl tests/conformance/runtime  --target NAME --test-path tests/conformance/runtime
 ```
 
+To verify `hgl test` selection and reporting (TST-15) with `--test-path` and
+`--rejections-only` against `language/rejected/rejection_owners.hgl`, a failing
+control, and an empty selection, run:
+
+```sh
+python3 -B scripts/check_test_selection.py --hgl HGL
+```
+
+Its own unit tests are `python3 -B scripts/test_check_test_selection.py`.
+
 ## Real-time tier
 
 `runtime/realtime/` holds the module `conformance.runtime.realtime`. Each case
