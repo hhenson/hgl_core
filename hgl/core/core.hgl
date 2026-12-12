@@ -3190,6 +3190,9 @@ Validity:
       `all_valid` (and invokes nothing with no fallback when valid but
       incomplete); an unsized list or dictionary requires ordinary
       `valid`.
+    - A lifted call also waits when a child at any depth of an input is a
+      struct, tuple, fixed-size list or window that is valid and not all
+      valid (LIFT-11).
 
 Examples:
     ~~~hgl
@@ -3206,7 +3209,7 @@ Examples:
 
 Rules:
     IDX-1, IDX-2, IDX-3, IDX-4, IDX-6, GEN-19, GEN-21, EXPR-7, ERR-6,
-    TIME-10, FN-6, FN-11, FN-12
+    TIME-10, FN-6, FN-11, FN-12, LIFT-11
 */
 export operator getitem_<C, K, V>(container: C, key: K) -> V
 
@@ -3216,8 +3219,9 @@ Read a named field or member: `x.name` is `getattr_(x, "name")`.
 Core's read contract covers fields of a struct or an `error`, alongside
 candidates a program declares for a type with no member of its own, such
 as an enum. A struct's or an `error`'s dot binds core's candidate
-whatever is declared, a generic candidate included; a candidate naming
-one of them as its first parameter's type rejects (GEN-19, condition 6).
+whatever is declared, a generic candidate included, or, of a hook's
+child, calls none (GEN-19c); a candidate naming one of them as its first
+parameter's type rejects (GEN-19, condition 6).
 The member name is a constant `str`. An assignment into a field,
 `x.name = v`, calls `setattr_` rather than `getattr_`, and an `error`'s
 fields are read-only. Properties of a capability, a native type, or a `delta<T>`,
@@ -3258,6 +3262,9 @@ Validity:
       `all_valid` (and invokes nothing with no fallback when valid but
       incomplete); an unsized list or dictionary requires ordinary
       `valid`.
+    - A lifted call also waits when a child at any depth of an input is a
+      struct, tuple, fixed-size list or window that is valid and not all
+      valid (LIFT-11).
 
 Examples:
     ~~~hgl
@@ -3271,7 +3278,8 @@ Examples:
     ~~~
 
 Rules:
-    IDX-1, IDX-2, IDX-5, IDX-6, GEN-19, GEN-21, EXPR-7, FN-6, FN-11, FN-12
+    IDX-1, IDX-2, IDX-5, IDX-6, GEN-19, GEN-21, EXPR-7, FN-6, FN-11, FN-12,
+    LIFT-11
 */
 export operator getattr_<S, V>(value: S, const name: str) -> V
 
