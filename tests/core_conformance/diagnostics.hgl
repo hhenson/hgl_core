@@ -206,3 +206,75 @@ Status:
 test debug_print_trigger_without_arguments_writes_at_each_tick {
     assert eval diagnostic_beat(beat: [_, true, _, false]) == [_, true, _, false]
 }
+
+fn diagnostic_sampled_beat(price: i64, beat: bool) -> i64 {
+    debug_print{trigger: beat, sample: 2, require_valid: true}("sample {*}", price)
+    return price
+}
+
+/**
+`trigger`, `sample` and `require_valid` combine. The trigger tick in the
+first cycle, before `price` is valid, writes nothing and does not count
+toward the sample, and neither do the cycles in which only `price` ticks.
+The valid trigger ticks in the second, fourth, fifth and seventh cycles
+count one to four, so the process writes `sample 8` in the fourth cycle and
+`sample 11` in the seventh. Neither is marked: `price` did not tick in
+those cycles. The trace holds `price` as given.
+
+Rules:
+    DBG-4, DBG-5, DBG-6, DBG-8, FMT-8
+
+Status:
+    agreed
+*/
+test debug_print_trigger_sample_and_require_valid_combine {
+    assert eval diagnostic_sampled_beat(
+        price: [_, 7, 8, _, 10, 11, _],
+        beat: [true, true, _, true, true, _, true],
+    ) == [_, 7, 8, _, 10, 11, _]
+}
+
+fn diagnostic_ungated_beat(price: i64, beat: bool) -> i64 {
+    debug_print{trigger: beat}("ungated {}", price)
+    return price
+}
+
+/**
+Without `require_valid` a trigger tick before the argument is valid writes
+the line with `<not valid>`, and a later one writes the held value. With
+`price` `[_, 7, _]` and `beat` `[true, _, false]` the process writes
+`ungated <not valid>` in the first cycle and `ungated 7` in the third. The
+tick of `price` alone in the second cycle writes nothing. The trace holds
+`price` as given.
+
+Rules:
+    DBG-5, DBG-8, FMT-7
+
+Status:
+    agreed
+*/
+test debug_print_trigger_writes_invalid_marker_then_held_value {
+    assert eval diagnostic_ungated_beat(
+        price: [_, 7, _],
+        beat: [true, _, false],
+    ) == [_, 7, _]
+}
+
+fn diagnostic_sample_zero(value: i64) -> i64 {
+    debug_print{sample: 0}("value {}", value)
+    return value
+}
+
+/**
+A `sample` below 1 fails the simulation as it starts with
+`numeric.out_of_range`, as `format`'s does, and no line is written.
+
+Rules:
+    DBG-4, FMT-8
+
+Status:
+    agreed
+*/
+test debug_print_sample_below_one_fails_at_start {
+    assert raises("numeric.out_of_range") { eval diagnostic_sample_zero(value: [1, 2]) }
+}
