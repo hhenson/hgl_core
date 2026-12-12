@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 200,
+  "cases_with_more_than_three_rules": 201,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "7912e5815b791782484868f76a1f95d3c3f20a6c",
   "rules": {
@@ -1547,7 +1547,8 @@
         "language_rejected": [],
         "runtime": [
           "conformance.runtime::an_error_policy_publishes_its_err_whole",
-          "conformance.runtime::nan_infinity_and_unordered_are_published_data"
+          "conformance.runtime::nan_infinity_and_unordered_are_published_data",
+          "conformance.runtime::zero_policies_hold_as_operands_change"
         ],
         "runtime_realtime": []
       },
@@ -5976,7 +5977,8 @@
         ],
         "runtime": [
           "conformance.runtime::a_failed_run_leaves_no_store_for_the_next_run",
-          "conformance.runtime::nan_infinity_and_unordered_are_published_data"
+          "conformance.runtime::nan_infinity_and_unordered_are_published_data",
+          "conformance.runtime::zero_policies_hold_as_operands_change"
         ],
         "runtime_realtime": []
       },
@@ -5995,7 +5997,9 @@
         ],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::closeness_is_not_transitive_across_ticks"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/numeric-operators.md",
@@ -6059,7 +6063,9 @@
         ],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::closeness_is_not_transitive_across_ticks"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/numeric-operators.md",
@@ -6093,7 +6099,9 @@
           "conformance.language.rejected::ZERO_DIVISOR_CONSTANT"
         ],
         "runtime": [
-          "conformance.runtime::nan_infinity_and_unordered_are_published_data"
+          "conformance.runtime::closeness_is_not_transitive_across_ticks",
+          "conformance.runtime::nan_infinity_and_unordered_are_published_data",
+          "conformance.runtime::zero_policies_hold_as_operands_change"
         ],
         "runtime_realtime": []
       },
@@ -6397,7 +6405,9 @@
         ],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::zero_policies_hold_as_operands_change"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/scalar-operators.md",
@@ -8978,7 +8988,7 @@
     "core_conformance": 250,
     "language_accepted": 272,
     "language_rejected": 517,
-    "runtime": 508,
+    "runtime": 510,
     "runtime_realtime": 2
   }
 }
