@@ -1,7 +1,7 @@
 {
   "cases_with_more_than_three_rules": 203,
   "generated_by": "python3 -B scripts/check_conformance.py",
-  "language_spec_revision": "7912e5815b791782484868f76a1f95d3c3f20a6c",
+  "language_spec_revision": "546e5184346672da82bbb597dba63e8731d8ea34",
   "rules": {
     "ASG-1": {
       "cases": {
@@ -865,10 +865,12 @@
         ],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_graph_loop_over_an_ordinary_list_holds_its_snapshot",
           "conformance.runtime::a_list_made_by_a_loop_is_unrolled_over_its_range",
           "conformance.runtime::a_list_made_by_a_loop_over_a_connection_follows_it",
           "conformance.runtime::a_switch_forwards_the_selected_connection",
           "conformance.runtime::abstract_parent_fields",
+          "conformance.runtime::explicit_struct_read_sees_assigned_place",
           "conformance.runtime::switch_captures_each_binding",
           "conformance.runtime::value_loops_compose"
         ],
@@ -890,6 +892,24 @@
           "conformance.runtime::guarded_hook_reads_ordinary_fields",
           "conformance.runtime::positional_pack_membership_stays_fixed_across_ticks",
           "conformance.runtime::source_finishes_after_field_traversal"
+        ],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/control-flow-and-sources.md",
+      "status": "agreed"
+    },
+    "CTRL-17": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_value_loop_over_a_list_holds_its_snapshot"
+        ],
+        "language_rejected": [],
+        "runtime": [
+          "conformance.runtime::a_graph_loop_over_an_ordinary_list_holds_its_snapshot",
+          "conformance.runtime::a_hook_loop_over_state_holds_its_snapshot",
+          "conformance.runtime::explicit_struct_read_sees_assigned_place",
+          "conformance.runtime::whole_struct_is_held_once"
         ],
         "runtime_realtime": []
       },
@@ -1009,7 +1029,8 @@
           "conformance.language.rejected::reference_traversal"
         ],
         "runtime": [
-          "conformance.runtime::a_hook_loop_over_a_list_keeps_index_order"
+          "conformance.runtime::a_hook_loop_over_a_list_keeps_index_order",
+          "conformance.runtime::a_hook_loop_over_state_holds_its_snapshot"
         ],
         "runtime_realtime": []
       },
@@ -2356,17 +2377,6 @@
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
       "status": "proposed"
     },
-    "EXPR-29": {
-      "cases": {
-        "core_conformance": [],
-        "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
-        "runtime_realtime": []
-      },
-      "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
-      "status": "proposed"
-    },
     "EXPR-3": {
       "cases": {
         "core_conformance": [
@@ -3220,7 +3230,7 @@
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/functions-and-phases.md",
-      "status": "mixed"
+      "status": "agreed"
     },
     "FN-18": {
       "cases": {
@@ -3312,6 +3322,39 @@
       },
       "source": "spec/hgl_spec/spec/language/functions-and-phases.md",
       "status": "agreed"
+    },
+    "FN-21": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/functions-and-phases.md",
+      "status": "proposed"
+    },
+    "FN-22": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/functions-and-phases.md",
+      "status": "proposed"
+    },
+    "FN-23": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/functions-and-phases.md",
+      "status": "proposed"
     },
     "FN-3": {
       "cases": {
@@ -9005,10 +9048,12 @@
     "EXPR-26",
     "EXPR-27",
     "EXPR-28",
-    "EXPR-29",
     "EXPR-30",
     "EXPR-31",
     "FN-20",
+    "FN-21",
+    "FN-22",
+    "FN-23",
     "GEN-22",
     "GEN-23",
     "GEN-24",
@@ -9088,18 +9133,20 @@
     "conformance.runtime::a_value_place_selects_the_result_form",
     "conformance.runtime::abstract_parent_fields",
     "conformance.runtime::contextual_returns",
+    "conformance.runtime::explicit_struct_read_sees_assigned_place",
     "conformance.runtime::field_types_and_order",
     "conformance.runtime::generic_specializations_use_one_list_type",
     "conformance.runtime::list_bool_element_mutation",
     "conformance.runtime::negated_value_short_circuit_control",
     "conformance.runtime::same_place_copyout",
-    "conformance.runtime::same_root_nested_places"
+    "conformance.runtime::same_root_nested_places",
+    "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
     "core_conformance": 255,
-    "language_accepted": 288,
+    "language_accepted": 289,
     "language_rejected": 567,
-    "runtime": 513,
+    "runtime": 517,
     "runtime_realtime": 2
   }
 }

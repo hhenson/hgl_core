@@ -44,7 +44,8 @@ One allowance keeps shared fixtures in one source definition (CONF-2): tests
 without `eval` stay in the runtime pack beside traces whose declarations they
 share. These are the five in `runtime/fallible_reads.hgl`, the one in
 `runtime/nested_scalar_guards.hgl`, `field_types_and_order`,
-`abstract_parent_fields` and `a_struct_with_no_field_runs_no_pass` in
+`abstract_parent_fields`, `a_struct_with_no_field_runs_no_pass`,
+`whole_struct_is_held_once` and `explicit_struct_read_sees_assigned_place` in
 `runtime/struct_iteration.hgl`, and
 `generic_specializations_use_one_list_type` in `runtime/unbounded_lists.hgl`,
 and `same_place_copyout`, `same_root_nested_places` and
