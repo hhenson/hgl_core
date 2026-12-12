@@ -131,7 +131,7 @@ At stop the second node stores its final input. The first node to start
 must then find that divisor. Zero makes both stop hooks observable.
 
 Rules:
-    CRUN-6, TIME-5, CAP-6
+    RUN-4, CRUN-6, TIME-5, CAP-6
 
 Status:
     agreed
@@ -160,7 +160,7 @@ Each run writes the same key on its first tick. Only its own later ticks
 should find it.
 
 Rules:
-    CRUN-1, CRUN-7, CEVAL-5, CAP-6, NUM-3
+    RUN-4, CRUN-1, CRUN-7, CEVAL-5, CAP-6, NUM-3
 
 Status:
     agreed
