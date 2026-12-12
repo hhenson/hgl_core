@@ -1247,6 +1247,9 @@
           "conformance.runtime::a_nullable_child_delta_read_observes_only_the_current_cycle",
           "conformance.runtime::a_nullable_duration_window_delta_shows_arrivals_and_exits",
           "conformance.runtime::a_published_null_has_a_delta",
+          "conformance.runtime::a_removal_of_a_position_that_holds_no_value_reads_back_as_no_change",
+          "conformance.runtime::a_removal_of_an_absent_key_reads_back_as_no_change",
+          "conformance.runtime::a_removal_of_an_absent_member_reads_back_as_no_change",
           "conformance.runtime::a_struct_field_can_be_left_alone_or_publish_null",
           "conformance.runtime::a_window_of_a_duration_has_no_delta_where_a_value_only_leaves",
           "conformance.runtime::an_arrival_at_a_full_window_of_ticks_pushes_out_its_oldest_value",
@@ -7045,6 +7048,9 @@
           "conformance.runtime::a_list_delta_reports_its_size_and_dropped_positions",
           "conformance.runtime::a_negative_size_reduces_the_list_by_that_count",
           "conformance.runtime::a_published_empty_fixed_list_satisfies_its_parents_all_valid",
+          "conformance.runtime::a_removal_of_a_position_that_holds_no_value_reads_back_as_no_change",
+          "conformance.runtime::a_removal_of_an_absent_key_reads_back_as_no_change",
+          "conformance.runtime::a_removal_of_an_absent_member_reads_back_as_no_change",
           "conformance.runtime::a_removed_key_is_absent_until_added_again",
           "conformance.runtime::a_retained_list_is_independent_of_later_input_changes",
           "conformance.runtime::a_set_given_the_members_it_holds_is_no_tick",
@@ -7763,6 +7769,9 @@
           "conformance.runtime::a_nullable_child_delta_read_observes_only_the_current_cycle",
           "conformance.runtime::a_nullable_duration_window_delta_shows_arrivals_and_exits",
           "conformance.runtime::a_published_null_has_a_delta",
+          "conformance.runtime::a_removal_of_a_position_that_holds_no_value_reads_back_as_no_change",
+          "conformance.runtime::a_removal_of_an_absent_key_reads_back_as_no_change",
+          "conformance.runtime::a_removal_of_an_absent_member_reads_back_as_no_change",
           "conformance.runtime::a_removed_key_is_absent_until_added_again",
           "conformance.runtime::a_set_delta_changes_only_the_named_members",
           "conformance.runtime::a_size_only_delta_shrinks_the_list",
@@ -8451,7 +8460,7 @@
     "core_conformance": 250,
     "language_accepted": 209,
     "language_rejected": 451,
-    "runtime": 409,
+    "runtime": 412,
     "runtime_realtime": 2
   }
 }
