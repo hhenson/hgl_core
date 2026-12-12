@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 191,
+  "cases_with_more_than_three_rules": 193,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "7912e5815b791782484868f76a1f95d3c3f20a6c",
   "rules": {
@@ -6326,7 +6326,10 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::a_helper_of_a_test_evaluates_a_reading",
+          "conformance.language.rejected::a_reading_evaluated_in_a_function"
+        ],
         "runtime": [],
         "runtime_realtime": [
           "conformance.runtime.realtime::a_run_publishes_what_the_simulation_does_no_sooner_than_scheduled",
@@ -6341,7 +6344,11 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_failed_run_leaves_no_store_for_the_next_run",
+          "conformance.runtime::an_earlier_recording_survives_a_second_run",
+          "conformance.runtime::the_first_node_to_start_is_the_last_to_stop"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/program-execution.md",
@@ -7240,6 +7247,7 @@
           "conformance.language.accepted::shared_test_helpers_may_be_referenced_forward"
         ],
         "language_rejected": [
+          "conformance.language.rejected::a_helper_of_a_test_evaluates_a_reading",
           "conformance.language.rejected::a_repeated_helper_comment",
           "conformance.language.rejected::an_example_helper_is_its_own",
           "conformance.language.rejected::exported_audit"
@@ -7341,7 +7349,9 @@
           "core_conformance::a_null_publication_has_a_tuple_in_the_recording"
         ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::a_helper_of_a_test_evaluates_a_reading"
+        ],
         "runtime": [
           "conformance.runtime::a_recording_of_a_window_holds_its_arrivals_and_replays_the_same_window",
           "conformance.runtime::a_simulation_runs_from_start_up_to_end",
@@ -8404,7 +8414,6 @@
     "NATIVE-7",
     "RUN-1",
     "RUN-2",
-    "RUN-4",
     "RUN-5",
     "SDOC-2",
     "SDOC-3",
@@ -8468,7 +8477,7 @@
   "suite_counts": {
     "core_conformance": 250,
     "language_accepted": 209,
-    "language_rejected": 448,
+    "language_rejected": 450,
     "runtime": 412,
     "runtime_realtime": 2
   }
