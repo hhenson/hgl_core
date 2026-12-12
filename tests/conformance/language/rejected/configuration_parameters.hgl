@@ -1,5 +1,47 @@
 module conformance.language.rejected part configuration_parameters
 
+# expect-error(function-kind, "parameter.configuration")
+/**
+No configuration parameter is `ref`: the mark rejects with
+`parameter.configuration` and not with `ref.position`.
+
+Rules:
+    FN-18, FN-16
+
+Status:
+    agreed
+*/
+const fn marked_configuration_option{ref option: i64}() -> i64 => 0
+
+# expect-error(function-kind, "parameter.configuration")
+/**
+No configuration parameter is `var`: the mark rejects with
+`parameter.configuration` and not with `parameter.var`.
+
+Rules:
+    FN-18, FN-15
+
+Status:
+    agreed
+*/
+fn held_configuration_every{var every: duration}(value: f64) -> f64 => value
+
+operator configured_rounding{places: i64 = 2}(value: f64) -> f64
+
+# expect-error(operator, "impl.configuration")
+/**
+Every candidate declares each configuration parameter of its operator: one that
+leaves out `places` rejects where it is declared.
+
+Rules:
+    GEN-6, FN-18
+
+Status:
+    agreed
+*/
+impl const fn configured_rounding(value: f64) -> f64 => value
+
+
 const fn rounded{places: i64 = 2}(value: f64) -> f64 {
     var scale = 1.0
     for step in [1, 2, 3, 4, 5, 6] {
