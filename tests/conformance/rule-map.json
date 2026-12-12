@@ -2522,11 +2522,14 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
+          "conformance.language.accepted::a_dictionary_delta_with_distinct_keys_is_accepted",
+          "conformance.language.accepted::a_list_delta_with_distinct_positions_is_accepted",
           "conformance.language.accepted::a_list_keeps_a_repeated_entry",
           "conformance.language.accepted::a_list_reading_outranks_a_set_reading",
           "conformance.language.accepted::a_list_reading_selects_the_candidate_that_takes_the_integer_as_an_f64",
           "conformance.language.accepted::a_literal_no_list_candidate_takes_is_read_as_a_set",
           "conformance.language.accepted::a_parameter_entry_equal_to_a_set_member_holds_it_once",
+          "conformance.language.accepted::a_set_delta_with_distinct_members_is_accepted",
           "conformance.language.accepted::a_typed_binding_selects_a_set_or_a_dictionary",
           "conformance.language.accepted::contextual_collections",
           "conformance.language.accepted::shared_brackets_in_explicit_collections",
@@ -2538,8 +2541,12 @@
           "conformance.language.rejected::crossed_readings_in_the_reverse_declaration_order",
           "conformance.language.rejected::crossed_readings_of_concrete_candidates",
           "conformance.language.rejected::crossed_readings_with_a_generic_first_candidate",
+          "conformance.language.rejected::dictionary_delta_updated_duplicate",
+          "conformance.language.rejected::list_delta_updated_duplicate",
           "conformance.language.rejected::optional_signal_in_list",
           "conformance.language.rejected::parameter_set_duplicate",
+          "conformance.language.rejected::set_delta_added_duplicate",
+          "conformance.language.rejected::set_delta_removed_duplicate",
           "conformance.language.rejected::signal_in_list",
           "conformance.language.rejected::two_branch_types"
         ],
@@ -8743,8 +8750,8 @@
   ],
   "suite_counts": {
     "core_conformance": 250,
-    "language_accepted": 238,
-    "language_rejected": 485,
+    "language_accepted": 241,
+    "language_rejected": 489,
     "runtime": 469,
     "runtime_realtime": 2
   }
