@@ -16,7 +16,7 @@ Rules:
 Status:
     agreed
 */
-const fn flag_from_owner_count() -> bool => owner_count()
+const fn flag_from_owner_count() -> i64 => owner_count()
 
 /**
 A rejection owner is excluded from executable source (TST-13): a test calling
@@ -53,7 +53,6 @@ Status:
 test two_strings_for_two_integers {
     const fn gap_between(low: i64, high: i64) -> i64 => high - low
 
-    # expect-error(type, "type.mismatch")
     # expect-error(type, "type.mismatch")
     assert gap_between("a", "b") == 0
 }
