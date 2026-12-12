@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 199,
+  "cases_with_more_than_three_rules": 200,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "7912e5815b791782484868f76a1f95d3c3f20a6c",
   "rules": {
@@ -155,6 +155,7 @@
           "conformance.runtime::a_zero_duration_asked_of_the_scheduler_fails",
           "conformance.runtime::a_zero_duration_in_start_wakes_the_first_evaluation",
           "conformance.runtime::an_empty_selection_is_true_in_its_handler_when_an_input_ticks",
+          "conformance.runtime::an_entry_with_only_a_const_parameter_publishes_its_argument",
           "conformance.runtime::an_eval_runs_until_nothing_is_scheduled",
           "conformance.runtime::an_input_tick_alone_is_not_a_scheduler_wake",
           "conformance.runtime::cancelling_the_later_tag_preserves_the_earlier_wake",
@@ -239,6 +240,7 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::an_entry_with_only_a_const_parameter_publishes_its_argument",
           "conformance.runtime::an_eval_runs_until_nothing_is_scheduled",
           "conformance.runtime::eval_binds_const_arguments_once_for_the_run",
           "conformance.runtime::eval_wires_each_temporal_input_to_a_replay",
@@ -6493,8 +6495,12 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
-        "runtime": [],
+        "language_rejected": [
+          "conformance.language.rejected::an_entry_given_a_string_for_its_const_parameter"
+        ],
+        "runtime": [
+          "conformance.runtime::an_entry_with_only_a_const_parameter_publishes_its_argument"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/program-execution.md",
@@ -6504,7 +6510,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::an_entry_given_a_string_for_its_const_parameter"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -7699,6 +7707,7 @@
           "conformance.language.rejected::a_null_in_an_optional_signal_trace",
           "conformance.language.rejected::a_number_in_a_signal_trace",
           "conformance.language.rejected::a_value_where_a_trace_is_taken",
+          "conformance.language.rejected::an_entry_given_a_string_for_its_const_parameter",
           "conformance.language.rejected::an_eval_configured_with_a_field_it_has_not"
         ],
         "runtime": [
@@ -7707,6 +7716,7 @@
           "conformance.runtime::a_whole_dictionary_is_a_trace_cell",
           "conformance.runtime::a_whole_struct_is_a_trace_cell",
           "conformance.runtime::a_wrapper_gives_a_signal_its_connection",
+          "conformance.runtime::an_entry_with_only_a_const_parameter_publishes_its_argument",
           "conformance.runtime::recorded_argument",
           "conformance.runtime::recorded_collection_deltas_are_replayed",
           "conformance.runtime::recorded_times_are_absolute"
@@ -8683,8 +8693,6 @@
     "NATIVE-4",
     "NATIVE-5",
     "NATIVE-7",
-    "RUN-1",
-    "RUN-2",
     "RUN-5",
     "SDOC-2",
     "SDOC-3",
@@ -8751,8 +8759,8 @@
   "suite_counts": {
     "core_conformance": 250,
     "language_accepted": 241,
-    "language_rejected": 489,
-    "runtime": 469,
+    "language_rejected": 490,
+    "runtime": 470,
     "runtime_realtime": 2
   }
 }

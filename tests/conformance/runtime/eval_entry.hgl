@@ -68,3 +68,26 @@ Status:
 test eval_wires_each_temporal_input_to_a_replay {
     assert eval replay_target(value: [1, _, 1, 2]) == [2, _, 2, 3]
 }
+
+fn issued_once(const amount: i64 = 3) -> i64 {
+    inject scheduler
+    start { schedule(scheduler, 1us) }
+    when scheduled() { return amount }
+}
+
+/**
+An entry is a temporal function with no temporal parameters, and an eval of
+it gives only its const arguments. One the call leaves out binds its default,
+and one the call gives replaces it. The trace is the entry's one publication,
+a step after the start where its one wake falls, and nothing else.
+
+Rules:
+    RUN-1, TST-5, CEVAL-1, CAP-4
+
+Status:
+    agreed
+*/
+test an_entry_with_only_a_const_parameter_publishes_its_argument {
+    assert eval issued_once() == [_, 3]
+    assert eval issued_once(amount: 7) == [_, 7]
+}
