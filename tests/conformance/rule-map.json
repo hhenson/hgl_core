@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 196,
+  "cases_with_more_than_three_rules": 197,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "eeb0775aafc37713f8138e207fdc9e8e20500f00",
   "rules": {
@@ -626,6 +626,7 @@
           "conformance.runtime::a_run_length_counts_from_its_start",
           "conformance.runtime::a_simulation_runs_from_start_up_to_end",
           "conformance.runtime::an_eval_runs_until_nothing_is_scheduled",
+          "conformance.runtime::an_unbounded_source_publishes_until_the_run_ends",
           "conformance.runtime::conflicting_run_bounds_fail_before_evaluation",
           "conformance.runtime::the_evaluation_time_is_one_instant_for_a_cycle"
         ],
@@ -688,6 +689,7 @@
         "language_rejected": [],
         "runtime": [
           "conformance.runtime::a_start_failure_escapes_without_an_input_tick",
+          "conformance.runtime::a_suspended_source_is_stopped_when_the_run_ends",
           "conformance.runtime::start_failures_escape_an_empty_run",
           "conformance.runtime::stop_failures_cross_a_capture_boundary",
           "conformance.runtime::stop_reads_the_final_input_of_an_outputless_node",
@@ -6619,6 +6621,7 @@
         "language_rejected": [],
         "runtime": [
           "conformance.runtime::a_source_assigns_into_its_cache",
+          "conformance.runtime::a_suspended_source_is_stopped_when_the_run_ends",
           "conformance.runtime::source_finishes_after_field_traversal"
         ],
         "runtime_realtime": []
@@ -6637,6 +6640,7 @@
           "conformance.runtime::a_delayed_yield_keeps_its_payload_until_it_wakes",
           "conformance.runtime::a_resumed_source_keeps_its_locals_until_it_returns",
           "conformance.runtime::a_source_assigns_into_its_cache",
+          "conformance.runtime::a_suspended_source_is_stopped_when_the_run_ends",
           "conformance.runtime::contextual_yield_times",
           "conformance.runtime::generic_yield_time",
           "conformance.runtime::source_finishes_after_field_traversal",
@@ -6659,6 +6663,7 @@
           "conformance.runtime::a_delayed_yield_keeps_its_payload_until_it_wakes",
           "conformance.runtime::a_resumed_source_keeps_its_locals_until_it_returns",
           "conformance.runtime::absolute_targets_before_at_and_after_start",
+          "conformance.runtime::an_unbounded_source_publishes_until_the_run_ends",
           "conformance.runtime::skipped_targets_still_establish_source_order"
         ],
         "runtime_realtime": []
@@ -6673,6 +6678,8 @@
         "language_rejected": [],
         "runtime": [
           "conformance.runtime::a_resumed_source_keeps_its_locals_until_it_returns",
+          "conformance.runtime::a_suspended_source_is_stopped_when_the_run_ends",
+          "conformance.runtime::an_unbounded_source_publishes_until_the_run_ends",
           "conformance.runtime::source_finishes_after_field_traversal"
         ],
         "runtime_realtime": []
@@ -8605,7 +8612,7 @@
     "core_conformance": 250,
     "language_accepted": 223,
     "language_rejected": 452,
-    "runtime": 458,
+    "runtime": 460,
     "runtime_realtime": 2
   }
 }
