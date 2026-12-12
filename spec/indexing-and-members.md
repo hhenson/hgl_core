@@ -39,11 +39,15 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
 
 - **IDX-1.** Read identities and bindings. `x[k]` binds `getitem_(x, k)`, and
   `x.name` binds `getattr_(x, "name")`, where `name` is a `str` constant (the
-  language's GEN-19). `getattr_(x, name)` called with a constant `name` binds
-  as `x.name` does. Assignments into a place (`x[k] = v`, `x.name = v`) bind
-  neither identity (GEN-20). Nor does an ordinary-value place of the
-  language's own types passed to a `var` parameter (FN-15), an implied member,
-  or a qualified name (GEN-19).
+  language's GEN-19). `getattr_(x, name)` written with a constant `name` is
+  the read `x.name` and binds as that read does; of a structural connection's
+  field it is the structural projection (GEN-19b). Assignments into a place
+  (`x[k] = v`, `x.name = v`) bind neither identity (GEN-20). Nor does a place
+  of the language's own types that holds an ordinary value, given to a `var`
+  parameter (FN-15; GEN-19c, condition 2). That exception stops there: a place
+  that a program's candidate reads is read, as GEN-20 says, and so is a place
+  in a connection, as GEN-21 says (GEN-19c, condition 3). Nor is an implied
+  member or a qualified name a read (GEN-19c, condition 4).
 - **IDX-2.** Reads that take no candidate. In a hook, a child of a type
   with children (`parts[i]`, `quote.bid`, including a `ref` parameter's child) is an
   endpoint and makes no call (ERR-14, TIME-9, FN-16). A property of a
@@ -84,11 +88,13 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   one; a struct's or an `error`'s dot binds core's candidate whatever is
   declared, or, of a hook's child, calls none (GEN-19c), and a candidate
   naming one of them as its first parameter's type rejects where declared
-  (GEN-19, condition 6). A list's, a dictionary's and
-  a tuple's brackets bind core's candidate whatever is declared, or, of a
-  hook's child, call none (GEN-19c), and a
-  candidate of `getitem_` declared outside core that writes one of them as
-  its first parameter's type rejects where declared (GEN-19d). In
+  (GEN-19, condition 6). The brackets of a list, a
+  dictionary and an ordinary tuple, and the written `getitem_(x, k)` call on
+  one, bind core's candidate whatever is declared (GEN-19d, condition 1): of
+  an ordinary value, of a structural connection and of an atomic one, each as
+  GEN-19a has it. Of a hook's child they call none (GEN-19c). A candidate of
+  `getitem_` declared outside core that writes one of those types as its
+  first parameter's type rejects where declared (GEN-19d). In
   composition, a structural projection selects the child connection through
   the temporal candidate, or lifts the value candidate (FN-6) where the type
   declares no temporal one; an atomic projection lifts the value candidate
