@@ -7565,7 +7565,10 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::flag_from_tally",
+          "conformance.language.rejected::two_strings_for_two_integers"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -7576,7 +7579,10 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::calling_a_rejected_function",
+          "conformance.language.rejected::two_strings_for_two_integers"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -8752,8 +8758,6 @@
     "SDOC-8",
     "SDOC-10",
     "LEX-10",
-    "TST-12",
-    "TST-13",
     "TST-15",
     "TST-18",
     "TST-19",
@@ -8808,7 +8812,7 @@
   "suite_counts": {
     "core_conformance": 255,
     "language_accepted": 243,
-    "language_rejected": 496,
+    "language_rejected": 499,
     "runtime": 475,
     "runtime_realtime": 2
   }
