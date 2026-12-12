@@ -7566,7 +7566,7 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::flag_from_tally",
+          "conformance.language.rejected::flag_from_owner_count",
           "conformance.language.rejected::two_strings_for_two_integers"
         ],
         "runtime": [],
