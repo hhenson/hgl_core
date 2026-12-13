@@ -1,6 +1,6 @@
 # Core contracts
 
-Status: agreed index. The [foundation](foundation.md) and the 17 contracts
+Status: agreed index. The [foundation](foundation.md) and the 18 contracts
 below define core. A sentence that begins with the word "Proposed" stays
 proposed. Each contract's status names what `hgl/` does not declare yet;
 those declarations are still owed.
@@ -23,12 +23,12 @@ those declarations are still owed.
 | [Diagnostics](diagnostics.md) | DBG-1 to DBG-9 | `debug_print` |
 | [Tenors and calendars](tenor-operations.md) | TEN-1 to TEN-9 | A tenor's operators, calendars, rolling rules |
 | [Execution](execution.md) | CRUN-1 to CRUN-8 | A run: its configuration, cycles, end and output |
+| [Services and outside events](services.md) | CSVC-1 to CSVC-41 | Arrivals on a channel, its status, fed-back values, requests and responses, native adaptors |
 | [Testing and eval](testing-and-eval.md) | CONF-1 to CONF-4, CEVAL-1 to CEVAL-6 | The conformance packs, `eval`, `replay`, `record` |
 
 ## Without a contract
 
 Core has no rules for these yet ([execution](execution.md)):
 
-- outside events delivered to a run in real time;
 - a stop a node asks for;
 - observers of a run.
