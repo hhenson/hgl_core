@@ -22,6 +22,7 @@ conformance.
 - [Diagnostics](spec/diagnostics.md)
 - [Tenors and calendars](spec/tenor-operations.md)
 - [Execution](spec/execution.md)
+- [Services and outside events](spec/services.md)
 - [Testing and eval contract](spec/testing-and-eval.md)
 - [Language specification](https://github.com/hhenson/hgl_spec)
 - [Open decisions](https://github.com/hhenson/hgl_core/issues)
