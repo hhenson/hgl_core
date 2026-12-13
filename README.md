@@ -22,6 +22,7 @@ conformance.
 - [Diagnostics](spec/diagnostics.md)
 - [Tenors and calendars](spec/tenor-operations.md)
 - [Execution](spec/execution.md)
+- [Services and outside events](spec/services.md)
 - [Testing and eval contract](spec/testing-and-eval.md)
 - [Language specification](https://github.com/hhenson/hgl_spec)
 - [Open decisions](https://github.com/hhenson/hgl_core/issues)
@@ -79,9 +80,9 @@ Run `python3 scripts/check_rule_heads.py` to require the specification's
 (WRITE-3) `- **ID.**` rule-head form throughout `spec/`. The check and its tests
 are kept byte for byte with `scripts/check_rule_heads.py` and
 `scripts/test_check_rule_heads.py` in hgl_spec. These copies are from commit
-`50df122fe6690350ddc5fd89be7a4ed402971fd0`; their SHA-256 values are
-`7c8a86af2df28834d653593a791eba381a0c98051a65bd0e29edcddb6e833c39` and
-`7b7d75b589816626efd3396dcee6c2156c070b68ba92ceed6b01d6328db3c300`.
+`6a94caf90e89ebff173083505326878421f0db98`; their SHA-256 values are
+`754f907e0b53e54ce3bea253dd714be8ffbedb1734bc1dc5e006da14e5358478` and
+`7b54787cc0c3c4869bdefd58413bf2dfd24d8b609fa69f3e62d025e9634f594e`.
 Run the tests with `python3 scripts/test_check_rule_heads.py`.
 
 Run `python3 -B scripts/check_spec_accepted.py` (with `hgl` on `PATH` or

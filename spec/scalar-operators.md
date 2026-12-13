@@ -11,6 +11,9 @@ specified. The [rule map](../tests/conformance/rule-map.json) lists each
 rule's cases. The sentences of OPS-2 and OPS-7 that begin "Proposed:" are
 proposed: OPS-2 admits, and `hgl/` declares, the comparison of two
 `civil_datetime` values; which of the two is below is proposed.
+The tables of conversions have the rows of `requestor_id` and
+`request_id` (CSVC-23); `hgl/` declares neither type and neither
+conversion yet (hgl_core#565).
 
 ## Contract
 
@@ -266,6 +269,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `datetime` | `date` |
 | `tenor` | `str` |
 | `Type` | `str` |
+| `requestor_id`, `request_id` | `str` |
 | An enum | `i64`, `str` |
 | A list, a set, a dictionary, a tuple, a struct | `str` |
 | A list, set or dictionary delta | `str` |
@@ -290,6 +294,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `datetime` to `date` | The date of the instant, in UTC |
 | `tenor` to `str` | Its text, in its largest units (TEN-9) |
 | `Type` to `str` | Its canonical diagnostic spelling (TYPE-18, FMT-5) |
+| `requestor_id` or `request_id` to `str` | The implementation's text: equal ids of one type give equal text, and unequal ids unequal text ([services](services.md), CSVC-23) |
 | An enum to `str` | The member's name: `"buy"` for `Side.buy` (the language's TYPE-7) |
 | An enum to `i64` | The member's number |
 | `i64` to an enum | The member of that number |

@@ -1,7 +1,8 @@
 # Execution
 
-Status: CRUN-1 through CRUN-8 are agreed. Outside events in real time, a
-stop a node asks for, and observers of a run have no rules yet.
+Status: CRUN-1 through CRUN-8 are agreed. Outside events are the
+[services contract](services.md)'s. A stop a node asks for, and observers
+of a run have no rules yet.
 
 ## Scope and API
 
@@ -63,7 +64,8 @@ ends, and what it gives back.
   the same cycles and the same publications, where no node reads the host
   clock.
 - **CRUN-5.** In real time a cycle runs when the host clock reaches its
-  scheduled time, and at once when that time has passed.
+  scheduled time, and at once when that time has passed. An arrival from
+  outside makes a cycle due as well, at the time CSVC-1 gives.
 - **CRUN-6.** However a run ends, every node that started is stopped, in the
   reverse of the order they started in. A failure names its node and its
   phase: construction, start, evaluation or stop. A run that failed has no

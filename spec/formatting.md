@@ -113,7 +113,8 @@ impl fn format<...As, ...Ks>{
   gives ([scalar operators](scalar-operators.md), OPS-6). A `Type` is
   written by its native value `convert<str>` as its canonical spelling,
   the spelling a diagnostic writes: `list<i64, 2>`, `dict<str, f64>`,
-  `i64?`, and a struct by its name (TYPE-18). A `date`, a
+  `i64?`, and a struct by its name and, where it is generic, with its
+  arguments as TYPE-18 writes them (`Timed<5m>`). A `date`, a
   `time` and a `datetime` with no specifier are written in their ISO 8601
   form: `2026-11-22`; `09:30:00`, and where
   the fraction of a second is not zero with its six digits,

@@ -1,7 +1,7 @@
 {
   "cases_with_more_than_three_rules": 217,
   "generated_by": "python3 -B scripts/check_conformance.py",
-  "language_spec_revision": "546e5184346672da82bbb597dba63e8731d8ea34",
+  "language_spec_revision": "415c5ff5030f54fee5ac32f04d7341cba83e70a6",
   "rules": {
     "ASG-1": {
       "cases": {
@@ -770,6 +770,457 @@
       "source": "spec/execution.md",
       "status": "agreed"
     },
+    "CSVC-1": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-10": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-11": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-12": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-13": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-14": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-15": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-16": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-17": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-18": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-19": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-2": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-20": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "mixed"
+    },
+    "CSVC-21": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-22": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-23": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-24": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-25": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-26": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-27": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
+    },
+    "CSVC-28": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-29": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-3": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-30": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-31": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-32": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
+    },
+    "CSVC-33": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
+    },
+    "CSVC-34": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-35": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-36": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
+    },
+    "CSVC-37": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
+    },
+    "CSVC-38": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
+    },
+    "CSVC-39": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
+    },
+    "CSVC-4": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-40": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-42": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
+    },
+    "CSVC-5": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-6": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-7": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-8": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-9": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "agreed"
+    },
     "CTRL-1": {
       "cases": {
         "core_conformance": [],
@@ -843,7 +1294,9 @@
         "language_accepted": [
           "conformance.language.accepted::iterate_ranges"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::range_has_one_binding"
+        ],
         "runtime": [
           "conformance.runtime::a_struct_with_no_field_runs_no_pass",
           "conformance.runtime::field_types_and_order",
@@ -948,7 +1401,8 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
-          "conformance.language.accepted::a_value_loop_over_a_list_holds_its_snapshot"
+          "conformance.language.accepted::a_value_loop_over_a_list_holds_its_snapshot",
+          "conformance.language.accepted::bounds_evaluate_once_in_order"
         ],
         "language_rejected": [],
         "runtime": [
@@ -1304,7 +1758,10 @@
           "conformance.runtime::a_ref_result_follows_the_element_it_designates",
           "conformance.runtime::a_relay_samples_its_ref_parameter_when_it_runs",
           "conformance.runtime::a_relay_subscribed_to_its_ref_parameter_follows_it",
+          "conformance.runtime::a_repeat_of_a_live_designation_does_not_wake_a_ref_follower",
           "conformance.runtime::a_struct_field_can_be_designated",
+          "conformance.runtime::an_ordinary_reader_gets_no_tick_after_expiry",
+          "conformance.runtime::first_write_after_expiry_wakes_a_ref_follower_once",
           "conformance.runtime::rebinding_an_alarm_nodes_input_does_not_run_the_handler_again",
           "conformance.runtime::valid_of_a_ref_parameter_is_whether_a_reference_is_present"
         ],
@@ -1694,7 +2151,11 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::ok"
+          "conformance.language.rejected::err",
+          "conformance.language.rejected::ok",
+          "conformance.language.rejected::result_form_let",
+          "conformance.language.rejected::result_form_parameter",
+          "conformance.language.rejected::result_form_var"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -2192,6 +2653,7 @@
         "core_conformance": [],
         "language_accepted": [
           "conformance.language.accepted::an_instance_unrolls_its_range_and_judges_its_labels",
+          "conformance.language.accepted::bounds_evaluate_once_in_order",
           "conformance.language.accepted::collect_value_lists",
           "conformance.language.accepted::iterate_ranges"
         ],
@@ -2199,6 +2661,7 @@
           "conformance.language.rejected::a_loop_bounded_by_a_connection",
           "conformance.language.rejected::bound_settles_to_connection",
           "conformance.language.rejected::live_bound",
+          "conformance.language.rejected::range_has_one_binding",
           "conformance.language.rejected::range_is_no_argument",
           "conformance.language.rejected::range_is_no_assigned_value",
           "conformance.language.rejected::range_is_no_value",
@@ -2218,6 +2681,7 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
+          "conformance.language.accepted::bounds_evaluate_once_in_order",
           "conformance.language.accepted::cold_list_comprehensions",
           "conformance.language.accepted::collect_value_lists",
           "conformance.language.accepted::generated_collection_readings",
@@ -3222,10 +3686,13 @@
           "conformance.runtime::a_ref_result_follows_the_element_it_designates",
           "conformance.runtime::a_relay_samples_its_ref_parameter_when_it_runs",
           "conformance.runtime::a_relay_subscribed_to_its_ref_parameter_follows_it",
+          "conformance.runtime::a_repeat_of_a_live_designation_does_not_wake_a_ref_follower",
           "conformance.runtime::a_selection_on_a_rebinding_wake_is_the_only_designation_published",
           "conformance.runtime::a_struct_field_can_be_designated",
           "conformance.runtime::a_timer_can_designate_an_ordinary_input",
           "conformance.runtime::a_tuple_position_is_designated",
+          "conformance.runtime::an_ordinary_reader_gets_no_tick_after_expiry",
+          "conformance.runtime::first_write_after_expiry_wakes_a_ref_follower_once",
           "conformance.runtime::generic_ref_input_and_ref_result_bind_from_connection_type",
           "conformance.runtime::rebinding_an_alarm_nodes_input_does_not_run_the_handler_again",
           "conformance.runtime::valid_of_a_ref_parameter_is_whether_a_reference_is_present"
@@ -3260,6 +3727,11 @@
           "conformance.language.rejected::callback_local_is_not_a_parameter_key",
           "conformance.language.rejected::gauges_nothing_decides",
           "conformance.language.rejected::gauges_written_arguments_misfit",
+          "conformance.language.rejected::held",
+          "conformance.language.rejected::held_generic_argument",
+          "conformance.language.rejected::held_listed",
+          "conformance.language.rejected::held_operator",
+          "conformance.language.rejected::held_returned",
           "conformance.language.rejected::holds_names_turned",
           "conformance.language.rejected::holds_one_name_turned",
           "conformance.language.rejected::holds_other_result",
@@ -7226,6 +7698,523 @@
       "source": "spec/hgl_spec/spec/language/control-flow-and-sources.md",
       "status": "proposed"
     },
+    "SVC-1": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-10": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-11": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-12": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-13": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-14": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-15": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-16": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-17": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-18": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-19": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-2": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-20": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-21": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-22": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-23": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-24": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-25": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-27": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-28": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-29": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-3": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-30": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-31": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-32": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-33": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-34": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-35": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-36": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-37": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-38": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-39": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-4": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-40": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-41": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-42": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-43": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "proposed"
+    },
+    "SVC-44": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-46": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "proposed"
+    },
+    "SVC-47": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "proposed"
+    },
+    "SVC-48": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "proposed"
+    },
+    "SVC-49": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "proposed"
+    },
+    "SVC-5": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-6": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-7": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-8": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
+    "SVC-9": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/services-and-adaptors.md",
+      "status": "agreed"
+    },
     "TADD-1": {
       "cases": {
         "core_conformance": [
@@ -7463,11 +8452,14 @@
           "conformance.runtime::a_ref_result_follows_the_element_it_designates",
           "conformance.runtime::a_relay_samples_its_ref_parameter_when_it_runs",
           "conformance.runtime::a_relay_subscribed_to_its_ref_parameter_follows_it",
+          "conformance.runtime::a_repeat_of_a_live_designation_does_not_wake_a_ref_follower",
           "conformance.runtime::a_selection_on_a_rebinding_wake_is_the_only_designation_published",
           "conformance.runtime::a_struct_field_can_be_designated",
           "conformance.runtime::a_timer_can_designate_an_ordinary_input",
           "conformance.runtime::a_tuple_position_is_designated",
+          "conformance.runtime::an_ordinary_reader_gets_no_tick_after_expiry",
           "conformance.runtime::dictionary_key_moves_to_invalid",
+          "conformance.runtime::first_write_after_expiry_wakes_a_ref_follower_once",
           "conformance.runtime::generic_ref_input_and_ref_result_bind_from_connection_type",
           "conformance.runtime::growing_list_position_becomes_invalid",
           "conformance.runtime::nested_dictionary_key_moves_to_invalid",
@@ -8943,7 +9935,10 @@
           "conformance.language.rejected::available",
           "conformance.language.rejected::counted_twice",
           "conformance.language.rejected::duplicate_parameter",
-          "conformance.language.rejected::lane_slot"
+          "conformance.language.rejected::lane_slot",
+          "conformance.language.rejected::result_form_let",
+          "conformance.language.rejected::result_form_parameter",
+          "conformance.language.rejected::result_form_var"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -8998,6 +9993,17 @@
       "status": "agreed"
     },
     "UNIT-15": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/units-and-names.md",
+      "status": "proposed"
+    },
+    "UNIT-16": {
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
@@ -9199,6 +10205,53 @@
     "NATIVE-4",
     "NATIVE-5",
     "RUN-5",
+    "SVC-1",
+    "SVC-2",
+    "SVC-3",
+    "SVC-4",
+    "SVC-5",
+    "SVC-6",
+    "SVC-7",
+    "SVC-8",
+    "SVC-35",
+    "SVC-36",
+    "SVC-37",
+    "SVC-42",
+    "SVC-9",
+    "SVC-10",
+    "SVC-11",
+    "SVC-12",
+    "SVC-38",
+    "SVC-43",
+    "SVC-13",
+    "SVC-14",
+    "SVC-15",
+    "SVC-16",
+    "SVC-17",
+    "SVC-18",
+    "SVC-19",
+    "SVC-20",
+    "SVC-32",
+    "SVC-33",
+    "SVC-34",
+    "SVC-48",
+    "SVC-49",
+    "SVC-44",
+    "SVC-46",
+    "SVC-47",
+    "SVC-40",
+    "SVC-41",
+    "SVC-21",
+    "SVC-22",
+    "SVC-23",
+    "SVC-24",
+    "SVC-25",
+    "SVC-39",
+    "SVC-27",
+    "SVC-28",
+    "SVC-29",
+    "SVC-30",
+    "SVC-31",
     "SDOC-2",
     "SDOC-3",
     "SDOC-4",
@@ -9216,6 +10269,7 @@
     "TYPE-22",
     "TYPE-23",
     "UNIT-15",
+    "UNIT-16",
     "COLL-1",
     "COLL-2",
     "COLL-3",
@@ -9238,6 +10292,47 @@
     "IDX-7",
     "SET-2",
     "SET-3",
+    "CSVC-1",
+    "CSVC-2",
+    "CSVC-3",
+    "CSVC-4",
+    "CSVC-5",
+    "CSVC-6",
+    "CSVC-7",
+    "CSVC-8",
+    "CSVC-9",
+    "CSVC-10",
+    "CSVC-11",
+    "CSVC-12",
+    "CSVC-19",
+    "CSVC-20",
+    "CSVC-37",
+    "CSVC-39",
+    "CSVC-33",
+    "CSVC-21",
+    "CSVC-22",
+    "CSVC-13",
+    "CSVC-38",
+    "CSVC-34",
+    "CSVC-40",
+    "CSVC-42",
+    "CSVC-14",
+    "CSVC-23",
+    "CSVC-24",
+    "CSVC-29",
+    "CSVC-15",
+    "CSVC-32",
+    "CSVC-25",
+    "CSVC-26",
+    "CSVC-35",
+    "CSVC-16",
+    "CSVC-17",
+    "CSVC-27",
+    "CSVC-28",
+    "CSVC-36",
+    "CSVC-18",
+    "CSVC-30",
+    "CSVC-31",
     "END-11",
     "CONF-1",
     "CONF-2",
@@ -9263,9 +10358,9 @@
   ],
   "suite_counts": {
     "core_conformance": 255,
-    "language_accepted": 291,
-    "language_rejected": 593,
-    "runtime": 531,
+    "language_accepted": 292,
+    "language_rejected": 603,
+    "runtime": 534,
     "runtime_realtime": 2
   }
 }
