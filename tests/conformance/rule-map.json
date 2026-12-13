@@ -1755,7 +1755,10 @@
           "conformance.runtime::a_ref_result_follows_the_element_it_designates",
           "conformance.runtime::a_relay_samples_its_ref_parameter_when_it_runs",
           "conformance.runtime::a_relay_subscribed_to_its_ref_parameter_follows_it",
+          "conformance.runtime::a_repeat_of_a_live_designation_does_not_wake_a_ref_follower",
           "conformance.runtime::a_struct_field_can_be_designated",
+          "conformance.runtime::an_ordinary_reader_gets_no_tick_after_expiry",
+          "conformance.runtime::first_write_after_expiry_wakes_a_ref_follower_once",
           "conformance.runtime::rebinding_an_alarm_nodes_input_does_not_run_the_handler_again",
           "conformance.runtime::valid_of_a_ref_parameter_is_whether_a_reference_is_present"
         ],
@@ -3673,6 +3676,7 @@
           "conformance.runtime::a_ref_result_follows_the_element_it_designates",
           "conformance.runtime::a_relay_samples_its_ref_parameter_when_it_runs",
           "conformance.runtime::a_relay_subscribed_to_its_ref_parameter_follows_it",
+          "conformance.runtime::a_repeat_of_a_live_designation_does_not_wake_a_ref_follower",
           "conformance.runtime::a_selection_on_a_rebinding_wake_is_the_only_designation_published",
           "conformance.runtime::a_struct_field_can_be_designated",
           "conformance.runtime::a_timer_can_designate_an_ordinary_input",
@@ -7916,6 +7920,7 @@
           "conformance.runtime::a_ref_result_follows_the_element_it_designates",
           "conformance.runtime::a_relay_samples_its_ref_parameter_when_it_runs",
           "conformance.runtime::a_relay_subscribed_to_its_ref_parameter_follows_it",
+          "conformance.runtime::a_repeat_of_a_live_designation_does_not_wake_a_ref_follower",
           "conformance.runtime::a_selection_on_a_rebinding_wake_is_the_only_designation_published",
           "conformance.runtime::a_struct_field_can_be_designated",
           "conformance.runtime::a_timer_can_designate_an_ordinary_input",
@@ -9761,7 +9766,7 @@
     "core_conformance": 255,
     "language_accepted": 291,
     "language_rejected": 593,
-    "runtime": 533,
+    "runtime": 534,
     "runtime_realtime": 2
   }
 }
