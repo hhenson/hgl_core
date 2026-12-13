@@ -187,6 +187,10 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::graph_key_rejects",
+          "conformance.language.rejected::has_key_rejects",
+          "conformance.language.rejected::indirect_key_rejects",
+          "conformance.language.rejected::output_key_rejects",
           "conformance.language.rejected::reading_read_as_another_type",
           "conformance.language.rejected::reading_stored_twice",
           "conformance.language.rejected::writing_to_the_runs_reserved_key"
@@ -196,6 +200,7 @@
           "conformance.runtime::a_store_write_does_not_wake_a_reader",
           "conformance.runtime::a_store_write_retains_the_value_at_the_write",
           "conformance.runtime::a_stored_null_is_distinct_from_an_absent_key",
+          "conformance.runtime::a_written_null_is_a_success",
           "conformance.runtime::aliases_share_the_run_store_within_one_child",
           "conformance.runtime::an_ordered_reader_sees_the_latest_store_write",
           "conformance.runtime::an_unselected_child_does_not_read_the_store",
@@ -750,7 +755,12 @@
           "core_conformance::a_null_publication_has_a_tuple_in_the_recording"
         ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::graph_key_rejects",
+          "conformance.language.rejected::has_key_rejects",
+          "conformance.language.rejected::indirect_key_rejects",
+          "conformance.language.rejected::output_key_rejects"
+        ],
         "runtime": [
           "conformance.runtime::a_simulation_runs_from_start_up_to_end",
           "conformance.runtime::an_earlier_recording_survives_a_second_run"
@@ -3958,6 +3968,7 @@
         "language_rejected": [
           "conformance.language.rejected::Nursery",
           "conformance.language.rejected::a_false_in_a_generic_signal_trace",
+          "conformance.language.rejected::an_unwritten_store_read_rejects",
           "conformance.language.rejected::automatic",
           "conformance.language.rejected::extent",
           "conformance.language.rejected::gate",
@@ -4588,6 +4599,7 @@
         "language_rejected": [
           "conformance.language.rejected::Dispatch",
           "conformance.language.rejected::Nursery",
+          "conformance.language.rejected::an_unwritten_store_read_rejects",
           "conformance.language.rejected::desk",
           "conformance.language.rejected::dispatch_bundle",
           "conformance.language.rejected::wrong_default_frame"
@@ -5948,7 +5960,11 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.native_temporal_hooks::duplicate_start_hook",
+          "conformance.native_temporal_hooks::duplicate_stop_hook",
+          "conformance.native_temporal_hooks::start_without_when"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -7430,6 +7446,10 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::graph_key_rejects",
+          "conformance.language.rejected::has_key_rejects",
+          "conformance.language.rejected::indirect_key_rejects",
+          "conformance.language.rejected::output_key_rejects",
           "conformance.language.rejected::reading_read_as_another_type",
           "conformance.language.rejected::reading_stored_twice",
           "conformance.language.rejected::writing_to_the_runs_reserved_key"
@@ -9114,7 +9134,6 @@
     "GEN-38",
     "NATIVE-1",
     "NATIVE-2",
-    "NATIVE-3",
     "NATIVE-4",
     "NATIVE-5",
     "NATIVE-7",
@@ -9182,8 +9201,8 @@
   "suite_counts": {
     "core_conformance": 255,
     "language_accepted": 290,
-    "language_rejected": 576,
-    "runtime": 526,
+    "language_rejected": 584,
+    "runtime": 527,
     "runtime_realtime": 2
   }
 }
