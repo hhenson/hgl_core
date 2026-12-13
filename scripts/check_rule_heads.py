@@ -83,12 +83,27 @@ def collect(documents):
     return findings, duplicates
 
 
+def _walk_markdown(directory, *, root=False):
+    if not root and (directory / ".git").exists():
+        return
+    for entry in sorted(directory.iterdir()):
+        if entry.is_dir() and not entry.is_symlink():
+            yield from _walk_markdown(entry)
+        elif entry.is_file() and entry.suffix == ".md":
+            yield entry
+
+
 def markdown_files(paths):
-    """Yield the Markdown files named by files and directories in `paths`."""
+    """Yield the Markdown files named by files and directories in `paths`.
+
+    Nested git repositories (such as the `spec/hgl_spec` submodule) are
+    skipped when walking a directory; pass a path inside one explicitly to
+    check it.
+    """
     for path in paths:
         path = Path(path)
         if path.is_dir():
-            yield from sorted(path.rglob("*.md"))
+            yield from _walk_markdown(path, root=True)
         elif path.is_file():
             yield path
         else:

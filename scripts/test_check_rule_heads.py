@@ -10,6 +10,7 @@ head writes the placeholder ID and passes.
 
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -109,6 +110,28 @@ class CheckRuleHeadsTest(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertEqual(result.returncode, 2)
+
+    def test_nested_git_submodule_is_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            own = root / "own.md"
+            own.write_text("- **OWN-1.** Rule.\n", encoding="utf-8")
+            sub = root / "hgl_spec"
+            (sub / "explanations").mkdir(parents=True)
+            (sub / ".git").write_text("gitdir: ../.git/modules/hgl_spec\n", encoding="utf-8")
+            (sub / "explanations" / "note.md").write_text(
+                "- **BAD-1a.** Not a rule head.\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(list(check_rule_heads.markdown_files([root])), [own])
+            self.assertEqual(check_rule_heads.main([str(root)]), 0)
+            explicit = subprocess.run(
+                [sys.executable, "-B", str(SCRIPT), str(sub / "explanations")],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(explicit.returncode, 1)
 
 
 if __name__ == "__main__":
