@@ -566,7 +566,8 @@ and each is decided on its own (hgl_core#566). The others are agreed.
      arrival of its own. Under `conflate` CSVC-11 merges further. Only
      a delta that is accepted merges (CSVC-2): CSVC-41 proposes that
      one which would join a pending arrival is accepted at the bound,
-     and that none joins one while an offer waits for room.
+     and that while an offer waits for room a later one is refused or
+     waits behind it, whatever it would join.
   6. Merging changes nothing that a cycle under way may take. The
      arrivals pending as a cycle began are fixed for that cycle
      (CSVC-1, CSVC-3, CSVC-19): until it ends, a delta that is accepted
@@ -649,22 +650,35 @@ and each is decided on its own (hgl_core#566). The others are agreed.
   1. The offer leaves the number of pending arrivals as it was, so the
      queue still holds no more than `max_pending` (CSVC-2). CSVC-37's
      refusal stands for it, whatever room there is.
-  2. While an offer waits for room, a later offer of a delta joins no
-     pending arrival: with the queue at its bound, and with room freed
-     that the one which waits has not yet been given (CSVC-2, item 4).
-     It begins an arrival, as a whole value does, so it needs room, and
-     room goes first to the one that waits: it is refused or waits
-     behind that one, as its kind says (CSVC-2, items 3 and 4). So no
-     offer is accepted ahead of an earlier one that still waits, and
-     what two deltas give one key is delivered in the order they were
-     offered (CSVC-1). This excepts CSVC-20, item 5, for a delta
-     offered while another offer waits.
-  3. Whether an offer would join is tested once, when it is made, as
-     CSVC-20 has a delta join then (items 5 and 6): it joins no
-     arrival that is fixed for a cycle under way, and none where the
-     call is the `burst` that gives every delta. An offer that has
-     begun to wait waits for room alone. When room comes it is
-     accepted, and joins an arrival or begins one as CSVC-20 says.
+  2. While an offer waits for room, a later offer of a delta is not
+     accepted ahead of it, whatever arrival it would join: with the
+     queue at its bound, and with room freed that the one which waits
+     has not yet been given (CSVC-2, item 4). It needs room, as a
+     whole value does, and room goes first to the one that waits: it
+     is refused or waits behind that one, as its kind says (CSVC-2,
+     items 3 and 4). So no offer is accepted ahead of an earlier one
+     that still waits, and what two deltas give one key is delivered
+     in the order they were offered (CSVC-1). This item says when such
+     a delta is accepted, and not what it merges into once it is: that
+     is CSVC-20's, which it excepts in nothing (item 3).
+  3. Whether an offer would join is tested once, when it is made, and
+     the test decides one thing: whether an offer made with the queue
+     at its bound, and none waiting, is accepted at once. It is of the
+     arrivals pending then, as CSVC-20 would merge the delta were it
+     accepted then (items 5 and 6): the offer would join no arrival
+     that is fixed for a cycle under way, and none where the call is
+     the `burst` that gives every delta. An offer made there that is
+     not accepted at once, as one made while another waits is not
+     (item 2), is refused or begins to wait (CSVC-2, item 3). One that
+     has begun to wait waits for room alone, and this rule's test is
+     not made again. The test does not decide merging. When room comes
+     the offer is accepted, unless CSVC-37 refuses it then, and
+     CSVC-20 merges it as it does any delta accepted where there is
+     room (items 5 and 6), by the arrivals pending then: it joins the
+     last of them or begins an arrival, and an arrival that an offer
+     which waited ahead of it began is among those it may join. One
+     that joins adds no arrival, and the room is left for the next
+     that waits (CSVC-2, item 4).
   4. Under `conflate` this rule adds nothing: every arrival merges
      there, whatever the bound (CSVC-11).
 - **CSVC-39.** Proposed: an instance that no call names (CSVC-19, item
@@ -696,8 +710,8 @@ and each is decided on its own (hgl_core#566). The others are agreed.
   3. So a native adaptor and an HGL one that serve one channel are
      given the same values in the same cycles (CSVC-8), but for a
      native adaptor that its connector has stopped: CSVC-40 proposes
-     what such a one is given while it is stopped, in the cycle of a
-     reset and by the first send after it.
+     what such a one is given while it is stopped, in the cycle of
+     the reset that starts it again and by the first send after it.
 
 ### Status
 
@@ -808,12 +822,13 @@ and each is decided on its own (hgl_core#566). The others are agreed.
      the arrivals pending are taken as CSVC-3 says. A run that ends
      first drops them (CSVC-31, item 3).
   4. What the call sends on a closed instance, and what it sends in
-     the cycle of a reset (item 5), is given to nothing: the input
-     entry is not called with it. The send is no failure, and nothing
-     of it is kept. Where CSVC-33 gives the instance a connection, such
-     a send is not published to it, and the close leaves it holding no
-     value. This excepts CSVC-3, item 6, CSVC-9's input entry, CSVC-21,
-     item 3, and CSVC-33 for those sends.
+     the cycle in which a reset starts the adaptor again (item 5), is
+     given to nothing: the input entry is not called with it. The send
+     is no failure, and nothing of it is kept. Where CSVC-33 gives the
+     instance a connection, such a send is not published to it, and
+     the close leaves it holding no value. This excepts CSVC-3, item
+     6, CSVC-9's input entry, CSVC-21, item 3, and CSVC-33 for those
+     sends.
   5. A reset (CSVC-13, item 6) of an adaptor that its connector stopped
      has its `start` called in the cycle of the reset, after that
      `stop` has returned, and the instance is open from then
@@ -826,7 +841,9 @@ and each is decided on its own (hgl_core#566). The others are agreed.
      the argument when the call next sends it (CSVC-20). A `start`
      that fails there fails the run in evaluation, and not in its start
      phase: this excepts CSVC-30's phase for it. A reset of an adaptor
-     that is not stopped so does nothing.
+     that is not stopped so does nothing (the language's SVC-47), and
+     item 4 drops no send for it: what the call sends in that cycle is
+     given to the adaptor as in any other (CSVC-9, CSVC-33).
   6. A reset empties no queue and begins no count. A setting waits,
      and counts toward `max_status_pending` (CSVC-34, the language's
      SVC-44), until the cycle that delivers it begins: one made before
@@ -1238,9 +1255,22 @@ ahead of the one that waits, `"c"` would be 99 after the first cycle
 and end as 10, the value of the earlier offer. That holds below the
 bound too: under `max_pending: 2`, with two arrivals pending and an
 offer waiting, a cycle that takes one frees room, and until the offer
-that waits is given it a later delta joins nothing. Without this rule
-the second offer of the table is at the bound too, and is refused or
-waits (CSVC-2, item 3).
+that waits is given it no later delta is accepted ahead of it. Without
+this rule the second offer of the table is at the bound too, and is
+refused or waits (CSVC-2, item 3).
+
+Two offers that wait, under `max_pending: 2` and `burst(wire(x))`:
+`updated: ["a": 1]` and `updated: ["a": 2]` are pending, two arrivals,
+and the kind of offer that waits is made of `updated: ["a": 3]` and
+then of `updated: ["b": 4]`. The first names the key of the last
+arrival and waits for room. The second is made while it waits, and
+waits behind it (CSVC-41, item 2). A cycle takes both arrivals, which
+frees room for both. The first is accepted and begins an arrival. The
+second is accepted after it and is merged then (item 3): it names no
+key of that arrival and joins it, where no cycle began between the two
+(CSVC-20, item 6). The next cycle's list has one member,
+`{"a": 3, "b": 4}`, and not a member for each: the test made when the
+second was offered decided that it waited, and not what it joined.
 
 Proposed illustration (CSVC-37), the two forms of `burst`: a channel's
 result type is `dict<str, i64>`, the bound is three or more, nothing
@@ -1300,7 +1330,8 @@ Expected observation (CSVC-34), with what the stop leaves proposed
 | The fourth, had it been made inside the input entry, or by another thread while the input entry runs | Proposed: the instance is closed from that setting, and `stop` is called once the input entry has returned |
 | The fourth, had it been made inside `start`, in the run's start phase, with three waiting | Proposed: the instance is closed from that setting, `stop` is called in that phase once `start` has returned, and a failure of it is one of the start phase. Where that `start` itself fails, no `stop` is called, as CSVC-18 has of the run's stop |
 | A parameter of `set<str>`: the call sends `{"AAPL"}` before the stop, `{"AAPL", "MSFT"}` while the adaptor is stopped, and `{"AAPL"}` in a cycle after that of the reset | Proposed: the second is given to nothing and published to no connection. The third is given to the restarted adaptor: after the close the connection of CSVC-33 holds no value, so the publication is a tick |
-| What the call sends in the cycle of the reset | Proposed: given to nothing, as on the closed instance. A reset sends nothing of itself |
+| What the call sends in the cycle of that reset, which starts the stopped adaptor again | Proposed: given to nothing, as on the closed instance. A reset sends nothing of itself |
+| A reset while the adaptor is not stopped, in a cycle in which the call sends a value of an `i64` parameter | Proposed: the reset does nothing, and the value is given to the adaptor as in any other cycle: the input entry is called with it (CSVC-9, CSVC-33) |
 | A reset in the cycle that delivers the first setting | Proposed: three still wait, the final `failed` among them, and count. A setting that the restarted adaptor makes before the next cycle begins finds the queue full: the adaptor ends again, with a second final `failed` behind the first |
 | A reset in the cycle that delivers the final `failed`, or later | Proposed: none waits. Of the settings that the restarted adaptor makes before the next cycle begins, three wait and a fourth finds the queue full |
 
