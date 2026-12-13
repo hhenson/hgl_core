@@ -123,3 +123,54 @@ test a_parenthesized_block_is_a_hook_condition {
         ready: [false, true, false],
         value: [1,     2,    3]) == [_, 2, _]
 }
+
+fn seen_passes(value: i64) -> i64 {
+    state seen: list<i64> = [1, 2]
+    when modified(value) {
+        var passes = 0
+        for item in seen {
+            append(seen, item)
+            passes += 1
+        }
+        return passes
+    }
+}
+
+/**
+A hook's `for` over a `state` evaluates it once at the start of each cycle's
+hook, so appending in the loop changes the `state` for later cycles and adds
+no pass to the current one.
+
+Rules:
+    CTRL-17, CTRL-8
+
+Status:
+    agreed
+*/
+test a_hook_loop_over_state_holds_its_snapshot {
+    assert eval seen_passes(value: [0, 0]) == [2, 4]
+}
+
+fn added(value: i64) -> i64 {
+    var items: list<i64> = [1, 2]
+    var total = value
+    for item in items {
+        append(items, item)
+        total = total + item
+    }
+    return total
+}
+
+/**
+A composition `for` over an ordinary list unrolls once for each element the
+list had before the first pass; appending in the body changes no pass.
+
+Rules:
+    CTRL-17, CTRL-15
+
+Status:
+    agreed
+*/
+test a_graph_loop_over_an_ordinary_list_holds_its_snapshot {
+    assert eval added(value: [10]) == [13]
+}
