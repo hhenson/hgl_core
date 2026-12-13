@@ -243,3 +243,46 @@ const fn assigned_by_a_while(open: bool) -> i64 {
     # expect-error(name, "binding.unassigned")
     return outcome
 }
+
+/**
+Outside an unrolled pass and on a condition other than `key in arg_keys(Ps)`,
+a graph `if` checks both its branches even when its condition is a constant
+`true`.
+
+Rules:
+    CTRL-16, CTRL-13
+
+Status:
+    agreed
+*/
+fn constant_branch_outside_unrolled_pass() -> i64 {
+    if true {
+        1
+    } else {
+        # expect-error(type, "type.mismatch")
+        "wrong"
+    }
+}
+
+/**
+A graph `for` over a connection of a fixed-size list binds a connection, not a
+constant, so an `if` on the loop variable is a temporal `if` that checks both
+its branches.
+
+Rules:
+    CTRL-16, CTRL-13
+
+Status:
+    agreed
+*/
+fn fixed_list_loop_branch_is_temporal(items: list<i64, 2>) -> i64 {
+    for item in items {
+        if item > 0 {
+            return item
+        } else {
+            # expect-error(type, "type.mismatch")
+            return "wrong"
+        }
+    }
+    return 0
+}

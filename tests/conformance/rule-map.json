@@ -859,7 +859,10 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::constant_branch_outside_unrolled_pass",
+          "conformance.language.rejected::fixed_list_loop_branch_is_temporal"
+        ],
         "runtime": [
           "conformance.runtime::a_branch_runs_once_with_the_values_held_when_it_starts",
           "conformance.runtime::a_conditional_child_restarts_only_after_leaving_its_branch",
@@ -924,7 +927,10 @@
           "conformance.language.accepted::an_instance_unrolls_its_range_and_judges_its_labels",
           "conformance.language.accepted::membership_guards_lookup_of_a_defaulted_argument"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::constant_branch_outside_unrolled_pass",
+          "conformance.language.rejected::fixed_list_loop_branch_is_temporal"
+        ],
         "runtime": [
           "conformance.runtime::field_types_and_order",
           "conformance.runtime::guarded_hook_reads_ordinary_fields",
@@ -9201,7 +9207,7 @@
   "suite_counts": {
     "core_conformance": 255,
     "language_accepted": 290,
-    "language_rejected": 584,
+    "language_rejected": 586,
     "runtime": 527,
     "runtime_realtime": 2
   }
