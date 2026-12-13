@@ -79,11 +79,18 @@ proposed; `hgl/` does not declare its example's `_dict_get` yet
   a read of a hook's child, which calls none (GEN-19c), and a
   program's candidate of `getitem_` or `setitem_` for a list, a dictionary
   or a tuple, or of `getattr_` or `setattr_` for a struct, rejects where
-  declared (GEN-19d; GEN-19, condition 6; GEN-20, condition 4). This does
-  not cover an operand whose own type is `T?` or a `result` of one of those,
-  `maybe[0]` for a `list<i64>?`: a program's
-  `impl const fn getitem_<C>(container: C, key: i64)` takes it whole and
-  outranks core's. Such a read is not closed until hgl_spec#438 says so.
+  declared (GEN-19d; GEN-19, condition 6; GEN-20, condition 4). A read
+  through a `T?` or a `result` of one of those is closed in the same way,
+  by brackets or `getitem_` called by name (`maybe[0]` and
+  `getitem_(maybe, 0)` for a `list<i64>?`), and by a dot or `getattr_`
+  written with a constant name: it reads the `T`, a candidate whose first
+  parameter's type is a type parameter alone
+  (`impl const fn getitem_<C>(container: C, key: i64)`) is none for it,
+  and a candidate declared outside core of `getitem_` for the `T?` or
+  `result` of a list, a dictionary or a tuple, or of `getattr_` for that
+  of a struct, an `error` or a native type, rejects where declared
+  (GEN-19e, conditions 1 and 4-6). This covers reads only, not an
+  assignment into a place that holds a `T?` or a `result`.
 
   A generic body that needs core's own result of an exported operator,
   over types that name its parameters, has no concrete candidate to rely
