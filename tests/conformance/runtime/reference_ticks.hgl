@@ -441,7 +441,7 @@ fn hold_reference(poke: i64, ref value: f64) -> ref f64 {
 }
 
 fn watch_reference(ref value: f64) -> bool {
-    when modified(value) { return true }
+    when valid([]) { return modified(value) }
 }
 
 fn watched_expired_reference(d: dict<str, f64>, key: str, poke: i64) -> bool =>
