@@ -322,3 +322,47 @@ test a_nullable_var_holds_what_a_loop_last_gave_it {
     assert last_below(3) == 2
     assert last_below(0) == null
 }
+
+const fn loop_grown() -> list<i64> {
+    var items: list<i64> = [1, 2]
+    for item in items {
+        append(items, item)
+    }
+    return items
+}
+
+const fn loop_summed() -> i64 {
+    var items: list<i64> = [1, 2, 3]
+    var total = 0
+    for item in items {
+        items[2] = 100
+        total += item
+    }
+    return total
+}
+
+const fn loop_made_once() -> i64 {
+    var calls = 0
+    for item in ({
+        calls += 1
+        [1, 2, 3]
+    }) { }
+    return calls
+}
+
+/**
+A `for` over a list in a value function evaluates the expression after `in`
+once, before the first pass, and runs its passes over the elements the list
+had then, even when the body appends to or writes into that list.
+
+Rules:
+    CTRL-17
+
+Status:
+    agreed
+*/
+test a_value_loop_over_a_list_holds_its_snapshot {
+    assert loop_grown() == [1, 2, 1, 2]
+    assert loop_summed() == 6
+    assert loop_made_once() == 1
+}
