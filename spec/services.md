@@ -1,13 +1,13 @@
 # Services and outside events
 
-Status: CSVC-1 to CSVC-26, CSVC-28 to CSVC-31, CSVC-34 and CSVC-35
-are agreed, CSVC-10 but for the number of its default bound.
+Status: CSVC-1 to CSVC-26, CSVC-28 to CSVC-31, CSVC-34, CSVC-35 and
+CSVC-40 are agreed.
 CSVC-1 to CSVC-9 state decisions of the owner-reviewed
 [design note](https://github.com/hhenson/hgl_spec/blob/main/explanations/services-and-adaptors.md)
 and name its items, and the note's item SVC-n is the language's rule
 SVC-n. The others state the owner's decisions of 2026-12-13
-(hgl_core#566), which the note lists. CSVC-27, CSVC-32, CSVC-33 and
-CSVC-36 to CSVC-40 are proposed (hgl_core#566): nothing
+(hgl_core#566), which the note lists. CSVC-27, CSVC-32, CSVC-33,
+CSVC-36 to CSVC-39 and CSVC-42 are proposed (hgl_core#566): nothing
 decides them yet. No rule has the ID CSVC-41. `hgl/` declares none of `response`, `requestor_id`, `request_id`
 and `channel_status` yet (hgl_core#565). CSVC-9 gives the shape of a
 native adaptor for C++ alone (hgl_core#564). No compiler implements the
@@ -70,6 +70,7 @@ SVC-47).
 | Take | Of a channel call in a cycle: to remove pending arrivals and publish them to its result | CSVC-3 |
 | Tick | Of a take: what it publishes as one, a whole value or the deltas it merged. Whether the result then ticks is CSVC-3's, item 3 | CSVC-20 |
 | Setting | Of a status: one call by which what serves a channel sets it | CSVC-4 |
+| Terminal | Of a `failed`: one with which its adaptor ends. The contract has one, the final `failed` of a link that flaps | CSVC-34, CSVC-40 |
 | Fed-back value | A value published into a feedback (the language's TIME-2) | CSVC-5 |
 | Client | One call of a service, in one graph | SVC-3 |
 | Key | Of a request: the tuple of its client's `requestor_id` and its own `request_id` | CSVC-6 |
@@ -178,17 +179,16 @@ flowchart LR
      takes one such tick in a cycle. `burst` gives every delta, or
      every tick that the merging forms of what it takes: two forms,
      which the language proposes how to write (SVC-46). Under
-     `conflate` deltas merge as they are accepted (CSVC-11). Where its
-     result holds a value and the tick leaves it readable whole, the
-     plain call publishes a tick of deltas as item 3 says, and so
-     does `conflate`. Item 3 says nothing of a tick of deltas that
-     leaves no whole value to read, a required field unset or a gap
-     in a list, of the ticks after it until a whole value is read
-     again, the one that completes it among them, or of a tick of
-     deltas taken to a result that holds none, as that of a child
-     started again holds none (CSVC-19). CSVC-37 proposes what a take
-     gives the result for each, and what `burst`'s list holds for a
-     delta.
+     `conflate` deltas merge as they are accepted (CSVC-11). The plain
+     call publishes a tick of deltas as item 3 says, as that change
+     (the language's TIME-7), and so does `conflate`. A delta has no
+     required field (TYPE-16; decided on 2026-12-13): every tick of
+     deltas is so published, whatever it leaves unset, and the result
+     is read as any connection is (TIME-1). That holds where the
+     result holds no value too, as that of a child started again
+     holds none (CSVC-19): it then holds what the tick names, and no
+     more. `burst`'s list holds whole values, and CSVC-37 proposes its
+     member for a tick of deltas.
 
 ### Status
 
@@ -343,7 +343,7 @@ flowchart LR
   | --- | --- | --- |
   | Options | The run | Each option of the declaration, with the value its `bind` gave or its default, set before `start` is called and fixed for the run |
   | `start` | The implementation | Called in the run's start phase, at most once, and once more for each reset of an adaptor that its connector stopped (CSVC-13) |
-  | The input entry, `when` | The implementation | Where the channel has a parameter: called with what is sent on the channel, in the cycle it is sent. CSVC-40 proposes what is sent to an adaptor that its connector stopped |
+  | The input entry, `when` | The implementation | Where the channel has a parameter: called with what is sent on the channel, in the cycle it is sent. What is sent to an adaptor that its connector stopped is given to nothing (CSVC-40) |
   | `stop` | The implementation | Called when the run stops, or when the connector stops the adaptor (CSVC-13): at most once for each `start` |
   | An offer | The connector | Where the channel has a result type: gives the connector a value of that type, or a delta of it (CSVC-20). One kind returns at once, accepted or refused, and one waits for room (CSVC-2) |
   | A status setter | The connector | Sets the instance's status, with an `error` where it is `failed` (CSVC-4) |
@@ -354,18 +354,18 @@ flowchart LR
      the result type.
   2. The run calls `start`, the input entry and `stop` of an instance
      one at a time, never two at once, and none of them may block.
-     CSVC-40 proposes the same of the `stop` that a connector brings
+     CSVC-42 proposes the same of the `stop` that a connector brings
      about (CSVC-13).
   3. An offer that returns at once and a setting may be made from any
      thread. An offer that waits may be made from any thread but one on
      which the run is calling `start`, the input entry or `stop`. While
      the instance is closed each does nothing (CSVC-31): before a
-     `start`, and after a `stop` until a reset starts the adaptor again
-     (CSVC-13).
+     `start`, and from a `stop`, or from the terminal `failed` before
+     it (CSVC-40), until a reset starts the adaptor again (CSVC-13).
   4. A `start` that fails in the run's start phase fails that phase
      (CRUN-6). Where that phase fails before it reaches an instance, by
      a node's start or by another instance's, that instance's `start`
-     is not called. CSVC-30 gives the phase of a failure, and CSVC-40
+     is not called. CSVC-30 gives the phase of a failure, and CSVC-42
      proposes that of a `start` that follows a reset.
   5. A native adaptor is not told the form its channel is received with
      (CSVC-3).
@@ -410,14 +410,14 @@ flowchart LR
 
 ## Rules from CSVC-10
 
-CSVC-27, CSVC-32, CSVC-33 and CSVC-36 to CSVC-40 are proposed,
-and each is decided on its own (hgl_core#566). The others are agreed,
-CSVC-10 with one sentence that is proposed.
+CSVC-27, CSVC-32, CSVC-33, CSVC-36 to CSVC-39 and CSVC-42 are
+proposed, and each is decided on its own (hgl_core#566). The others
+are agreed.
 
 | Subject | Rules |
 | --- | --- |
 | Arrivals and the bound | CSVC-10, CSVC-11, CSVC-12, CSVC-19, CSVC-20, CSVC-37, CSVC-39, CSVC-33 |
-| Status | CSVC-21, CSVC-22, CSVC-13, CSVC-38, CSVC-34, CSVC-40 |
+| Status | CSVC-21, CSVC-22, CSVC-13, CSVC-38, CSVC-34, CSVC-40, CSVC-42 |
 | Ids, keys and requests | CSVC-14, CSVC-23, CSVC-24, CSVC-29, CSVC-15, CSVC-32 |
 | Time-outs and responses | CSVC-25, CSVC-26, CSVC-35, CSVC-16, CSVC-17, CSVC-27, CSVC-28, CSVC-36 |
 | The life of a native adaptor | CSVC-18, CSVC-30, CSVC-31 |
@@ -425,17 +425,16 @@ CSVC-10 with one sentence that is proposed.
 ### Arrivals and the bound
 
 - **CSVC-10.** A native adaptor whose `bind` writes no `max_pending`
-  has a default bound (decided on 2026-12-13). Its queue holds no more
-  pending arrivals than the default, and an offer at it is refused or
-  waits as at a bound that is written (CSVC-2). Proposed: the default
-  is `10_000`.
+  has a default bound of `10_000` (decided on 2026-12-13). Its queue
+  holds no more pending arrivals than that, and an offer at it is
+  refused or waits as at a bound that is written (CSVC-2).
 - **CSVC-11.** An instance whose call is written `conflate` holds at
   most one pending arrival as each cycle begins, and a native adaptor's
   bound refuses nothing under it. A new arrival merges into the one
   pending, whatever the bound, but for a cycle's candidate (item 1). A
   whole value replaces the one pending, which is dropped then. A delta
   changes it: the one arrival then changes the result as both would in
-  order, the later winning where both name one part. So deltas merge
+  order, the later winning wherever both change one thing. So deltas merge
   until the call takes them. That holds for an offer of either kind to
   an open instance (CSVC-31) and for what an HGL adaptor assigns
   (CSVC-12), with the call live or not (CSVC-19). This excepts CSVC-2,
@@ -516,8 +515,9 @@ CSVC-10 with one sentence that is proposed.
   4. Its result, as a branch's, is the language's (CTRL-2, CTRL-13):
      that of a child started again holds no value until the call
      takes, which excepts CSVC-3, item 4. An arrival that is a whole
-     value is published whole to it (CSVC-20, item 4), and CSVC-37
-     proposes what the take of a delta publishes to it.
+     value is published whole to it (CSVC-20, item 4), and a tick of
+     deltas as that change (CSVC-3, item 7): nothing keeps what it
+     held before.
   5. What the call sends is CSVC-20's: nothing in a cycle in which it
      is not live, and its argument in the cycle its branch starts.
   6. An instance that no call names, one bound and called by no
@@ -555,37 +555,50 @@ CSVC-10 with one sentence that is proposed.
      scalar is the value, and for a collection its change from what
      last crossed that way. A call's take publishes so to its result
      (CSVC-3). An offer gives what such a `return` takes: a whole value
-     of the result type, or a delta of it (TYPE-16). Of a delta that is
-     offered this item speaks only where the result holds a value and
-     the take leaves it readable whole (CSVC-3, item 7): CSVC-37
-     proposes what the take of one gives a result that holds none,
-     one that it would leave not readable whole, and those after such
-     a one until a whole value is read again. An arrival that is a whole value, as each that an HGL
-     adaptor makes is (item 2), is held as that value, and its delta is
-     what the take's publication records, against what the result then
-     holds. So one that replaces another under `conflate` (CSVC-11)
-     loses no change.
+     of the result type, or a delta of it (TYPE-16). A delta that is
+     offered is an arrival as it stands: it has no required field, and
+     the test of items 1 to 3 is of a connection's tick and is not
+     made of it (CSVC-3, item 7). An arrival that is a whole value, as
+     each that an HGL adaptor makes is (item 2), is held as that
+     value, and its delta is what the take's publication records,
+     against what the result then holds. So one that replaces another
+     under `conflate` (CSVC-11) loses no change.
   5. A connector keeps each delta that it accepts on the queue as
      offered: an arrival of its own, which counts against the bound
      (CSVC-2). It merges none and keeps no value for a delta to
      change (decided on 2026-12-13), but under `conflate`, where a new
-     arrival merges into the one pending (CSVC-11). The take merges. It takes the earliest pending arrival and, where
-     that is a delta of a dictionary, each delta after it in order, as
-     one tick. It stops where none that the cycle may take is left
-     (item 6), where the next is a whole value, or where the next
-     would name a key that the tick already names: that one stays
-     pending and begins the next tick. The one tick changes the
-     result as the deltas it stands for would have, taken in order.
-     This rule has the deltas of no other structure merged, and no
-     whole value: one that is offered, or that an HGL adaptor assigns
-     (item 2), is a tick of its own. `burst` forms the ticks of all
-     that it takes so, each beginning where the one before stopped,
-     but for the `burst` that gives every delta (CSVC-3, item 7):
-     there each delta taken is a tick.
+     arrival merges into the one pending (CSVC-11). The take merges.
+     It takes the earliest pending arrival and, where that is a delta
+     of a dictionary, a struct, a set or a list, each delta after it
+     in order, as one tick (decided on 2026-12-13). It stops where
+     none that the cycle may take is left (item 6), where the next is
+     a whole value, or where the next would name a part that the tick
+     already names: that one stays pending and begins the next tick.
+     The parts are the result type's own, and nothing within one is
+     compared: two deltas of a `dict<i64, Pair>` that name one key do
+     not merge, though they name two fields of its entry. Two keys,
+     or two members, are one where the collection takes them as one
+     (TYPE-16).
+
+     | The result type | The parts that a delta names (the language's TYPE-16) |
+     | --- | --- |
+     | A dictionary | Each key of its `updated` and of its `removed` |
+     | A struct | Each field whose property in it is not null |
+     | A set | Each member of its `added` and of its `removed` |
+     | A list, sized or not | Each position of its `updated` and of its `removed`. One whose `size_modified` is not null names every position, so it merges with no delta that names one |
+
+     The one tick changes the result as the deltas it stands for
+     would have, taken in order. This rule has the deltas of no other
+     type merged, a tuple's and a nullable's among them, and no whole
+     value: one that is offered, or that an HGL adaptor assigns (item
+     2), is a tick of its own. `burst` forms the ticks of all that it
+     takes so, each beginning where the one before stopped, but for
+     the `burst` that gives every delta (CSVC-3, item 7): there each
+     delta taken is a tick.
   6. A take merges only what its cycle may take: the arrivals that
      were pending as the cycle began (CSVC-1, CSVC-3, CSVC-19). A
      delta accepted while the cycle is under way joins no tick of that
-     cycle, whatever keys it names. It is pending as any arrival is:
+     cycle, whatever parts it names. It is pending as any arrival is:
      what replaces it or merges with it under `conflate`, and whether
      a call takes it, are the rules of those (CSVC-11, CSVC-19).
   7. This rule is for every channel that the language admits (SVC-41):
@@ -597,71 +610,37 @@ CSVC-10 with one sentence that is proposed.
      any other does.
   8. Which result types `burst` admits, so that its list is an ordinary
      value's, is the language's (SVC-16, TYPE-12).
-- **CSVC-37.** Proposed: what a take gives the call for a tick of
-  deltas that a native adaptor offered (CSVC-20, item 5) where the
-  tick leaves no whole value to read, a required field unset or a gap
-  in a list, for the ticks after such a one until a whole value is
-  read again, and for one taken where the result holds no value, and
-  what `burst`'s list holds for a delta. The connector keeps no value
-  for a delta to change (CSVC-20), so the graph does.
+- **CSVC-37.** Proposed: the member that `burst`'s list holds for a
+  tick of deltas (CSVC-3, item 7). The list holds whole values of the
+  result type (the language's SVC-16), and the connector keeps none
+  for a delta to change (CSVC-20, item 5), so the call does.
 
-  1. Each instance that a native adaptor serves, of a channel with a
-     result type, has one connection of that type, which is the run's
-     and not the connector's. A take publishes each tick it forms to
-     that connection as a `return` of it is (the language's TIME-7): a
-     whole value whole, and a tick of deltas as that change. Under
-     `conflate` the one arrival taken is one tick, and where it is a
-     whole value with deltas merged into it (CSVC-11), the take
-     publishes the whole value and then those deltas, in the order
-     they were offered. The connection is the instance's and not the
-     call's: it keeps what it holds while the call is not live, and
-     when a child that the call stands in starts again (CSVC-19).
-  2. A tick crosses to the call only where it leaves that connection
-     [readable whole](#terms), as a tick of what an HGL adaptor
-     assigns does (CSVC-20, items 2 and 3). The test is made once for
-     a tick, after all of it is published to the connection. A tick
-     that does not cross, a first `delta<Pair>(a: 1)` for a `Pair`
-     whose `b` is required, is withheld: it is taken, its arrivals
-     leave the queue, the call is given nothing for it under any
-     form, and nothing fails. It stays in the connection, and the
-     next tick that leaves the connection whole crosses. This excepts
-     CSVC-3 and CSVC-20, item 5, which have what a call takes
-     published to its result in that cycle, as the change it stands
-     for, for a withheld tick.
-  3. Under the plain call and `conflate`, a tick that crosses is
-     published to the result in one of two ways. Where the result
-     holds a value and no tick was withheld since the last that
-     crossed, the tick is published as it stands (CSVC-3, item 3): a
-     tick of deltas as that change. Otherwise the take publishes the
-     connection's value whole, as a `return` of that value is, as it
-     publishes an arrival that is a whole value (CSVC-20, item 4).
-     That is so where the result holds no value, at the first tick of
-     the call that crosses and at the first of a child that started
-     again (the language's CTRL-2, CTRL-13, SVC-40), and where a tick
-     was withheld since the last that crossed, and it excepts the same
-     two for that tick. No deltas are combined for it: what is modified is what that one publication records
-     against what the result holds, and it is a tick wherever such a
-     `return` is one (TIME-7). So after each tick that crosses the
-     result holds the connection's value: what the result of a call
-     that an HGL adaptor serves holds, where that adaptor assigns the
-     same values (CSVC-8). CSVC-3, item 7, and CSVC-20, item 4, leave
-     such a take to this rule, and so does the language (SVC-16).
-  4. Item 3 is not for `burst`, whose result is its list. The list
-     holds one member for each tick taken that crosses, in either
-     form (CSVC-3): the connection's value as that tick left it, a
-     whole value of the result type, so that the list's type is the
-     one CSVC-3 gives. A withheld tick adds no member. The take
-     publishes one list, of the members that its ticks add, and none
-     where they add none.
-  5. Nothing takes for an instance that no call names (CSVC-19, item
-     6), so nothing is published to its connection.
+  1. A call written `burst`, in either form, has one connection of the
+     result type beside its list, the run's and not the connector's.
+     Its take publishes each tick it forms to that connection, in
+     order, as a `return` of it is (the language's TIME-7): a whole
+     value whole, and a tick of deltas as that change. So after each
+     tick the connection holds what a plain call's result would hold,
+     had it taken the same ticks.
+  2. The list has one member for each tick taken that leaves that
+     connection [readable whole](#terms): the connection's value as
+     the tick left it. For a tick that is a whole value that is the
+     value taken.
+  3. A tick that leaves the connection not readable whole, a first
+     `delta<Pair>(a: 1)` for a `Pair` whose `b` nothing has set, adds
+     no member, and nothing fails. It stays in the connection, and
+     the next tick that leaves the connection readable whole adds a
+     member. A take whose ticks add no member publishes no list.
+  4. The connection is the call's, as its result is: where a child
+     that the call stands in starts again it holds no value
+     (CSVC-19, item 4).
 - **CSVC-39.** Proposed: an instance that no call names (CSVC-19, item
   6) holds no arrival. An offer to it while it is open is accepted and
   its value is dropped: none is refused and none waits, whatever the
   bound. What an HGL adaptor assigns to it makes no arrival. This
   excepts, for such an instance, the agreed sentences for which an
   accepted offer and an assigned value are arrivals (CSVC-2, item 2,
-  CSVC-3, item 7, CSVC-19, item 1, CSVC-20, items 2, 5 and 6, and
+  CSVC-3, item 7, CSVC-19, item 1, CSVC-20, items 2, 4, 5 and 6, and
   CSVC-21, item 3).
 - **CSVC-33.** Proposed: each instance of a channel that has a
   parameter has one connection of the parameter's type, which holds
@@ -684,9 +663,10 @@ CSVC-10 with one sentence that is proposed.
      value. No status changes the test (CSVC-21).
   3. So a native adaptor and an HGL one that serve one channel are
      given the same values in the same cycles (CSVC-8), but for a
-     native adaptor that its connector has stopped: CSVC-40 proposes
-     what such a one is given while it is stopped, in the cycle of
-     the reset that starts it again and by the first send after it.
+     native adaptor that its connector has stopped: such a one is
+     given nothing while it is stopped (CSVC-40), and CSVC-42 proposes
+     what it is given in the cycle of the reset that starts it again
+     and by the first send after it.
 
 ### Status
 
@@ -704,7 +684,9 @@ CSVC-10 with one sentence that is proposed.
      CSVC-33 proposes a send that is given to nothing: that is so
      under every status, `connected` among them.
   4. The stop of a link that flaps is the connector's, and not the
-     run's (CSVC-13).
+     run's (CSVC-13). From its terminal `failed` until a reset
+     nothing is given and nothing is accepted (CSVC-40): that is the
+     adaptor's end, and no status's doing.
 - **CSVC-22.** The status of an instance that a native adaptor serves
   is `not_connected` when the graph starts, and is published then
   as a constant is. It is published whether or not anything reads it,
@@ -725,7 +707,8 @@ CSVC-10 with one sentence that is proposed.
   may deliver one of each.
 
   1. Each setting is a tick of the status, one equal to the status
-     before it included. None is dropped or merged.
+     before it included. None is dropped or merged, but those that a
+     terminal `failed` or a reset discards (CSVC-40).
   2. A setting is no arrival: it does not count against `max_pending`,
      and no form applies to it.
   3. A setting and an arrival have no order between them. CSVC-3 alone
@@ -744,8 +727,9 @@ CSVC-10 with one sentence that is proposed.
      adaptor that its connector stopped is started again, and only an
      explicit reset starts it: the start of a child that its call
      stands in (the language's SVC-40) starts none. The language
-     proposes how a reset is written (SVC-47), and CSVC-40 what it
-     does.
+     proposes how a reset is written (SVC-47). CSVC-40 says what a
+     reset starts the adaptor with, and CSVC-42 proposes the cycle of
+     its `start`.
   7. An HGL adaptor has no connector: no queue of settings and no
      limit. A setting that it makes of the channel it serves (the
      language's SVC-34) is made in a cycle of its graph and delivered
@@ -765,19 +749,62 @@ CSVC-10 with one sentence that is proposed.
   finds it full. That setting is the last: the adaptor ends with a
   final `failed`, whose `error` has the code `channel.flapping`, in
   place of what was set, and the connector stops the adaptor (CSVC-13).
-  This excepts CSVC-13, item 1, for that one setting. CSVC-40 proposes
-  from when the instance is then closed, and when `stop` is called.
-- **CSVC-40.** Proposed: what the stop of CSVC-34 leaves, and what a
-  reset does.
+  This excepts CSVC-13, item 1, for that one setting. That `failed` is
+  terminal: CSVC-40 says what it leaves, and CSVC-42 proposes when
+  `stop` is called.
+- **CSVC-40.** A [terminal](#terms) `failed` is one with which its
+  adaptor ends. The contract has one: the final `failed` of CSVC-34,
+  with which a connector stops an adaptor whose link flaps. A `failed`
+  that an adaptor sets is an ordinary setting, after which its link
+  may go back to `connecting` (CSVC-4). This rule says what a terminal
+  `failed` leaves and what a reset starts with (decided on
+  2026-12-13).
 
-  1. The setting that finds the queue full closes the instance at
-     once, whatever call of the instance is under way: from that
-     setting on an offer adds no arrival, an offer that waits returns,
-     and a setting does nothing (CSVC-31, items 1 and 2). The `stop` is
-     called after it. This excepts CSVC-31, and CSVC-9, item 3, for
-     which the instance is open until that call. The setting may be
-     made wherever the instance is open: in the run's start phase, in
-     a cycle or between two (CSVC-9, CSVC-18).
+  1. A setting waits from when it is made until the cycle that
+     delivers it begins. An ordinary setting is delivered in its
+     order, one in a cycle (CSVC-13).
+  2. A terminal `failed` discards the settings of its instance that
+     still wait, and is delivered next: in the first cycle that
+     begins after it is made and that CSVC-13 lets deliver a setting,
+     so in none before the one after the run's start. It makes that
+     cycle due as any setting does (CSVC-13). The discarded settings
+     are never delivered. This excepts CSVC-13, item 1, for them. A
+     setting whose cycle had begun waits no longer and is delivered
+     in that cycle.
+  3. Only settings are discarded. An arrival that the connector
+     accepted before the terminal `failed` stays pending, and is taken
+     as CSVC-3 says, in that cycle or a later one. A run that ends
+     first drops it (CSVC-31, item 3).
+  4. From the terminal `failed` until a reset, what is sent is
+     dropped, in either direction. The instance is closed from that
+     setting (CSVC-31): an offer adds no arrival, and a setting does
+     nothing, so no setting follows a terminal `failed`. What the
+     call sends is given to nothing: the input entry is not called
+     with it. None of these is a failure, and nothing of them is
+     kept for a reset. This excepts CSVC-3, item 6, and CSVC-21, item
+     3, for those sends.
+  5. A reset (CSVC-13, item 6) of an adaptor that a terminal `failed`
+     ended starts it again with an empty status queue. No setting
+     made before the reset waits after it. The terminal `failed`
+     itself still waits only where the reset is in a cycle that had
+     begun when it was made: the reset discards it too, and it is not
+     delivered, which excepts item 2, and CSVC-13, item 1, for it.
+     The settings that the adaptor makes from that `start`
+     on are the first to wait, and the limit of CSVC-34 counts them
+     alone. The instance is open again from that `start` (CSVC-31):
+     offers and settings are accepted again.
+  6. When the `stop` and the `start` of a reset are called, what a
+     failure of each fails, and what the call sends in the cycle of
+     the reset are not this rule's: CSVC-42 proposes them.
+- **CSVC-42.** Proposed: the calls that a terminal `failed` (CSVC-40)
+  and the reset after it bring about, and what the call sends about
+  the reset.
+
+  1. The setting that is replaced by a terminal `failed` may be made
+     wherever the instance is open: in the run's start phase, in a
+     cycle or between two (CSVC-9, CSVC-18). The instance is closed
+     from it, whatever call of the instance is under way (CSVC-40,
+     item 4), and the `stop` is called after it.
   2. That `stop` is called as CSVC-9, item 2, has an instance's calls
      made, though the connector brings it about: with no other call of
      the instance under way. It is not called inside the instance's
@@ -792,45 +819,27 @@ CSVC-10 with one sentence that is proposed.
      This excepts CSVC-30's phase for it. A start phase that so fails
      reaches no later instance, as one that a `start` fails does
      (CSVC-9, item 4).
-  3. The stop drops nothing already accepted: the settings that wait,
-     the final `failed` behind them, are delivered as CSVC-13 says, and
-     the arrivals pending are taken as CSVC-3 says. A run that ends
-     first drops them (CSVC-31, item 3).
-  4. What the call sends on a closed instance, and what it sends in
-     the cycle in which a reset starts the adaptor again (item 5), is
-     given to nothing: the input entry is not called with it. The send
-     is no failure, and nothing of it is kept. Where CSVC-33 gives the
-     instance a connection, such a send is not published to it, and
-     the close leaves it holding no value. This excepts CSVC-3, item
-     6, CSVC-9's input entry, CSVC-21, item 3, and CSVC-33 for those
-     sends.
-  5. A reset (CSVC-13, item 6) of an adaptor that its connector stopped
-     has its `start` called in the cycle of the reset, after that
-     `stop` has returned, and the instance is open from then
-     (CSVC-31): its offers and its settings are accepted again, and
-     its input entry is called with what the call sends from the next
-     cycle on. The first value so sent is given to the adaptor, one
-     equal to what was sent before the stop included: CSVC-33's
-     connection holds no value then (item 4), so its publication is a
-     tick. A reset sends nothing of itself, and the adaptor is given
-     the argument when the call next sends it (CSVC-20). A `start`
-     that fails there fails the run in evaluation, and not in its start
-     phase: this excepts CSVC-30's phase for it. A reset of an adaptor
-     that is not stopped so does nothing (the language's SVC-47), and
-     item 4 drops no send for it: what the call sends in that cycle is
-     given to the adaptor as in any other (CSVC-9, CSVC-33).
-  6. A reset empties no queue and begins no count. A setting waits,
-     and counts toward `max_status_pending` (CSVC-34, the language's
-     SVC-44), until the cycle that delivers it begins: one made before
-     the stop and one made after the reset alike. So the settings that
-     still wait from before the stop, the final `failed` among them,
-     are delivered as item 3 says and count until then. A setting made
-     after the reset, one made in that `start` among them, waits
-     behind them. One made while as many as the limit wait, or more,
-     finds the queue full: the adaptor ends again with a final
-     `failed`, behind those that wait, and its connector stops it
-     again, as CSVC-34 says. So a reset finds none waiting only from
-     the cycle that delivers the last of them.
+  3. A reset of an adaptor so stopped has its `start` called in the
+     cycle of the reset, after that `stop` has returned, and the
+     instance is open from then (CSVC-40, item 5). A `start` that
+     fails there fails the run in evaluation, and not in its start
+     phase: this excepts CSVC-30's phase for it.
+  4. What the call sends in the cycle in which a reset starts the
+     adaptor again is given to nothing, as on the closed instance
+     (CSVC-40, item 4): the input entry is called with what the call
+     sends from the next cycle on. A reset sends nothing of itself,
+     and the adaptor is given the argument when the call next sends
+     it (CSVC-20). This excepts CSVC-3, item 6, CSVC-9's input entry,
+     CSVC-21, item 3, and CSVC-33 for the sends of that cycle.
+  5. Where CSVC-33 gives the instance a connection, a send that is
+     given to nothing is not published to it, and the terminal
+     `failed` leaves it holding no value. So the first value sent
+     after a reset is given to the adaptor, one equal to what was
+     sent before the stop included: its publication is a tick.
+  6. A reset of an adaptor that is not so stopped starts nothing
+     (CSVC-13, item 6, the language's SVC-47), and item 4 drops no
+     send for it: what the call sends in that cycle is given to the
+     adaptor as in any other (CSVC-9, CSVC-33).
 
 ### Ids, keys and requests
 
@@ -997,14 +1006,15 @@ CSVC-10 with one sentence that is proposed.
      a generic adaptor (SVC-3), have no stated order among them.
 - **CSVC-30.** A failure of `start`, of the input entry or of `stop`
   fails the run in the phase start, evaluation or stop (CRUN-6).
-  CSVC-40 proposes the phase of a `stop` that a connector brings about
+  CSVC-42 proposes the phase of a `stop` that a connector brings about
   and of a `start` that follows a reset.
   It names the adaptor, the channel with its generic arguments, types
   and values alike (SVC-3b), and the path, where CRUN-6 names a node.
 - **CSVC-31.** An instance that a native adaptor serves is open from
   when its `start` is called until its `stop` is called, or until that
-  `start` fails. It is closed before and after, and for the whole run
-  where its `start` is never called. Where a reset has the adaptor
+  `start` fails or a terminal `failed` closes it first (CSVC-40). It is
+  closed before and after, and for the whole run where its `start` is
+  never called. Where a reset has the adaptor
   started again (CSVC-13), the instance is open again from that
   `start`, as from the first.
 
@@ -1012,9 +1022,9 @@ CSVC-10 with one sentence that is proposed.
      returns at once says it is refused, and the kind that waits
      returns at once, having done nothing (CSVC-9). A setting to a
      closed instance does nothing.
-  2. An offer that is waiting when the instance closes, by a `stop` or
-     by a failed `start`, stops waiting and returns, and its value is
-     no arrival. That kind of offer has no answer to give, where the
+  2. An offer that is waiting when the instance closes, by a `stop`,
+     by a failed `start` or by a terminal `failed`, stops waiting and
+     returns, and its value is no arrival. That kind of offer has no answer to give, where the
      kind that returns at once says accepted or refused (CSVC-9): what
      made it learns of the close from its own `stop` or failed `start`.
   3. When a run ends, by its `end`, its host's stop or a failure, what
@@ -1023,9 +1033,8 @@ CSVC-10 with one sentence that is proposed.
      has no response and no time-out.
   4. After a `start` of its adaptor that does not fail, and before the
      run stops, an instance is closed only where its connector stopped
-     the adaptor (CSVC-13), which may be in the run's start phase.
-     CSVC-40 proposes from when it is closed then, and what is sent to
-     it.
+     the adaptor (CSVC-13), which may be in the run's start phase. It
+     is closed then from the terminal `failed` (CSVC-40).
 
 ## Examples
 
@@ -1128,9 +1137,9 @@ A native adaptor's input entry is called once, at S, and an HGL
 adaptor's read of what is sent ticks once, at S. With a parameter type
 of `atomic<list<i64>>` the value sent at S + 2us is a tick, and both
 are given it. No status changes either case (CSVC-21): at S + 2us,
-the second send, under `connected` and under `failed` alike, a native
-adaptor is given nothing for `list<i64>` and is given `[]` for
-`atomic<list<i64>>`.
+the second send, under `connected` and under a `failed` that the
+adaptor set alike, a native adaptor is given nothing for `list<i64>`
+and is given `[]` for `atomic<list<i64>>`.
 
 Expected observation (CSVC-11, CSVC-12, CSVC-19): an HGL adaptor serves
 the instance, and assigns `a` and then `b` in two cycles that other
@@ -1175,106 +1184,86 @@ and the third is refused or waits until a cycle takes them: each delta
 accepted is an arrival of its own, and counts against the bound while
 it is pending (CSVC-2).
 
-Proposed illustration (CSVC-37), with `struct Pair { a: i64, b: i64 }`
-and a channel whose result type is `Pair`, under a bound of four or
-more. Nothing has been offered, and a native adaptor offers
-`delta<Pair>(a: 1)`, `Pair(a: 1, b: 2)`, `delta<Pair>(a: 3)` and
-`delta<Pair>(b: 4)`, in that order, before a cycle begins. All four
-are accepted: four arrivals. The deltas of a struct do not merge as
-they are taken (CSVC-20, item 5), so under the plain call and under
-`burst` each is a tick. The first leaves the instance's connection
-with no `b`: it is taken and withheld. The plain call's result does
-not tick for it, and `burst`'s one list has no member for it. Under
-`conflate` the whole value replaces the first delta, and the two
-deltas after it merge into it (CSVC-11).
+Expected observation (CSVC-20, item 5), the other structures, each
+with nothing offered before and two deltas offered before a cycle
+begins, to a call written `wire(x)`.
+
+| The result type | The two deltas | Taken |
+| --- | --- | --- |
+| `set<str>` | `delta<set<str>>(added: ["a"])`, then `delta<set<str>>(added: ["b"])` | One tick in that cycle: both members are added |
+| `set<str>` | `delta<set<str>>(added: ["a"])`, then `delta<set<str>>(removed: ["a"])` | Two ticks, in two cycles: the second names a member that the first names |
+| `Pair` | `delta<Pair>(a: 1)`, then `delta<Pair>(b: 2)` | One tick: both fields are modified |
+| `list<i64>` | `delta<list<i64>>(updated: [0: 1])`, then `delta<list<i64>>(updated: [1: 2])` | One tick: both positions are modified |
+| `list<i64>` | `delta<list<i64>>(updated: [0: 1])`, then `delta<list<i64>>(size_modified: 3)` | Two ticks: a delta whose `size_modified` is not null names every position |
+| `dict<i64, Pair>` | `delta<dict<i64, Pair>>(updated: [1: delta<Pair>(a: 1)])`, then `delta<dict<i64, Pair>>(updated: [1: delta<Pair>(b: 2)])` | Two ticks: both name key 1, and the fields within it are not compared |
+
+`Pair` is `struct Pair { a: i64, b: i64 }` here and below.
+
+Expected observation (CSVC-3, item 7, CSVC-20, items 4 and 5), with
+the members of `burst`'s list proposed (CSVC-37): a channel whose
+result type is `Pair`, under a bound of four or more. Nothing has been
+offered, and a native adaptor offers `delta<Pair>(a: 1)`,
+`Pair(a: 1, b: 2)`, `delta<Pair>(a: 3)` and `delta<Pair>(b: 4)`, in
+that order, before a cycle begins. All four are accepted: four
+arrivals. A take forms three ticks of them: the first delta, which
+stops at the whole value, the whole value, and the last two deltas as
+one. Under `conflate` the whole value replaces the first delta, and
+the two deltas after it merge into it (CSVC-11).
 
 | The call | Published |
 | --- | --- |
-| `wire(x)` | Nothing in that cycle, `Pair(a: 1, b: 2)` in the next, `delta<Pair>(a: 3)` in the one after and `delta<Pair>(b: 4)` in the fourth |
-| `burst(wire(x))`, in either form | One list in that cycle, `[Pair(a: 1, b: 2), Pair(a: 3, b: 2), Pair(a: 3, b: 4)]`: four ticks taken, and a member for each of the three that cross, the connection's value as that tick left it |
+| `wire(x)` | `delta<Pair>(a: 1)` in that cycle: `a` is modified, and the result is valid with no `b`, so not readable whole. `Pair(a: 1, b: 2)` in the next. The last two as one tick in the third: both fields are modified, and the result holds `Pair(a: 3, b: 4)` |
+| `burst(wire(x))`, which gives every tick that the take forms | Proposed: one list in that cycle, `[Pair(a: 1, b: 2), Pair(a: 3, b: 4)]`. The first tick leaves the call's connection with no `b`, and adds no member |
+| The `burst` that gives every delta | Proposed: one list in that cycle, `[Pair(a: 1, b: 2), Pair(a: 3, b: 2), Pair(a: 3, b: 4)]`: four ticks, and a member for each of the three that leave the connection readable whole |
 | `conflate(wire(x))` | One arrival in that cycle, the whole value with both deltas merged into it: the result holds `Pair(a: 3, b: 4)` |
 
-Proposed illustration (CSVC-37, item 2), a tick whose merged deltas
-leave a required field unset, and so no whole value to read: a channel's result type is
-`dict<i64, Pair>`, its call is written `wire(x)`, and nothing has been
-offered. A native adaptor offers
-`delta<dict<i64, Pair>>(updated: [1: delta<Pair>(a: 1)])`, then
+Expected observation (CSVC-3, item 7), deltas that leave a field
+unset: a channel's result type is `dict<i64, Pair>`, its call is
+written `wire(x)`, and nothing has been offered. A native adaptor
+offers `delta<dict<i64, Pair>>(updated: [1: delta<Pair>(a: 1)])`, then
 `delta<dict<i64, Pair>>(updated: [2: delta<Pair>(a: 5, b: 6)])`, then
 `delta<dict<i64, Pair>>(updated: [1: delta<Pair>(b: 2)])`, before a
 cycle begins.
 
-| Cycle | The tick taken | The instance's connection | The call's result |
-| --- | --- | --- | --- |
-| That one | The first two as one: they name different keys | Entry 1 has no `b`: valid, and not readable whole | No tick, and no failure |
-| The next | The third, which names key 1 again | `{1: Pair(a: 1, b: 2), 2: Pair(a: 5, b: 6)}` | That value whole: the result held none |
-
-An HGL adaptor that assigned the same three deltas would make one
-arrival, of the same value (CSVC-20, items 2 and 3). Had
-`{2: Pair(a: 0, b: 0)}` been taken before, the first cycle would still
-publish nothing. The second would publish the connection's value
-whole, since a tick was withheld, and not the third delta alone: entry
-1 is added, and entry 2 is published again with both its fields
-(TIME-7).
-
-Proposed illustration (CSVC-37, item 3), withheld changes that cancel:
-a channel's result type is `list<i64>`, its call is written `wire(x)`,
-and `[1]` has been taken. The adaptor offers
-`delta<list<i64>>(updated: [2: 9])` and, after a cycle has taken it,
-`delta<list<i64>>(size_modified: 1)`.
-
-| Cycle | The instance's connection | The call's result |
+| Cycle | The tick taken | The call's result |
 | --- | --- | --- |
-| The one that takes the first | A gap at position 1: not readable whole | No tick: the tick is withheld |
-| The one that takes the second | `[1]`, whole again | `[1]` published whole to a result that holds `[1]`: position 0 is published again, and that is a tick (TIME-7) |
+| That one | The first two as one: they name different keys | Ticks, with both entries added. Entry 1 has `a` and no `b`: the result is valid, and not readable whole |
+| The next | The third, which names key 1 again | Ticks, with `b` of entry 1 modified: `{1: Pair(a: 1, b: 2), 2: Pair(a: 5, b: 6)}` |
 
-The two deltas are not combined into one. A dictionary's entry that is
-added with a required field unset and removed by the next tick is the
-same case: the take that removes it publishes the dictionary whole,
-and each entry it holds is published again.
+Nothing is held back and nothing fails: a delta has no required field.
+A read of entry 1 whole in the first of those cycles is the
+language's (TIME-1). An HGL adaptor that assigned the same three
+deltas would make one arrival, of the whole value, in the cycle of the
+third (CSVC-20, items 2 and 3).
 
-Proposed illustration (CSVC-37, items 1 and 2), a replacement under
-`conflate`: the result type is `dict<i64, Pair>`, the call is written
-`conflate(wire(x))`, and `{1: Pair(a: 9, b: 9)}` has been taken. Before
-a cycle begins the adaptor offers `{:}`, whole, and then
-`delta<dict<i64, Pair>>(updated: [1: delta<Pair>(a: 1)])`: one arrival,
-the whole value with the delta merged into it (CSVC-11). The take
-publishes `{:}` to the connection and then the delta, and tests once,
-after both: entry 1 has no `b`, so the tick is withheld, and the
-result still holds `{1: Pair(a: 9, b: 9)}`. The `b: 9` of the old entry
-is not kept. When
-`delta<dict<i64, Pair>>(updated: [1: delta<Pair>(b: 2)])` is taken the
-connection is whole, and the take publishes `{1: Pair(a: 1, b: 2)}`
-whole.
-
-Proposed illustration (CSVC-37, item 3), the `Pair` channel with its
-call in a branch, `heard = if open { wire(x) }`. While `open` is true
-`Pair(a: 1, b: 2)` is offered and taken. `open` turns false, and the
-adaptor offers `delta<Pair>(a: 3)`: its arrival stays pending and
-makes no cycle due (CSVC-19). It then offers nothing until `open` is
-true again, and `delta<Pair>(b: 4)` afterwards.
+Expected observation (CSVC-3, item 7, CSVC-19, item 4), the `Pair`
+channel with its call in a branch, `heard = if open { wire(x) }`.
+While `open` is true `Pair(a: 1, b: 2)` is offered and taken. `open`
+turns false, and the adaptor offers `delta<Pair>(a: 3)`: its arrival
+stays pending and makes no cycle due (CSVC-19). It then offers nothing
+until `open` is true again, and `delta<Pair>(b: 4)` afterwards.
 
 | Cycle | The result before the take | Published |
 | --- | --- | --- |
-| `open` is true again: the child starts | Holds no value (the language's CTRL-2, CTRL-13) | `Pair(a: 3, b: 2)`, whole, with both fields modified: the connection kept `Pair(a: 1, b: 2)`, and the tick took it there |
-| The one that takes `delta<Pair>(b: 4)` | `Pair(a: 3, b: 2)` | The delta: `b` alone is modified, and the result holds `Pair(a: 3, b: 4)` |
+| `open` is true again: the child starts | Holds no value (the language's CTRL-2, CTRL-13) | The delta: `a` is modified, and the result has `a: 3` and no `b` |
+| The one that takes `delta<Pair>(b: 4)` | `a: 3`, and no `b` | The delta: `b` is modified, and the result holds `Pair(a: 3, b: 4)` |
 
-Published as a delta, the first would leave the result with no `b`.
-With `conflate(wire(x))` the table is the same. For a result type of
-`dict<str, i64>`, with `{"a": 1, "b": 2}` taken, then
+Nothing holds the `b: 2` of before: the connector keeps no value
+(CSVC-20, item 5), and the result of a child that starts again holds
+none. With `conflate(wire(x))` the table is the same. For a result
+type of `dict<str, i64>`, with `{"a": 1, "b": 2}` taken, then
 `delta<dict<str, i64>>(updated: ["a": 3])` offered while `open` is
-false, the first take of the child that starts again publishes
-`{"a": 3, "b": 2}`, both entries modified: what an HGL adaptor that
-assigned `{"a": 3, "b": 2}` in its place would give that result
-(CSVC-20, item 4).
+false, the first take of the child that starts again leaves the result
+holding `{"a": 3}`.
 
-Proposed illustration (CSVC-37, item 4), the two forms of `burst`: a
+Proposed illustration (CSVC-37), the two forms of `burst`: a
 channel's result type is `dict<str, i64>`, the bound is three or more,
 nothing has been offered, and a native adaptor offers
 `delta<dict<str, i64>>(updated: ["a": 1])`, then
 `delta<dict<str, i64>>(updated: ["b": 2])`, then
 `delta<dict<str, i64>>(updated: ["a": 3])`, before a cycle begins. All
-three are accepted, three arrivals, and each tick leaves a whole
-dictionary.
+three are accepted, three arrivals, and each tick leaves the call's
+connection a whole dictionary.
 
 | The call | Published in that cycle |
 | --- | --- |
@@ -1309,27 +1298,31 @@ neither setting nor `m` is delivered. A second instance's settings are
 delivered beside these, in the same cycles or in others: the two have
 no order between them.
 
-Expected observation (CSVC-34), with what the stop leaves proposed
-(CSVC-40). A native adaptor is bound with
+Expected observation (CSVC-34, CSVC-40), with the calls of the stop
+and of a reset proposed (CSVC-42). A native adaptor is bound with
 `max_status_pending: 3`, and while one cycle runs its link sets
 `failed` with `e1`, `connecting`, `failed` with `e2`, and
 `connecting` again.
 
 | What | Observed |
 | --- | --- |
-| The first three settings | Wait. Proposed: the stop drops none, and they are delivered in the next three cycles, one in each |
-| The fourth, `connecting` | Finds three waiting: the adaptor ends with a final `failed`, with an `error` of code `channel.flapping`, in its place. Proposed: delivered in the cycle after those |
-| The adaptor | Stopped by its connector (CSVC-13): its `stop` is called, and its instance is closed (CSVC-9, CSVC-31), so that a later offer adds no arrival and a later setting does nothing |
-| What its call sends after the stop | Proposed: given to nothing, and the input entry is not called |
-| Arrivals accepted before the stop | Proposed: taken as any are |
-| The rest of the run | The adaptor stays stopped until it is reset (CSVC-13, item 6). The start of a branch that its call stands in does not start it. Proposed: a reset has its `start` called in the cycle of the reset, the instance is open from then, and a failure of that `start` fails the run in evaluation |
-| The fourth, had it been made inside the input entry, or by another thread while the input entry runs | Proposed: the instance is closed from that setting, and `stop` is called once the input entry has returned |
-| The fourth, had it been made inside `start`, in the run's start phase, with three waiting | Proposed: the instance is closed from that setting, `stop` is called in that phase once `start` has returned, and a failure of it is one of the start phase. Where that `start` itself fails, no `stop` is called, as CSVC-18 has of the run's stop |
-| A parameter of `set<str>`: the call sends `{"AAPL"}` before the stop, `{"AAPL", "MSFT"}` while the adaptor is stopped, and `{"AAPL"}` in a cycle after that of the reset | Proposed: the second is given to nothing and published to no connection. The third is given to the restarted adaptor: after the close the connection of CSVC-33 holds no value, so the publication is a tick |
+| The first three settings | Wait, until the fourth is made. The two `failed` among them are ordinary settings |
+| The fourth, `connecting` | Finds three waiting: the adaptor ends with a final `failed`, with an `error` of code `channel.flapping`, in its place. It is terminal: the three that wait are discarded and never delivered, and it is delivered in the next cycle |
+| What the calling adaptor reads | One tick of the status, `failed`, with that error: none of `e1`, `connecting` and `e2` |
+| The adaptor | Stopped by its connector (CSVC-13): its instance is closed from that setting, so that a later offer adds no arrival and a later setting does nothing, and its `stop` is called (CSVC-9, CSVC-31) |
+| What its call sends after the terminal `failed` | Given to nothing, and the input entry is not called |
+| Arrivals accepted before the terminal `failed` | Taken as any are |
+| The rest of the run | The adaptor stays stopped until it is reset (CSVC-13, item 6). The start of a branch that its call stands in does not start it |
+| A reset in a later cycle | The adaptor is started again with no setting waiting. Of the settings that it makes before the next cycle begins, three wait and a fourth finds the queue full. Proposed: its `start` is called in the cycle of the reset, and a failure of that `start` fails the run in evaluation |
+| The fourth, had it been made inside the input entry, or by another thread while the input entry runs | The instance is closed from that setting. Proposed: `stop` is called once the input entry has returned |
+| The fourth, had it been made inside `start`, in the run's start phase, with three waiting | The instance is closed from that setting. Proposed: `stop` is called in that phase once `start` has returned, and a failure of it is one of the start phase. Where that `start` itself fails, no `stop` is called, as CSVC-18 has of the run's stop |
+| A parameter of `set<str>`: the call sends `{"AAPL"}` before the stop, `{"AAPL", "MSFT"}` while the adaptor is stopped, and `{"AAPL"}` in a cycle after that of the reset | The second is given to nothing. Proposed: it is published to no connection, and the third is given to the restarted adaptor: after the terminal `failed` the connection of CSVC-33 holds no value, so the publication is a tick |
 | What the call sends in the cycle of that reset, which starts the stopped adaptor again | Proposed: given to nothing, as on the closed instance. A reset sends nothing of itself |
-| A reset while the adaptor is not stopped, in a cycle in which the call sends a value of an `i64` parameter | Proposed: the reset does nothing, and the value is given to the adaptor as in any other cycle: the input entry is called with it (CSVC-9, CSVC-33) |
-| A reset in the cycle that delivers the first setting | Proposed: three still wait, the final `failed` among them, and count. A setting that the restarted adaptor makes before the next cycle begins finds the queue full: the adaptor ends again, with a second final `failed` behind the first |
-| A reset in the cycle that delivers the final `failed`, or later | Proposed: none waits. Of the settings that the restarted adaptor makes before the next cycle begins, three wait and a fourth finds the queue full |
+| A reset while the adaptor is not stopped, in a cycle in which the call sends a value of an `i64` parameter | The reset starts nothing. Proposed: the value is given to the adaptor as in any other cycle: the input entry is called with it (CSVC-9, CSVC-33) |
+
+A setting made before that cycle began, which the cycle delivers,
+waits no longer when the fourth is made: it is delivered in that
+cycle, and the terminal `failed` in the next.
 
 ### A channel an HGL adaptor serves
 
