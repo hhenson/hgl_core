@@ -1337,7 +1337,10 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::temporal_branch_assigns_wiring_value",
+          "conformance.language.rejected::temporal_return_missing_continuation"
+        ],
         "runtime": [
           "conformance.runtime::an_early_return_skips_the_continuation"
         ],
@@ -1477,7 +1480,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::branch_local_used_after_if"
+        ],
         "runtime": [
           "conformance.runtime::a_switch_forwards_the_selected_connection"
         ],
@@ -1490,7 +1495,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::temporal_return_missing_continuation"
+        ],
         "runtime": [
           "conformance.runtime::an_early_return_skips_the_continuation"
         ],
@@ -2151,7 +2158,11 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::ok"
+          "conformance.language.rejected::err",
+          "conformance.language.rejected::ok",
+          "conformance.language.rejected::result_form_let",
+          "conformance.language.rejected::result_form_parameter",
+          "conformance.language.rejected::result_form_var"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -4020,7 +4031,8 @@
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::a_resultless_instance_rejects_a_return_of_a_value",
-          "conformance.language.rejected::ends_in_assignment"
+          "conformance.language.rejected::ends_in_assignment",
+          "conformance.language.rejected::temporal_return_missing_continuation"
         ],
         "runtime": [
           "conformance.runtime::a_resultless_instance_composes_its_call_as_a_statement",
@@ -9896,6 +9908,7 @@
         "language_rejected": [
           "cold.wharf::scheduled",
           "conformance.bare_alias.reader::read_bare_alias_before_local",
+          "conformance.language.rejected::branch_local_used_after_if",
           "conformance.language.rejected::parameter_as_type",
           "conformance.language.rejected::probe_by_name",
           "conformance.language.rejected::read_before_later_let",
@@ -9941,6 +9954,9 @@
           "conformance.language.rejected::counted_twice",
           "conformance.language.rejected::duplicate_parameter",
           "conformance.language.rejected::lane_slot",
+          "conformance.language.rejected::result_form_let",
+          "conformance.language.rejected::result_form_parameter",
+          "conformance.language.rejected::result_form_var",
           "conformance.test_name_boundaries::shared_name"
         ],
         "runtime": [],
@@ -10362,7 +10378,7 @@
   "suite_counts": {
     "core_conformance": 255,
     "language_accepted": 294,
-    "language_rejected": 604,
+    "language_rejected": 611,
     "runtime": 534,
     "runtime_realtime": 2
   }
