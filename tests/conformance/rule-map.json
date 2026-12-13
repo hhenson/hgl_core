@@ -5954,7 +5954,11 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.native_temporal_hooks::duplicate_start_hook",
+          "conformance.native_temporal_hooks::duplicate_stop_hook",
+          "conformance.native_temporal_hooks::start_without_when"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -9115,7 +9119,6 @@
     "GEN-38",
     "NATIVE-1",
     "NATIVE-2",
-    "NATIVE-3",
     "NATIVE-4",
     "NATIVE-5",
     "NATIVE-7",
@@ -9183,7 +9186,7 @@
   "suite_counts": {
     "core_conformance": 255,
     "language_accepted": 290,
-    "language_rejected": 574,
+    "language_rejected": 577,
     "runtime": 526,
     "runtime_realtime": 2
   }
