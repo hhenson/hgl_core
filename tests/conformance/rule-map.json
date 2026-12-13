@@ -1337,7 +1337,10 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::temporal_branch_assigns_wiring_value",
+          "conformance.language.rejected::temporal_return_missing_continuation"
+        ],
         "runtime": [
           "conformance.runtime::an_early_return_skips_the_continuation"
         ],
@@ -1477,7 +1480,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::branch_local_used_after_if"
+        ],
         "runtime": [
           "conformance.runtime::a_switch_forwards_the_selected_connection"
         ],
@@ -1490,7 +1495,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::temporal_return_missing_continuation"
+        ],
         "runtime": [
           "conformance.runtime::an_early_return_skips_the_continuation"
         ],
@@ -2151,7 +2158,11 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::ok"
+          "conformance.language.rejected::err",
+          "conformance.language.rejected::ok",
+          "conformance.language.rejected::result_form_let",
+          "conformance.language.rejected::result_form_parameter",
+          "conformance.language.rejected::result_form_var"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -3613,7 +3624,10 @@
         "language_accepted": [
           "conformance.language.accepted::layout_in_callback_only"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::capture_var_local",
+          "conformance.language.rejected::capture_var_parameter"
+        ],
         "runtime": [
           "conformance.runtime::a_callback_can_return_its_capture",
           "conformance.runtime::a_forwarded_callback_keeps_its_capture",
@@ -4018,7 +4032,8 @@
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::a_resultless_instance_rejects_a_return_of_a_value",
-          "conformance.language.rejected::ends_in_assignment"
+          "conformance.language.rejected::ends_in_assignment",
+          "conformance.language.rejected::temporal_return_missing_continuation"
         ],
         "runtime": [
           "conformance.runtime::a_resultless_instance_composes_its_call_as_a_statement",
@@ -8860,13 +8875,15 @@
         "language_accepted": [
           "cold.register::proof",
           "cold.register::reprint",
-          "conformance.language.accepted::shared_test_helpers_may_be_referenced_forward"
+          "conformance.language.accepted::shared_test_helpers_may_be_referenced_forward",
+          "conformance.test_name_boundaries::reads_own_helper"
         ],
         "language_rejected": [
           "conformance.language.rejected::a_helper_of_a_test_evaluates_a_reading",
           "conformance.language.rejected::a_repeated_helper_comment",
           "conformance.language.rejected::an_example_helper_is_its_own",
-          "conformance.language.rejected::exported_audit"
+          "conformance.language.rejected::exported_audit",
+          "conformance.test_name_boundaries::reads_other_tests_helper"
         ],
         "runtime": [
           "conformance.runtime::first_helpers",
@@ -9033,10 +9050,13 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
+          "conformance.test_name_boundaries::duplicate_test_name",
           "twin.audits::twice_named_audit"
         ],
         "language_rejected": [
           "conformance.language.rejected::production_count",
+          "conformance.test_name_boundaries::duplicate_test_name",
+          "conformance.test_name_boundaries::shared_name",
           "twin.audits::twice_named_audit"
         ],
         "runtime": [],
@@ -9890,6 +9910,7 @@
         "language_rejected": [
           "cold.wharf::scheduled",
           "conformance.bare_alias.reader::read_bare_alias_before_local",
+          "conformance.language.rejected::branch_local_used_after_if",
           "conformance.language.rejected::parameter_as_type",
           "conformance.language.rejected::probe_by_name",
           "conformance.language.rejected::read_before_later_let",
@@ -9898,7 +9919,8 @@
           "conformance.language.rejected::running_before_var",
           "conformance.language.rejected::scheduled",
           "conformance.language.rejected::suppressed_with_unknown_name",
-          "conformance.prelude_only.reader::read_marker"
+          "conformance.prelude_only.reader::read_marker",
+          "conformance.test_name_boundaries::reads_other_tests_helper"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -9933,7 +9955,11 @@
           "conformance.language.rejected::available",
           "conformance.language.rejected::counted_twice",
           "conformance.language.rejected::duplicate_parameter",
-          "conformance.language.rejected::lane_slot"
+          "conformance.language.rejected::lane_slot",
+          "conformance.language.rejected::result_form_let",
+          "conformance.language.rejected::result_form_parameter",
+          "conformance.language.rejected::result_form_var",
+          "conformance.test_name_boundaries::shared_name"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -10353,8 +10379,8 @@
   ],
   "suite_counts": {
     "core_conformance": 255,
-    "language_accepted": 293,
-    "language_rejected": 599,
+    "language_accepted": 295,
+    "language_rejected": 611,
     "runtime": 534,
     "runtime_realtime": 2
   }
