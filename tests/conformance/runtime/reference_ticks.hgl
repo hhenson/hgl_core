@@ -459,7 +459,7 @@ after expiry and wakes `watch_reference` once; cycle 4 repeats that write
 and stays silent.
 
 Rules:
-    TIME-10, FN-16
+    TIME-10, FN-16, END-10
 
 Status:
     agreed
@@ -480,7 +480,7 @@ Cycle 1 publishes `1.0`, cycle 2 removes `"a"` without writing
 reader silent.
 
 Rules:
-    TIME-10, FN-16
+    TIME-10, FN-16, END-10
 
 Status:
     agreed
@@ -491,4 +491,24 @@ test an_ordinary_reader_gets_no_tick_after_expiry {
         key: ["a", _, _, _],
         poke: [1, _, 2, 3],
     ) == [1.0, _, _, _]
+}
+
+fn watched_live_reference(x: f64, poke: i64) -> bool =>
+    watch_reference(hold_reference(poke, x))
+
+/**
+A repeat of the live designation already held does not wake an active `ref`
+follower.
+Cycle 1 publishes the designation for the first time and wakes
+`watch_reference` once. `hold_reference` writes the same live designation in
+cycles 2 and 3, and `x` publishes in cycle 3: neither wakes `watch_reference`.
+
+Rules:
+    TIME-10, FN-16, END-10
+
+Status:
+    agreed
+*/
+test a_repeat_of_a_live_designation_does_not_wake_a_ref_follower {
+    assert eval watched_live_reference(x: [1.0, _, 2.0], poke: [1, 2, 3]) == [true, _, _]
 }
