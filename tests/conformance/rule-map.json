@@ -8226,6 +8226,11 @@
           "conformance.language.rejected::arrival_read_plainly",
           "conformance.language.rejected::departure_read_as_nullable",
           "conformance.language.rejected::departure_read_plainly",
+          "conformance.language.rejected::rolling_window_minimum_above_maximum",
+          "conformance.language.rejected::rolling_window_mixed_size_kinds",
+          "conformance.language.rejected::rolling_window_string_size",
+          "conformance.language.rejected::rolling_window_zero_duration_maximum",
+          "conformance.language.rejected::rolling_window_zero_ticks",
           "conformance.language.rejected::window_delta_constructed"
         ],
         "runtime": [
@@ -9177,7 +9182,7 @@
   "suite_counts": {
     "core_conformance": 255,
     "language_accepted": 290,
-    "language_rejected": 571,
+    "language_rejected": 576,
     "runtime": 526,
     "runtime_realtime": 2
   }
