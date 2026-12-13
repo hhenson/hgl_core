@@ -348,7 +348,7 @@ flowchart LR
   | Part | From | What it is |
   | --- | --- | --- |
   | Options | The run | Each option of the declaration, with the value its `bind` gave or its default, set before `start` is called and fixed for the run |
-  | `start` | The implementation | Called in the run's start phase, at most once, and once more for each reset of an adaptor that its connector stopped (CSVC-13) |
+  | `start` | The implementation | Called in the run's start phase, at most once, and once more for each reset of an adaptor that its connector stopped (CSVC-13). CSVC-42 proposes a reset that starts nothing |
   | The input entry, `when` | The implementation | Where the channel has a parameter: called with what is sent on the channel, in the cycle it is sent. What is sent to an adaptor that its connector stopped is given to nothing (CSVC-40) |
   | `stop` | The implementation | Called when the run stops, or when the connector stops the adaptor (CSVC-13): at most once for each `start` |
   | An offer | The connector | Where the channel has a result type: gives the connector a value of that type, or a delta of it (CSVC-20). One kind returns at once, accepted or refused, and one waits for room (CSVC-2) |
@@ -443,8 +443,9 @@ are agreed, CSVC-20 with one sentence that is proposed.
   order, the later winning wherever both change one thing. Where the
   one pending is a whole value with deltas merged into it, the take
   publishes the whole value and then those deltas, in the order they
-  were accepted, as writes of one evaluation: the result ticks once,
-  and a subscriber reads the completed value and delta (END-5). So
+  were accepted, as writes of one evaluation: the result ticks at most
+  once, and only where one of the writes publishes (CSVC-3, item 3). A
+  subscriber then reads the completed value and delta (END-5). So
   deltas merge until the call takes them. That holds for an offer of either kind to
   an open instance (CSVC-31) and for what an HGL adaptor assigns
   (CSVC-12), with the call live or not (CSVC-19). This excepts CSVC-2,
@@ -835,9 +836,12 @@ are agreed, CSVC-20 with one sentence that is proposed.
   3. A reset starts the adaptor only once its terminal `failed` is
      delivered. One in a cycle before the cycle that delivers it, the
      cycle at the run's start among them (CSVC-13), starts nothing,
-     and is not kept. So a terminal `failed` is always delivered where
-     the run has a cycle for it, and no reset finds a setting waiting
-     (CSVC-40, items 2 and 5). A reset in the cycle that delivers it,
+     and is not kept: it leaves the terminal `failed` waiting. This
+     excepts, for such a reset, CSVC-9's `start`, which is called once
+     more for each reset of a stopped adaptor. So a terminal `failed`
+     is always delivered where the run has a cycle for it, and a reset
+     that starts the adaptor finds no setting waiting (CSVC-40, items
+     2 and 5). A reset in the cycle that delivers it,
      or in a later one, has the adaptor's `start` called in the cycle
      of the reset, after that `stop` has returned, and the instance is
      open from then (CSVC-40, item 5). A `start` that fails there
