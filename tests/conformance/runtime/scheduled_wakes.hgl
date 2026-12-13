@@ -467,3 +467,54 @@ test an_alarm_wakes_between_passive_input_ticks {
     assert eval count_alarm_wakes(passive_input: [1, 2, _, 4, _, _, _]) ==
                                                 [_, _, 1, _, 2, _, 3]
 }
+
+/**
+A tick on an unsubscribed input at 2us leaves the alarm handler free to
+publish and arrange its next two wakes.
+
+Rules:
+    TIME-3, TIME-9, TIME-11
+
+Status:
+    agreed
+*/
+test an_alarm_wakes_on_a_passive_input_tick {
+    assert eval count_alarm_wakes(passive_input: [1, 2, 3, _, _, _, _]) ==
+                                                [_, _, 1, _, 2, _, 3]
+}
+
+fn alarm_and_invalidation(active: i64, passive: i64) -> str {
+    inject alarm
+    start { schedule(alarm, 3us) }
+    when scheduled() { return "alarm" }
+    when valid([]) {
+        passivate(passive)
+        if valid(active) { return "valid" }
+        if modified(passive) { return "invalid with tick" }
+        return "invalid"
+    }
+}
+
+fn observe_alarm_and_invalidation(command: i64, passive: i64) -> str =>
+    alarm_and_invalidation(produce(command), passive)
+
+/**
+An active input becoming invalid wakes the input handler even when the
+passivated input publishes. Only the later alarm runs the scheduled handler.
+
+Rules:
+    TIME-3, TIME-9, TIME-11, END-4, END-5
+
+Status:
+    agreed
+*/
+test an_active_invalidation_wakes_the_input_handler {
+    assert eval observe_alarm_and_invalidation(
+        command: [1, 0, _, _],
+        passive: [_, 2, _, _],
+    ) == ["valid", "invalid with tick", _, "alarm"]
+    assert eval observe_alarm_and_invalidation(
+        command: [1, 0, _, _],
+        passive: [_, _, _, _],
+    ) == ["valid", "invalid", _, "alarm"]
+}

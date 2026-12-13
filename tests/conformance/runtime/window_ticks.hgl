@@ -474,3 +474,46 @@ test generic_nullable_duration_delta {
     assert eval{length: 6us} observe_arrival(reading: [1, 2, _, _, _, 3]) ==
         [1, 2, _, _, null, 3]
 }
+
+/**
+A branch samples the whole window, including the arrival at entry. The
+checked and nullable reads see no delta until the next arrival.
+
+Rules:
+    CTRL-2, TYPE-11, ERR-14
+
+Status:
+    agreed
+*/
+test an_arrival_at_branch_entry_is_in_the_window_but_has_no_delta {
+    assert eval checked_arrival_on_branch_entry(
+        open:     [false, _, true, _],
+        readings: [1, 2, 3, 4],
+    ) == [_, _, "value.unset_read", "4"]
+    assert eval nullable_arrival_on_branch_entry(
+        open:     [false, _, true, _],
+        readings: [1, 2, 3, 4],
+    ) == [_, _, null, 4]
+    assert eval window_value_on_branch_entry(
+        open:     [false, _, true, _],
+        readings: [1, 2, 3, 4],
+    ) == [_, _, [1, 2, 3], [2, 3, 4]]
+}
+
+/**
+A plain window delta read fails even if a value arrives as the branch starts.
+
+Rules:
+    CTRL-2, TYPE-11, ERR-14
+
+Status:
+    agreed
+*/
+test a_plain_branch_window_delta_read_fails_even_on_an_arrival {
+    assert raises("value.unset_read") {
+        eval plain_arrival_on_branch_entry(
+            open:     [false, _, true],
+            readings: [1, 2, 3],
+        )
+    }
+}
