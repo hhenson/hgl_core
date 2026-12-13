@@ -1337,7 +1337,10 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::temporal_branch_assigns_wiring_value",
+          "conformance.language.rejected::temporal_return_missing_continuation"
+        ],
         "runtime": [
           "conformance.runtime::an_early_return_skips_the_continuation"
         ],
@@ -1477,7 +1480,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::branch_local_used_after_if"
+        ],
         "runtime": [
           "conformance.runtime::a_switch_forwards_the_selected_connection"
         ],
@@ -1490,7 +1495,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::temporal_return_missing_continuation"
+        ],
         "runtime": [
           "conformance.runtime::an_early_return_skips_the_continuation"
         ],
@@ -4021,7 +4028,8 @@
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::a_resultless_instance_rejects_a_return_of_a_value",
-          "conformance.language.rejected::ends_in_assignment"
+          "conformance.language.rejected::ends_in_assignment",
+          "conformance.language.rejected::temporal_return_missing_continuation"
         ],
         "runtime": [
           "conformance.runtime::a_resultless_instance_composes_its_call_as_a_statement",
@@ -9892,6 +9900,7 @@
         "language_rejected": [
           "cold.wharf::scheduled",
           "conformance.bare_alias.reader::read_bare_alias_before_local",
+          "conformance.language.rejected::branch_local_used_after_if",
           "conformance.language.rejected::parameter_as_type",
           "conformance.language.rejected::probe_by_name",
           "conformance.language.rejected::read_before_later_let",
@@ -10359,7 +10368,7 @@
   "suite_counts": {
     "core_conformance": 255,
     "language_accepted": 292,
-    "language_rejected": 603,
+    "language_rejected": 606,
     "runtime": 534,
     "runtime_realtime": 2
   }
