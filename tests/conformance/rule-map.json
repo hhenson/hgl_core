@@ -2158,7 +2158,11 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::ok"
+          "conformance.language.rejected::err",
+          "conformance.language.rejected::ok",
+          "conformance.language.rejected::result_form_let",
+          "conformance.language.rejected::result_form_parameter",
+          "conformance.language.rejected::result_form_var"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -9940,7 +9944,10 @@
           "conformance.language.rejected::available",
           "conformance.language.rejected::counted_twice",
           "conformance.language.rejected::duplicate_parameter",
-          "conformance.language.rejected::lane_slot"
+          "conformance.language.rejected::lane_slot",
+          "conformance.language.rejected::result_form_let",
+          "conformance.language.rejected::result_form_parameter",
+          "conformance.language.rejected::result_form_var"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -10361,7 +10368,7 @@
   "suite_counts": {
     "core_conformance": 255,
     "language_accepted": 292,
-    "language_rejected": 602,
+    "language_rejected": 606,
     "runtime": 534,
     "runtime_realtime": 2
   }
