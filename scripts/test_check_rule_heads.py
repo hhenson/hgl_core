@@ -93,45 +93,102 @@ class CheckRuleHeadsTest(unittest.TestCase):
         ])
         self.assertEqual((findings, duplicates), ([], []))
 
-    def test_repository_documents_pass(self):
-        result = subprocess.run(
-            [sys.executable, "-B", str(SCRIPT)],
+    def _run_checker(self, *args):
+        return subprocess.run(
+            [sys.executable, "-B", str(SCRIPT), *(str(arg) for arg in args)],
             capture_output=True,
             text=True,
             encoding="utf-8",
         )
+
+    def _make_nested_tree(self, root, *, git_as_dir=False, spec_files=None, extra_files=None):
+        spec_dir = root / "spec"
+        sub_dir = spec_dir / "hgl_spec"
+        (sub_dir / "spec").mkdir(parents=True)
+        if git_as_dir:
+            (sub_dir / ".git").mkdir()
+        else:
+            (sub_dir / ".git").write_text(
+                "gitdir: ../../.git/modules/spec/hgl_spec\n", encoding="utf-8"
+            )
+        for rel, content in (spec_files or {}).items():
+            target = spec_dir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+        for rel, content in (extra_files or {}).items():
+            target = sub_dir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+        return spec_dir
+
+    def test_repository_documents_pass(self):
+        result = self._run_checker()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_missing_path_is_an_error(self):
-        result = subprocess.run(
-            [sys.executable, "-B", str(SCRIPT), str(REPO_ROOT / "no-such-path")],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-        )
+        result = self._run_checker(REPO_ROOT / "no-such-path")
         self.assertEqual(result.returncode, 2)
 
-    def test_nested_git_submodule_is_skipped(self):
+    def test_nested_repo_ignores_non_spec_directories(self):
+        for git_as_dir in (False, True):
+            with self.subTest(git_as_dir=git_as_dir):
+                with tempfile.TemporaryDirectory() as tmp:
+                    spec_dir = self._make_nested_tree(
+                        Path(tmp),
+                        git_as_dir=git_as_dir,
+                        spec_files={
+                            "core.md": "- **CORE-1.** A core rule.\n",
+                            "hgl_spec/spec/lang.md": "- **LANG-1.** A language rule.\n",
+                        },
+                        extra_files={
+                            "explanations/services.md": (
+                                "- **SVC-1. Non-rule.** Ignored.\n"
+                                "- CORE-1 stays.\n"
+                                "- **CORE-1.** Ignored duplicate.\n"
+                            ),
+                            "README.md": "- **DOC-1. Non-rule.** Ignored.\n",
+                        },
+                    )
+                    result = self._run_checker(spec_dir)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_nested_repo_rejects_malformed_head_in_spec(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            own = root / "own.md"
-            own.write_text("- **OWN-1.** Rule.\n", encoding="utf-8")
-            sub = root / "hgl_spec"
-            (sub / "explanations").mkdir(parents=True)
-            (sub / ".git").write_text("gitdir: ../.git/modules/hgl_spec\n", encoding="utf-8")
-            (sub / "explanations" / "note.md").write_text(
-                "- **BAD-1a.** Not a rule head.\n",
-                encoding="utf-8",
+            spec_dir = self._make_nested_tree(
+                Path(tmp),
+                spec_files={
+                    "core.md": "- **CORE-1.** A core rule.\n",
+                    "hgl_spec/spec/lang.md": "- **LANG-1. Old title.** Bad.\n",
+                },
             )
-            self.assertEqual(list(check_rule_heads.markdown_files([root])), [own])
-            self.assertEqual(check_rule_heads.main([str(root)]), 0)
-            explicit = subprocess.run(
-                [sys.executable, "-B", str(SCRIPT), str(sub / "explanations")],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
+            result = self._run_checker(spec_dir)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("lang.md:1: not the one rule-head form", result.stdout)
+
+    def test_nested_repo_rejects_duplicate_id_across_spec(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = self._make_nested_tree(
+                Path(tmp),
+                spec_files={
+                    "core.md": "- **DUP-1.** Core rule.\n",
+                    "hgl_spec/spec/lang.md": "- **DUP-1.** Language rule.\n",
+                },
             )
-            self.assertEqual(explicit.returncode, 1)
+            result = self._run_checker(spec_dir)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("rule ID DUP-1 has 2 heads:", result.stdout)
+
+    def test_nested_repo_without_spec_directory_is_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = Path(tmp) / "spec"
+            other_dir = spec_dir / "other"
+            (other_dir / ".git").mkdir(parents=True)
+            (other_dir / "README.md").write_text(
+                "- **BAD-1. Non-rule.** Ignored.\n", encoding="utf-8"
+            )
+            (spec_dir / "core.md").write_text("- **CORE-1.** A core rule.\n", encoding="utf-8")
+            result = self._run_checker(spec_dir)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":
