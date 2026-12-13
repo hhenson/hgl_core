@@ -436,25 +436,27 @@ test nested_dictionary_key_moves_to_invalid {
     ) == [7, -1, _, 9]
 }
 
-fn hold(poke: i64, ref value: f64) -> ref f64 {
+fn hold_reference(poke: i64, ref value: f64) -> ref f64 {
     when modified(poke) { return value }
 }
 
-fn seen(ref value: f64) -> bool {
+fn watch_reference(ref value: f64) -> bool {
     when modified(value) { return true }
 }
 
-fn watched(d: dict<str, f64>, key: str, poke: i64) -> bool =>
-    seen(hold(poke, d[key]))
+fn watched_expired_reference(d: dict<str, f64>, key: str, poke: i64) -> bool =>
+    watch_reference(hold_reference(poke, d[key]))
 
-fn plain(d: dict<str, f64>, key: str, poke: i64) -> f64 => hold(poke, d[key])
+fn plain_expired_reference(d: dict<str, f64>, key: str, poke: i64) -> f64 =>
+    hold_reference(poke, d[key])
 
 /**
 The first write after a designated endpoint expires wakes an active `ref`
 follower once; expiry alone gives no wake and later repeats are quiet.
-Cycle 2 removes `"a"` without writing `hold`, so `seen` stays silent.
-Cycle 3 writes the now-empty designation for the first time after expiry
-and wakes `seen` once; cycle 4 repeats that write and stays silent.
+Cycle 2 removes `"a"` without writing `hold_reference`, so `watch_reference`
+stays silent. Cycle 3 writes the now-empty designation for the first time
+after expiry and wakes `watch_reference` once; cycle 4 repeats that write
+and stays silent.
 
 Rules:
     TIME-10, FN-16
@@ -463,7 +465,7 @@ Status:
     agreed
 */
 test first_write_after_expiry_wakes_a_ref_follower_once {
-    assert eval watched(
+    assert eval watched_expired_reference(
         d: [delta<dict<str, f64>>(updated: {"a": 1.0}), delta<dict<str, f64>>(removed: ["a"]), _, _],
         key: ["a", _, _, _],
         poke: [1, _, 2, 3],
@@ -473,8 +475,9 @@ test first_write_after_expiry_wakes_a_ref_follower_once {
 /**
 After a designated endpoint expires, an ordinary reader is not valid and
 gets no tick on the first write or on later repeats.
-Cycle 1 publishes `1.0`, cycle 2 removes `"a"` without writing `hold`,
-and the writes in cycles 3 and 4 leave the ordinary reader silent.
+Cycle 1 publishes `1.0`, cycle 2 removes `"a"` without writing
+`hold_reference`, and the writes in cycles 3 and 4 leave the ordinary
+reader silent.
 
 Rules:
     TIME-10, FN-16
@@ -483,7 +486,7 @@ Status:
     agreed
 */
 test an_ordinary_reader_gets_no_tick_after_expiry {
-    assert eval plain(
+    assert eval plain_expired_reference(
         d: [delta<dict<str, f64>>(updated: {"a": 1.0}), delta<dict<str, f64>>(removed: ["a"]), _, _],
         key: ["a", _, _, _],
         poke: [1, _, 2, 3],
