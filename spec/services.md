@@ -807,9 +807,10 @@ unset, and `[]` at S + 2us.
 A native adaptor's input entry is called once, at S, and an HGL
 adaptor's read of what is sent ticks once, at S. With a parameter type
 of `atomic<list<i64>>` the value sent at S + 2us is a tick, and both
-are given it. No status changes this: where a native adaptor serves
-the channel, the third send is given to nothing under `connected` and
-under `failed` alike (CSVC-21).
+are given it. No status changes either case (CSVC-21): at S + 2us,
+the second send, under `connected` and under `failed` alike, a native
+adaptor is given nothing for `list<i64>` and is given `[]` for
+`atomic<list<i64>>`.
 
 Proposed illustration (CSVC-11, CSVC-12, CSVC-19): an HGL adaptor serves
 the instance under `max_pending: 1`, and assigns `a` and then `b` in two
