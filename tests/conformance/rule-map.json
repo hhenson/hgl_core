@@ -790,7 +790,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-11": {
       "cases": {
@@ -801,7 +801,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-12": {
       "cases": {
@@ -812,7 +812,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-13": {
       "cases": {
@@ -823,7 +823,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-14": {
       "cases": {
@@ -834,7 +834,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-15": {
       "cases": {
@@ -845,7 +845,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-16": {
       "cases": {
@@ -856,7 +856,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-17": {
       "cases": {
@@ -867,7 +867,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-18": {
       "cases": {
@@ -878,7 +878,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-19": {
       "cases": {
@@ -889,7 +889,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-2": {
       "cases": {
@@ -911,7 +911,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-21": {
       "cases": {
@@ -922,7 +922,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-22": {
       "cases": {
@@ -933,7 +933,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-23": {
       "cases": {
@@ -944,7 +944,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-24": {
       "cases": {
@@ -955,7 +955,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-25": {
       "cases": {
@@ -966,7 +966,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-26": {
       "cases": {
@@ -977,7 +977,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-27": {
       "cases": {
@@ -999,7 +999,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-29": {
       "cases": {
@@ -1032,7 +1032,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-31": {
       "cases": {
@@ -1043,7 +1043,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-32": {
       "cases": {
@@ -1057,6 +1057,17 @@
       "status": "proposed"
     },
     "CSVC-33": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
+    },
+    "CSVC-34": {
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
@@ -9619,6 +9630,7 @@
     "CSVC-21",
     "CSVC-22",
     "CSVC-13",
+    "CSVC-34",
     "CSVC-14",
     "CSVC-23",
     "CSVC-24",
