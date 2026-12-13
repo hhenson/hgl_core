@@ -46,7 +46,9 @@ share. These are the five in `runtime/fallible_reads.hgl`, the one in
 `runtime/nested_scalar_guards.hgl`, `field_types_and_order`,
 `abstract_parent_fields` and `a_struct_with_no_field_runs_no_pass` in
 `runtime/struct_iteration.hgl`, and
-`generic_specializations_use_one_list_type` in `runtime/unbounded_lists.hgl`.
+`generic_specializations_use_one_list_type` in `runtime/unbounded_lists.hgl`,
+and `same_place_copyout`, `same_root_nested_places` and
+`list_bool_element_mutation` in `runtime/var_places.hgl`.
 A coverage report lists these allowances rather than hiding them in the
 language count.
 
@@ -106,7 +108,7 @@ and leave the probe out of its subscriptions.
 | Validity, silence and invalidation | [Scalar endpoint observers](runtime/scalar_endpoints.hgl) |
 | Notifications and admission | [Input activity](runtime/input_activity.hgl) and [handler order](runtime/handler_order.hgl) |
 | Fan-in and logical time | [Graph cycles](runtime/graph_cycles.hgl) |
-| Node lifetime and shared state | [Run lifecycle](runtime/run_lifecycle.hgl) and [run-wide store](runtime/run_store.hgl) |
+| Node lifetime and shared state | [Run lifecycle](runtime/run_lifecycle.hgl), [run-wide store](runtime/run_store.hgl) and [selected-child store](runtime/selected_child_store.hgl) |
 | Lifted values, fields and collection updates | [Lifted inputs](runtime/lifted_inputs.hgl) and [collection ticks](runtime/collection_ticks.hgl) |
 | Window readiness, a value leaving a window of a duration, what arrived and what left, and a window recorded and replayed | [Window ticks](runtime/window_ticks.hgl) |
 | Branch selection and failure propagation | [Conditional graphs](runtime/conditional_graphs.hgl) and [captured failures](runtime/captured_failures.hgl) |
@@ -194,6 +196,16 @@ totals:
 hgl test hgl tests/conformance/language --target NAME --test-path tests/conformance/language
 hgl test hgl tests/conformance/runtime  --target NAME --test-path tests/conformance/runtime
 ```
+
+To verify `hgl test` selection and reporting (TST-15) with `--test-path` and
+`--rejections-only` against `language/rejected/rejection_owners.hgl`, a failing
+control, and an empty selection, run:
+
+```sh
+python3 -B scripts/check_test_selection.py --hgl HGL
+```
+
+Its own unit tests are `python3 -B scripts/test_check_test_selection.py`.
 
 ## Real-time tier
 
