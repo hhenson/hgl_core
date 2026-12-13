@@ -66,6 +66,42 @@ test generic_fixed_extents {
     assert generic_shift<2, 4>()[1] == 4
 }
 
+const fn observe_bounds() -> i64 {
+    var order = 0
+    var total = 0
+    for i in ({
+        order = order * 10 + 1
+        1
+    })..<({
+        order = order * 10 + 2
+        4
+    }) {
+        total = total + i
+    }
+    let items = [for i in ({
+        order = order * 10 + 3
+        3
+    })..<({
+        order = order * 10 + 4
+        2
+    }): i]
+    return if items == [] { order * 10 + total } else { -1 }
+}
+
+/**
+A range evaluates its bounds once, the start and then the end, before the
+first pass.
+
+Rules:
+    EXPR-16, EXPR-17, CTRL-17
+
+Status:
+    agreed
+*/
+test bounds_evaluate_once_in_order {
+    assert observe_bounds() == 12346
+}
+
 # UNIT-7, UNIT-13 and EXPR-17: cold expressions keep their own loop bindings.
 const cold_squares: list<i64> = [for i in 0..<4: i * i]
 const cold_fixed: list<i64, 3> = [for i in 1..<4: i * i]

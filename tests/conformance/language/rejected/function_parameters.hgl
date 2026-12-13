@@ -279,3 +279,81 @@ const fn ledgers_listed(f: const fn(i64, i64) -> i64) -> i64 {
     let fs = [f]
     return 1
 }
+
+const fn add_one(x: i64) -> i64 => x + 1
+
+const fn ident<T>(x: T) -> T => x
+
+/**
+A declared function's name is not read or stored as an ordinary value.
+
+Rules:
+    FN-17
+
+Status:
+    agreed
+*/
+const fn held() -> i64 {
+    # expect-error(type, "function.value")
+    let g = add_one
+    return 1
+}
+
+/**
+An operator's name is not read or stored as an ordinary value.
+
+Rules:
+    FN-17
+
+Status:
+    agreed
+*/
+const fn held_operator() -> i64 {
+    # expect-error(type, "function.value")
+    let h = convert
+    return 1
+}
+
+/**
+A declared function's name is not returned as an ordinary value.
+
+Rules:
+    FN-17
+
+Status:
+    agreed
+*/
+const fn held_returned() -> i64 {
+    # expect-error(type, "function.value")
+    return add_one
+}
+
+/**
+A declared function's name is not stored as a list element.
+
+Rules:
+    FN-17
+
+Status:
+    agreed
+*/
+const fn held_listed() -> i64 {
+    # expect-error(type, "function.value")
+    let fs = [add_one]
+    return 1
+}
+
+/**
+A declared function's name is not passed to an ordinary generic parameter.
+
+Rules:
+    FN-17
+
+Status:
+    agreed
+*/
+const fn held_generic_argument() -> i64 {
+    # expect-error(type, "function.value")
+    let g = ident(add_one)
+    return 1
+}

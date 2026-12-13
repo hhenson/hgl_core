@@ -1283,7 +1283,9 @@
         "language_accepted": [
           "conformance.language.accepted::iterate_ranges"
         ],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::range_has_one_binding"
+        ],
         "runtime": [
           "conformance.runtime::a_struct_with_no_field_runs_no_pass",
           "conformance.runtime::field_types_and_order",
@@ -1388,7 +1390,8 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
-          "conformance.language.accepted::a_value_loop_over_a_list_holds_its_snapshot"
+          "conformance.language.accepted::a_value_loop_over_a_list_holds_its_snapshot",
+          "conformance.language.accepted::bounds_evaluate_once_in_order"
         ],
         "language_rejected": [],
         "runtime": [
@@ -2635,6 +2638,7 @@
         "core_conformance": [],
         "language_accepted": [
           "conformance.language.accepted::an_instance_unrolls_its_range_and_judges_its_labels",
+          "conformance.language.accepted::bounds_evaluate_once_in_order",
           "conformance.language.accepted::collect_value_lists",
           "conformance.language.accepted::iterate_ranges"
         ],
@@ -2642,6 +2646,7 @@
           "conformance.language.rejected::a_loop_bounded_by_a_connection",
           "conformance.language.rejected::bound_settles_to_connection",
           "conformance.language.rejected::live_bound",
+          "conformance.language.rejected::range_has_one_binding",
           "conformance.language.rejected::range_is_no_argument",
           "conformance.language.rejected::range_is_no_assigned_value",
           "conformance.language.rejected::range_is_no_value",
@@ -2661,6 +2666,7 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
+          "conformance.language.accepted::bounds_evaluate_once_in_order",
           "conformance.language.accepted::cold_list_comprehensions",
           "conformance.language.accepted::collect_value_lists",
           "conformance.language.accepted::generated_collection_readings",
@@ -3706,6 +3712,11 @@
           "conformance.language.rejected::callback_local_is_not_a_parameter_key",
           "conformance.language.rejected::gauges_nothing_decides",
           "conformance.language.rejected::gauges_written_arguments_misfit",
+          "conformance.language.rejected::held",
+          "conformance.language.rejected::held_generic_argument",
+          "conformance.language.rejected::held_listed",
+          "conformance.language.rejected::held_operator",
+          "conformance.language.rejected::held_returned",
           "conformance.language.rejected::holds_names_turned",
           "conformance.language.rejected::holds_one_name_turned",
           "conformance.language.rejected::holds_other_result",
@@ -9752,8 +9763,8 @@
   ],
   "suite_counts": {
     "core_conformance": 255,
-    "language_accepted": 291,
-    "language_rejected": 593,
+    "language_accepted": 292,
+    "language_rejected": 599,
     "runtime": 534,
     "runtime_realtime": 2
   }
