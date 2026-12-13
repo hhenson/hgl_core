@@ -790,7 +790,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "agreed"
+      "status": "proposed"
     },
     "CSVC-11": {
       "cases": {
@@ -1010,7 +1010,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-3": {
       "cases": {
@@ -1076,6 +1076,61 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
+      "status": "agreed"
+    },
+    "CSVC-35": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
+    },
+    "CSVC-36": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
+    },
+    "CSVC-37": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
+    },
+    "CSVC-38": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
+    },
+    "CSVC-39": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
       "status": "proposed"
     },
     "CSVC-4": {
@@ -1088,6 +1143,17 @@
       },
       "source": "spec/services.md",
       "status": "agreed"
+    },
+    "CSVC-40": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
     },
     "CSVC-5": {
       "cases": {
@@ -9626,11 +9692,15 @@
     "CSVC-12",
     "CSVC-19",
     "CSVC-20",
+    "CSVC-37",
+    "CSVC-39",
     "CSVC-33",
     "CSVC-21",
     "CSVC-22",
     "CSVC-13",
+    "CSVC-38",
     "CSVC-34",
+    "CSVC-40",
     "CSVC-14",
     "CSVC-23",
     "CSVC-24",
@@ -9639,10 +9709,12 @@
     "CSVC-32",
     "CSVC-25",
     "CSVC-26",
+    "CSVC-35",
     "CSVC-16",
     "CSVC-17",
     "CSVC-27",
     "CSVC-28",
+    "CSVC-36",
     "CSVC-18",
     "CSVC-30",
     "CSVC-31",
