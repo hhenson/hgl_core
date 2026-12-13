@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 215,
+  "cases_with_more_than_three_rules": 216,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "7912e5815b791782484868f76a1f95d3c3f20a6c",
   "rules": {
@@ -1855,6 +1855,7 @@
         ],
         "runtime": [
           "conformance.runtime::a_returned_error_is_a_value_at_a_capture_boundary",
+          "conformance.runtime::returned_error_differs_from_silence_invalidation_and_null",
           "conformance.runtime::tagged_outcomes_publish_each_repeat"
         ],
         "runtime_realtime": []
@@ -1877,7 +1878,8 @@
           "conformance.runtime::negated_value_short_circuit_control",
           "conformance.runtime::reads_after_guards_run",
           "conformance.runtime::reads_interleaved_run",
-          "conformance.runtime::reads_mixed_run"
+          "conformance.runtime::reads_mixed_run",
+          "conformance.runtime::returned_error_differs_from_silence_invalidation_and_null"
         ],
         "runtime_realtime": []
       },
@@ -5958,7 +5960,11 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.native_temporal_hooks::duplicate_start_hook",
+          "conformance.native_temporal_hooks::duplicate_stop_hook",
+          "conformance.native_temporal_hooks::start_without_when"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6990,7 +6996,10 @@
     "SDOC-6": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.doc_only_documented.consumer::documentation_only_changes_preserve_results",
+          "conformance.doc_only_plain.consumer::documentation_only_changes_preserve_results"
+        ],
         "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
@@ -8234,6 +8243,11 @@
           "conformance.language.rejected::arrival_read_plainly",
           "conformance.language.rejected::departure_read_as_nullable",
           "conformance.language.rejected::departure_read_plainly",
+          "conformance.language.rejected::rolling_window_minimum_above_maximum",
+          "conformance.language.rejected::rolling_window_mixed_size_kinds",
+          "conformance.language.rejected::rolling_window_string_size",
+          "conformance.language.rejected::rolling_window_zero_duration_maximum",
+          "conformance.language.rejected::rolling_window_zero_ticks",
           "conformance.language.rejected::window_delta_constructed"
         ],
         "runtime": [
@@ -8298,7 +8312,11 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_returned_error_is_a_value_at_a_capture_boundary",
+          "conformance.runtime::returned_error_differs_from_silence_invalidation_and_null",
+          "conformance.runtime::tagged_outcomes_publish_each_repeat"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/types-and-values.md",
@@ -9111,7 +9129,6 @@
     "GEN-38",
     "NATIVE-1",
     "NATIVE-2",
-    "NATIVE-3",
     "NATIVE-4",
     "NATIVE-5",
     "NATIVE-7",
@@ -9120,7 +9137,6 @@
     "SDOC-3",
     "SDOC-4",
     "SDOC-5",
-    "SDOC-6",
     "SDOC-7",
     "SDOC-8",
     "SDOC-10",
@@ -9129,7 +9145,6 @@
     "TST-19",
     "TST-20",
     "TST-21",
-    "TYPE-13",
     "TYPE-20",
     "TYPE-21",
     "TYPE-22",
@@ -9180,9 +9195,9 @@
   ],
   "suite_counts": {
     "core_conformance": 255,
-    "language_accepted": 288,
-    "language_rejected": 572,
-    "runtime": 526,
+    "language_accepted": 290,
+    "language_rejected": 580,
+    "runtime": 527,
     "runtime_realtime": 2
   }
 }
