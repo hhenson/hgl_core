@@ -165,6 +165,59 @@ const fn constant_labels(quote: Quote) -> i64 {
     return matches
 }
 
+const fn once() -> i64 {
+    var calls = 0
+    for name, value in ({
+        calls += 1
+        Quote(label: "first", bid: 7, ask: 2.5, open: true)
+    }) { }
+    return calls
+}
+
+const fn from_snapshot() -> i64 {
+    var quote = Quote(label: "first", bid: 7, ask: 2.5, open: true)
+    var bid = 0
+    for name, value in quote {
+        quote.bid = 99
+        if name == "bid" { bid = value }
+    }
+    return bid
+}
+
+const fn explicit_read_after_field_assign() -> tuple<i64, i64, i64> {
+    var quote = Quote(label: "first", bid: 7, ask: 2.5, open: true)
+    var bound = 0
+    var attr = 0
+    var dot = 0
+    for name, value in quote {
+        if name == "label" {
+            quote.bid = 99
+        }
+        if name == "bid" {
+            bound = value
+            attr = getattr_(quote, name)
+            dot = quote.bid
+        }
+    }
+    return (bound, attr, dot)
+}
+
+const fn explicit_read_after_rebind() -> tuple<i64, i64> {
+    var quote = Quote(label: "first", bid: 7, ask: 2.5, open: true)
+    var bound = 0
+    var attr = 0
+    for name, value in quote {
+        if name == "label" {
+            quote = Quote(label: "next", bid: 1, ask: 3.5, open: false)
+        }
+        if name == "bid" {
+            bound = value
+            attr = getattr_(quote, name)
+        }
+    }
+    return (bound, attr)
+}
+
 const fn empty(structure: Empty) -> i64 {
     var count = 0
     for name in structure { count += 1 }
@@ -261,6 +314,37 @@ Status:
 */
 test a_struct_with_no_field_runs_no_pass {
     assert empty(Empty()) == 0
+}
+
+/**
+A `for` over a struct evaluates the expression after `in` once, before the
+first pass, and an assignment to the place it read changes no pass.
+
+Rules:
+    CTRL-17
+
+Status:
+    agreed
+*/
+test whole_struct_is_held_once {
+    assert once() == 1
+    assert from_snapshot() == 7
+}
+
+/**
+While `value` holds the field from before the first pass, an explicit read
+`getattr_(quote, name)` or `quote.bid` reads `quote` as it is at that point of
+the body, after a field assignment or a rebind in an earlier pass.
+
+Rules:
+    CTRL-17, CTRL-15
+
+Status:
+    agreed
+*/
+test explicit_struct_read_sees_assigned_place {
+    assert explicit_read_after_field_assign() == (7, 99, 99)
+    assert explicit_read_after_rebind() == (7, 1)
 }
 
 /**
