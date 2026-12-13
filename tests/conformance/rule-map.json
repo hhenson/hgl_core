@@ -1,7 +1,7 @@
 {
   "cases_with_more_than_three_rules": 217,
   "generated_by": "python3 -B scripts/check_conformance.py",
-  "language_spec_revision": "546e5184346672da82bbb597dba63e8731d8ea34",
+  "language_spec_revision": "6a94caf90e89ebff173083505326878421f0db98",
   "rules": {
     "ASG-1": {
       "cases": {
@@ -3226,6 +3226,8 @@
           "conformance.runtime::a_struct_field_can_be_designated",
           "conformance.runtime::a_timer_can_designate_an_ordinary_input",
           "conformance.runtime::a_tuple_position_is_designated",
+          "conformance.runtime::an_ordinary_reader_gets_no_tick_after_expiry",
+          "conformance.runtime::first_write_after_expiry_wakes_a_ref_follower_once",
           "conformance.runtime::generic_ref_input_and_ref_result_bind_from_connection_type",
           "conformance.runtime::rebinding_an_alarm_nodes_input_does_not_run_the_handler_again",
           "conformance.runtime::valid_of_a_ref_parameter_is_whether_a_reference_is_present"
@@ -7467,7 +7469,9 @@
           "conformance.runtime::a_struct_field_can_be_designated",
           "conformance.runtime::a_timer_can_designate_an_ordinary_input",
           "conformance.runtime::a_tuple_position_is_designated",
+          "conformance.runtime::an_ordinary_reader_gets_no_tick_after_expiry",
           "conformance.runtime::dictionary_key_moves_to_invalid",
+          "conformance.runtime::first_write_after_expiry_wakes_a_ref_follower_once",
           "conformance.runtime::generic_ref_input_and_ref_result_bind_from_connection_type",
           "conformance.runtime::growing_list_position_becomes_invalid",
           "conformance.runtime::nested_dictionary_key_moves_to_invalid",
@@ -9265,7 +9269,7 @@
     "core_conformance": 255,
     "language_accepted": 291,
     "language_rejected": 593,
-    "runtime": 531,
+    "runtime": 533,
     "runtime_realtime": 2
   }
 }

@@ -24,8 +24,10 @@ or any other unusual construct is reported: the compiler reads it too. An
 example of a head writes the placeholder `ID`, which is shaped like no rule ID.
 
 Paths are Markdown files or directories searched recursively; with no path,
-the repository's `spec` directory is checked. Exit 0 when every head is the
-form, 1 when one is not or an ID has two heads, 2 when a path cannot be read.
+the repository's `spec` directory is checked. A nested repository (a directory
+with `.git`) descends only into its `spec` subdirectory, if it has one. Exit 0
+when every head is the form, 1 when one is not or an ID has two heads, 2 when
+a path cannot be read.
 """
 
 import re
@@ -83,12 +85,25 @@ def collect(documents):
     return findings, duplicates
 
 
+def _walk_markdown(directory):
+    """Yield Markdown files in `directory`, restricting repositories to `spec/`."""
+    if (directory / ".git").exists():
+        directory = directory / "spec"
+        if not directory.is_dir():
+            return
+    for entry in sorted(directory.iterdir()):
+        if entry.is_dir() and not entry.is_symlink():
+            yield from _walk_markdown(entry)
+        elif entry.is_file() and entry.name.endswith(".md"):
+            yield entry
+
+
 def markdown_files(paths):
     """Yield the Markdown files named by files and directories in `paths`."""
     for path in paths:
         path = Path(path)
         if path.is_dir():
-            yield from sorted(path.rglob("*.md"))
+            yield from _walk_markdown(path)
         elif path.is_file():
             yield path
         else:
