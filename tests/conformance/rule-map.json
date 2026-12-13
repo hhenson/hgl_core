@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 216,
+  "cases_with_more_than_three_rules": 217,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "7912e5815b791782484868f76a1f95d3c3f20a6c",
   "rules": {
@@ -5926,7 +5926,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.native_interface_visibility.reader::call_private_native_const"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -5986,7 +5988,9 @@
         "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::a_run_configuration_constructed"
+          "conformance.language.rejected::DuplicateNativeProperty",
+          "conformance.language.rejected::a_run_configuration_constructed",
+          "conformance.language.rejected::assign_native_type_property"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -5998,7 +6002,9 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.native_interface_visibility.reader::call_private_native_const"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -8727,6 +8733,10 @@
         ],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::enum_construction_unknown_number",
+          "conformance.language.rejected::enum_construction_unknown_spelling",
+          "conformance.language.rejected::enum_construction_wrong_argument_type",
+          "conformance.language.rejected::enum_member_without_context",
           "conformance.language.rejected::enum_to_float",
           "conformance.language.rejected::text_to_enum"
         ],
@@ -8941,7 +8951,8 @@
         ],
         "language_rejected": [
           "cold.booth::fee",
-          "conformance.bare_alias.reader::read_bare_alias_before_local"
+          "conformance.bare_alias.reader::read_bare_alias_before_local",
+          "conformance.native_interface_visibility.reader::call_private_native_const"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -8956,7 +8967,8 @@
           "cold.counter::exported_operator_accepts_candidates_across_modules"
         ],
         "language_rejected": [
-          "cold.press::use@13"
+          "cold.press::use@13",
+          "conformance.native_interface_visibility.reader::call_private_native_const"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -9111,11 +9123,9 @@
     "GEN-36",
     "GEN-37",
     "GEN-38",
-    "NATIVE-1",
     "NATIVE-2",
     "NATIVE-4",
     "NATIVE-5",
-    "NATIVE-7",
     "RUN-5",
     "SDOC-2",
     "SDOC-3",
@@ -9180,7 +9190,7 @@
   "suite_counts": {
     "core_conformance": 255,
     "language_accepted": 290,
-    "language_rejected": 575,
+    "language_rejected": 582,
     "runtime": 526,
     "runtime_realtime": 2
   }
