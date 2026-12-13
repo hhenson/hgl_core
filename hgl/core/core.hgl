@@ -3225,8 +3225,9 @@ Core's read contract covers fields of a struct or an `error`, alongside
 candidates a program declares for a type with no member of its own, such
 as an enum. A struct's or an `error`'s dot binds core's candidate
 whatever is declared, a generic candidate included, or, of a hook's
-child, calls none (GEN-19c); a candidate naming one of them as its first
-parameter's type rejects (GEN-19, condition 6).
+child, calls none (GEN-19c); a candidate declared outside core naming one
+of them as its first parameter's type rejects where declared (GEN-19,
+condition 6).
 The member name is a constant `str`. Written with one,
 `getattr_(x, "name")` is the read `x.name` and binds as it does (GEN-19b):
 of a structural connection's field it is the structural projection. An
@@ -3234,7 +3235,10 @@ assignment into a field, `x.name = v`, calls `setattr_` rather than
 `getattr_`, and an `error`'s fields are read-only. Properties of a
 capability, a native type, or a `delta<T>`, `.value` and `.error` of a
 `result` or `capture`, and a child of a type with children (the language's
-TIME-9) in a hook (`quote.bid`) take no candidate.
+TIME-9) in a hook (`quote.bid`) take no candidate; any other name on a
+native type rejects (`member.unknown`) whatever is declared, and a
+candidate of `getattr_` declared outside core naming a native type as its
+first parameter's type rejects where declared (GEN-19c, condition 5).
 
 | Value | Member | Result |
 | --- | --- | --- |

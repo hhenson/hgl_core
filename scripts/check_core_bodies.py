@@ -26,10 +26,10 @@ Brackets on a list, a dictionary or a tuple and dots on a struct are not
 judged: a read or an assignment through one binds core's candidate whatever a
 program declares, but for a read of a hook's child, which calls none (GEN-19c;
 GEN-19d; GEN-19, condition 6; GEN-20, condition 4; CORE-11).
-A bracket or a dot whose operand is a `T?` or a `result` of one of those is not
-judged yet: a program's candidate generic in its first parameter takes that
-operand whole and outranks core's, and the language has not decided whether
-such a read is closed (hhenson/hgl_spec#438).
+A bracket or a dot read whose operand is a `T?` or a `result` of one of those
+is closed in the same way (GEN-19e, conditions 1 and 4-6; CORE-11); an
+assignment into a place that holds a `T?` or a `result` is not covered by that
+rule and is not judged yet.
 
 Exit codes:
   0  No unexpected findings, stale baseline entries, or unresolved calls.

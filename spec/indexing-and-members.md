@@ -87,8 +87,12 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   may declare one for a type with no member of its own, an enum, or a generic
   one; a struct's or an `error`'s dot binds core's candidate whatever is
   declared, or, of a hook's child, calls none (GEN-19c), and a candidate
-  naming one of them as its first parameter's type rejects where declared
-  (GEN-19, condition 6). The brackets of a list, a
+  declared outside core naming one of them as its first parameter's type
+  rejects where declared (GEN-19, condition 6). A native type's properties are
+  likewise all the members it has: any other name rejects (`member.unknown`)
+  whatever is declared, and a candidate of `getattr_` or `setattr_` declared
+  outside core naming a native type as its first parameter's type rejects
+  where declared (GEN-19c, condition 5). The brackets of a list, a
   dictionary and an ordinary tuple, and the written `getitem_(x, k)` call on
   one, bind core's candidate whatever is declared (GEN-19d, condition 1): of
   an ordinary value, of a structural connection and of an atomic one, each as
