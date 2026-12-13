@@ -1045,6 +1045,28 @@
       "source": "spec/services.md",
       "status": "proposed"
     },
+    "CSVC-32": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
+    },
+    "CSVC-33": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/services.md",
+      "status": "proposed"
+    },
     "CSVC-4": {
       "cases": {
         "core_conformance": [],
@@ -9548,6 +9570,7 @@
     "CSVC-12",
     "CSVC-19",
     "CSVC-20",
+    "CSVC-33",
     "CSVC-21",
     "CSVC-22",
     "CSVC-13",
@@ -9556,6 +9579,7 @@
     "CSVC-24",
     "CSVC-29",
     "CSVC-15",
+    "CSVC-32",
     "CSVC-25",
     "CSVC-26",
     "CSVC-16",

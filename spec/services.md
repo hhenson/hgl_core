@@ -4,7 +4,7 @@ Status: CSVC-1 to CSVC-9 are agreed: each states decisions of the
 owner-reviewed
 [design note](https://github.com/hhenson/hgl_spec/blob/main/explanations/services-and-adaptors.md)
 and names their items. The note's item SVC-n is the language's rule
-SVC-n. CSVC-10 to CSVC-31 are proposed (hgl_core#566): the note does not
+SVC-n. CSVC-10 to CSVC-33 are proposed (hgl_core#566): the note does not
 decide them. `hgl/` declares none of `response`, `request_id` and
 `channel_status` yet (hgl_core#565). CSVC-9 gives the shape of a native
 adaptor for C++ alone (hgl_core#564). No compiler implements the
@@ -15,7 +15,7 @@ language's forms yet, so no example here is compiled or run.
 The language's
 [services chapter](https://github.com/hhenson/hgl_spec/blob/main/spec/language/services-and-adaptors.md)
 says what a service, a channel, an adaptor and a `bind` are, and in which
-cycle a value crosses each (SVC-1 to SVC-41). This contract says what the
+cycle a value crosses each (SVC-1 to SVC-43). This contract says what the
 run does for them: the cycle an outside event runs in, how many the run
 holds, how a channel call receives them, what a link's status is, when a
 fed-back value is delivered, what an adaptor reads of its clients, what a
@@ -53,7 +53,7 @@ SVC-16).
 
 | Term | Reading | Rule |
 | --- | --- | --- |
-| Instance | Of a channel: the channel, with its type arguments, at one path, with the adaptor bound to serve it. Each has its own pending arrivals, bound, status and lifetime | SVC-3, SVC-11 |
+| Instance | Of a channel: the channel, with its generic arguments, types and values alike (SVC-3b), at one path, with the adaptor bound to serve it. Each has its own pending arrivals, bound, status and lifetime | SVC-3, SVC-11 |
 | Offer | Target code gives the run a value of a channel's output type | CSVC-2, CSVC-9 |
 | Arrival | A value the run holds for a channel instance: an offer it accepted, or what an HGL adaptor assigns | CSVC-1, SVC-9 |
 | Pending | Of an arrival: held, and not yet taken or dropped | CSVC-2 |
@@ -72,7 +72,7 @@ words.
 flowchart LR
     A[The calling adaptor] -->|a value sent, in its cycle| N[What serves the channel]
     N -->|offer| P[Pending arrivals, at most max_pending]
-    P -->|as a cycle begins, the form takes| R[The channel call's result]
+    P -->|in a later cycle, the form takes| R[The channel call's result]
     N -->|setting| S[The status]
 ```
 
@@ -122,10 +122,10 @@ flowchart LR
 
 ### Receiving
 
-- **CSVC-3.** As a cycle begins, a channel call takes from the pending
-  arrivals of its instance as its form says, and publishes what it took
-  to its result in that cycle (the note's SVC-16). The table is for a
-  channel `wire` whose output type is R.
+- **CSVC-3.** In a cycle a channel call takes from the arrivals of its
+  instance that were pending as the cycle began, as its form says, and
+  publishes what it took to its result in that cycle (the note's
+  SVC-16). The table is for a channel `wire` whose output type is R.
 
   | Form | Takes | The result | Left pending |
   | --- | --- | --- | --- |
@@ -220,7 +220,8 @@ flowchart LR
   4. What a client sends, a key it joins or leaves and a request,
      reaches the adaptor in the cycle it is sent, or, where the
      language delivers it through a feedback, in the cycle after (the
-     note's SVC-23).
+     note's SVC-23). CSVC-25 proposes one exception: a request whose
+     time-out is due in the cycle a feedback would deliver it.
   5. A request is outstanding from when it is sent until it is
      answered, it times out, or its client is removed, and then its
      entry leaves `requests`. The adaptor learns of a time-out as that
@@ -241,10 +242,14 @@ flowchart LR
   1. The run makes each response from the outcome it took (CSVC-6) and
      the request it kept. An adaptor assigns outcomes and never a
      `response`.
-  2. A response is published as a whole value of its type is (the
-     language's TIME-7). `outcome` ticks in every response (ERR-2), so
-     every response is a tick, and `request` ticks as a whole value of
-     Req does.
+  2. A response is published field by field, each as a `return` of
+     its value to an endpoint of the field's type is (the language's
+     TIME-7): `request` of the request's value, and `outcome` of the
+     outcome. `outcome` ticks in every response (ERR-2), so every
+     response is a tick, and `request` is a tick only where that
+     `return` is one. A `response<Req, Resp>` whose Req holds an
+     `atomic` is no ordinary value type (TYPE-12), and is published so
+     too.
   3. A request has exactly one response, with two exceptions. One
      whose client is removed first has none (the note's SVC-6). One
      whose response is not delivered when the run ends has none
@@ -254,8 +259,9 @@ flowchart LR
      delivered in a later cycle, which the run schedules, however many
      there are and however the adaptor assigned them.
   5. The cycle and the code of a time-out, when a request counts as
-     answered, and the order and the cycles of delivery are proposed
-     (CSVC-25, CSVC-16, CSVC-26, CSVC-17, CSVC-27).
+     answered, the order and the cycles of delivery, and the types Req
+     may be are proposed (CSVC-25, CSVC-16, CSVC-26, CSVC-17, CSVC-27,
+     CSVC-32).
 
 ### Simulation
 
@@ -275,15 +281,15 @@ flowchart LR
 ### Native adaptors
 
 - **CSVC-9.** A target implements a native adaptor as code that the run
-  makes once for each channel instance the adaptor is bound to (the
-  note's SVC-30, SVC-31). Whatever the target names them, it has these
-  parts, the input entry and the offer only where the channel has that
-  direction (SVC-14).
+  makes once for each channel instance that the adaptor serves and the
+  run calls (the note's SVC-30, SVC-31). Whatever the target names them, it has
+  these parts, the input entry and the offer only where the channel has
+  that direction (SVC-14).
 
   | Part | From | What it is |
   | --- | --- | --- |
   | Options | The run | Each option of the declaration, with the value its `bind` gave or its default, set before `start` is called and fixed for the run |
-  | `start` | The implementation | Called in the run's start phase, once |
+  | `start` | The implementation | Called in the run's start phase, at most once |
   | The input entry, `when` | The implementation | Where the channel has a parameter: called with what is sent on the channel, in the cycle it is sent |
   | `stop` | The implementation | Called when the run stops, at most once |
   | An offer | The run | Where the channel has a result type: gives the run a value of that type. One kind returns at once, accepted or refused, and one waits for room (CSVC-2) |
@@ -299,15 +305,22 @@ flowchart LR
      thread. An offer that waits may be made from any thread but one on
      which the run is calling `start`, the input entry or `stop`. After
      `stop` each does nothing.
-  4. A `start` that fails fails the run's start phase (CRUN-6).
+  4. A `start` that fails fails the run's start phase (CRUN-6). Where
+     that phase fails before it reaches an instance, by a node's start
+     or by another instance's, that instance's `start` is not called.
   5. A native adaptor is not told the form its channel is received with
      (CSVC-3).
   6. The contract passes no handle to HGL. What the link holds, a
      socket or a session, stays in target code (the language's TIME-6,
      NATIVE-6), and only values of the channel's two types cross.
-  7. The order of `start` and `stop` among the run's nodes, what a
-     failure names, and an instance closed by a failed `start` are
-     proposed (CSVC-18, CSVC-30, CSVC-31).
+  7. A generic `bind` gives the adaptor one instance for each
+     instantiation of its channel that the run calls, and none for
+     another (SVC-3b). This rule does not say whether one is made for
+     a bound instance that nothing calls.
+  8. The order of `start` and `stop` among the run's nodes, what a
+     failure names, and when an instance is open are proposed
+     (CSVC-18, CSVC-30, CSVC-31). So is what the input entry is called
+     with (CSVC-20, CSVC-33).
 
   Illustration, the note's C++ shape, here for
   `channel fix_channel(send: Msg) -> Msg` and
@@ -339,9 +352,9 @@ Each is decided on its own (hgl_core#566).
 
 | Subject | Rules |
 | --- | --- |
-| Arrivals and the bound | CSVC-10, CSVC-11, CSVC-12, CSVC-19, CSVC-20 |
+| Arrivals and the bound | CSVC-10, CSVC-11, CSVC-12, CSVC-19, CSVC-20, CSVC-33 |
 | Status | CSVC-21, CSVC-22, CSVC-13 |
-| Ids, keys and requests | CSVC-14, CSVC-23, CSVC-24, CSVC-29, CSVC-15 |
+| Ids, keys and requests | CSVC-14, CSVC-23, CSVC-24, CSVC-29, CSVC-15, CSVC-32 |
 | Time-outs and responses | CSVC-25, CSVC-26, CSVC-16, CSVC-17, CSVC-27, CSVC-28 |
 | The life of a native adaptor | CSVC-18, CSVC-30, CSVC-31 |
 
@@ -366,7 +379,8 @@ Each is decided on its own (hgl_core#566).
 
   1. An HGL adaptor makes at most one arrival in a cycle. One made with
      the call live and no other pending is taken by the next cycle
-     under every form. So an instance whose call is live in every cycle
+     under every form, where the call is live in that cycle too
+     (CSVC-19). So an instance whose call is live in every cycle
      of the run never meets its bound.
   2. An arrival that finds the instance at its bound as that cycle ends
      is refused, and so dropped: an HGL adaptor has no offer that
@@ -379,8 +393,13 @@ Each is decided on its own (hgl_core#566).
      taken in its turn: under the plain call after every one before
      it, and so not by the next cycle.
 - **CSVC-19.** Proposed: a channel call that is not live in a cycle, one
-  in a branch not selected then (the language's CTRL-2), takes nothing
-  in it.
+  in a branch not selected in it (the language's CTRL-2, SVC-40), takes
+  nothing and sends nothing in it. This excepts CSVC-3, items 1 and 2,
+  and the cycle that CSVC-1 has a pending arrival make due (item 2). The
+  arrivals a cycle may take are fixed as it begins (CSVC-1, CSVC-3).
+  Whether the call is live in it is known only where the cycle
+  evaluates the branch's selector (the language's TIME-2), and the call
+  takes there, from those arrivals.
 
   1. While its call is not live an instance still gains arrivals, up
      to its bound: offers to it while it is open (CSVC-31), and what an
@@ -389,33 +408,45 @@ Each is decided on its own (hgl_core#566).
      time (CSVC-12) only while the call is live, as the cycle last
      completed left it. While it is not, they make none due and
      schedule none, however many are pending and whenever each was
-     made.
+     made. A cycle that was due or scheduled for a take still runs
+     where the call is no longer live in it: it takes nothing, and
+     nothing is due after it on the arrivals' account.
   3. The call takes as CSVC-3 says in the first cycle it is live again,
      and what that cycle leaves pending makes the next one due: as
      CSVC-1 says where a native adaptor serves the instance, and at the
      time CSVC-12 schedules, one smallest step later, where an HGL
      adaptor does.
   4. Its result, as a branch's, is the language's (CTRL-2).
+  5. What the call sends is CSVC-20's: nothing in a cycle in which it
+     is not live, and its argument in the cycle its branch starts.
 - **CSVC-20.** Proposed: a value crosses a channel whole. A tick sends,
   and a tick makes an arrival, only where it leaves the connection
   [readable whole](#terms). That it is valid, or all valid one level
   deep (END-7), is not enough.
 
-  1. In each cycle in which the argument of a channel call ticks and is
-     readable whole, the value so read is given to what serves the
-     channel, whatever part of it ticked.
+  1. A channel call sends in each cycle in which it is live (CSVC-19),
+     its argument counts as modified for it, and the argument is
+     readable whole. It sends the value so read, whatever part of it
+     ticked. The argument counts as modified where it ticks, and, for
+     a call in a branch, in the cycle the branch starts with the
+     argument already valid, published in that cycle or not (the
+     language's CTRL-2, SVC-40). CSVC-33 proposes what a value sent
+     gives what serves the channel.
   2. What an HGL adaptor assigns to the channel it serves makes an
      arrival in each cycle in which it ticks and is readable whole: the
      value so read, whatever part of it ticked.
-  3. Any other tick of either sends nothing and makes no arrival. It
-     is no failure, and nothing is held back for it: the next tick that
+  3. Any other tick of either sends nothing and makes no arrival, a
+     tick of the argument while the call is not live among them. It is
+     no failure, and nothing is held back for it: the next tick that
      leaves the connection readable whole crosses as items 1 and 2
-     say.
+     say, and so does what the argument holds when the call's branch
+     next starts.
   4. An offer gives a whole value of the result type.
   5. This rule is for every channel that the language's proposal
      SVC-41 admits: one whose types are written with no
      `rolling_window` and no `signal` at any depth, the argument of a
-     `delta` aside (TYPE-12). A
+     `delta` aside (TYPE-12), and whose parameter is no `T?` of a T
+     that is no ordinary value type (TYPE-14). A
      `delta<dict<i64, rolling_window<i64, 2>>>` is an ordinary value
      type (TYPE-16), and a value of it crosses whole as any other
      does. A window takes one value at a time and is read as a list
@@ -424,6 +455,24 @@ Each is decided on its own (hgl_core#566).
      rejects.
   6. Which result types `burst` admits, so that its list is an ordinary
      value's, is the language's (SVC-16, TYPE-12).
+- **CSVC-33.** Proposed: each channel instance has one connection of
+  the channel's parameter type, which holds what was last sent on it. A
+  value that the call sends (CSVC-20) is published to that connection
+  as a `return` of the value is (the language's TIME-7), and is given
+  to what serves the channel only where that publication is a tick.
+
+  1. An HGL adaptor reads that connection as what is sent (SVC-9). A
+     native adaptor's input entry is called with the value sent, once
+     for each such tick (CSVC-9).
+  2. A scalar and an atomic tick with every value sent, one equal to
+     the one before it included. A value that leaves nothing to
+     publish, an empty list sent after an empty list or a set with the
+     members the connection holds, is given to neither kind of
+     adaptor: nothing is modified, and the input entry is not called.
+     This excepts CSVC-3, item 6, and CSVC-9's input entry for such a
+     value.
+  3. So a native adaptor and an HGL one that serve one channel are
+     given the same values in the same cycles (CSVC-8).
 
 ### Status
 
@@ -438,11 +487,17 @@ Each is decided on its own (hgl_core#566).
      serves the channel, and an accepted offer is still an arrival.
 - **CSVC-22.** Proposed: the status of an instance that a native adaptor
   serves is `not_connected` when the graph starts, and is published then
-  as a constant is.
-- **CSVC-13.** Proposed: each setting is delivered in a cycle that
-  begins after it is made, which it makes due as an arrival does
-  (CSVC-1): in the order set, one in a cycle, and after the cycle the
-  graph starts in.
+  as a constant is. It is published whether or not anything reads it,
+  and its publication makes a cycle due at the run's start (CRUN-2),
+  as that of a constant in the graph does: a run with such an instance
+  has that cycle.
+- **CSVC-13.** Proposed: each setting of an instance is delivered in a
+  cycle that begins after it is made, which it makes due as an arrival
+  does (CSVC-1). The settings of one instance are delivered in the
+  order set, one in a cycle, and the first of them in a cycle after
+  the one at the run's start, which publishes the status CSVC-22 gives.
+  Settings of two instances have no order between them, and one cycle
+  may deliver one of each.
 
   1. Each setting is a tick of the status, one equal to the status
      before it included. None is dropped or merged.
@@ -486,11 +541,31 @@ Each is decided on its own (hgl_core#566).
   run schedules. The adaptor has already read `requests` in the cycle
   it answers. A request that its time-out answers leaves as CSVC-25
   says, in the time-out's own cycle, and schedules no cycle after it.
+- **CSVC-32.** Proposed: a request crosses whole, as a value on a
+  channel does (CSVC-20). The entry of `requests` for a request is
+  published as a `return` of the request's value to an endpoint of Req
+  is (the language's TIME-7), as the `request` of its response is
+  (CSVC-7).
+
+  1. What an adaptor reads and what a call is given (CSVC-6, CSVC-7)
+     are for every `request` that the language's proposal SVC-42
+     admits: one whose parameter type is written with no
+     `rolling_window` and no `signal` at any depth, the argument of a
+     `delta` aside (TYPE-12), and is no `T?` of a T that is no ordinary
+     value type (TYPE-14).
+  2. Core states nothing for a `request` that SVC-42 rejects. A window
+     takes one value at a time and is read as a list (TYPE-11), so
+     neither an entry nor a response holds a request of one whole.
+     `dict<request_id, Req>` is no type for a Req of `atomic<Quote>?`
+     (TYPE-14).
+  3. An `atomic` in Req is admitted: an `atomic<list<i64>>` is one
+     value to an endpoint of its type.
 
 ### Time-outs and responses
 
-- **CSVC-25.** Proposed: a request's time-out is due at the request's
-  evaluation time plus its `timeout`, and the run schedules that time.
+- **CSVC-25.** Proposed: for a `timeout` of more than zero, a request's
+  time-out is due at the request's evaluation time plus its `timeout`,
+  and the run schedules that time.
   As that cycle begins the run takes the time-out's response (CSVC-26),
   and the request's entry leaves `requests` in it, whether or not
   requests reach the adaptor through a feedback.
@@ -499,7 +574,11 @@ Each is decided on its own (hgl_core#566).
      alike. In real time its cycle runs as CRUN-5 says.
   2. Where that cycle is the one in which a feedback would add the
      entry, the entry is never added: `requests` has no entry for the
-     request and does not tick on its account.
+     request and does not tick on its account. This excepts CSVC-5,
+     item 2, and CSVC-6, item 4, for that entry.
+  3. Core states nothing for a `timeout` that is not more than zero:
+     that time is no later than the request's own cycle (CRUN-3). The
+     language does not say whether one is admitted (SVC-7).
 - **CSVC-26.** Proposed: a request is answered in the cycle its response
   is taken, whenever that response is delivered.
 
@@ -510,6 +589,10 @@ Each is decided on its own (hgl_core#566).
      dropped: the time-out is the request's response.
   3. Once a request is answered, its time-out schedules no time: that
      time has a cycle only where something else is due at it (CRUN-4).
+  4. No response is taken from what the adaptor assigns for a request
+     whose client is removed in that cycle: the removal cancels it for
+     the whole of the cycle. A time-out due in that cycle is taken
+     first, and the request is then not cancelled (CSVC-28).
 - **CSVC-16.** Proposed: the `err` of a time-out is an `error` with the
   code `request.timeout`.
 - **CSVC-17.** Proposed: responses taken in one cycle for one call, a
@@ -542,7 +625,9 @@ Each is decided on its own (hgl_core#566).
      cycle.
   3. The request's entry leaves `requests` in that cycle, or through a
      feedback in the cycle after. Until then the adaptor still reads it,
-     and what the adaptor answers for it is dropped.
+     and what the adaptor answers for it is dropped. An entry that a
+     feedback delivers in the cycle of the removal, for a request sent
+     the cycle before, is delivered, and leaves in the cycle after.
   4. A client built later in the same place, a `map`'s child for the
      same key among them, is another client. Its requests have ids of
      their own, and nothing of the removed client's reaches it.
@@ -553,6 +638,14 @@ Each is decided on its own (hgl_core#566).
      and the adaptor does not read it there. The time-out's response
      is dropped with the client's queue (item 2), and the request
      schedules no later cycle.
+  6. A cancellation is for the whole of the cycle of the removal,
+     whatever the ranks at which the adaptor's entry ticks and the
+     child is removed in it (the language's TIME-2). The request is not
+     outstanding in that cycle, so an entry for it that ticks there,
+     before the removal's rank included, is dropped (CSVC-6, item 6).
+     The request is not answered (CSVC-26), CSVC-15 keeps its entry for
+     no further cycle and schedules none, and it leaves `requests` as
+     item 3 says.
 
 ### The life of a native adaptor
 
@@ -569,16 +662,22 @@ Each is decided on its own (hgl_core#566).
      a generic adaptor (SVC-3), have no stated order among them.
 - **CSVC-30.** Proposed: a failure of `start`, of the input entry or of
   `stop` fails the run in the phase start, evaluation or stop (CRUN-6).
-  It names the adaptor, the channel with its type arguments, and the
-  path, where CRUN-6 names a node.
+  It names the adaptor, the channel with its generic arguments, types
+  and values alike (SVC-3b), and the path, where CRUN-6 names a node.
 - **CSVC-31.** Proposed: an instance that a native adaptor serves is
   open from when its `start` is called until its `stop` is called, or
-  until its `start` fails, and is closed after.
+  until its `start` fails. It is closed before and after, and for the
+  whole run where its `start` is never called.
 
-  1. An offer to a closed instance is refused, and a setting to one does
-     nothing.
+  1. An offer to a closed instance adds no arrival. The kind that
+     returns at once says it is refused, and the kind that waits
+     returns at once, having done nothing (CSVC-9). A setting to a
+     closed instance does nothing.
   2. An offer that is waiting when the instance closes, by a `stop` or
-     by a failed `start`, returns refused.
+     by a failed `start`, stops waiting and returns, and its value is
+     no arrival. That kind of offer has no answer to give, where the
+     kind that returns at once says accepted or refused (CSVC-9): what
+     made it learns of the close from its own `stop` or failed `start`.
   3. When a run ends, by its `end`, its host's stop or a failure, what
      is not yet delivered is dropped: pending arrivals, settings,
      fed-back values and queued responses. An outstanding request then
@@ -643,7 +742,26 @@ that is not selected for three cycles, and `a` and `b` are accepted
 meanwhile under `max_pending: 2`. No cycle is due on their account, and
 a third offer is refused or waits. In the first cycle in which the
 branch is selected again the call takes `a`, and `b` makes the next
-cycle due.
+cycle due. A tick of `x` while the branch is not selected sends
+nothing. In the cycle the branch starts again what `x` then holds,
+where it is readable whole, is sent once, published in that cycle or
+not (CSVC-20).
+
+Proposed illustration (CSVC-20, CSVC-33): a channel's parameter type is
+`list<i64>`, and the call's argument publishes `[]` at S,
+`delta<list<i64>>(updated: [1: 5])` at S + 1us, which leaves position 0
+unset, and `[]` at S + 2us.
+
+| Time | Sent | What serves the channel is given |
+| --- | --- | --- |
+| S | `[]` | `[]`: the first publication is a tick |
+| S + 1us | Nothing: the argument is not readable whole | Nothing |
+| S + 2us | `[]` | Nothing: the instance's connection holds `[]`, and the publication is no tick |
+
+A native adaptor's input entry is called once, at S, and an HGL
+adaptor's read of what is sent ticks once, at S. With a parameter type
+of `atomic<list<i64>>` the value sent at S + 2us is a tick, and both
+are given it.
 
 Proposed illustration (CSVC-11, CSVC-12, CSVC-19): an HGL adaptor serves
 the instance under `max_pending: 1`, and assigns `a` and then `b` in two
@@ -684,6 +802,10 @@ the run's first cycle.
 
 `m` is taken in the first cycle, though both settings were made before
 it was offered: a setting and an arrival have no order between them.
+The first cycle is at the run's start, and runs whether or not the
+adaptor reads the status (CSVC-22). A second instance's settings are
+delivered beside these, in the same cycles or in others: the two have
+no order between them.
 
 ### A channel an HGL adaptor serves
 
@@ -810,7 +932,7 @@ T + 2us.
 | `r1` | Cancelled at T: no response, and its time-out schedules nothing |
 | The response to `r2` | Dropped: nothing is delivered, and T + 1us is not scheduled on its account |
 | `r1` in `requests` | Leaves at T, or at T + 1us where the requests cross a feedback |
-| A reply for `r1` that the adaptor assigns at T or later | Dropped |
+| A reply for `r1` that the adaptor assigns at T or later | Dropped, at T whatever the adaptor's rank in that cycle |
 | The new child | Another client: its requests have new ids, and it is delivered nothing of `r1` or `r2` |
 
 Had `r1`'s time-out been due at T, the cycle of the removal, `r1` would
@@ -831,11 +953,11 @@ under way completes.
 | The outstanding request | No response, and no time-out |
 | A response taken and not yet delivered | Not delivered (CSVC-7, item 3) |
 | The native adaptor's `stop` | Called once, before any node is stopped |
-| An offer waiting for room | Returns refused |
-| An offer or a setting made after `stop` is called | Nothing: the offer is refused (CSVC-9) |
+| An offer waiting for room | Stops waiting and returns: its value is no arrival |
+| An offer or a setting made after `stop` is called | Nothing: an offer adds no arrival, and the kind that returns at once says refused (CSVC-9) |
 
 Proposed illustration (CSVC-31). A native adaptor's `start` fills the
 bound from a thread of its own, which then waits on a further offer, and
 `start` fails. The start phase fails (CSVC-9), `stop` is not called
-(CSVC-18), the waiting offer returns refused, and a later offer is
-refused.
+(CSVC-18), the waiting offer stops waiting and returns with its value
+no arrival, and a later offer adds none.
