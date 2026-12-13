@@ -911,7 +911,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "agreed"
+      "status": "mixed"
     },
     "CSVC-21": {
       "cases": {
