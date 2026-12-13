@@ -246,8 +246,8 @@ A `Type` written as a generic argument may be the type query of a local, an
 unassigned `var`, a call, a constructor or a module constant, and is settled
 in each call: through a generic caller, by name, in a generic struct, and
 for each candidate an overloaded query selects. Types with equal `Type`
-arguments are one type. The fixture's assertion that `type(first)` is written
-`"Tagged<i64>"` is left out: no sentence spells it yet (hgl_core#550).
+arguments are one type, and a generic struct's `Type` text writes its
+arguments in angle brackets.
 
 Rules:
     TYPE-18, GEN-13, GEN-7
@@ -282,6 +282,7 @@ test late_type_generic_arguments {
     assert wrapped.inner.value == 7
     assert type(first) == type(second)
     assert type(first) != type(Tagged<type(1.0)>(value: 7))
+    assert convert<str>(type(first)) == "Tagged<i64>"
     unassigned = 5
     assert unassigned == 5
 }
