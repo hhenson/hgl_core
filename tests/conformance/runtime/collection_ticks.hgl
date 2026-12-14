@@ -881,8 +881,8 @@ test an_empty_set_delta_ticks_only_where_it_makes_the_set_valid {
 
 /**
 A set delta that only removes a member the set does not hold is no tick.
-The set [1] is published whole; removing 9 changes nothing and wakes no
-reader, and publishing [1, 2] then does.
+The set `{1,}` is published whole. Removing 9 changes nothing and wakes
+no reader, and publishing `{1, 2}` then does.
 
 Rules:
     TIME-7, TYPE-16, END-3, END-5
@@ -931,7 +931,7 @@ test a_removal_of_an_absent_member_reads_back_as_no_change {
 
 /**
 A set given, whole, the members it holds is no tick.
-The set [1] is published whole twice, then [1, 2] twice. The second of
+The set `{1,}` is published whole twice, then `{1, 2}` twice. The second of
 each pair changes nothing and wakes no reader.
 
 Rules:

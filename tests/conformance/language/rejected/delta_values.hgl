@@ -68,7 +68,7 @@ Status:
 const fn seal(change: delta<dict<i64, str>>) -> delta<dict<i64, str>> {
     var next = change
     # expect-error(name, "binding.immutable")
-    next.removed = [3]
+    next.removed = {3,}
     return next
 }
 

@@ -3473,11 +3473,15 @@ class BodyAuditor:
             return ExprInfo(f"tuple<{', '.join(elem_types)}>", any_temp)
         if k in ("SequenceExpr", "SetExpr", "KeyedExpr"):
             any_temp = False
+            temporal_key = False
             has_pairs = k == "KeyedExpr"
             element_types: list[str | None] = []
             key_types: list[str | None] = []
             value_types: list[str | None] = []
-            expected_gen = split_generic_type(strip_nullable(expected_type)) if expected_type is not None else None
+            expected_shape = strip_nullable(expected_type) if expected_type is not None else ""
+            expected_gen = split_generic_type(expected_shape)
+            expected_name = expected_gen[0] if expected_gen is not None else expected_shape
+            struct_literal = k == "KeyedExpr" and expected_name in self.index.struct_types
             expected_element = (
                 expected_gen[1][0]
                 if expected_gen is not None and expected_gen[0] in ("list", "set")
@@ -3489,17 +3493,52 @@ class BodyAuditor:
                         has_pairs = True
                         parts = [part for part in c.significant_children() if part.kind != "Colon"]
                         if len(parts) >= 2:
+                            if struct_literal:
+                                field_info = self.visit_expr(parts[-1])
+                                any_temp = any_temp or field_info.is_temporal
+                                continue
                             expected_key = expected_gen[1][0] if expected_gen is not None and expected_gen[0] == "dict" else None
                             expected_value = expected_gen[1][1] if expected_gen is not None and expected_gen[0] == "dict" else None
                             key_info = self.visit_expr(parts[0], expected_type=expected_key)
                             value_info = self.visit_expr(parts[-1], expected_type=expected_value)
                             key_types.append(key_info.ty)
                             value_types.append(value_info.ty)
+                            temporal_key = temporal_key or key_info.is_temporal
                             any_temp = any_temp or key_info.is_temporal or value_info.is_temporal
                         continue
                     info = self.visit_expr(c, expected_type=expected_element)
                     element_types.append(info.ty)
                     any_temp = any_temp or info.is_temporal
+            if struct_literal:
+                return ExprInfo(expected_type, any_temp)
+
+            # EXPR-33 passes each set member or dictionary pair to the implicit
+            # operator. A dictionary with ordinary keys remains structural.
+            implicit_op = None
+            if not has_pairs and any_temp and (k == "SetExpr" or expected_name == "set"):
+                implicit_op = "make_set_"
+                operands = tuple(ty or "unknown" for ty in element_types)
+            elif has_pairs and temporal_key and (k == "KeyedExpr" or expected_name == "dict"):
+                implicit_op = "make_dict_"
+                operands = tuple(
+                    f"tuple<{key}, {value}>"
+                    if key not in (None, "unknown") and value not in (None, "unknown")
+                    else "unknown"
+                    for key, value in zip(key_types, value_types)
+                )
+            if implicit_op is not None:
+                self.check_operator_call(
+                    node=node,
+                    op=implicit_op,
+                    arg_types=operands,
+                    named_arg_types={},
+                    config_names=set(),
+                    option_values={},
+                    target_type=None,
+                    expected_type=expected_type,
+                    has_temporal_arg=True,
+                )
+
             if expected_gen is not None and expected_gen[0] in ("list", "set") and not has_pairs:
                 if any(
                     ty is None

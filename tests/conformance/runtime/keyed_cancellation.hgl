@@ -372,7 +372,7 @@ Status:
 */
 test set_delta_observer_cancels_silently {
     assert eval set_observes_delta(step: [1, 2, 3, 4]) == [
-        [5], _, _, delta<set<i64>>(added: {6,}),
+        {5,}, _, _, delta<set<i64>>(added: {6,}),
     ]
     assert eval observe_set_delta(step: [1, 2, 3, 4]) == [true, _, _, true]
 }

@@ -567,6 +567,47 @@ class CheckCoreBodiesTests(unittest.TestCase):
                 },
             )
 
+    def test_audits_implicit_temporal_collection_operators(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="core_implicit_collections_") as td:
+            mut_core = copy_core_tree(Path(td))
+            (mut_core / "core" / "implicit_collections_probe.hgl").write_text(
+                """module core part implicit_collections_probe
+
+export operator watch_set(value: set<i64>) -> i64
+impl fn watch_set(value: set<i64>) -> i64 { when { return 0 } }
+export operator watch_dict(value: dict<str, i64>) -> i64
+impl fn watch_dict(value: dict<str, i64>) -> i64 { when { return 0 } }
+
+fn lifted_set(a: i64, b: i64) -> i64 => watch_set({a, b})
+fn lifted_dict(key: str, value: i64) -> i64 => watch_dict({key: value})
+fn bracketed_set(a: i64) -> set<i64> => [a]
+fn bracketed_dict(key: str) -> dict<str, i64> => [key: 1]
+
+const fn ordinary_set(a: i64) -> set<i64> => {a,}
+const fn ordinary_dict(key: str) -> dict<str, i64> => {key: 1}
+fn structural_dict(value: i64) -> i64 => watch_dict({"fixed": value})
+struct BracedFields { value: i64 }
+fn structural_struct(value: i64) -> BracedFields => {value: value}
+""",
+                encoding="utf-8",
+            )
+            code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
+            self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
+            self.assertEqual(data["unresolved_calls"], [])
+            findings = [
+                (finding["operator"], finding["call"], tuple(finding["operand_types"]))
+                for finding in data["unexpected"]
+            ]
+            self.assertCountEqual(
+                findings,
+                [
+                    ("make_set_", "{a, b}", ("i64", "i64")),
+                    ("make_dict_", "{key: value}", ("tuple<str, i64>",)),
+                    ("make_set_", "[a]", ("i64",)),
+                    ("make_dict_", "[key: 1]", ("tuple<str, i64>",)),
+                ],
+            )
+
     def test_safe_concrete_private_intrinsic_and_requires_calls_are_accepted(self) -> None:
         with tempfile.TemporaryDirectory(prefix="core_200_safe_") as td:
             mut_core = copy_core_tree(Path(td))
