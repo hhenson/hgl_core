@@ -1,7 +1,7 @@
 {
   "cases_with_more_than_three_rules": 217,
   "generated_by": "python3 -B scripts/check_conformance.py",
-  "language_spec_revision": "415c5ff5030f54fee5ac32f04d7341cba83e70a6",
+  "language_spec_revision": "c6f7a6253b271b5210f63ed6c856a4b4444e00a1",
   "rules": {
     "ASG-1": {
       "cases": {
@@ -3347,6 +3347,7 @@
         "language_accepted": [
           "conformance.language.accepted::a_nested_type_query_describes_type_without_evaluating",
           "conformance.language.accepted::constants",
+          "conformance.language.accepted::generic_struct_str_argument_text",
           "conformance.language.accepted::nested_descriptor_queries"
         ],
         "language_rejected": [
@@ -9589,6 +9590,7 @@
           "conformance.language.accepted::constants",
           "conformance.language.accepted::default_selected_in_instance",
           "conformance.language.accepted::generic_defaults_can_name_types_that_share_a_field_or_formal_name",
+          "conformance.language.accepted::generic_struct_str_argument_text",
           "conformance.language.accepted::identity_and_keys",
           "conformance.language.accepted::inherited_named_query_defaults",
           "conformance.language.accepted::inherited_packed_query_defaults",
@@ -10377,7 +10379,7 @@
   ],
   "suite_counts": {
     "core_conformance": 255,
-    "language_accepted": 294,
+    "language_accepted": 295,
     "language_rejected": 611,
     "runtime": 534,
     "runtime_realtime": 2
