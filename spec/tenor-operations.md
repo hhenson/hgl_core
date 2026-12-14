@@ -23,10 +23,11 @@ are native, in `hgl/native/tenors.hgl`.
 
 ## Rules
 
-- **TEN-1.** The symbol operators admit the operand types of the first
-  table below. Every other pairing is a source rejection,
-  `operator.no_candidate`. Scaling commutes, and admits its operands in
-  either order; a date is the left operand.
+- **TEN-1.** Core's candidates for a tenor take the operand types of
+  the first table below. A program can declare further candidates
+  (GEN-4, GEN-5, OPS-1). A pairing with no applicable candidate rejects
+  with `operator.no_candidate`. Scaling commutes and admits its operands
+  in either order. A date is the left operand.
 - **TEN-2.** A sum, a difference, a negation, and a scaling apply to each
   count. The operands of a sum or a difference are of one form: a tenor of
   business days with one of months and days is an HGL error with code

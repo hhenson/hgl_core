@@ -3535,6 +3535,7 @@
       "cases": {
         "core_conformance": [
           "core_conformance::a_chain_is_lifted_over_its_connections",
+          "core_conformance::conversion_options_are_lifted_inputs",
           "core_conformance::fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position",
           "core_conformance::fixed_nullable_ordered_keeps_member_and_seed_ticks_separate",
           "core_conformance::fixed_nullable_tree_leaves_an_unchanged_pair_idle",
@@ -3977,6 +3978,7 @@
       "cases": {
         "core_conformance": [
           "core_conformance::a_chain_is_lifted_over_its_connections",
+          "core_conformance::conversion_options_are_lifted_inputs",
           "core_conformance::duration_remainder_in_graph",
           "core_conformance::lifted_comparison_defaults_in_a_graph",
           "core_conformance::lifted_empty_enum_conversion",
@@ -7159,6 +7161,7 @@
         "core_conformance": [
           "core_conformance::an_f64_is_rounded_as_asked",
           "core_conformance::an_f64_that_is_no_i64_fails",
+          "core_conformance::conversion_options_are_lifted_inputs",
           "core_conformance::enum_numbers_use_the_conversion_policy",
           "core_conformance::lifted_empty_enum_failure_escapes",
           "core_conformance::lifted_enum_conversions",
@@ -10378,7 +10381,7 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 255,
+    "core_conformance": 256,
     "language_accepted": 295,
     "language_rejected": 611,
     "runtime": 534,
