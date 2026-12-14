@@ -7,13 +7,13 @@ struct Slip<T> {
 const fn manifest(batch: list<delta<delta<set<i64>>>>) -> delta<tuple<i64, str>> {
     let saved = batch[0]
     let removed = saved.removed
-    let marker: set<i64> = [12]
+    let marker: set<i64> = {12,}
     if removed == marker { return (7, null) }
     return (null, "docked")
 }
 
 const fn arrival() -> str? {
-    let change = delta<set<i64>>(added: [12])
+    let change = delta<set<i64>>(added: {12,})
     let pair = manifest([change])
     return pair[1]
 }
@@ -32,7 +32,7 @@ Status:
 test set_deltas_can_be_stored_and_used_to_build_a_tuple_delta {
     assert arrival() == "docked"
     let expected: tuple<i64?, str?> = (7, null)
-    assert manifest([delta<set<i64>>(removed: [12])]) == expected
+    assert manifest([delta<set<i64>>(removed: {12,})]) == expected
 }
 
 const fn tide_arrival(change: delta<rolling_window<i64?, 4>>) -> i64? => change.value
@@ -55,7 +55,7 @@ test nullable_window_deltas_carry_scalar_and_composite_arrivals {
 }
 
 const fn rope() -> list<i64>? {
-    let change = delta<dict<str, atomic<list<i64>?>>>(updated: ["red": [4, 6]])
+    let change = delta<dict<str, atomic<list<i64>?>>>(updated: {"red": [4, 6]})
     return change.updated["red"].value
 }
 
@@ -73,7 +73,7 @@ test a_dictionary_delta_accepts_a_bare_atomic_payload {
 }
 
 const fn cargo(load: str, unload: str) -> delta<set<str>> =>
-    delta<set<str>>(added: [load], removed: [unload])
+    delta<set<str>>(added: {load,}, removed: {unload,})
 const fn observe() -> set<str> => cargo("rope", "sail").added
 
 /**
@@ -87,6 +87,6 @@ Status:
     agreed
 */
 test a_set_delta_can_be_constructed_with_distinct_dynamic_members {
-    let expected: set<str> = ["rope"]
+    let expected: set<str> = {"rope",}
     assert observe() == expected
 }

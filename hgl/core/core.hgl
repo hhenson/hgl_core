@@ -980,7 +980,7 @@ Examples:
     A dictionary's read, in value code.
 
     ~~~hgl
-    let prices: dict<str, f64> = ["a": 1.5, "b": 2.0]
+    let prices: dict<str, f64> = {"a": 1.5, "b": 2.0}
     let found: f64 = get(prices, "a")
     assert found == 1.5
     let missing: f64? = get(prices, "z")
@@ -991,11 +991,11 @@ Examples:
     A fallback gives a value directly. A present zero is kept.
 
     ~~~hgl
-    let counts: dict<str, i64> = ["full": 10, "empty": 0]
+    let counts: dict<str, i64> = {"full": 10, "empty": 0}
     assert get(counts, "full", 7) == 10
     assert get(counts, "missing", 7) == 7
     assert get(counts, "empty", 7) == 0
-    let samples: dict<str, i64?> = ["seen": 1]
+    let samples: dict<str, i64?> = {"seen": 1}
     let fallback: i64? = null
     assert get(samples, "missing", fallback) == null
     ~~~
@@ -1004,7 +1004,7 @@ Examples:
 
     ~~~hgl
     fn price_of(book: dict<str, f64>) -> f64 => get(book, "a")
-    assert eval price_of(book: [["a": 1.0], _, ["a": 2.0, "b": 3.0]]) == [1.0, _, 2.0]
+    assert eval price_of(book: [{"a": 1.0}, _, {"a": 2.0, "b": 3.0}]) == [1.0, _, 2.0]
     ~~~
 
 Rules:
@@ -2236,11 +2236,11 @@ Examples:
     assert odd != odd
     assert [1, 2] == [1, 2] && [1, 2] != [1, 2, 3]
     assert (1, "a") == (1, "a")
-    let book: dict<str, i64> = ["a": 1, "b": 2]
-    let again: dict<str, i64> = ["b": 2, "a": 1]
+    let book: dict<str, i64> = {"a": 1, "b": 2}
+    let again: dict<str, i64> = {"b": 2, "a": 1}
     assert book == again
-    let members: set<i64> = [1, 2]
-    let reordered: set<i64> = [2, 1]
+    let members: set<i64> = {1, 2}
+    let reordered: set<i64> = {2, 1}
     assert members == reordered
     assert convert<i64>("4") == convert<i64>("4")
     assert (1 <=> 2) == CmpResult.less && (1 <=> 2) != .greater
@@ -2721,15 +2721,15 @@ export operator compare_<L, R>(lhs: L, rhs: R) -> CmpResult
 /**
 Convert a value to another type: `convert<f64>(count)`.
 
-Nothing changes a value's type without it, but an integer literal
-written where an `f64` is expected. A conversion that cannot fail gives
+An integer literal fits an expected `f64`. For an `i64` binding in that
+place, write `convert<f64>(count)`. A conversion that cannot fail gives
 the new value. One that can fail, as reading a number or a `bool` from
 a `str` can, gives a `result<T, error>`, or with `invalid: .fail` the
 value itself and an error that escapes where it fails. A `result` takes
 its form from its place: where an `i64` is expected, `convert<i64>(text)`
 gives the value or raises its error, and where an `i64?` is, null for a
-failure. Any conversion this table does not show is rejected where it
-is written.
+failure. The table lists core's conversions. A program can declare
+other candidates. A call with no matching candidate rejects.
 
 | From | To |
 | --- | --- |
@@ -2744,6 +2744,7 @@ is written.
 | `tenor` | `str` |
 | `Type` | `str` |
 | A list, a set, a dictionary, a tuple, a struct | `str` |
+| A list, set or dictionary delta | `str` |
 | A nullable whose payload's type has `str` | `str` |
 | `error` | `str` |
 | A `result` whose value and error types have text | `str` |
@@ -2805,7 +2806,7 @@ Returns:
     | `datetime` to `date` | The date of the instant, in UTC |
     | `tenor` to `str` | Its text, in its largest units, a unit whose count is zero not written, and `-` before the units of a count below zero: `1Y6M`, `2W`, `0D`, `1M-1D` |
     | `Type` to `str` | Its canonical diagnostic spelling: `list<i64, 2>`, `dict<str, f64>`, `i64?`, a struct by its name (TYPE-18, FMT-5) |
-    | A list, a set, a dictionary, a tuple or a struct to `str` | The value as a program writes it, a `str` among its parts in quotes: `[1, 2]`, `["a": 1]`, `(1, "a")`, `Point(x: 1.0, y: 2.0)` |
+    | A list, a set, a dictionary, a tuple or a struct to `str` | The value as a program writes it, a `str` among its parts in quotes: `[1, 2]`, `{1, 2}`, `{"a": 1}`, `(1, "a")`, `Point(x: 1.0, y: 2.0)` |
     | A list, set or dictionary delta to `str` | Its TYPE-16 constructor, omitting empty or null properties (FMT-5) |
     | A nullable to `str` | The payload's text, or `null` where the value has none |
     | `error` to `str` | Its constructor, a null `code` left out |
@@ -2822,17 +2823,16 @@ Raises:
       Err carries this code and nothing is raised.
 
 Ticks:
-    - With a value, the call is evaluated directly, with no timing of its
-      own.
-    - Where a graph gives it a connection, the call is lifted: the value
-      is an input, and the options bind when the graph is built. The
-      result ticks in each cycle in which the value ticks, an equal
-      result included. Under `.error` an Err is a tick of ordinary data,
-      and a later success ticks in its turn.
+    - With only ordinary values, the call is evaluated directly.
+    - In a lifted call, a connection given to `value`, `rounding` or
+      `nan` is an input. A tick of any input gives a result when the
+      call is admitted, an equal result included. Under `.error` an Err
+      is a tick of ordinary data, and a later success ticks in its turn.
 
 Validity:
-    The value is valid before the call is admitted; a silent one gives
-    the value it holds.
+    A silent input supplies its retained value. An invalid `rounding`
+    or `nan` input supplies its default. The value follows the selected
+    parameter's lifting rules (FN-11, FN-12).
 
 Examples:
     ~~~hgl
@@ -2845,6 +2845,8 @@ Examples:
     enum Side { buy = -2, sell = 7 }
 
     fn whole(value: f64) -> i64 => convert<i64>(value, invalid: .fail)
+    fn round_by(price: f64, mode: Rounding) -> i64 =>
+        convert<i64>(price, rounding: mode, invalid: .fail)
 
     assert convert<f64>(3) == 3.0
     assert convert<bool>(7) && !convert<bool>(0)
@@ -2890,6 +2892,7 @@ Examples:
     assert shapes == [Circle(radius: 1.0)]
 
     assert eval whole(value: [2.9, -2.9]) == [2, -2]
+    assert eval round_by(price: [1.5, _, _], mode: [_, .ceiling, .floor]) == [1, 2, 1]
     ~~~
 
     Proposed (OPS-7): an integer-to-enum conversion uses the checked
@@ -2909,7 +2912,7 @@ Examples:
 
 Rules:
     OPS-4, OPS-6, OPS-7, OPS-8, NUM-10, TEN-9, FMT-5, EXPR-5, EXPR-12, ERR-11,
-    ERR-15, TYPE-3, TYPE-7, FN-6, FN-11
+    ERR-15, TYPE-3, TYPE-7, FN-6, FN-11, FN-12, GEN-4, GEN-5
 */
 export operator convert<T, V, O>(value: V) -> O
     requires O in {T, result<T, error>}
@@ -2925,7 +2928,7 @@ element of an empty list. Called by name, `and_(a, b)` evaluates both
 arguments, once each, in written order, as any call does: it
 short-circuits nothing. Where a graph gives it connections, both are
 inputs and both must be valid. A chain of three or more joined by `&&`
-alone is `all_`.
+alone without intervening parentheses is `all_`.
 
 Args:
     lhs: The left operand.
@@ -2972,7 +2975,7 @@ element of an empty list. Called by name, `or_(a, b)` evaluates both
 arguments, once each, in written order, as any call does: it
 short-circuits nothing. Where a graph gives it connections, both are
 inputs and both must be valid. A chain of three or more joined by `||`
-alone is `any_`.
+alone without intervening parentheses is `any_`.
 
 Args:
     lhs: The left operand.
@@ -3048,8 +3051,9 @@ export operator not_(value: bool) -> bool
 Whether every one of a number of bools is true: a chain of three or
 more joined by `&&` alone, `a && b && c`, is `all_(a, b, c)`.
 
-A chain that mixes `&&` and `||` is not. Core's candidate for bools is
-`and_` applied left to right. Written as the chain, in value and runtime
+Grouping changes the calls. `(a && b) && c` calls `and_` twice. Core's
+candidate for an ungrouped chain applies `and_` from left to right.
+Written as the chain, in value and runtime
 contexts it short-circuits as its links do: an operand after a false one
 is not evaluated. Called by name, `all_(a, b, c)` evaluates every
 argument, once each, in written order, as any call does.
@@ -3083,7 +3087,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-5, EXPR-2, EXPR-6, FN-6, FN-11
+    OPS-5, EXPR-2, EXPR-6, EXPR-20, FN-6, FN-11
 */
 export operator all_(values: ...bool) -> bool
 
@@ -3091,8 +3095,9 @@ export operator all_(values: ...bool) -> bool
 Whether any one of a number of bools is true: a chain of three or more
 joined by `||` alone, `a || b || c`, is `any_(a, b, c)`.
 
-A chain that mixes `||` and `&&` is not. Core's candidate for bools is
-`or_` applied left to right. Written as the chain, in value and runtime
+Grouping changes the calls. `(a || b) || c` calls `or_` twice. Core's
+candidate for an ungrouped chain applies `or_` from left to right.
+Written as the chain, in value and runtime
 contexts it short-circuits as its links do: an operand after a true one
 is not evaluated. Called by name, `any_(a, b, c)` evaluates every
 argument, once each, in written order, as any call does.
@@ -3126,7 +3131,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-5, EXPR-2, EXPR-6, FN-6, FN-11
+    OPS-5, EXPR-2, EXPR-6, EXPR-20, FN-6, FN-11
 */
 export operator any_(values: ...bool) -> bool
 
@@ -3429,10 +3434,15 @@ Returns:
 
 Ticks:
     - A value call returns a string.
-    - A lifted call ticks when an input ticks and the call is admitted.
+    - A lifted call ticks when an input ticks and all inputs are admitted
+      and read successfully.
 
 Validity:
-    Each input connection of a lifted call must be valid.
+    Each input connection must be valid. A fixed list waits for `all_valid`.
+    An unsized list needs only `valid` for admission.
+
+Raises:
+    - `value.unset_read`: a lifted call reads an unsized `list<str>` with a gap.
 
 Examples:
     ~~~hgl
@@ -3442,7 +3452,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-11, EXPR-14, FN-6, FN-8, FN-18, GEN-6
+    OPS-11, END-8, EXPR-14, FN-6, FN-8, FN-11, FN-12, FN-18, GEN-6, TIME-1
 */
 export operator join<...As>{separator: str = " "}(pieces: ...As) -> str
 

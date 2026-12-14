@@ -3,7 +3,7 @@
 Status: MAP-1 through MAP-10, RED-1 through RED-7 and SET-1 through SET-3
 are agreed, but for the sentences of MAP-2, MAP-5 and MAP-10 that begin
 "Proposed:". MAP-2's two, the selection of a function given bare, stay
-proposed until the language agrees it (FN-17). `hgl/` declares `map` and
+proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
 `reduce` and defines their fixed-size candidates. The other candidates
 declare native implementation obligations. `hgl/` declares `keys`, and
 not yet `union`, `intersection` or `difference`. The properties of `add_`
@@ -325,7 +325,7 @@ with a child function that returns a result.
   child reads the entry of its own key, or position. Proposed: a function
   given bare as `f`, an operator or a generic function, prefers the member
   type of a dictionary or list and the whole type of any other argument
-  (FN-17, GEN-3), so `map(add_, a, b)` over two `list<i64, N>` selects
+  (FN-17, GEN-34, GEN-35), so `map(add_, a, b)` over two `list<i64, N>` selects
   `add_`'s candidate for two `i64`. Proposed: where a more specific member
   choice contradicts the call's known types, the best compatible choice
   may pass a collection whole. At least one argument still splits (MAP-3).

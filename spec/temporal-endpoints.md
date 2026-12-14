@@ -161,7 +161,11 @@ selectors follow the language contract rather than this one-endpoint table.
   The nullable of a type with children, `Quote?`, has its V's children (the
   language's TYPE-9). While it holds a published null, `valid(x)` and
   `all_valid(x)` return true and `valid` of each child returns false. While
-  it holds none, each returns what it does for the V.
+  it holds a V, each returns what it does for the V. Publishing null
+  invalidates each previously valid child. An active input bound to
+  that child wakes its subscriber, with `modified` false for that input
+  (END-4, TIME-9). A later value or delta starts from an invalid V
+  (TYPE-9).
   The [collection validity cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/collection_ticks.hgl)
   check a fixed list, a tuple and a struct, and a struct with an optional
   field.
@@ -235,15 +239,15 @@ selectors follow the language contract rather than this one-endpoint table.
   (the language's ERR-14). A `V` or `V?` place rejects the read with
   `payload.unguarded` for every window (TYPE-11). A node publishes a V to
   a window, which arrives, and nothing else.
-  The delta of a window of a nullable V, `rolling_window<f64?, 3>`, is
-  the nullable's own delta, `delta<f64?>`, which holds what arrived, a
-  null among them, so that a null that arrives is told from no change
-  where the delta is a struct's field, a tuple's position or an entry
-  (the language's TYPE-11, TYPE-16): `delta_value(x)` gives
-  `delta<f64?>(value: 1.0)` for 1.0 and `delta<f64?>()` for a null. Such
-  a window also takes its delta as the arrival it holds, as `replay`
-  publishes a recorded one (the language's TIME-7). `removed_value(x)`
-  of it gives the V itself, null included.
+  For a nullable V the arrival delta is `delta<atomic<V>>` (TYPE-11,
+  TYPE-16a). It distinguishes a null arrival from no change. For
+  `rolling_window<f64?, 3>`, `delta_value(x)` gives
+  `delta<f64?>(value: 1.0)` for 1.0 and `delta<f64?>()` for null.
+  For `rolling_window<list<i64>?, 3>` it gives
+  `delta<atomic<list<i64>?>>(value: [1, 2])` for the whole list and
+  `delta<atomic<list<i64>?>>()` for null. Such a window also takes its
+  delta as an arrival when `replay` publishes a recorded one (TIME-7).
+  `removed_value(x)` gives the V itself, null included.
   A window emptied by exits stays valid. Where a value leaves and none
   arrives, `last_modified(x)` is the exit's time.
   The
@@ -467,9 +471,9 @@ module examples.set_updates
 fn change_members(command: i64) -> set<i64> {
     inject out
     when {
-        if command == 1 { return delta<set<i64>>(added: [1]) }
-        out = delta<set<i64>>(added: [2, 3])
-        out = delta<set<i64>>(removed: [1, 2])
+        if command == 1 { return delta<set<i64>>(added: {1,}) }
+        out = delta<set<i64>>(added: {2, 3})
+        out = delta<set<i64>>(removed: {1, 2})
     }
 }
 
@@ -482,8 +486,8 @@ fn observe_set_updates(command: i64) -> set<i64> =>
 
 test set_writes_coalesce {
     assert eval observe_set_updates(command: [1, 2]) == [
-        delta<set<i64>>(added: [1]),
-        delta<set<i64>>(added: [3], removed: [1])
+        delta<set<i64>>(added: {1,}),
+        delta<set<i64>>(added: {3,}, removed: {1,})
     ]
 }
 ```

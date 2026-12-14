@@ -46,10 +46,11 @@ const fn total(values: list<f64>) -> f64 {
 }
 ```
 
-- **LIFT-3.** For a temporal list input, invoke `total` with the current
-  ordinary list when `valid(list_value)` holds. A valid `[1.0, 2.0, 3.0]`
-  yields 6.0. A later second-element change giving a valid `[1.0, 5.0, 3.0]`
-  yields 9.0. The helper is invoked once with the list; no per-element lifting
+- **LIFT-3.** For an unsized temporal list of `f64`, invoke `total` with
+  the current ordinary list when `valid(list_value)` holds. A fixed
+  list fits the same parameter (TYPE-10) and needs `all_valid` (LIFT-11).
+  A valid `[1.0, 2.0, 3.0]` yields 6.0. Changing the second element to
+  5.0 yields 9.0. The helper is invoked once with the list; no per-element lifting
   is introduced.
 
 ## Further conformance observations
@@ -68,9 +69,9 @@ const fn total(values: list<f64>) -> f64 {
   no required N is inferred.
 - **LIFT-10.** When a valid empty unsized list is passed to `total`, invoke and
   publish 0.0.
-- **LIFT-11.** When a struct, tuple or fixed-size list that is not all valid
-  (END-8), or a window that is not (END-9), is an input, there is no invocation:
-  lifting does not admit unreadable required data. Nor is there one while a
+- **LIFT-11.** A struct, tuple, fixed-size list or window that is valid
+  but not all valid prevents invocation (END-8, END-9). An invalid input
+  follows LIFT-4 to LIFT-6. There is also no invocation while a
   child of an input, or a child of a child however deep, is a struct, tuple,
   fixed-size list or window that is valid and not all valid: a field, a
   position, an element of an unsized list and an entry of a dictionary

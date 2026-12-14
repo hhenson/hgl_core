@@ -355,7 +355,7 @@ Status:
 */
 const fn blasts_depth_left_out() -> i64 {
     # expect-error(type, "pack.name")
-    return blasts_depth_of{hold: ["face", "depth"]}(blasts_blast, 9)
+    return blasts_depth_of{hold: {"face", "depth"}}(blasts_blast, 9)
 }
 
 /**
@@ -371,7 +371,7 @@ Status:
 */
 const fn blasts_text_where_face_stood() -> i64 {
     # expect-error(type, "type.mismatch")
-    return blasts_depth_of{hold: ["face"]}(blasts_blast, "north", 9)
+    return blasts_depth_of{hold: {"face",}}(blasts_blast, "north", 9)
 }
 
 /**

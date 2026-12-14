@@ -29,7 +29,7 @@ Status:
 test rebinding_an_alarm_nodes_input_does_not_run_the_handler_again {
     assert eval observed_alarm(
         key: ["a", _, "missing", "b"],
-        input: [["a": 7, "b": 8], _, _, _],
+        input: [{"a": 7, "b": 8}, _, _, _],
         spare: [100, _, _, _],
     ) == [_, 7, _, 8]
 }

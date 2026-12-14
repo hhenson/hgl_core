@@ -55,9 +55,9 @@ Status:
     agreed
 */
 test a_write_replaces_an_existing_key_and_adds_a_new_one {
-    let counts: dict<str, i64> = ["bolts": 1]
-    let expected: dict<str, i64> = ["bolts": 5, "nuts": 2]
-    let unchanged: dict<str, i64> = ["bolts": 1]
+    let counts: dict<str, i64> = {"bolts": 1}
+    let expected: dict<str, i64> = {"bolts": 5, "nuts": 2}
+    let unchanged: dict<str, i64> = {"bolts": 1}
     assert restocked(counts) == expected
     assert counts == unchanged
 }
@@ -78,7 +78,7 @@ Status:
     agreed
 */
 test a_place_inside_a_dictionary_entry_is_assigned {
-    let shelves: dict<str, list<StockLine>> = ["front": [StockLine(qty: 5, price: 1.0)]]
+    let shelves: dict<str, list<StockLine>> = {"front": [StockLine(qty: 5, price: 1.0)]}
     assert deepened(shelves)["front"][0].qty == 8
     assert deepened(shelves)["front"][0].price == 1.0
     assert shelves["front"][0].qty == 5

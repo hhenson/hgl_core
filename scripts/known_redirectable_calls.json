@@ -65,56 +65,6 @@
     },
     {
       "kind": "operator_call",
-      "file": "hgl/core/delta_text.hgl",
-      "body": "impl const fn delta_text_member(value: str) -> str",
-      "operator": "format",
-      "call": "format(\"{:?}\", value)",
-      "operand_types": ["str", "str"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/delta_text.hgl",
-      "body": "impl const fn delta_text_member(value: date) -> str",
-      "operator": "format",
-      "call": "format(\"{}\", value)",
-      "operand_types": ["str", "date"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/delta_text.hgl",
-      "body": "impl const fn delta_text_member(value: time) -> str",
-      "operator": "format",
-      "call": "format(\"{}\", value)",
-      "operand_types": ["str", "time"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/delta_text.hgl",
-      "body": "impl const fn delta_text_member(value: datetime) -> str",
-      "operator": "format",
-      "call": "format(\"{}\", value)",
-      "operand_types": ["str", "datetime"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/delta_text.hgl",
-      "body": "impl const fn delta_text_member(value: duration) -> str",
-      "operator": "format",
-      "call": "format(\"{}\", value)",
-      "operand_types": ["str", "duration"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
       "file": "hgl/core/diagnostics.hgl",
       "body": "impl const fn debug_print<...As, ...Ks>(const fmt_str: str, args: ...As, kwargs: ...{Ks})",
       "operator": "format",

@@ -135,7 +135,7 @@ test without_leaves_the_named_parameters_out_of_the_matching {
     assert routes_miles_of(routes_route, 40) == 40
     assert routes_miles_of{drop: "toll"}(routes_route, "x", 40) == 40
     assert routes_miles_of{drop: "cargo"}(routes_route, "x", 41) == 41
-    assert routes_tolls_of{drop: ["port", "miles"]}(routes_route, 6) == 6
+    assert routes_tolls_of{drop: {"port", "miles"}}(routes_route, 6) == 6
 }
 
 const fn loads_load(site: str, tons: i64, grade: str = "b", cover: bool = false) -> i64 => tons
@@ -215,9 +215,9 @@ Status:
     agreed
 */
 test without_several_names_matches_the_parameters_left_in_order {
-    assert blasts_depth_of{hold: ["face"]}(blasts_blast, 9) == 9
-    assert blasts_depth_of{hold: ["face", "charge"]}(blasts_blast, 9, true) == 9
-    assert blasts_depth_of{hold: ["charge", "wet"]}(blasts_blast, 9, 4) == 4
+    assert blasts_depth_of{hold: {"face",}}(blasts_blast, 9) == 9
+    assert blasts_depth_of{hold: {"face", "charge"}}(blasts_blast, 9, true) == 9
+    assert blasts_depth_of{hold: {"charge", "wet"}}(blasts_blast, 9, 4) == 4
     assert blasts_second{one: "face"}(blasts_blast, 9, 5) == 5
     assert blasts_second{one: "tier"}(blasts_blast, "n", 9, 5) == 5
     assert blasts_second{one: "depth", two: "face"}(blasts_blast, 5, true) == 5

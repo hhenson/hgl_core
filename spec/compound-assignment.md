@@ -56,9 +56,9 @@ export operator append<C, T>(var values: C, item: T)
 export operator extend<C, T>(var values: C, items: C)
     requires C in {list<T>, set<T>}
 # Proposed: `extend`, and `iadd_` given a collection, take T from the
-# membership of C alone, which rests on a proposed clause of the
-# language's GEN-3. So do `append`, and `iadd_` given an entry, where the
-# entry is a literal with no type of its own, `append(rows, [])`.
+# membership of C alone (GEN-3c, proposed GEN-34). So do `append`,
+# and `iadd_` given an entry, where the entry is a literal with no
+# type of its own, `append(rows, [])`.
 
 # ASG-7: one candidate for each result type its symbol has, with that
 # symbol's policies and default.
