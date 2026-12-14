@@ -19,8 +19,8 @@ Status:
     agreed
 */
 const fn stamp_manifest_routes() -> i64 {
-    let manifest: dict<i64, str> = [2: "north"]
-    let routes: dict<str, str> = ["north": "east"]
+    let manifest: dict<i64, str> = {2: "north"}
+    let routes: dict<str, str> = {"north": "east"}
     # expect-error(constraint, "requires.unmet")
     return manifest_stamp(false, manifest, routes)
 }

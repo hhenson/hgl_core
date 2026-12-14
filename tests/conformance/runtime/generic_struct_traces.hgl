@@ -189,8 +189,8 @@ test mixed_and_nested_value_argument_structs {
     assert eval same_mixed_i2(value: [Mixed<i64, 2>(value: 20)]) == [Mixed<i64, 2>(value: 20)]
     assert eval same_mixed_opt(value: [Mixed<str?, 1>(value: null), delta<Mixed<str?, 1>>(value: "ok")]) ==
         [Mixed<str?, 1>(value: null), delta<Mixed<str?, 1>>(value: "ok")]
-    assert eval same_fixed_2(value: [Fixed<i64, 2>(items: [1, 2]), delta<Fixed<i64, 2>>(items: delta<list<i64, 2>>(updated: [1: 9]))]) ==
-        [Fixed<i64, 2>(items: [1, 2]), delta<Fixed<i64, 2>>(items: delta<list<i64, 2>>(updated: [1: 9]))]
+    assert eval same_fixed_2(value: [Fixed<i64, 2>(items: [1, 2]), delta<Fixed<i64, 2>>(items: delta<list<i64, 2>>(updated: {1: 9}))]) ==
+        [Fixed<i64, 2>(items: [1, 2]), delta<Fixed<i64, 2>>(items: delta<list<i64, 2>>(updated: {1: 9}))]
     assert eval same_fixed_3(value: [Fixed<i64, 3>(items: [3, 4, 5])]) == [Fixed<i64, 3>(items: [3, 4, 5])]
     assert eval same_pair_buckets(value: [PairBuckets(first: Bucket<1>(value: 1), second: Bucket<2>(value: 2))]) ==
         [PairBuckets(first: Bucket<1>(value: 1), second: Bucket<2>(value: 2))]
@@ -249,17 +249,17 @@ test piecewise_and_collection_value_argument_structs {
     ]
     assert eval same_growing(value: [
         Growing<4>(items: [1, 2]),
-        delta<Growing<4>>(items: delta<list<i64>>(updated: [2: 9])),
+        delta<Growing<4>>(items: delta<list<i64>>(updated: {2: 9})),
     ]) == [
         Growing<4>(items: [1, 2]),
-        delta<Growing<4>>(items: delta<list<i64>>(updated: [2: 9], size_modified: 3)),
+        delta<Growing<4>>(items: delta<list<i64>>(updated: {2: 9}, size_modified: 3)),
     ]
     assert eval same_bucket_list(value: [
         [Bucket<1>(value: 1), Bucket<1>(value: 2)],
-        delta<list<Bucket<1>, 2>>(updated: [0: delta<Bucket<1>>(value: 8)]),
+        delta<list<Bucket<1>, 2>>(updated: {0: delta<Bucket<1>>(value: 8)}),
     ]) == [
         [Bucket<1>(value: 1), Bucket<1>(value: 2)],
-        delta<list<Bucket<1>, 2>>(updated: [0: delta<Bucket<1>>(value: 8)]),
+        delta<list<Bucket<1>, 2>>(updated: {0: delta<Bucket<1>>(value: 8)}),
     ]
 }
 
@@ -289,19 +289,19 @@ Status:
 test inferred_list_size_generic_structs {
     assert eval same_inferred_sized_2(value: [
         1s: InferredSized<2>(items: [19, 31]),
-        2s: delta<InferredSized<2>>(items: delta<list<i64, 2>>(updated: [0: 23])),
+        2s: delta<InferredSized<2>>(items: delta<list<i64, 2>>(updated: {0: 23})),
     ]) == [
         1s: InferredSized<2>(items: [19, 31]),
-        2s: delta<InferredSized<2>>(items: delta<list<i64, 2>>(updated: [0: 23])),
+        2s: delta<InferredSized<2>>(items: delta<list<i64, 2>>(updated: {0: 23})),
     ]
     assert eval same_inferred_sized_3(value: [1s: InferredSized<3>(items: [1, 2, 3])]) ==
         [1s: InferredSized<3>(items: [1, 2, 3])]
     assert eval same_inferred_row_2(value: [
         1s: InferredRow<i64, 2>(items: [19, 31]),
-        2s: delta<InferredRow<i64, 2>>(items: delta<list<i64, 2>>(updated: [1: 37])),
+        2s: delta<InferredRow<i64, 2>>(items: delta<list<i64, 2>>(updated: {1: 37})),
     ]) == [
         1s: InferredRow<i64, 2>(items: [19, 31]),
-        2s: delta<InferredRow<i64, 2>>(items: delta<list<i64, 2>>(updated: [1: 37])),
+        2s: delta<InferredRow<i64, 2>>(items: delta<list<i64, 2>>(updated: {1: 37})),
     ]
     assert eval same_inferred_row_3(value: [1s: InferredRow<i64, 3>(items: [4, 5, 6])]) ==
         [1s: InferredRow<i64, 3>(items: [4, 5, 6])]

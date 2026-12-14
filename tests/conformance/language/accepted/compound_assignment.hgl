@@ -99,7 +99,7 @@ test compound_assignment_updates_a_part_of_a_var {
     assert counted(Tally(count: 1, label: "nut")) == Tally(count: 4, label: "nuts")
     assert bumped_entry([1, 2], 0) == [11, 2]
     assert bumped_entry([1, 2], -1) == [1, 12]
-    let stock: dict<str, i64> = ["bolt": 1, "nut": 2]
+    let stock: dict<str, i64> = {"bolt": 1, "nut": 2}
     assert bumped_key(stock)["bolt"] == 11
     assert bumped_key(stock)["nut"] == 2
     assert bumped_part((1, "a")) == (11, "a")

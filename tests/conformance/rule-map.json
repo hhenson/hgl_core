@@ -1,7 +1,7 @@
 {
   "cases_with_more_than_three_rules": 218,
   "generated_by": "python3 -B scripts/check_conformance.py",
-  "language_spec_revision": "415c5ff5030f54fee5ac32f04d7341cba83e70a6",
+  "language_spec_revision": "c6f7a6253b271b5210f63ed6c856a4b4444e00a1",
   "rules": {
     "ASG-1": {
       "cases": {
@@ -3165,7 +3165,9 @@
     },
     "EXPR-9": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::empty_and_nested_collection_text"
+        ],
         "language_accepted": [
           "conformance.language.accepted::a_dictionary_delta_with_distinct_keys_is_accepted",
           "conformance.language.accepted::a_list_delta_with_distinct_positions_is_accepted",
@@ -3353,6 +3355,7 @@
         "language_accepted": [
           "conformance.language.accepted::a_nested_type_query_describes_type_without_evaluating",
           "conformance.language.accepted::constants",
+          "conformance.language.accepted::generic_struct_str_argument_text",
           "conformance.language.accepted::nested_descriptor_queries"
         ],
         "language_rejected": [
@@ -3540,6 +3543,7 @@
       "cases": {
         "core_conformance": [
           "core_conformance::a_chain_is_lifted_over_its_connections",
+          "core_conformance::conversion_options_are_lifted_inputs",
           "core_conformance::fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position",
           "core_conformance::fixed_nullable_ordered_keeps_member_and_seed_ticks_separate",
           "core_conformance::fixed_nullable_tree_leaves_an_unchanged_pair_idle",
@@ -3982,6 +3986,7 @@
       "cases": {
         "core_conformance": [
           "core_conformance::a_chain_is_lifted_over_its_connections",
+          "core_conformance::conversion_options_are_lifted_inputs",
           "core_conformance::duration_remainder_in_graph",
           "core_conformance::lifted_comparison_defaults_in_a_graph",
           "core_conformance::lifted_empty_enum_conversion",
@@ -7164,6 +7169,7 @@
         "core_conformance": [
           "core_conformance::an_f64_is_rounded_as_asked",
           "core_conformance::an_f64_that_is_no_i64_fails",
+          "core_conformance::conversion_options_are_lifted_inputs",
           "core_conformance::enum_numbers_use_the_conversion_policy",
           "core_conformance::lifted_empty_enum_failure_escapes",
           "core_conformance::lifted_enum_conversions",
@@ -9603,6 +9609,7 @@
           "conformance.language.accepted::constants",
           "conformance.language.accepted::default_selected_in_instance",
           "conformance.language.accepted::generic_defaults_can_name_types_that_share_a_field_or_formal_name",
+          "conformance.language.accepted::generic_struct_str_argument_text",
           "conformance.language.accepted::identity_and_keys",
           "conformance.language.accepted::inherited_named_query_defaults",
           "conformance.language.accepted::inherited_packed_query_defaults",
@@ -10390,8 +10397,8 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 255,
-    "language_accepted": 294,
+    "core_conformance": 256,
+    "language_accepted": 295,
     "language_rejected": 611,
     "runtime": 538,
     "runtime_realtime": 2

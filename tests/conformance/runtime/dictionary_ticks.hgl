@@ -3,8 +3,8 @@ module conformance.runtime part dictionary_ticks
 # A price updates one key. A null requests that key's removal.
 fn write_price(changed_key: str, price: i64?) -> dict<str, i64> {
     when {
-        if price == null { return delta<dict<str, i64>>(removed: [changed_key]) }
-        return delta<dict<str, i64>>(updated: [changed_key: price])
+        if price == null { return delta<dict<str, i64>>(removed: {changed_key,}) }
+        return delta<dict<str, i64>>(updated: {changed_key: price})
     }
 }
 
@@ -63,9 +63,9 @@ fn write_book(step: i64) -> dict<str, i64> {
     inject out
     when {
         if step == 0 { return delta<dict<str, i64>>() }
-        if step == 1 { return delta<dict<str, i64>>(updated: ["A": 7]) }
-        if step == 2 { return delta<dict<str, i64>>(updated: ["A": 9]) }
-        if step == 3 { return delta<dict<str, i64>>(removed: ["B"]) }
+        if step == 1 { return delta<dict<str, i64>>(updated: {"A": 7}) }
+        if step == 2 { return delta<dict<str, i64>>(updated: {"A": 9}) }
+        if step == 3 { return delta<dict<str, i64>>(removed: {"B",}) }
         invalidate(out)
     }
 }
@@ -96,11 +96,11 @@ test an_empty_dictionary_delta_ticks_only_where_it_makes_the_dictionary_valid {
     assert eval price_of_a(step: [0, 0, 1]) == [null, _, 7]
 }
 
-# 0 publishes the empty dictionary whole, and any other step ["A": 7] whole.
+# 0 publishes the empty dictionary whole, and any other step {"A": 7} whole.
 fn write_whole_book(step: i64) -> dict<str, i64> {
     when {
-        if step == 0 { return [] }
-        return ["A": 7]
+        if step == 0 { return {:} }
+        return {"A": 7}
     }
 }
 
@@ -109,7 +109,7 @@ fn whole_book_wakes(step: i64) -> bool => book_valid(write_whole_book(step))
 /**
 An empty dictionary given whole to a valid empty dictionary is no tick.
 The first empty dictionary makes it valid, and ticks; the second changes
-nothing. ["A": 7] given twice ticks twice: each entry given is a
+nothing. {"A": 7} given twice ticks twice: each entry given is a
 publication, as an equal scalar is.
 
 Rules:
@@ -142,7 +142,7 @@ test removing_only_an_absent_key_is_no_tick {
 fn write_ignored_key_removal(step: i64) -> dict<str, i64> {
     inject out
     when {
-        if step == 3 { return delta<dict<str, i64>>(removed: ["z"]) }
+        if step == 3 { return delta<dict<str, i64>>(removed: {"z",}) }
         invalidate(out)
     }
 }

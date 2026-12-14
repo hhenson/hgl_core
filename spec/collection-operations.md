@@ -25,7 +25,7 @@ members one has and the other has not among them (SET-3).
 | `entry in values` | Whether a list or set has the entry, or a dictionary has the key or key-value entry |
 | `remove(var values, key)` | The dictionary without the key, or the set without the member |
 | `make_set_(members...)` | The set of its arguments; `{bid, ask}` with a connection |
-| `make_dict_(entries...)` | The dictionary of its key-value pairs; `[name: bid]` with a connection |
+| `make_dict_(entries...)` | The dictionary of its key-value pairs |
 
 Reference declarations:
 
@@ -116,16 +116,16 @@ no native.
   `tuple<K, V>` of a key and its value: of two pairs with one key, the
   value written last is held, and none gives the empty dictionary. A set
   written out with an entry that is a connection, `{bid, ask}`, is
-  `make_set_(bid, ask)`, and a dictionary written out with a key that is
-  a connection, `[name: bid]`, is `make_dict_((name, bid))` (the
-  language's EXPR-33). Each has a value candidate alone. Given a
+  `make_set_(bid, ask)`. A lifted dictionary literal with `name` as its
+  key and `bid` as its value is `make_dict_((name, bid))` (EXPR-33).
+  Each has a value candidate alone. Given a
   connection in a graph it is lifted (FN-6), as COLL-5 says of `len`,
   `has` and `in_`: each evaluation admitted (FN-11) writes the
   collection whole. An argument that is a struct, a tuple, a fixed list
   or a window is supplied only where it is all valid (FN-11), so a pair
   given by name as one `tuple<K, V>` connection, `make_dict_(entry)`,
   holds the call back while it is valid and not all valid. The pair of
-  the literal `[name: bid]` is supplied where `name` and `bid` would
+  lifted dictionary literal is supplied where `name` and `bid` would
   each be as arguments of their own (EXPR-33). A set is published as
   its change from the set the node holds (TIME-7), so an evaluation
   that gives the set already held is no tick. Called by name, neither
@@ -161,15 +161,15 @@ const fn without(limits: dict<str, i64>, name: str) -> dict<str, i64> {
 fn listed(limits: dict<str, i64>, name: str) -> bool => has(limits, name)
 
 test a_row_for_each_rule {
-    let limits: dict<str, i64> = ["ask": 101, "bid": 100]
-    let unset: dict<str, i64?> = ["ask": null]
-    let d: dict<str, i64> = ["a": 1]
-    let d2: dict<tuple<str, i64>, bool> = [("a", 1): true]
-    let weekend: set<str> = ["sat", "sun"]
-    let sat: set<str> = ["sat"]
-    let sun: set<str> = ["sun"]
+    let limits: dict<str, i64> = {"ask": 101, "bid": 100}
+    let unset: dict<str, i64?> = {"ask": null}
+    let d: dict<str, i64> = {"a": 1}
+    let d2: dict<tuple<str, i64>, bool> = {("a", 1): true}
+    let weekend: set<str> = {"sat", "sun"}
+    let sat: set<str> = {"sat",}
+    let sun: set<str> = {"sun",}
     let none: set<str> = {,}
-    let holidays: set<date> = [@2026-12-25]
+    let holidays: set<date> = {@2026-12-25,}
 
     # COLL-1
     assert count_items([1.5, 2.5, 4.0]) == 3
@@ -188,7 +188,7 @@ test a_row_for_each_rule {
     assert !closed_on(holidays, @2026-12-26)
 
     # COLL-4
-    assert without(limits, "bid") == ["ask": 101]
+    assert without(limits, "bid") == {"ask": 101}
     assert without(limits, "mid") == limits
     assert len(limits) == 2
     var days = weekend
@@ -202,10 +202,10 @@ test a_row_for_each_rule {
 
     # COLL-5
     assert eval listed(
-        limits: [["bid": 100], _, delta<dict<str, i64>>(removed: ["bid"])],
+        limits: [{"bid": 100}, _, delta<dict<str, i64>>(removed: {"bid",})],
         name: ["bid", "ask", _],
     ) == [true, false, false]
-    assert eval listed(limits: [["bid": 100], _], name: [_, "bid"]) == [_, true]
+    assert eval listed(limits: [{"bid": 100}, _], name: [_, "bid"]) == [_, true]
 
     # COLL-6
     assert ("a", 1) in d
@@ -229,17 +229,11 @@ are both present, while `("a", 2)` has the wrong value and `("b", 1)`
 the wrong key. In `d2`, `("a", 1)` is the key itself, so the same pair
 selects the key candidate alone (COLL-6).
 
-A collection written in the call is read as the language says, and is no
-rule of this contract. `has` reads brackets from its candidate's parameter
-(EXPR-9): `has([1, 2, 3], n)` asks a set, and `has(["a": 1], name)` a
-dictionary. `len` has a candidate for a list and one for a set, so
-`len([1, 2, 3])` is the list's 3 and warns that a set reads the brackets
-too (`operator.sequence_reading`; GEN-5, R2). A collection named first, or
-written in braces, has one reading and no warning. No compiler gives the
-two readings of brackets yet: `has(["a": 1], name)` is rejected
-(`operator.no_candidate`) and `len([1, 2, 3])` has no warning until
-[hgl-compiler#1316](https://github.com/hhenson/hgl-compiler/issues/1316)
-lands. The `in` examples also wait for
+`has({1, 2, 3}, n)` asks a set, and `has({"a": 1}, name)` asks a
+dictionary (EXPR-9). A bracketed sequence can have several readings. If
+both the list and set readings fit `len([1, 2, 3])`, it selects the list and
+warns (`operator.sequence_reading`; GEN-5, R2).
+The `in` examples wait for
 [hgl-compiler#1339](https://github.com/hhenson/hgl-compiler/issues/1339).
 
 Deliberate source rejections: `has(values, 1)` for a `list<i64>`, which
@@ -262,20 +256,20 @@ fn both(bid: i64, ask: i64) -> set<i64> => make_set_(bid, ask)
 fn one(entry: tuple<str, f64>) -> dict<str, f64> => make_dict_(entry)
 
 test a_row_for_each_form {
-    let pair: set<i64> = [1, 2]
-    let last: dict<str, f64> = ["a": 1.0]
-    let a1: dict<str, f64> = ["a": 1.0]
-    let a2: dict<str, f64> = ["a": 2.0]
-    let b2: dict<str, f64> = ["b": 2.0]
+    let pair: set<i64> = {1, 2}
+    let last: dict<str, f64> = {"a": 1.0}
+    let a1: dict<str, f64> = {"a": 1.0}
+    let a2: dict<str, f64> = {"a": 2.0}
+    let b2: dict<str, f64> = {"b": 2.0}
 
     assert make_set_(1, 2, 1) == pair
     assert make_dict_(("a", 2.0), ("a", 1.0)) == last
     assert eval both(bid: [1, _, 3, 2, _], ask: [_, 2, 1, _, 2]) == [
         _,
-        delta<set<i64>>(added: [1, 2]),
-        delta<set<i64>>(added: [3], removed: [2]),
-        delta<set<i64>>(added: [2], removed: [3]),
-        delta<set<i64>>(removed: [1])
+        delta<set<i64>>(added: {1, 2}),
+        delta<set<i64>>(added: {3,}, removed: {2,}),
+        delta<set<i64>>(added: {2,}, removed: {3,}),
+        delta<set<i64>>(removed: {1,})
     ]
     assert eval one(entry: [("a", 1.0), ("a", 2.0), ("b", 2.0)]) == [a1, a2, b2]
 }
@@ -287,10 +281,10 @@ one member. `one(entry)` is the call by name given a pair as one
 `tuple<str, f64>` connection, supplied only where the tuple is all
 valid (FN-11). It writes its dictionary whole at each tick, so a key
 that changes leaves no entry of the key it replaces. In a graph,
-`{bid, ask}` and `[name: bid]` are these calls (EXPR-33).
+`{bid, ask}` and a lifted dictionary literal use these operators (EXPR-33).
 
 Deliberate source rejections, each the language's (EXPR-9): `{1, 1}`, a
 set written out with two entries that are one constant, where
-`make_set_(1, 1)` is `{1}`; and `["a": 2.0, "a": 1.0]`
+`make_set_(1, 1)` is `{1,}`; and `{"a": 2.0, "a": 1.0}`
 (`dict.duplicate_key`), where `make_dict_(("a", 2.0), ("a", 1.0))`
 holds 1.0 under `"a"`.

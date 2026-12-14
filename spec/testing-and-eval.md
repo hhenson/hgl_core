@@ -206,14 +206,14 @@ test mixed_replay {
                 enabled: [true, _, true],
                 members: [
                     _,
-                    delta<set<i64>>(added: [1, 2]),
+                    delta<set<i64>>(added: {1, 2}),
                     _,
-                    delta<set<i64>>(added: [3], removed: [1])
+                    delta<set<i64>>(added: {3,}, removed: {1,})
                 ]) == [
         _,
-        delta<set<i64>>(added: [1, 2]),
+        delta<set<i64>>(added: {1, 2}),
         _,
-        delta<set<i64>>(added: [3], removed: [1])
+        delta<set<i64>>(added: {3,}, removed: {1,})
     ]
 }
 ```
@@ -278,19 +278,19 @@ module examples.record_retention
 fn update_members(command: i64) -> set<i64> {
     when {
         if command == 1 {
-            return delta<set<i64>>(added: [1, 2])
+            return delta<set<i64>>(added: {1, 2})
         }
         if command == 2 {
-            return delta<set<i64>>(added: [3], removed: [1])
+            return delta<set<i64>>(added: {3,}, removed: {1,})
         }
     }
 }
 
 test record_retains_each_delta {
     assert eval update_members(command: [1, _, 2]) == [
-        delta<set<i64>>(added: [1, 2]),
+        delta<set<i64>>(added: {1, 2}),
         _,
-        delta<set<i64>>(added: [3], removed: [1])
+        delta<set<i64>>(added: {3,}, removed: {1,})
     ]
 }
 
@@ -300,8 +300,8 @@ test record_can_be_empty {
 }
 ```
 
-`D1` is `delta<set<i64>>(added: [1, 2])` and `D2` is
-`delta<set<i64>>(added: [3], removed: [1])`.
+`D1` is `delta<set<i64>>(added: {1, 2})` and `D2` is
+`delta<set<i64>>(added: {3,}, removed: {1,})`.
 
 | Slot | `command` tick | `update_members` output tick | Recording after the slot |
 | --- | --- | --- | --- |

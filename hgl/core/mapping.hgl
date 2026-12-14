@@ -26,12 +26,12 @@ Examples:
         map{join: .outer}(label_key, first, second)
     fn left_labels(first: dict<str, i64>, second: dict<str, i64>) -> dict<str, str> =>
         map{join: .left}(label_key, first, second)
-    assert eval inner_labels(first: [["a": 1, "b": 2]], second: [["b": 3, "c": 4]]) ==
-        [["b": "b"]]
-    assert eval outer_labels(first: [["a": 1, "b": 2]], second: [["b": 3, "c": 4]]) ==
-        [["a": "a", "b": "b", "c": "c"]]
-    assert eval left_labels(first: [["a": 1, "b": 2]], second: [["b": 3, "c": 4]]) ==
-        [["a": "a", "b": "b"]]
+    assert eval inner_labels(first: [{"a": 1, "b": 2}], second: [{"b": 3, "c": 4}]) ==
+        [{"b": "b"}]
+    assert eval outer_labels(first: [{"a": 1, "b": 2}], second: [{"b": 3, "c": 4}]) ==
+        [{"a": "a", "b": "b", "c": "c"}]
+    assert eval left_labels(first: [{"a": 1, "b": 2}], second: [{"b": 3, "c": 4}]) ==
+        [{"a": "a", "b": "b"}]
     ~~~
 
 Rules:
@@ -124,8 +124,8 @@ Examples:
     fn double_price(price: i64) -> i64 => price * 2
     fn selected_prices(prices: dict<str, i64>, selected: set<str>) -> dict<str, i64> =>
         map{keys: selected}(double_price, prices)
-    assert eval selected_prices(prices: [["west": 2, "east": 3]], selected: [["west"]]) ==
-        [["west": 4]]
+    assert eval selected_prices(prices: [{"west": 2, "east": 3}], selected: [{"west",}]) ==
+        [{"west": 4}]
     ~~~
 
     A function that takes a member as nullable is given null at a
@@ -140,8 +140,8 @@ Examples:
     fn sparse_sums(first: list<i64, 2>, second: list<i64, 2>) -> list<i64, 2> =>
         map(sum_or_zero, first, second)
     assert eval sparse_sums(
-        first: [delta<list<i64, 2>>(updated: [0: 1])],
-        second: [delta<list<i64, 2>>(updated: [1: 20])],
+        first: [delta<list<i64, 2>>(updated: {0: 1})],
+        second: [delta<list<i64, 2>>(updated: {1: 20})],
     ) == [[1, 20]]
     ~~~
 
@@ -157,8 +157,8 @@ Examples:
     const fn sum_or_zero(first: i64?, second: i64?) -> i64 => or_zero(first) + or_zero(second)
     fn every_sum(first: dict<str, i64>, second: dict<str, i64>) -> dict<str, i64> =>
         map{join: .outer}(sum_or_zero, first, second)
-    assert eval every_sum(first: [["x": 1, "y": 2]], second: [["y": 10]]) ==
-        [["x": 1, "y": 12]]
+    assert eval every_sum(first: [{"x": 1, "y": 2}], second: [{"y": 10}]) ==
+        [{"x": 1, "y": 12}]
     ~~~
 
     The hgraph target supports one split growing list with a child that
@@ -335,9 +335,9 @@ Examples:
     ~~~hgl
     fn live_sum(items: list<i64, 3>) -> i64 => reduce(add_, items, 0)
     assert eval live_sum(items: [
-        delta<list<i64, 3>>(updated: [0: 2, 2: 7]),
-        delta<list<i64, 3>>(updated: [1: 4]),
-        delta<list<i64, 3>>(removed: [1]),
+        delta<list<i64, 3>>(updated: {0: 2, 2: 7}),
+        delta<list<i64, 3>>(updated: {1: 4}),
+        delta<list<i64, 3>>(removed: {1,}),
     ]) == [9, 13, 9]
     ~~~
 
@@ -349,8 +349,8 @@ Examples:
     }
     fn nullable_digits(digits: list<i64, 2>) -> i64 => reduce(append_published, digits, 1)
     assert eval nullable_digits(digits: [
-        delta<list<i64, 2>>(updated: [1: 7]),
-        delta<list<i64, 2>>(updated: [0: 2]),
+        delta<list<i64, 2>>(updated: {1: 7}),
+        delta<list<i64, 2>>(updated: {0: 2}),
     ]) == [157, 127]
     ~~~
 
@@ -362,9 +362,9 @@ Examples:
     fn list_digits(digits: list<i64>) -> i64 => reduce(append_digit, digits, 1)
     assert eval list_digits(digits: [
         [],
-        delta<list<i64>>(updated: [0: 2, 2: 7], size_modified: 3),
-        delta<list<i64>>(updated: [1: 4]),
-        delta<list<i64>>(removed: [1])
+        delta<list<i64>>(updated: {0: 2, 2: 7}, size_modified: 3),
+        delta<list<i64>>(updated: {1: 4}),
+        delta<list<i64>>(removed: {1,})
     ]) == [1, 127, 1247, 127]
     ~~~
 
@@ -380,7 +380,7 @@ Examples:
 
     ~~~hgl no-run
     fn set_sum(items: set<i64>) -> i64 => reduce(add_, items, 0)
-    assert eval set_sum(items: [[2, 3]]) == [5]
+    assert eval set_sum(items: [{2, 3}]) == [5]
     ~~~
 
     A dictionary reduces its values. Its native candidate has yet to
@@ -388,7 +388,7 @@ Examples:
 
     ~~~hgl no-run
     fn dictionary_sum(items: dict<str, i64>) -> i64 => reduce(add_, items, 0)
-    assert eval dictionary_sum(items: [["west": 2, "east": 3]]) == [5]
+    assert eval dictionary_sum(items: [{"west": 2, "east": 3}]) == [5]
     ~~~
 
 Rules:

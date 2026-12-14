@@ -24,8 +24,8 @@ Status:
     proposed
 */
 test direct_keys_follow_entries {
-    assert eval direct(rows: [["a": 1], ["b": 2]]) ==
-        [delta<set<str>>(added: ["a"]), delta<set<str>>(added: ["b"], removed: ["a"])]
+    assert eval direct(rows: [{"a": 1}, {"b": 2}]) ==
+        [delta<set<str>>(added: {"a",}), delta<set<str>>(added: {"b",}, removed: {"a",})]
 }
 
 /**
@@ -38,8 +38,8 @@ Status:
     proposed
 */
 test wrapped_keys_follow_entries {
-    assert eval observed(rows: [["a": 1], ["b": 2]]) ==
-        [delta<set<str>>(added: ["a"]), delta<set<str>>(added: ["b"], removed: ["a"])]
+    assert eval observed(rows: [{"a": 1}, {"b": 2}]) ==
+        [delta<set<str>>(added: {"a",}), delta<set<str>>(added: {"b",}, removed: {"a",})]
 }
 
 /**
@@ -53,12 +53,12 @@ Status:
 */
 test value_updates_leave_keys_silent {
     assert eval observed(rows: [
-        ["bid": 100],
-        delta<dict<str, i64>>(updated: ["bid": 99]),
-        delta<dict<str, i64>>(removed: ["bid"])
+        {"bid": 100},
+        delta<dict<str, i64>>(updated: {"bid": 99}),
+        delta<dict<str, i64>>(removed: {"bid",})
     ]) == [
-        delta<set<str>>(added: ["bid"]),
+        delta<set<str>>(added: {"bid",}),
         _,
-        delta<set<str>>(removed: ["bid"])
+        delta<set<str>>(removed: {"bid",})
     ]
 }
