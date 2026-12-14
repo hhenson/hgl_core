@@ -45,8 +45,13 @@ const fn collection_text_set_parts(parts: list<str>) -> str {
 }
 
 impl const fn convert<T>(value: set<T>) -> str
-    requires collection_text_member(T) -> str =>
-    collection_text_set_parts([for item in value: collection_text_member(item)])
+    requires collection_text_member(T) -> str {
+    var parts: list<str> = []
+    for member in value {
+        append(parts, collection_text_member(member))
+    }
+    return collection_text_set_parts(parts)
+}
 
 const fn collection_text_dict_parts(parts: list<str>) -> str {
     for piece in parts {

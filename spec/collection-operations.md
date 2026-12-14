@@ -229,10 +229,9 @@ are both present, while `("a", 2)` has the wrong value and `("b", 1)`
 the wrong key. In `d2`, `("a", 1)` is the key itself, so the same pair
 selects the key candidate alone (COLL-6).
 
-A braced literal selects a set or dictionary (EXPR-9).
 `has({1, 2, 3}, n)` asks a set, and `has({"a": 1}, name)` asks a
-dictionary. A bracketed sequence can have several readings. If both the
-list and set readings fit `len([1, 2, 3])`, it selects the list and
+dictionary (EXPR-9). A bracketed sequence can have several readings. If
+both the list and set readings fit `len([1, 2, 3])`, it selects the list and
 warns (`operator.sequence_reading`; GEN-5, R2).
 The `in` examples wait for
 [hgl-compiler#1339](https://github.com/hhenson/hgl-compiler/issues/1339).

@@ -30,8 +30,13 @@ impl const fn delta_text_member<T>(value: delta<atomic<T?>>) -> str
     delta_text_nullable(convert<str>(type(value)), value.value)
 
 const fn delta_text_set<T>(values: set<T>) -> str
-    requires delta_text_member(T) -> str =>
-    collection_text_set_parts([for value in values: delta_text_member(value)])
+    requires delta_text_member(T) -> str {
+    var parts: list<str> = []
+    for member in values {
+        append(parts, delta_text_member(member))
+    }
+    return collection_text_set_parts(parts)
+}
 
 const fn delta_text_dict<K, V>(values: dict<K, V>) -> str
     requires delta_text_member(K) -> str && delta_text_member(V) -> str {

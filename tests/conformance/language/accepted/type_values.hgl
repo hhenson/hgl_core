@@ -90,7 +90,7 @@ test identity_and_keys {
     let names: dict<Type, str> = {type(1): "integer", type(1.0): "real"}
     assert integer == type(2)
     assert integer != type(1.0)
-    assert keys == [type(1), type(1.0)]
+    assert keys == {type(1), type(1.0)}
     assert names[integer] == "integer"
     assert names[type(1.0)] == "real"
 }

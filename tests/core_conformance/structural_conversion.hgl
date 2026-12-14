@@ -304,7 +304,7 @@ test empty_tuple_text_writes_parentheses {
     assert convert<str>(pair) == "(1, (), \"a\")"
     assert format("{}", pair) == "(1, (), \"a\")"
     assert convert<str>(listed) == "[(), ()]"
-    assert format("{}", entries) == "[(): \"u\"]"
+    assert format("{}", entries) == "{(): \"u\"}"
     assert convert<str>(present) == "()"
     assert convert<str>(absent) == "null"
     assert format("{}", (present, absent)) == "((), null)"
