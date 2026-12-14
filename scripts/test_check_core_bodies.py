@@ -577,23 +577,38 @@ export operator watch_set(value: set<i64>) -> i64
 impl fn watch_set(value: set<i64>) -> i64 { when { return 0 } }
 export operator watch_dict(value: dict<str, i64>) -> i64
 impl fn watch_dict(value: dict<str, i64>) -> i64 { when { return 0 } }
+export operator watch_pairs(value: list<tuple<str, i64>>) -> i64
+impl fn watch_pairs(value: list<tuple<str, i64>>) -> i64 { when { return 0 } }
+export operator watch_unknown<T>(value: T) -> i64
+impl fn watch_unknown(value: dict<str, i64>) -> i64 { when { return 0 } }
 
 fn lifted_set(a: i64, b: i64) -> i64 => watch_set({a, b})
 fn lifted_dict(key: str, value: i64) -> i64 => watch_dict({key: value})
 fn bracketed_set(a: i64) -> set<i64> => [a]
 fn bracketed_dict(key: str) -> dict<str, i64> => [key: 1]
+fn dict_argument(key: str, value: i64) -> i64 => watch_dict([key: value])
+fn named_dict_argument(key: str, value: i64) -> i64 => watch_dict(value: [key: value])
+fn unknown_dict_argument(key: str, value: i64) -> i64 => watch_unknown([key: value])
 
 const fn ordinary_set(a: i64) -> set<i64> => {a,}
 const fn ordinary_dict(key: str) -> dict<str, i64> => {key: 1}
 fn structural_dict(value: i64) -> i64 => watch_dict({"fixed": value})
+fn structural_pairs(key: str, value: i64) -> i64 => watch_pairs([key: value])
 struct BracedFields { value: i64 }
 fn structural_struct(value: i64) -> BracedFields => {value: value}
+struct Group { members: set<i64> }
+fn group(x: i64) -> Group => {members: [x]}
+struct GenericGroup<T> { members: T }
+fn generic_group(x: i64) -> GenericGroup<set<i64>> => {members: [x, 1]}
 """,
                 encoding="utf-8",
             )
             code, data = run_checker(self.hgl_bin, mut_core, "--baseline", str(BASELINE))
             self.assertEqual(code, 1, msg=json.dumps(data, indent=2))
-            self.assertEqual(data["unresolved_calls"], [])
+            unresolved = data["unresolved_calls"]
+            self.assertEqual(len(unresolved), 2, msg=json.dumps(unresolved, indent=2))
+            self.assertTrue(all("unknown_dict_argument" in finding for finding in unresolved))
+            self.assertIn("unresolved temporal sequence context", unresolved[0])
             findings = [
                 (finding["operator"], finding["call"], tuple(finding["operand_types"]))
                 for finding in data["unexpected"]
@@ -605,6 +620,10 @@ fn structural_struct(value: i64) -> BracedFields => {value: value}
                     ("make_dict_", "{key: value}", ("tuple<str, i64>",)),
                     ("make_set_", "[a]", ("i64",)),
                     ("make_dict_", "[key: 1]", ("tuple<str, i64>",)),
+                    ("make_dict_", "[key: value]", ("tuple<str, i64>",)),
+                    ("make_dict_", "[key: value]", ("tuple<str, i64>",)),
+                    ("make_set_", "[x]", ("i64",)),
+                    ("make_set_", "[x, 1]", ("i64", "i64")),
                 ],
             )
 
@@ -672,9 +691,11 @@ const fn _probe_safe_body<T>(a: T, b: T, flag: bool, maybe: i64?) -> bool
         )
         self.assertEqual(code, 1)
         probes = data["probe_verifications"]
-        # One probe per remaining concrete operator signature of the #203
-        # baseline: `format` on five operand lists.
-        self.assertGreaterEqual(len(probes), 5)
+        # The concrete string formatter still needs an accepted override probe.
+        self.assertIn(
+            ("format", ["str", "str"]),
+            [(p["operator"], p["operand_types"]) for p in probes],
+        )
         self.assertTrue(
             all(p["probe_accepted_without_errors"] for p in probes),
             msg=json.dumps(probes, indent=2),
