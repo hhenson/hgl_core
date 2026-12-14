@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 218,
+  "cases_with_more_than_three_rules": 219,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "c6f7a6253b271b5210f63ed6c856a4b4444e00a1",
   "rules": {
