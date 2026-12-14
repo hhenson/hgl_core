@@ -21,7 +21,7 @@ Status:
 test canonical_type_spelling {
     let fixed: list<i64, 2> = [1, 2]
     let optional: i64? = null
-    let dictionary: dict<str, f64> = ["a": 1.0]
+    let dictionary: dict<str, f64> = {"a": 1.0}
     assert canonical_type_text(fixed) == "list<i64, 2>"
     assert unsized_type_text(fixed) == "list<i64>"
     assert canonical_type_text(optional) == "i64?"
@@ -42,8 +42,8 @@ Status:
 */
 test type_identity_and_keys {
     let integer: Type = type(1)
-    let types: set<Type> = [integer, type(2), type(1.0)]
-    let names: dict<Type, str> = [type(1): "integer", type(1.0): "real"]
+    let types: set<Type> = {integer, type(2), type(1.0)}
+    let names: dict<Type, str> = {type(1): "integer", type(1.0): "real"}
     assert integer == type(2)
     assert integer != type(1.0)
     assert types == [type(1), type(1.0)]

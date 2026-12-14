@@ -1,13 +1,13 @@
 module conformance.language.accepted part collection_duplicate_entries
 
 const fn parameter_member_and_one(k: i64) -> set<i64> {
-    return [k, 1]
+    return {k, 1}
 }
 
 /**
 Two entries of a set that the compiler does not see to be one are accepted,
 and the set holds the member once. `k` is a parameter, not a constant, so
-`[k, 1]` given 1 holds the one member 1, and given 2 holds 1 and 2. Only a
+`{k, 1}` given 1 holds the one member 1, and given 2 holds 1 and 2. Only a
 duplicate between constants rejects. The public surface shows neither a member
 count nor membership of a set value, so the case asserts only that the source
 is accepted; that the set holds one member is not shown.
@@ -53,9 +53,9 @@ Status:
     agreed
 */
 test a_set_delta_with_distinct_members_is_accepted {
-    let change = delta<set<i64>>(added: [1, 2], removed: [3, 4])
-    let added: set<i64> = [1, 2]
-    let removed: set<i64> = [3, 4]
+    let change = delta<set<i64>>(added: {1, 2}, removed: {3, 4})
+    let added: set<i64> = {1, 2}
+    let removed: set<i64> = {3, 4}
     assert change.added == added
     assert change.removed == removed
 }
@@ -72,8 +72,8 @@ Status:
     agreed
 */
 test a_list_delta_with_distinct_positions_is_accepted {
-    let change = delta<list<i64>>(updated: [0: 4, 1: 5])
-    assert change.updated == [0: 4, 1: 5]
+    let change = delta<list<i64>>(updated: {0: 4, 1: 5})
+    assert change.updated == {0: 4, 1: 5}
 }
 
 /**
@@ -88,6 +88,6 @@ Status:
     agreed
 */
 test a_dictionary_delta_with_distinct_keys_is_accepted {
-    let change = delta<dict<i64, i64>>(updated: [7: 10, 8: 11])
-    assert change.updated == [7: 10, 8: 11]
+    let change = delta<dict<i64, i64>>(updated: {7: 10, 8: 11})
+    assert change.updated == {7: 10, 8: 11}
 }

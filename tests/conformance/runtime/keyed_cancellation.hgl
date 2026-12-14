@@ -3,14 +3,14 @@ module conformance.runtime part keyed_cancellation
 fn dictionary_churn(step: i64) -> dict<i64, i64> {
     inject out
     when {
-        if step == 1 { return [5: 1] }
+        if step == 1 { return {5: 1} }
         if step == 2 {
-            out = delta<dict<i64, i64>>(updated: [8: 1])
-            out = delta<dict<i64, i64>>(removed: [8])
+            out = delta<dict<i64, i64>>(updated: {8: 1})
+            out = delta<dict<i64, i64>>(removed: {8,})
         }
         if step == 3 {
-            out = delta<dict<i64, i64>>(updated: [5: 1, 8: 1])
-            return delta<dict<i64, i64>>(removed: [8])
+            out = delta<dict<i64, i64>>(updated: {5: 1, 8: 1})
+            return delta<dict<i64, i64>>(removed: {8,})
         }
     }
 }
@@ -34,23 +34,23 @@ Status:
 */
 test dictionary_cancellation_is_silent {
     assert eval dictionary_churn(step: [1, 2, 3]) ==
-        [[5: 1], _, delta<dict<i64, i64>>(updated: [5: 1])]
+        [{5: 1}, _, delta<dict<i64, i64>>(updated: {5: 1})]
     assert eval observe_dictionary(step: [1, 2, 3]) == [true, _, true]
 }
 
 fn set_churn(step: i64) -> set<i64> {
     inject out
     when {
-        if step == 1 { return [5] }
+        if step == 1 { return {5,} }
         if step == 2 {
-            out = delta<set<i64>>(added: [8])
-            out = delta<set<i64>>(removed: [8])
+            out = delta<set<i64>>(added: {8,})
+            out = delta<set<i64>>(removed: {8,})
         }
         if step == 3 {
-            out = delta<set<i64>>(removed: [5])
-            out = delta<set<i64>>(added: [5])
+            out = delta<set<i64>>(removed: {5,})
+            out = delta<set<i64>>(added: {5,})
         }
-        if step == 4 { return delta<set<i64>>(added: [6]) }
+        if step == 4 { return delta<set<i64>>(added: {6,}) }
     }
 }
 
@@ -71,23 +71,23 @@ Status:
     proposed
 */
 test set_cancellation_is_silent_after_validity {
-    assert eval set_churn(step: [2, 2]) == [[], _]
+    assert eval set_churn(step: [2, 2]) == [{,}, _]
     assert eval set_churn(step: [1, 2, 3, 4]) ==
-        [[5], _, _, delta<set<i64>>(added: [6])]
+        [{5,}, _, _, delta<set<i64>>(added: {6,})]
     assert eval observe_set(step: [1, 2, 3, 4]) == [true, _, _, true]
 }
 
 fn nested_churn(step: i64) -> dict<i64, dict<i64, i64>> {
     inject out
     when {
-        if step == 1 { return [5: [1: 3]] }
+        if step == 1 { return {5: {1: 3}} }
         if step == 2 {
-            out = delta<dict<i64, dict<i64, i64>>>(updated: [5: delta<dict<i64, i64>>(updated: [8: 2])])
-            out = delta<dict<i64, dict<i64, i64>>>(updated: [5: delta<dict<i64, i64>>(removed: [8])])
+            out = delta<dict<i64, dict<i64, i64>>>(updated: {5: delta<dict<i64, i64>>(updated: {8: 2})})
+            out = delta<dict<i64, dict<i64, i64>>>(updated: {5: delta<dict<i64, i64>>(removed: {8,})})
         }
         if step == 3 {
-            out = delta<dict<i64, dict<i64, i64>>>(updated: [5: delta<dict<i64, i64>>(updated: [1: 3, 8: 2])])
-            return delta<dict<i64, dict<i64, i64>>>(updated: [5: delta<dict<i64, i64>>(removed: [8])])
+            out = delta<dict<i64, dict<i64, i64>>>(updated: {5: delta<dict<i64, i64>>(updated: {1: 3, 8: 2})})
+            return delta<dict<i64, dict<i64, i64>>>(updated: {5: delta<dict<i64, i64>>(removed: {8,})})
         }
     }
 }
@@ -109,8 +109,8 @@ Status:
 */
 test nested_dictionary_cancellation_is_silent {
     assert eval nested_churn(step: [1, 2, 3]) == [
-        [5: [1: 3]], _,
-        delta<dict<i64, dict<i64, i64>>>(updated: [5: delta<dict<i64, i64>>(updated: [1: 3])]),
+        {5: {1: 3}}, _,
+        delta<dict<i64, dict<i64, i64>>>(updated: {5: delta<dict<i64, i64>>(updated: {1: 3})}),
     ]
     assert eval observe_nested(step: [1, 2, 3]) == [true, _, true]
 }
@@ -118,10 +118,10 @@ test nested_dictionary_cancellation_is_silent {
 fn dictionary_observes_out(step: i64) -> dict<i64, i64> {
     inject out
     when {
-        out = delta<dict<i64, i64>>(updated: [8: step])
+        out = delta<dict<i64, i64>>(updated: {8: step})
         if valid(out) && modified(out) && last_modified(out) != null {
-            out = delta<dict<i64, i64>>(removed: [8])
-            return delta<dict<i64, i64>>(updated: [5: step])
+            out = delta<dict<i64, i64>>(removed: {8,})
+            return delta<dict<i64, i64>>(updated: {5: step})
         }
     }
 }
@@ -129,10 +129,10 @@ fn dictionary_observes_out(step: i64) -> dict<i64, i64> {
 fn set_observes_out(step: i64) -> set<i64> {
     inject out
     when {
-        out = delta<set<i64>>(added: [step])
+        out = delta<set<i64>>(added: {step,})
         if valid(out) && modified(out) && last_modified(out) != null {
-            out = delta<set<i64>>(removed: [step])
-            return delta<set<i64>>(added: [5])
+            out = delta<set<i64>>(removed: {step,})
+            return delta<set<i64>>(added: {5,})
         }
     }
 }
@@ -150,39 +150,39 @@ Status:
     proposed
 */
 test output_observations_see_the_staged_write {
-    assert eval dictionary_observes_out(step: [2]) == [[5: 2]]
-    assert eval set_observes_out(step: [2]) == [[5]]
+    assert eval dictionary_observes_out(step: [2]) == [{5: 2}]
+    assert eval set_observes_out(step: [2]) == [{5,}]
 }
 
 fn observes_all_valid(step: i64) -> dict<i64, i64> {
     inject out
     when {
-        if step == 1 { return [5: 1] }
-        out = delta<dict<i64, i64>>(updated: [8: step])
-        if all_valid(out) { out = delta<dict<i64, i64>>(removed: [8]) }
+        if step == 1 { return {5: 1} }
+        out = delta<dict<i64, i64>>(updated: {8: step})
+        if all_valid(out) { out = delta<dict<i64, i64>>(removed: {8,}) }
     }
 }
 
 fn observes_delta(step: i64) -> dict<i64, i64> {
     inject out
     when {
-        if step == 1 { return [5: 1] }
-        let change = delta<dict<i64, i64>>(updated: [8: step])
+        if step == 1 { return {5: 1} }
+        let change = delta<dict<i64, i64>>(updated: {8: step})
         out = change
-        if delta_value(out) == change { out = delta<dict<i64, i64>>(removed: [8]) }
+        if delta_value(out) == change { out = delta<dict<i64, i64>>(removed: {8,}) }
     }
 }
 
 fn two_handlers_observe_and_cancel(step: i64) -> dict<i64, i64> {
     inject out
     when {
-        if step == 1 { return [5: 1] }
-        out = delta<dict<i64, i64>>(updated: [8: step])
+        if step == 1 { return {5: 1} }
+        out = delta<dict<i64, i64>>(updated: {8: step})
     }
     when {
         if all_valid(out) && modified(out) {
-            if delta_value(out) == delta<dict<i64, i64>>(updated: [8: step]) {
-                out = delta<dict<i64, i64>>(removed: [8])
+            if delta_value(out) == delta<dict<i64, i64>>(updated: {8: step}) {
+                out = delta<dict<i64, i64>>(removed: {8,})
             }
         }
     }
@@ -203,11 +203,11 @@ Status:
     agreed
 */
 test output_all_valid_and_delta_observers_cancel_silently {
-    assert eval observes_all_valid(step: [1, 2]) == [[5: 1], _]
+    assert eval observes_all_valid(step: [1, 2]) == [{5: 1}, _]
     assert eval observe_all_valid(step: [1, 2]) == [true, _]
-    assert eval observes_delta(step: [1, 2]) == [[5: 1], _]
+    assert eval observes_delta(step: [1, 2]) == [{5: 1}, _]
     assert eval observe_delta(step: [1, 2]) == [true, _]
-    assert eval two_handlers_observe_and_cancel(step: [1, 2]) == [[5: 1], _]
+    assert eval two_handlers_observe_and_cancel(step: [1, 2]) == [{5: 1}, _]
     assert eval observe_two_handlers(step: [1, 2]) == [true, _]
 }
 
@@ -217,52 +217,52 @@ fn observer_read_results(step: i64) -> dict<i64, i64> {
         if step == 1 {
             let before_all_valid = all_valid(out)
             let before_delta: delta<dict<i64, i64>>? = delta_value(out)
-            let change = delta<dict<i64, i64>>(updated: [8: 1])
+            let change = delta<dict<i64, i64>>(updated: {8: 1})
             out = change
             let mid_all_valid = all_valid(out)
             let mid_result: result<delta<dict<i64, i64>>, error> = delta_value(out)
-            out = delta<dict<i64, i64>>(removed: [8])
+            out = delta<dict<i64, i64>>(removed: {8,})
             let after_all_valid = all_valid(out)
             let after_delta = delta_value(out)
             if !before_all_valid && before_delta == null && mid_all_valid &&
                is_ok(mid_result) && after_all_valid && after_delta == delta<dict<i64, i64>>() {
                 return delta<dict<i64, i64>>()
             }
-            return [99: 1]
+            return {99: 1}
         }
-        if step == 2 { return [5: 1] }
+        if step == 2 { return {5: 1} }
         if step == 3 {
             let before_result: result<delta<dict<i64, i64>>, error> = delta_value(out)
             let before_time = last_modified(out)
-            let change = delta<dict<i64, i64>>(updated: [8: 3])
+            let change = delta<dict<i64, i64>>(updated: {8: 3})
             out = change
             let mid_nullable: delta<dict<i64, i64>>? = delta_value(out)
-            out = delta<dict<i64, i64>>(removed: [8])
+            out = delta<dict<i64, i64>>(removed: {8,})
             let after_result: result<delta<dict<i64, i64>>, error> = delta_value(out)
             let after_nullable: delta<dict<i64, i64>>? = delta_value(out)
             let ok_reads = is_err(before_result) && mid_nullable == change &&
                 !modified(out) && last_modified(out) == before_time &&
                 all_valid(out) && is_err(after_result) && after_nullable == null
             if !ok_reads {
-                out = delta<dict<i64, i64>>(updated: [99: 3])
+                out = delta<dict<i64, i64>>(updated: {99: 3})
             }
         }
         if step == 4 {
-            out = delta<dict<i64, i64>>(removed: [5])
-            let saw_removed = delta_value(out) == delta<dict<i64, i64>>(removed: [5])
-            out = delta<dict<i64, i64>>(updated: [5: 2])
-            let saw_restored = delta_value(out) == delta<dict<i64, i64>>(updated: [5: 2])
+            out = delta<dict<i64, i64>>(removed: {5,})
+            let saw_removed = delta_value(out) == delta<dict<i64, i64>>(removed: {5,})
+            out = delta<dict<i64, i64>>(updated: {5: 2})
+            let saw_restored = delta_value(out) == delta<dict<i64, i64>>(updated: {5: 2})
             if !(saw_removed && saw_restored) {
-                out = delta<dict<i64, i64>>(updated: [99: 4])
+                out = delta<dict<i64, i64>>(updated: {99: 4})
             }
         }
         if step == 5 {
-            out = delta<dict<i64, i64>>(updated: [5: 3])
-            let saw_updated = delta_value(out) == delta<dict<i64, i64>>(updated: [5: 3])
-            out = delta<dict<i64, i64>>(removed: [5])
-            let saw_removed = delta_value(out) == delta<dict<i64, i64>>(removed: [5])
+            out = delta<dict<i64, i64>>(updated: {5: 3})
+            let saw_updated = delta_value(out) == delta<dict<i64, i64>>(updated: {5: 3})
+            out = delta<dict<i64, i64>>(removed: {5,})
+            let saw_removed = delta_value(out) == delta<dict<i64, i64>>(removed: {5,})
             if !(saw_updated && saw_removed) {
-                out = delta<dict<i64, i64>>(updated: [99: 5])
+                out = delta<dict<i64, i64>>(updated: {99: 5})
             }
         }
     }
@@ -281,11 +281,11 @@ Status:
 */
 test output_observer_read_results_track_staged_state {
     assert eval observer_read_results(step: [1, 2, 3, 4, 5]) == [
-        [],
-        [5: 1],
+        {:},
+        {5: 1},
         _,
-        delta<dict<i64, i64>>(updated: [5: 2]),
-        delta<dict<i64, i64>>(removed: [5]),
+        delta<dict<i64, i64>>(updated: {5: 2}),
+        delta<dict<i64, i64>>(removed: {5,}),
     ]
     assert eval observe_read_results(step: [1, 2, 3, 4, 5]) == [true, true, _, true, true]
 }
@@ -293,13 +293,13 @@ test output_observer_read_results_track_staged_state {
 fn observes_equal_publication(step: i64) -> dict<i64, i64> {
     inject out
     when {
-        if step == 1 { return [5: 1] }
-        let first = delta<dict<i64, i64>>(updated: [5: 1, 8: step])
+        if step == 1 { return {5: 1} }
+        let first = delta<dict<i64, i64>>(updated: {5: 1, 8: step})
         out = first
         if all_valid(out) && delta_value(out) == first {
-            out = delta<dict<i64, i64>>(removed: [8])
-            if delta_value(out) != delta<dict<i64, i64>>(updated: [5: 1]) {
-                out = delta<dict<i64, i64>>(updated: [99: 1])
+            out = delta<dict<i64, i64>>(removed: {8,})
+            if delta_value(out) != delta<dict<i64, i64>>(updated: {5: 1}) {
+                out = delta<dict<i64, i64>>(updated: {99: 1})
             }
         }
     }
@@ -318,8 +318,8 @@ Status:
 */
 test output_observers_preserve_equal_dictionary_publication {
     assert eval observes_equal_publication(step: [1, 2]) == [
-        [5: 1],
-        delta<dict<i64, i64>>(updated: [5: 1]),
+        {5: 1},
+        delta<dict<i64, i64>>(updated: {5: 1}),
     ]
     assert eval observe_equal_publication(step: [1, 2]) == [true, true]
 }
@@ -327,31 +327,31 @@ test output_observers_preserve_equal_dictionary_publication {
 fn set_observes_delta(step: i64) -> set<i64> {
     inject out
     when {
-        if step == 1 { return [5] }
+        if step == 1 { return {5,} }
         if step == 2 {
-            let first = delta<set<i64>>(added: [8])
+            let first = delta<set<i64>>(added: {8,})
             out = first
             if delta_value(out) == first {
-                out = delta<set<i64>>(removed: [8])
+                out = delta<set<i64>>(removed: {8,})
                 let after: delta<set<i64>>? = delta_value(out)
                 if modified(out) || after != null {
-                    out = delta<set<i64>>(added: [99])
+                    out = delta<set<i64>>(added: {99,})
                 }
             }
         }
         if step == 3 {
-            let first = delta<set<i64>>(removed: [5])
+            let first = delta<set<i64>>(removed: {5,})
             out = first
             if delta_value(out) == first {
-                out = delta<set<i64>>(added: [5])
+                out = delta<set<i64>>(added: {5,})
             }
         }
         if step == 4 {
-            out = delta<set<i64>>(added: [6, 8])
-            if delta_value(out) == delta<set<i64>>(added: [6, 8]) {
-                out = delta<set<i64>>(removed: [8])
-                if delta_value(out) != delta<set<i64>>(added: [6]) {
-                    out = delta<set<i64>>(added: [99])
+            out = delta<set<i64>>(added: {6, 8})
+            if delta_value(out) == delta<set<i64>>(added: {6, 8}) {
+                out = delta<set<i64>>(removed: {8,})
+                if delta_value(out) != delta<set<i64>>(added: {6,}) {
+                    out = delta<set<i64>>(added: {99,})
                 }
             }
         }
@@ -372,7 +372,7 @@ Status:
 */
 test set_delta_observer_cancels_silently {
     assert eval set_observes_delta(step: [1, 2, 3, 4]) == [
-        [5], _, _, delta<set<i64>>(added: [6]),
+        [5], _, _, delta<set<i64>>(added: {6,}),
     ]
     assert eval observe_set_delta(step: [1, 2, 3, 4]) == [true, _, _, true]
 }
@@ -380,33 +380,33 @@ test set_delta_observer_cancels_silently {
 fn nested_observes_out(step: i64) -> dict<i64, dict<i64, i64>> {
     inject out
     when {
-        if step == 1 { return [5: [1: 3]] }
+        if step == 1 { return {5: {1: 3}} }
         if step == 2 {
             let first = delta<dict<i64, dict<i64, i64>>>(
-                updated: [5: delta<dict<i64, i64>>(updated: [8: 2])],
+                updated: {5: delta<dict<i64, i64>>(updated: {8: 2})},
             )
             out = first
             if all_valid(out) && delta_value(out) == first {
                 out = delta<dict<i64, dict<i64, i64>>>(
-                    updated: [5: delta<dict<i64, i64>>(removed: [8])],
+                    updated: {5: delta<dict<i64, i64>>(removed: {8,})},
                 )
             }
         }
         if step == 3 {
             let first = delta<dict<i64, dict<i64, i64>>>(
-                updated: [5: delta<dict<i64, i64>>(updated: [1: 3, 8: 2])],
+                updated: {5: delta<dict<i64, i64>>(updated: {1: 3, 8: 2})},
             )
             out = first
             if delta_value(out) == first {
                 out = delta<dict<i64, dict<i64, i64>>>(
-                    updated: [5: delta<dict<i64, i64>>(removed: [8])],
+                    updated: {5: delta<dict<i64, i64>>(removed: {8,})},
                 )
                 let expected = delta<dict<i64, dict<i64, i64>>>(
-                    updated: [5: delta<dict<i64, i64>>(updated: [1: 3])],
+                    updated: {5: delta<dict<i64, i64>>(updated: {1: 3})},
                 )
                 if delta_value(out) != expected {
                     out = delta<dict<i64, dict<i64, i64>>>(
-                        updated: [99: delta<dict<i64, i64>>(updated: [1: 1])],
+                        updated: {99: delta<dict<i64, i64>>(updated: {1: 1})},
                     )
                 }
             }
@@ -417,11 +417,11 @@ fn nested_observes_out(step: i64) -> dict<i64, dict<i64, i64>> {
 fn nested_set_observes_out(step: i64) -> dict<i64, set<i64>> {
     inject out
     when {
-        if step == 1 { return [5: [1]] }
-        let first = delta<dict<i64, set<i64>>>(updated: [5: delta<set<i64>>(added: [8])])
+        if step == 1 { return {5: {1,}} }
+        let first = delta<dict<i64, set<i64>>>(updated: {5: delta<set<i64>>(added: {8,})})
         out = first
         if all_valid(out) && delta_value(out) == first {
-            out = delta<dict<i64, set<i64>>>(updated: [5: delta<set<i64>>(removed: [8])])
+            out = delta<dict<i64, set<i64>>>(updated: {5: delta<set<i64>>(removed: {8,})})
         }
     }
 }
@@ -436,23 +436,23 @@ fn observe_nested_set_out(step: i64) -> bool => nested_set_wake(nested_set_obser
 fn nested_set_withdraw_restore(step: i64) -> dict<i64, set<i64>> {
     inject out
     when {
-        if step == 1 { return [5: [1]] }
+        if step == 1 { return {5: {1,}} }
         if step == 2 {
-            out = delta<dict<i64, set<i64>>>(removed: [5])
-            if delta_value(out) == delta<dict<i64, set<i64>>>(removed: [5]) {
-                out = delta<dict<i64, set<i64>>>(updated: [5: delta<set<i64>>(added: [8])])
+            out = delta<dict<i64, set<i64>>>(removed: {5,})
+            if delta_value(out) == delta<dict<i64, set<i64>>>(removed: {5,}) {
+                out = delta<dict<i64, set<i64>>>(updated: {5: delta<set<i64>>(added: {8,})})
                 let expected = delta<dict<i64, set<i64>>>(
-                    updated: [5: delta<set<i64>>(added: [8], removed: [1])],
+                    updated: {5: delta<set<i64>>(added: {8,}, removed: {1,})},
                 )
                 if delta_value(out) != expected {
-                    out = delta<dict<i64, set<i64>>>(updated: [99: delta<set<i64>>(added: [1])])
+                    out = delta<dict<i64, set<i64>>>(updated: {99: delta<set<i64>>(added: {1,})})
                 }
             }
         }
         if step == 3 {
             # Removing and re-adding the exact same member leaves the set unchanged.
-            out = delta<dict<i64, set<i64>>>(removed: [5])
-            out = delta<dict<i64, set<i64>>>(updated: [5: delta<set<i64>>(added: [8])])
+            out = delta<dict<i64, set<i64>>>(removed: {5,})
+            out = delta<dict<i64, set<i64>>>(updated: {5: delta<set<i64>>(added: {8,})})
         }
     }
 }
@@ -460,18 +460,18 @@ fn nested_set_withdraw_restore(step: i64) -> dict<i64, set<i64>> {
 fn nested_dict_withdraw_restore(step: i64) -> dict<i64, dict<i64, i64>> {
     inject out
     when {
-        if step == 1 { return [5: [1: 3, 2: 4]] }
+        if step == 1 { return {5: {1: 3, 2: 4}} }
         if step == 2 {
-            out = delta<dict<i64, dict<i64, i64>>>(removed: [5])
+            out = delta<dict<i64, dict<i64, i64>>>(removed: {5,})
             out = delta<dict<i64, dict<i64, i64>>>(
-                updated: [5: delta<dict<i64, i64>>(updated: [8: 2])],
+                updated: {5: delta<dict<i64, i64>>(updated: {8: 2})},
             )
             let expected = delta<dict<i64, dict<i64, i64>>>(
-                updated: [5: delta<dict<i64, i64>>(updated: [8: 2], removed: [1, 2])],
+                updated: {5: delta<dict<i64, i64>>(updated: {8: 2}, removed: {1, 2})},
             )
             if delta_value(out) != expected {
                 out = delta<dict<i64, dict<i64, i64>>>(
-                    updated: [99: delta<dict<i64, i64>>(updated: [1: 1])],
+                    updated: {99: delta<dict<i64, i64>>(updated: {1: 1})},
                 )
             }
         }
@@ -492,11 +492,11 @@ Status:
 */
 test nested_output_observers_cancel_silently_and_keep_equal_updates {
     assert eval nested_observes_out(step: [1, 2, 3]) == [
-        [5: [1: 3]], _,
-        delta<dict<i64, dict<i64, i64>>>(updated: [5: delta<dict<i64, i64>>(updated: [1: 3])]),
+        {5: {1: 3}}, _,
+        delta<dict<i64, dict<i64, i64>>>(updated: {5: delta<dict<i64, i64>>(updated: {1: 3})}),
     ]
     assert eval observe_nested_out(step: [1, 2, 3]) == [true, _, true]
-    assert eval nested_set_observes_out(step: [1, 2]) == [[5: [1]], _]
+    assert eval nested_set_observes_out(step: [1, 2]) == [{5: {1,}}, _]
     assert eval observe_nested_set_out(step: [1, 2]) == [true, _]
 }
 
@@ -512,14 +512,14 @@ Status:
 */
 test nested_withdraw_and_restore_resets_child_members {
     assert eval nested_set_withdraw_restore(step: [1, 2, 3]) == [
-        [5: [1]],
-        [5: [8]],
+        {5: {1,}},
+        {5: {8,}},
         _,
     ]
     assert eval observe_nested_set_restore(step: [1, 2, 3]) == [true, true, _]
     assert eval nested_dict_withdraw_restore(step: [1, 2]) == [
-        [5: [1: 3, 2: 4]],
-        [5: [8: 2]],
+        {5: {1: 3, 2: 4}},
+        {5: {8: 2}},
     ]
 }
 
@@ -528,16 +528,16 @@ test nested_withdraw_and_restore_resets_child_members {
 fn whole_dictionary_assignment(step: i64) -> dict<i64, i64> {
     inject out
     when {
-        if step == 1 { return [] }
-        out = delta<dict<i64, i64>>(updated: [8: step])
+        if step == 1 { return {:} }
+        out = delta<dict<i64, i64>>(updated: {8: step})
         if step == 2 {
-            let empty: dict<i64, i64> = []
+            let empty: dict<i64, i64> = {:}
             out = empty
         } else {
-            let book: dict<i64, i64> = [3: 10]
+            let book: dict<i64, i64> = {3: 10}
             out = book
-            if step == 4 && all_valid(out) && delta_value(out) == delta<dict<i64, i64>>(updated: [3: 10]) {
-                out = delta<dict<i64, i64>>(updated: [4: 20], removed: [3])
+            if step == 4 && all_valid(out) && delta_value(out) == delta<dict<i64, i64>>(updated: {3: 10}) {
+                out = delta<dict<i64, i64>>(updated: {4: 20}, removed: {3,})
             }
         }
     }
@@ -557,8 +557,8 @@ Status:
 */
 test whole_dictionary_assignment_replaces_earlier_writes {
     assert eval whole_dictionary_assignment(step: [1, 2, 3, 3, 4]) == [
-        [], _, [3: 10], delta<dict<i64, i64>>(updated: [3: 10]),
-        delta<dict<i64, i64>>(updated: [4: 20], removed: [3]),
+        {:}, _, {3: 10}, delta<dict<i64, i64>>(updated: {3: 10}),
+        delta<dict<i64, i64>>(updated: {4: 20}, removed: {3,}),
     ]
     assert eval see_whole_dictionary(step: [1, 2, 3, 3, 4]) == [true, _, true, true, true]
 }
@@ -566,12 +566,12 @@ test whole_dictionary_assignment_replaces_earlier_writes {
 fn whole_set_assignment(step: i64) -> set<i64> {
     inject out
     when {
-        if step == 1 { return [5] }
-        out = delta<set<i64>>(added: [8])
-        let replacement: set<i64> = [5]
+        if step == 1 { return {5,} }
+        out = delta<set<i64>>(added: {8,})
+        let replacement: set<i64> = {5,}
         out = replacement
         if step == 3 && !modified(out) {
-            out = delta<set<i64>>(added: [3], removed: [5])
+            out = delta<set<i64>>(added: {3,}, removed: {5,})
         }
     }
 }
@@ -589,18 +589,18 @@ Status:
     proposed
 */
 test whole_set_assignment_restores_membership_before_a_later_write {
-    assert eval whole_set_assignment(step: [1, 2, 3]) == [[5], _, [3]]
+    assert eval whole_set_assignment(step: [1, 2, 3]) == [{5,}, _, {3,}]
     assert eval see_whole_set(step: [1, 2, 3]) == [true, _, true]
 }
 
 fn replace_nested_members(step: i64) -> dict<i64, set<i64>> {
     inject out
     when {
-        if step == 1 { return [1: [2, 3], 9: [8]] }
-        out = delta<dict<i64, set<i64>>>(removed: [1])
-        let book: dict<i64, set<i64>> = [1: [3, 4], 2: []]
+        if step == 1 { return {1: {2, 3}, 9: {8,}} }
+        out = delta<dict<i64, set<i64>>>(removed: {1,})
+        let book: dict<i64, set<i64>> = {1: {3, 4}, 2: {,}}
         out = book
-        out = delta<dict<i64, set<i64>>>(updated: [1: delta<set<i64>>(added: [5], removed: [4])])
+        out = delta<dict<i64, set<i64>>>(updated: {1: delta<set<i64>>(added: {5,}, removed: {4,})})
     }
 }
 
@@ -617,10 +617,10 @@ Status:
 */
 test whole_nested_assignment_and_later_delta_apply_in_order {
     assert eval replace_nested_members(step: [1, 2]) == [
-        [1: [2, 3], 9: [8]],
+        {1: {2, 3}, 9: {8,}},
         delta<dict<i64, set<i64>>>(
-            updated: [1: delta<set<i64>>(added: [5], removed: [2]), 2: delta<set<i64>>()],
-            removed: [9]),
+            updated: {1: delta<set<i64>>(added: {5,}, removed: {2,}), 2: delta<set<i64>>()},
+            removed: {9,}),
     ]
 }
 
@@ -629,22 +629,22 @@ test whole_nested_assignment_and_later_delta_apply_in_order {
 fn two_handler_churn(step: i64) -> dict<i64, i64> {
     inject out
     when {
-        if step == 1 { return [5: 1] }
-        if step == 2 { out = delta<dict<i64, i64>>(updated: [8: 1]) }
+        if step == 1 { return {5: 1} }
+        if step == 2 { out = delta<dict<i64, i64>>(updated: {8: 1}) }
     }
     when {
-        if step == 2 { out = delta<dict<i64, i64>>(removed: [8]) }
+        if step == 2 { out = delta<dict<i64, i64>>(removed: {8,}) }
     }
 }
 
 fn two_handler_set_churn(step: i64) -> set<i64> {
     inject out
     when {
-        if step == 1 { return [5] }
-        if step == 2 { out = delta<set<i64>>(added: [8]) }
+        if step == 1 { return {5,} }
+        if step == 2 { out = delta<set<i64>>(added: {8,}) }
     }
     when {
-        if step == 2 { out = delta<set<i64>>(removed: [8]) }
+        if step == 2 { out = delta<set<i64>>(removed: {8,}) }
     }
 }
 
@@ -655,11 +655,11 @@ fn observe_two_handler_set_churn(step: i64) -> bool => set_wake(two_handler_set_
 fn loop_churn(step: i64) -> dict<i64, i64> {
     inject out
     when {
-        if step == 1 { return [5: 1] }
+        if step == 1 { return {5: 1} }
         if step == 2 {
             for key in [8] {
-                out = delta<dict<i64, i64>>(updated: [key: 1])
-                out = delta<dict<i64, i64>>(removed: [key])
+                out = delta<dict<i64, i64>>(updated: {key: 1})
+                out = delta<dict<i64, i64>>(removed: {key,})
             }
         }
     }
@@ -668,11 +668,11 @@ fn loop_churn(step: i64) -> dict<i64, i64> {
 fn loop_set_churn(step: i64) -> set<i64> {
     inject out
     when {
-        if step == 1 { return [5] }
+        if step == 1 { return {5,} }
         if step == 2 {
             for member in [8] {
-                out = delta<set<i64>>(added: [member])
-                out = delta<set<i64>>(removed: [member])
+                out = delta<set<i64>>(added: {member,})
+                out = delta<set<i64>>(removed: {member,})
             }
         }
     }
@@ -685,11 +685,11 @@ fn observe_loop_set_churn(step: i64) -> bool => set_wake(loop_set_churn(step))
 fn reverse_churn(step: i64) -> dict<i64, i64> {
     inject out
     when {
-        if step == 1 { return [5: 1] }
+        if step == 1 { return {5: 1} }
         if step == 2 {
-            out = delta<dict<i64, i64>>(removed: [8])
-            out = delta<dict<i64, i64>>(updated: [8: 1])
-            out = delta<dict<i64, i64>>(removed: [8])
+            out = delta<dict<i64, i64>>(removed: {8,})
+            out = delta<dict<i64, i64>>(updated: {8: 1})
+            out = delta<dict<i64, i64>>(removed: {8,})
         }
     }
 }
@@ -697,11 +697,11 @@ fn reverse_churn(step: i64) -> dict<i64, i64> {
 fn reverse_set_churn(step: i64) -> set<i64> {
     inject out
     when {
-        if step == 1 { return [5] }
+        if step == 1 { return {5,} }
         if step == 2 {
-            out = delta<set<i64>>(removed: [8])
-            out = delta<set<i64>>(added: [8])
-            out = delta<set<i64>>(removed: [8])
+            out = delta<set<i64>>(removed: {8,})
+            out = delta<set<i64>>(added: {8,})
+            out = delta<set<i64>>(removed: {8,})
         }
     }
 }
@@ -713,14 +713,14 @@ fn observe_reverse_set_churn(step: i64) -> bool => set_wake(reverse_set_churn(st
 fn loop_observes_out(step: i64) -> set<i64> {
     inject out
     when {
-        if step == 1 { return [5] }
+        if step == 1 { return {5,} }
         for member in [8] {
-            out = delta<set<i64>>(added: [member])
-            out = delta<set<i64>>(removed: [member])
+            out = delta<set<i64>>(added: {member,})
+            out = delta<set<i64>>(removed: {member,})
         }
         let after: delta<set<i64>>? = delta_value(out)
         if modified(out) || after != null {
-            out = delta<set<i64>>(added: [99])
+            out = delta<set<i64>>(added: {99,})
         }
     }
 }
@@ -728,15 +728,15 @@ fn loop_observes_out(step: i64) -> set<i64> {
 fn two_handler_observes_out(step: i64) -> dict<i64, i64> {
     inject out
     when {
-        if step == 1 { return [5: 1] }
-        if step == 2 { out = delta<dict<i64, i64>>(updated: [8: 1]) }
+        if step == 1 { return {5: 1} }
+        if step == 2 { out = delta<dict<i64, i64>>(updated: {8: 1}) }
     }
     when {
         if step == 2 {
-            out = delta<dict<i64, i64>>(removed: [8])
+            out = delta<dict<i64, i64>>(removed: {8,})
             let after: delta<dict<i64, i64>>? = delta_value(out)
             if modified(out) || after != null {
-                out = delta<dict<i64, i64>>(updated: [99: 1])
+                out = delta<dict<i64, i64>>(updated: {99: 1})
             }
         }
     }
@@ -755,18 +755,18 @@ Status:
     proposed
 */
 test unchanged_evaluations_do_not_tick {
-    assert eval two_handler_churn(step: [1, 2]) == [[5: 1], _]
-    assert eval two_handler_set_churn(step: [1, 2]) == [[5], _]
-    assert eval loop_churn(step: [1, 2]) == [[5: 1], _]
-    assert eval loop_set_churn(step: [1, 2]) == [[5], _]
-    assert eval reverse_churn(step: [1, 2]) == [[5: 1], _]
-    assert eval reverse_set_churn(step: [1, 2]) == [[5], _]
+    assert eval two_handler_churn(step: [1, 2]) == [{5: 1}, _]
+    assert eval two_handler_set_churn(step: [1, 2]) == [{5,}, _]
+    assert eval loop_churn(step: [1, 2]) == [{5: 1}, _]
+    assert eval loop_set_churn(step: [1, 2]) == [{5,}, _]
+    assert eval reverse_churn(step: [1, 2]) == [{5: 1}, _]
+    assert eval reverse_set_churn(step: [1, 2]) == [{5,}, _]
     assert eval observe_two_handler_churn(step: [1, 2]) == [true, _]
     assert eval observe_two_handler_set_churn(step: [1, 2]) == [true, _]
     assert eval observe_loop_churn(step: [1, 2]) == [true, _]
     assert eval observe_loop_set_churn(step: [1, 2]) == [true, _]
     assert eval observe_reverse_churn(step: [1, 2]) == [true, _]
     assert eval observe_reverse_set_churn(step: [1, 2]) == [true, _]
-    assert eval loop_observes_out(step: [1, 2]) == [[5], _]
-    assert eval two_handler_observes_out(step: [1, 2]) == [[5: 1], _]
+    assert eval loop_observes_out(step: [1, 2]) == [{5,}, _]
+    assert eval two_handler_observes_out(step: [1, 2]) == [{5: 1}, _]
 }

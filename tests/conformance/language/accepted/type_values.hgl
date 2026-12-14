@@ -7,7 +7,7 @@ struct FreightTag {
 
 const fn locate() -> str {
     let Type = FreightTag(Type: type(false), dock: "south")
-    let bins: dict<Type, str> = [type(9): "north", type(true): Type.dock]
+    let bins: dict<Type, str> = {type(9): "north", type(true): Type.dock}
     return bins[Type.Type]
 }
 
@@ -86,8 +86,8 @@ Status:
 */
 test identity_and_keys {
     let integer: Type = type(1)
-    let keys: set<Type> = [integer, type(2), type(1.0)]
-    let names: dict<Type, str> = [type(1): "integer", type(1.0): "real"]
+    let keys: set<Type> = {integer, type(2), type(1.0)}
+    let names: dict<Type, str> = {type(1): "integer", type(1.0): "real"}
     assert integer == type(2)
     assert integer != type(1.0)
     assert keys == [type(1), type(1.0)]

@@ -3471,9 +3471,9 @@ class BodyAuditor:
                     elem_types.append(info.ty or "unknown")
                     any_temp = any_temp or info.is_temporal
             return ExprInfo(f"tuple<{', '.join(elem_types)}>", any_temp)
-        if k == "SequenceExpr":
+        if k in ("SequenceExpr", "SetExpr", "KeyedExpr"):
             any_temp = False
-            has_pairs = False
+            has_pairs = k == "KeyedExpr"
             element_types: list[str | None] = []
             key_types: list[str | None] = []
             value_types: list[str | None] = []
@@ -3484,7 +3484,7 @@ class BodyAuditor:
                 else None
             )
             for c in node.significant_children():
-                if c.kind not in ("LBracket", "RBracket", "Comma"):
+                if c.kind not in ("LBracket", "RBracket", "LBrace", "RBrace", "Comma", "Colon"):
                     if c.kind == "SequencePair":
                         has_pairs = True
                         parts = [part for part in c.significant_children() if part.kind != "Colon"]
@@ -3544,6 +3544,8 @@ class BodyAuditor:
                     self.index.struct_generic_params,
                 )
                 if joined is not None:
+                    if k == "SetExpr":
+                        return ExprInfo(f"set<{joined}>", any_temp)
                     return ExprInfo(f"sequence<{joined}, {len(element_types)}>", any_temp)
             return ExprInfo(expected_type, any_temp)
         if k == "RangeExpr":

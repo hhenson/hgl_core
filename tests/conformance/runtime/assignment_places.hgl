@@ -32,7 +32,7 @@ test a_hook_assigns_into_its_state_and_its_var {
 }
 
 fn first_seen(key: str, value: i64) -> i64 {
-    state seen: dict<str, i64> = []
+    state seen: dict<str, i64> = {:}
     when modified(value) {
         seen[key] = value
         return seen["a"]

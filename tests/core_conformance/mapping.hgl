@@ -145,11 +145,11 @@ Status:
 */
 test fixed_map_runs_resultless_children {
     assert eval map_resultless_positional(
-        values: [[2, 3], _, delta<list<i64, 2>>(updated: [1: 5]), _],
+        values: [[2, 3], _, delta<list<i64, 2>>(updated: {1: 5}), _],
         offset: [1, _, _, _], probe: [_, true, _, true],
     ) == [_, [5, 7], _, [5, 18]]
     assert eval map_resultless_named(
-        values: [[2, 3], _, delta<list<i64, 2>>(updated: [1: 5]), _],
+        values: [[2, 3], _, delta<list<i64, 2>>(updated: {1: 5}), _],
         offset: [1, _, _, _], probe: [_, true, _, true],
     ) == [_, [5, 7], _, [5, 18]]
 }
@@ -204,19 +204,19 @@ Status:
 test keyed_map_keeps_child_state_until_a_key_leaves {
     assert eval map_one_dictionary(
         items: [
-            [1: 2, 2: 3],
-            delta<dict<i64, i64>>(updated: [1: 4]),
+            {1: 2, 2: 3},
+            delta<dict<i64, i64>>(updated: {1: 4}),
             _,
-            delta<dict<i64, i64>>(removed: [1]),
-            delta<dict<i64, i64>>(updated: [1: 5]),
+            delta<dict<i64, i64>>(removed: {1,}),
+            delta<dict<i64, i64>>(updated: {1: 5}),
         ],
         offset: [1, _, 2],
     ) == [
-        [1: 1121, 2: 2131],
-        delta<dict<i64, i64>>(updated: [1: 1241]),
-        delta<dict<i64, i64>>(updated: [1: 1342, 2: 2232]),
-        delta<dict<i64, i64>>(removed: [1]),
-        delta<dict<i64, i64>>(updated: [1: 1152]),
+        {1: 1121, 2: 2131},
+        delta<dict<i64, i64>>(updated: {1: 1241}),
+        delta<dict<i64, i64>>(updated: {1: 1342, 2: 2232}),
+        delta<dict<i64, i64>>(removed: {1,}),
+        delta<dict<i64, i64>>(updated: {1: 1152}),
     ]
 }
 
@@ -235,20 +235,20 @@ Status:
 test keyed_map_uses_explicit_keys_with_missing_entries {
     assert eval map_one_selected_dictionary(
         items: [
-            [1: 2],
-            delta<dict<i64, i64>>(updated: [2: 3]),
+            {1: 2},
+            delta<dict<i64, i64>>(updated: {2: 3}),
             _,
-            delta<dict<i64, i64>>(updated: [1: 8]),
+            delta<dict<i64, i64>>(updated: {1: 8}),
             _,
         ],
         offset: [1],
-        selected: [[1, 2], _, delta<set<i64>>(removed: [1]), _, delta<set<i64>>(added: [1])],
+        selected: [{1, 2}, _, delta<set<i64>>(removed: {1,}), _, delta<set<i64>>(added: {1,})],
     ) == [
-        [1: 1121],
-        delta<dict<i64, i64>>(updated: [2: 2131]),
-        delta<dict<i64, i64>>(removed: [1]),
+        {1: 1121},
+        delta<dict<i64, i64>>(updated: {2: 2131}),
+        delta<dict<i64, i64>>(removed: {1,}),
         _,
-        delta<dict<i64, i64>>(updated: [1: 1181]),
+        delta<dict<i64, i64>>(updated: {1: 1181}),
     ]
 }
 
@@ -273,7 +273,7 @@ Status:
     agreed
 */
 test keyed_map_infers_keys_from_a_written_null {
-    assert eval map_with_null_keys(items: [[2: 3]]) == [[2: 203]]
+    assert eval map_with_null_keys(items: [{2: 3}]) == [{2: 203}]
 }
 
 /**
@@ -290,9 +290,9 @@ Status:
 */
 test keyed_map_waits_for_its_explicit_key_set {
     assert eval map_with_delayed_keys(
-        items: [[2: 3, 4: 5], _, delta<dict<i64, i64>>(updated: [2: 7, 4: 9])],
-        selected: [_, [2]],
-    ) == [_, [2: 203], delta<dict<i64, i64>>(updated: [2: 207])]
+        items: [{2: 3, 4: 5}, _, delta<dict<i64, i64>>(updated: {2: 7, 4: 9})],
+        selected: [_, {2,}],
+    ) == [_, {2: 203}, delta<dict<i64, i64>>(updated: {2: 207})]
 }
 
 fn add_catalog_bonus(member: i64, catalog: dict<str, i64>) -> i64 {
@@ -305,8 +305,8 @@ fn keyed_map_with_catalog(items: dict<str, i64>, catalog: dict<str, i64>) -> dic
     map(add_catalog_bonus, items, catalog)
 
 fn keyed_map_with_literals(items: dict<str, i64>) -> dict<str, i64> {
-    let catalog: dict<str, i64> = ["bonus": 5]
-    return map{keys: ["a"]}(add_catalog_bonus, items, catalog)
+    let catalog: dict<str, i64> = {"bonus": 5}
+    return map{keys: {"a",}}(add_catalog_bonus, items, catalog)
 }
 
 /**
@@ -323,10 +323,10 @@ Status:
 */
 test keyed_map_passes_a_whole_dictionary_to_each_child {
     assert eval keyed_map_with_catalog(
-        items: [["a": 3, "b": 7]],
-        catalog: [["bonus": 1], delta<dict<str, i64>>(updated: ["bonus": 5])],
-    ) == [["a": 4, "b": 8], delta<dict<str, i64>>(updated: ["a": 8, "b": 12])]
-    assert eval keyed_map_with_literals(items: [["a": 3, "b": 7]]) == [["a": 8]]
+        items: [{"a": 3, "b": 7}],
+        catalog: [{"bonus": 1}, delta<dict<str, i64>>(updated: {"bonus": 5})],
+    ) == [{"a": 4, "b": 8}, delta<dict<str, i64>>(updated: {"a": 8, "b": 12})]
+    assert eval keyed_map_with_literals(items: [{"a": 3, "b": 7}]) == [{"a": 8}]
 }
 
 fn keyed_map_with_captures(items: dict<str, i64>, offset: i64, const scale: i64) -> dict<str, i64> =>
@@ -344,8 +344,8 @@ Status:
     agreed
 */
 test keyed_map_passes_lexical_captures {
-    assert eval keyed_map_with_captures(items: [["a": 3]], offset: [2, 5], scale: 2) ==
-        [["a": 8], delta<dict<str, i64>>(updated: ["a": 11])]
+    assert eval keyed_map_with_captures(items: [{"a": 3}], offset: [2, 5], scale: 2) ==
+        [{"a": 8}, delta<dict<str, i64>>(updated: {"a": 11})]
 }
 
 fn divide_mapped_member(member: i64) -> i64 {
@@ -365,7 +365,7 @@ Status:
     agreed
 */
 test keyed_map_propagates_a_child_failure {
-    assert raises("numeric.division_by_zero") { eval keyed_map_divisions(items: [["a": 0]]) }
+    assert raises("numeric.division_by_zero") { eval keyed_map_divisions(items: [{"a": 0}]) }
 }
 
 fn keyed_add_offset(items: dict<str, i64>, offset: i64) -> dict<str, i64> =>
@@ -381,16 +381,16 @@ Status:
     agreed
 */
 test keyed_map_calls_a_selected_operator {
-    assert eval keyed_add_offset(items: [["a": 3]], offset: [2, 5]) ==
-        [["a": 5], delta<dict<str, i64>>(updated: ["a": 8])]
+    assert eval keyed_add_offset(items: [{"a": 3}], offset: [2, 5]) ==
+        [{"a": 5}, delta<dict<str, i64>>(updated: {"a": 8})]
 }
 
 fn replace_key_in_one_cycle(cycle: i64) -> dict<i64, i64> {
     inject out
     when {
-        if cycle == 1 { return [1: 2] }
-        out = delta<dict<i64, i64>>(removed: [1])
-        out = delta<dict<i64, i64>>(updated: [1: 5])
+        if cycle == 1 { return {1: 2} }
+        out = delta<dict<i64, i64>>(removed: {1,})
+        out = delta<dict<i64, i64>>(updated: {1: 5})
     }
 }
 
@@ -408,7 +408,7 @@ Status:
 */
 test keyed_map_keeps_state_after_replacement_within_one_cycle {
     assert eval keyed_replacements(cycle: [1, 2]) ==
-        [[1: 1121], delta<dict<i64, i64>>(updated: [1: 1251])]
+        [{1: 1121}, delta<dict<i64, i64>>(updated: {1: 1251})]
 }
 
 fn publish_positive_member(member: i64) -> i64 {
@@ -447,19 +447,19 @@ Status:
     agreed
 */
 test keyed_map_ignores_unpublished_children {
-    assert eval map_publishing_members(items: [[1: 0]], selected: [[1, 2]]) == [[]]
-    assert eval map_published_keys(items: [[1: 0]], selected: [[1, 2]]) == [[]]
+    assert eval map_publishing_members(items: [{1: 0}], selected: [{1, 2}]) == [{:}]
+    assert eval map_published_keys(items: [{1: 0}], selected: [{1, 2}]) == [{,}]
     assert eval map_publishing_members(
-        items: [_, [1: 0], delta<dict<i64, i64>>(updated: [1: 2])],
-        selected: [[], delta<set<i64>>(added: [1, 2]), _, delta<set<i64>>(removed: [2])],
-    ) == [[], _, [1: 4], _]
+        items: [_, {1: 0}, delta<dict<i64, i64>>(updated: {1: 2})],
+        selected: [{,}, delta<set<i64>>(added: {1, 2}), _, delta<set<i64>>(removed: {2,})],
+    ) == [{:}, _, {1: 4}, _]
     assert eval map_published_keys(
-        items: [_, [1: 0], delta<dict<i64, i64>>(updated: [1: 2])],
-        selected: [[], delta<set<i64>>(added: [1, 2]), _, delta<set<i64>>(removed: [2])],
-    ) == [[], _, [1], _]
+        items: [_, {1: 0}, delta<dict<i64, i64>>(updated: {1: 2})],
+        selected: [{,}, delta<set<i64>>(added: {1, 2}), _, delta<set<i64>>(removed: {2,})],
+    ) == [{,}, _, {1,}, _]
     assert eval map_publication_wakes(
-        items: [_, [1: 0], delta<dict<i64, i64>>(updated: [1: 2])],
-        selected: [[], delta<set<i64>>(added: [1, 2]), _, delta<set<i64>>(removed: [2])],
+        items: [_, {1: 0}, delta<dict<i64, i64>>(updated: {1: 2})],
+        selected: [{,}, delta<set<i64>>(added: {1, 2}), _, delta<set<i64>>(removed: {2,})],
     ) == [true, _, true, _]
 }
 
@@ -478,27 +478,27 @@ Status:
 test keyed_map_removes_a_child_result_on_invalidation {
     assert eval map_publishing_members(
         items: [
-            [1: 2, 2: 3],
-            delta<dict<i64, i64>>(updated: [1: -1]),
-            delta<dict<i64, i64>>(updated: [1: 9]),
+            {1: 2, 2: 3},
+            delta<dict<i64, i64>>(updated: {1: -1}),
+            delta<dict<i64, i64>>(updated: {1: 9}),
         ],
-        selected: [[1, 2]],
-    ) == [[1: 4, 2: 6], delta<dict<i64, i64>>(removed: [1]), delta<dict<i64, i64>>(updated: [1: 18])]
+        selected: [{1, 2}],
+    ) == [{1: 4, 2: 6}, delta<dict<i64, i64>>(removed: {1,}), delta<dict<i64, i64>>(updated: {1: 18})]
     assert eval map_published_keys(
         items: [
-            [1: 2, 2: 3],
-            delta<dict<i64, i64>>(updated: [1: -1]),
-            delta<dict<i64, i64>>(updated: [1: 9]),
+            {1: 2, 2: 3},
+            delta<dict<i64, i64>>(updated: {1: -1}),
+            delta<dict<i64, i64>>(updated: {1: 9}),
         ],
-        selected: [[1, 2]],
-    ) == [[1, 2], delta<set<i64>>(removed: [1]), delta<set<i64>>(added: [1])]
+        selected: [{1, 2}],
+    ) == [{1, 2}, delta<set<i64>>(removed: {1,}), delta<set<i64>>(added: {1,})]
 }
 
 fn publish_book_member(step: i64) -> dict<str, i64> {
     when {
-        if step == 1 { return ["x": 2, "y": 7] }
-        if step == 2 { return delta<dict<str, i64>>(updated: ["y": 9]) }
-        return delta<dict<str, i64>>(removed: ["x"])
+        if step == 1 { return {"x": 2, "y": 7} }
+        if step == 2 { return delta<dict<str, i64>>(updated: {"y": 9}) }
+        return delta<dict<str, i64>>(removed: {"x",})
     }
 }
 
@@ -518,10 +518,10 @@ Status:
     agreed
 */
 test keyed_map_keeps_nested_result_deltas {
-    assert eval map_books(steps: [[1: 1], [1: 2], [1: 3]]) == [
-        [1: ["x": 2, "y": 7]],
-        delta<dict<i64, dict<str, i64>>>(updated: [1: delta<dict<str, i64>>(updated: ["y": 9])]),
-        delta<dict<i64, dict<str, i64>>>(updated: [1: delta<dict<str, i64>>(removed: ["x"])]),
+    assert eval map_books(steps: [{1: 1}, {1: 2}, {1: 3}]) == [
+        {1: {"x": 2, "y": 7}},
+        delta<dict<i64, dict<str, i64>>>(updated: {1: delta<dict<str, i64>>(updated: {"y": 9})}),
+        delta<dict<i64, dict<str, i64>>>(updated: {1: delta<dict<str, i64>>(removed: {"x",})}),
     ]
 }
 
@@ -529,8 +529,8 @@ fn shelf(member: i64) -> dict<str, i64> {
     inject out
     when {
         if member < 0 { invalidate(out) }
-        else if member == 0 { return [] }
-        else { return ["a": member] }
+        else if member == 0 { return {:} }
+        else { return {"a": member} }
     }
 }
 
@@ -546,8 +546,8 @@ Status:
     agreed
 */
 test keyed_map_publishes_an_empty_child_dictionary {
-    assert eval shelves(items: [[5: 0]]) == [[5: []]]
-    assert eval shelves(items: [[5: 0, 6: 2]]) == [[5: [], 6: ["a": 2]]]
+    assert eval shelves(items: [{5: 0}]) == [{5: {:}}]
+    assert eval shelves(items: [{5: 0, 6: 2}]) == [{5: {:}, 6: {"a": 2}}]
 }
 
 /**
@@ -560,17 +560,17 @@ Status:
     proposed
 */
 test keyed_map_republishes_an_empty_child_dictionary {
-    assert eval shelves(items: [[5: 0], [5: -1], [5: 0]]) == [
-        [5: []],
-        delta<dict<i64, dict<str, i64>>>(removed: [5]),
-        delta<dict<i64, dict<str, i64>>>(updated: [5: delta<dict<str, i64>>(updated: [])]),
+    assert eval shelves(items: [{5: 0}, {5: -1}, {5: 0}]) == [
+        {5: {:}},
+        delta<dict<i64, dict<str, i64>>>(removed: {5,}),
+        delta<dict<i64, dict<str, i64>>>(updated: {5: delta<dict<str, i64>>(updated: {:})}),
     ]
 }
 
 fn echo_member(member: i64) -> i64 => member
 
 fn echo_selected_members(items: dict<i64, i64>) -> dict<i64, i64> =>
-    map{keys: [1, 2]}(echo_member, items)
+    map{keys: {1, 2}}(echo_member, items)
 
 fn echo_published_keys(items: dict<i64, i64>) -> set<i64> =>
     keys(echo_selected_members(items))
@@ -589,13 +589,13 @@ Status:
 */
 test keyed_map_withdraws_a_pass_through_entry {
     assert eval echo_selected_members(items: [
-        [1: 5, 2: 6], delta<dict<i64, i64>>(removed: [2]),
-        delta<dict<i64, i64>>(updated: [2: 8]),
-    ]) == [[1: 5, 2: 6], delta<dict<i64, i64>>(removed: [2]), delta<dict<i64, i64>>(updated: [2: 8])]
+        {1: 5, 2: 6}, delta<dict<i64, i64>>(removed: {2,}),
+        delta<dict<i64, i64>>(updated: {2: 8}),
+    ]) == [{1: 5, 2: 6}, delta<dict<i64, i64>>(removed: {2,}), delta<dict<i64, i64>>(updated: {2: 8})]
     assert eval echo_published_keys(items: [
-        [1: 5, 2: 6], delta<dict<i64, i64>>(removed: [2]),
-        delta<dict<i64, i64>>(updated: [2: 8]),
-    ]) == [[1, 2], delta<set<i64>>(removed: [2]), delta<set<i64>>(added: [2])]
+        {1: 5, 2: 6}, delta<dict<i64, i64>>(removed: {2,}),
+        delta<dict<i64, i64>>(updated: {2: 8}),
+    ]) == [{1, 2}, delta<set<i64>>(removed: {2,}), delta<set<i64>>(added: {2,})]
 }
 
 fn join_label(key: i64, first: i64, second: str, third: bool) -> i64 => key
@@ -628,14 +628,14 @@ Status:
     agreed
 */
 test keyed_map_joins_three_split_dictionaries {
-    assert eval inner_labels(a: [[1: 10, 2: 20]], b: [[2: "two", 3: "three"]], c: [[2: true, 4: false]]) ==
-        [[2: 2]]
-    assert eval outer_labels(a: [[1: 10, 2: 20]], b: [[2: "two", 3: "three"]], c: [[2: true, 4: false]]) ==
-        [[1: 1, 2: 2, 3: 3, 4: 4]]
-    assert eval left_labels(a: [[1: 10, 2: 20]], b: [[2: "two", 3: "three"]], c: [[2: true, 4: false]]) ==
-        [[1: 1, 2: 2]]
-    assert eval selected_labels(a: [[1: 10]], b: [[2: "two"]], c: [[3: true]], wanted: [[4]]) ==
-        [[4: 4]]
+    assert eval inner_labels(a: [{1: 10, 2: 20}], b: [{2: "two", 3: "three"}], c: [{2: true, 4: false}]) ==
+        [{2: 2}]
+    assert eval outer_labels(a: [{1: 10, 2: 20}], b: [{2: "two", 3: "three"}], c: [{2: true, 4: false}]) ==
+        [{1: 1, 2: 2, 3: 3, 4: 4}]
+    assert eval left_labels(a: [{1: 10, 2: 20}], b: [{2: "two", 3: "three"}], c: [{2: true, 4: false}]) ==
+        [{1: 1, 2: 2}]
+    assert eval selected_labels(a: [{1: 10}], b: [{2: "two"}], c: [{3: true}], wanted: [{4,}]) ==
+        [{4: 4}]
 }
 
 fn count_joined_visits(left: i64, bias: i64, right: i64) -> i64 {
@@ -670,25 +670,25 @@ Status:
 test keyed_outer_join_keeps_children_across_changes_to_one_input {
     assert eval outer_visits(
         a: [
-            ["a": 2],
+            {"a": 2},
             _,
-            delta<dict<str, i64>>(removed: ["a"]),
+            delta<dict<str, i64>>(removed: {"a",}),
             _,
-            delta<dict<str, i64>>(updated: ["a": 5]),
+            delta<dict<str, i64>>(updated: {"a": 5}),
         ],
         b: [
             _,
-            ["a": 3, "b": 7],
+            {"a": 3, "b": 7},
             _,
-            delta<dict<str, i64>>(removed: ["a"]),
+            delta<dict<str, i64>>(removed: {"a",}),
         ],
         bias: [1],
     ) == [
-        ["a": 121],
-        delta<dict<str, i64>>(updated: ["a": 224, "b": 108]),
-        delta<dict<str, i64>>(updated: ["a": 304]),
-        delta<dict<str, i64>>(removed: ["a"]),
-        delta<dict<str, i64>>(updated: ["a": 151]),
+        {"a": 121},
+        delta<dict<str, i64>>(updated: {"a": 224, "b": 108}),
+        delta<dict<str, i64>>(updated: {"a": 304}),
+        delta<dict<str, i64>>(removed: {"a",}),
+        delta<dict<str, i64>>(updated: {"a": 151}),
     ]
 }
 
@@ -711,13 +711,13 @@ Status:
 */
 test keyed_inner_join_updates_members_and_removes_departing_keys {
     assert eval inner_sums(
-        a: [[1: 2, 2: 3], delta<dict<i64, i64>>(updated: [2: 4])],
-        b: [[2: 7], _, delta<dict<i64, i64>>(updated: [1: 5]), delta<dict<i64, i64>>(removed: [2])],
+        a: [{1: 2, 2: 3}, delta<dict<i64, i64>>(updated: {2: 4})],
+        b: [{2: 7}, _, delta<dict<i64, i64>>(updated: {1: 5}), delta<dict<i64, i64>>(removed: {2,})],
     ) == [
-        [2: 10],
-        delta<dict<i64, i64>>(updated: [2: 11]),
-        delta<dict<i64, i64>>(updated: [1: 7]),
-        delta<dict<i64, i64>>(removed: [2]),
+        {2: 10},
+        delta<dict<i64, i64>>(updated: {2: 11}),
+        delta<dict<i64, i64>>(updated: {1: 7}),
+        delta<dict<i64, i64>>(removed: {2,}),
     ]
 }
 
@@ -857,26 +857,26 @@ Status:
 test fixed_reduction_follows_the_callbacks_validity {
     assert eval fixed_sparse_ordered(
         items: [
-            delta<list<i64, 3>>(updated: [0: 2, 2: 7]),
-            delta<list<i64, 3>>(updated: [1: 4]),
-            delta<list<i64, 3>>(removed: [0]),
-            delta<list<i64, 3>>(removed: [2]),
-            delta<list<i64, 3>>(removed: [1]),
+            delta<list<i64, 3>>(updated: {0: 2, 2: 7}),
+            delta<list<i64, 3>>(updated: {1: 4}),
+            delta<list<i64, 3>>(removed: {0,}),
+            delta<list<i64, 3>>(removed: {2,}),
+            delta<list<i64, 3>>(removed: {1,}),
         ],
         seed: [1],
     ) == [127, 1247, 147, 14, 1]
     assert eval fixed_sparse_tree(items: [
-        delta<list<i64, 3>>(updated: [2: 7]),
-        delta<list<i64, 3>>(updated: [0: 2]),
-        delta<list<i64, 3>>(updated: [1: 4]),
-        delta<list<i64, 3>>(removed: [0]),
-        delta<list<i64, 3>>(removed: [1]),
+        delta<list<i64, 3>>(updated: {2: 7}),
+        delta<list<i64, 3>>(updated: {0: 2}),
+        delta<list<i64, 3>>(updated: {1: 4}),
+        delta<list<i64, 3>>(removed: {0,}),
+        delta<list<i64, 3>>(removed: {1,}),
     ]) == [7, 9, 13, 11, 7]
     assert eval fixed_sparse_tree_validity(
         items: [
             delta<list<i64, 3>>(),
-            delta<list<i64, 3>>(updated: [1: 6]),
-            delta<list<i64, 3>>(removed: [1]),
+            delta<list<i64, 3>>(updated: {1: 6}),
+            delta<list<i64, 3>>(removed: {1,}),
         ],
         tick: [1, 2, 3],
     ) == [false, true, false]
@@ -895,17 +895,17 @@ Status:
 */
 test fixed_tree_reduction_uses_its_zero_when_no_member_is_valid {
     assert eval fixed_sparse_tree_with_zero(items: [
-        delta<list<i64, 3>>(updated: [1: 7]),
-        delta<list<i64, 3>>(removed: [1]),
-        delta<list<i64, 3>>(updated: [2: 11]),
-        delta<list<i64, 3>>(removed: [2]),
+        delta<list<i64, 3>>(updated: {1: 7}),
+        delta<list<i64, 3>>(removed: {1,}),
+        delta<list<i64, 3>>(updated: {2: 11}),
+        delta<list<i64, 3>>(removed: {2,}),
     ]) == [7, 0, 11, 0]
     assert eval fixed_sparse_tree_with_live_zero(
-        items: [_, _, delta<list<i64, 3>>(updated: [2: 4])],
+        items: [_, _, delta<list<i64, 3>>(updated: {2: 4})],
         zero: [0],
     ) == [0, _, 4]
     assert eval fixed_sparse_tree_with_live_zero(
-        items: [_, _, delta<list<i64, 3>>(updated: [2: 4])],
+        items: [_, _, delta<list<i64, 3>>(updated: {2: 4})],
         zero: [_, 0],
     ) == [_, 0, 4]
 }
@@ -935,11 +935,11 @@ Status:
 */
 test fixed_reduction_restarts_the_callback_when_a_member_returns {
     assert eval fixed_counting_fold(items: [
-        delta<list<i64, 1>>(updated: [0: 2]),
-        delta<list<i64, 1>>(updated: [0: 3]),
-        delta<list<i64, 1>>(removed: [0]),
-        delta<list<i64, 1>>(updated: [0: 4]),
-        delta<list<i64, 1>>(updated: [0: 5]),
+        delta<list<i64, 1>>(updated: {0: 2}),
+        delta<list<i64, 1>>(updated: {0: 3}),
+        delta<list<i64, 1>>(removed: {0,}),
+        delta<list<i64, 1>>(updated: {0: 4}),
+        delta<list<i64, 1>>(updated: {0: 5}),
     ]) == [13, 15, 10, 15, 17]
 }
 
@@ -963,18 +963,18 @@ Status:
 test fixed_ordered_reduction_requires_a_valid_seed {
     assert eval fixed_ordered_last(
         items: [
-            delta<list<i64, 1>>(updated: [0: 2]),
-            delta<list<i64, 1>>(updated: [0: 3]),
-            delta<list<i64, 1>>(updated: [0: 7]),
-            delta<list<i64, 1>>(updated: [0: 9]),
+            delta<list<i64, 1>>(updated: {0: 2}),
+            delta<list<i64, 1>>(updated: {0: 3}),
+            delta<list<i64, 1>>(updated: {0: 7}),
+            delta<list<i64, 1>>(updated: {0: 9}),
             _,
         ],
         seeds: [
             _,
-            delta<list<i64, 1>>(updated: [0: 1]),
-            delta<list<i64, 1>>(removed: [0]),
+            delta<list<i64, 1>>(updated: {0: 1}),
+            delta<list<i64, 1>>(removed: {0,}),
             _,
-            delta<list<i64, 1>>(updated: [0: 1]),
+            delta<list<i64, 1>>(updated: {0: 1}),
         ],
     ) == [_, 3, _, _, 9]
 }
@@ -1011,18 +1011,18 @@ Status:
 test fixed_reduction_passes_null_to_a_nullable_combiner {
     assert eval fixed_nullable_ordered(
         items: [
-            delta<list<i64, 3>>(updated: [0: 2, 2: 7]),
+            delta<list<i64, 3>>(updated: {0: 2, 2: 7}),
             _,
-            delta<list<i64, 3>>(updated: [1: 4]),
-            delta<list<i64, 3>>(removed: [1]),
+            delta<list<i64, 3>>(updated: {1: 4}),
+            delta<list<i64, 3>>(removed: {1,}),
         ],
         seed: [_, 1],
     ) == [_, 1257, 1247, 1257]
     assert eval fixed_nullable_tree(items: [
-        delta<list<i64, 3>>(updated: [2: 7]),
-        delta<list<i64, 3>>(updated: [1: 4]),
-        delta<list<i64, 3>>(removed: [1]),
-        delta<list<i64, 3>>(removed: [2]),
+        delta<list<i64, 3>>(updated: {2: 7}),
+        delta<list<i64, 3>>(updated: {1: 4}),
+        delta<list<i64, 3>>(removed: {1,}),
+        delta<list<i64, 3>>(removed: {2,}),
     ]) == [17, 16, 17, 15]
 }
 
@@ -1090,8 +1090,8 @@ Status:
 test fixed_nullable_tree_leaves_an_unchanged_pair_idle {
     assert eval counted_nullable_tree(items: [
         [1, 2, 3],
-        delta<list<i64, 3>>(updated: [2: 4]),
-        delta<list<i64, 3>>(updated: [2: 5]),
+        delta<list<i64, 3>>(updated: {2: 4}),
+        delta<list<i64, 3>>(updated: {2: 5}),
     ]) == [2006, 3007, 4008]
 }
 
@@ -1115,14 +1115,14 @@ Status:
 */
 test fixed_reduction_distinguishes_a_null_from_an_invalid_nullable_member {
     assert eval fixed_ordered_nullable_list(items: [
-        delta<list<i64?, 3>>(updated: [0: 2, 1: delta<i64?>()]),
-        delta<list<i64?, 3>>(removed: [1]),
-        delta<list<i64?, 3>>(updated: [1: delta<i64?>()]),
+        delta<list<i64?, 3>>(updated: {0: 2, 1: delta<i64?>()}),
+        delta<list<i64?, 3>>(removed: {1,}),
+        delta<list<i64?, 3>>(updated: {1: delta<i64?>()}),
     ]) == [125, 12, 125]
     assert eval fixed_tree_nullable_list(items: [
-        delta<list<i64?, 3>>(updated: [2: 7]),
-        delta<list<i64?, 3>>(updated: [1: delta<i64?>()]),
-        delta<list<i64?, 3>>(removed: [1]),
+        delta<list<i64?, 3>>(updated: {2: 7}),
+        delta<list<i64?, 3>>(updated: {1: delta<i64?>()}),
+        delta<list<i64?, 3>>(removed: {1,}),
     ]) == [7, 12, 7]
 }
 
@@ -1148,9 +1148,9 @@ test growing_ordered_fold_skips_invalid_positions {
     assert eval ordered_growing_digits(
         digits: [
             [],
-            delta<list<i64>>(updated: [0: 2, 2: 7], size_modified: 3),
-            delta<list<i64>>(updated: [1: 4]),
-            delta<list<i64>>(removed: [1]),
+            delta<list<i64>>(updated: {0: 2, 2: 7}, size_modified: 3),
+            delta<list<i64>>(updated: {1: 4}),
+            delta<list<i64>>(removed: {1,}),
             [],
             _,
         ],
@@ -1241,9 +1241,9 @@ Status:
 */
 test fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position {
     assert eval nullable_fixed_sums(
-        first: [delta<list<i64, 2>>(updated: [0: 1]), _],
-        second: [delta<list<i64, 2>>(updated: [1: 20]), delta<list<i64, 2>>(updated: [0: 10])],
-    ) == [[1, 20], delta<list<i64, 2>>(updated: [0: 11])]
+        first: [delta<list<i64, 2>>(updated: {0: 1}), _],
+        second: [delta<list<i64, 2>>(updated: {1: 20}), delta<list<i64, 2>>(updated: {0: 10})],
+    ) == [[1, 20], delta<list<i64, 2>>(updated: {0: 11})]
 }
 
 /**
@@ -1301,7 +1301,7 @@ Status:
 */
 test fixed_map_runs_resultless_children_for_a_nullable_parameter {
     assert eval map_resultless_nullable(
-        members: [delta<list<i64, 2>>(updated: [1: 5]), _],
+        members: [delta<list<i64, 2>>(updated: {1: 5}), _],
         tick: [true, _],
         probe: [_, true],
     ) == [_, [-1, 5]]
