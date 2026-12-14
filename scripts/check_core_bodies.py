@@ -19,6 +19,8 @@ operator, core-owned type, and concrete vs generic core candidate, and audits
 every non-native HGL body in core for calls to exported operators that are not
 authorized by the body's positive `requires` constraints or protected by such a
 candidate. Unresolved calls cannot be absorbed by the baseline.
+Brackets with a connection entry are judged only under a known list, set or
+dict type.
 
 Optionally (`--check-switch-eq`), it also checks `switch` statements whose
 selector type is a core-owned type lacking a concrete `eq_` candidate (CTRL-6).
@@ -3525,12 +3527,7 @@ class BodyAuditor:
             if struct_literal:
                 return ExprInfo(expected_type, any_temp)
 
-            if k == "SequenceExpr" and (
-                (has_pairs and temporal_key and expected_name not in ("dict", "list"))
-                or (not has_pairs and any_temp and (
-                    expected_name == "unknown" or expected_name in self.generic_params
-                ))
-            ):
+            if k == "SequenceExpr" and any_temp and expected_name not in ("list", "set", "dict"):
                 line, col = self.sf.line_col(node.start)
                 self.unresolved_calls.append(
                     f"{self.sf.rel_path}:{line}:{col}: unresolved temporal sequence context in `{self.body_sig}`"
