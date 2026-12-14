@@ -30,35 +30,16 @@ impl const fn delta_text_member<T>(value: delta<atomic<T?>>) -> str
     delta_text_nullable(convert<str>(type(value)), value.value)
 
 const fn delta_text_set<T>(values: set<T>) -> str
-    requires delta_text_member(T) -> str {
-    var text = "{"
-    var first = true
-    var closing = ",}"
-    for value in values {
-        if !first {
-            text += ", "
-            closing = "}"
-        }
-        text += delta_text_member(value)
-        first = false
-    }
-    text += closing
-    return text
-}
+    requires delta_text_member(T) -> str =>
+    collection_text_set_parts([for value in values: delta_text_member(value)])
 
 const fn delta_text_dict<K, V>(values: dict<K, V>) -> str
     requires delta_text_member(K) -> str && delta_text_member(V) -> str {
-    var text = "{"
-    var separator = ""
+    var parts: list<str> = []
     for key, value in values {
-        text += separator
-        text += delta_text_member(key)
-        text += ": "
-        text += delta_text_member(value)
-        separator = ", "
+        append(parts, delta_text_member(key) + ": " + delta_text_member(value))
     }
-    text += "}"
-    return text
+    return collection_text_dict_parts(parts)
 }
 
 const fn delta_text_has_updates<K, V>(values: dict<K, V>) -> bool {
@@ -73,27 +54,17 @@ const fn delta_text_has_members<T>(values: set<T>) -> bool {
 
 const fn delta_text_changes<K, V>(prefix: str, updated: dict<K, V>, removed: set<K>, size_modified: i64?) -> str
     requires delta_text_member(K) -> str && delta_text_member(V) -> str {
-    var text = prefix
-    text += "("
-    var separator = ""
+    var fields: list<str> = []
     if delta_text_has_updates(updated) {
-        text += "updated: "
-        text += delta_text_dict(updated)
-        separator = ", "
+        append(fields, "updated: " + delta_text_dict(updated))
     }
     if delta_text_has_members(removed) {
-        text += separator
-        text += "removed: "
-        text += delta_text_set(removed)
-        separator = ", "
+        append(fields, "removed: " + delta_text_set(removed))
     }
     if size_modified != null {
-        text += separator
-        text += "size_modified: "
-        text += convert<str>(size_modified)
+        append(fields, "size_modified: " + convert<str>(size_modified))
     }
-    text += ")"
-    return text
+    return prefix + "(" + join{separator: ", "}(fields) + ")"
 }
 
 /**
@@ -211,19 +182,13 @@ Rules:
 */
 impl const fn convert<T>(value: delta<set<T>>) -> str
     requires delta_text_member(T) -> str {
-    var text = convert<str>(type(value))
-    text += "("
-    var separator = ""
+    let prefix = convert<str>(type(value))
+    var fields: list<str> = []
     if delta_text_has_members(value.added) {
-        text += "added: "
-        text += delta_text_set(value.added)
-        separator = ", "
+        append(fields, "added: " + delta_text_set(value.added))
     }
     if delta_text_has_members(value.removed) {
-        text += separator
-        text += "removed: "
-        text += delta_text_set(value.removed)
+        append(fields, "removed: " + delta_text_set(value.removed))
     }
-    text += ")"
-    return text
+    return prefix + "(" + join{separator: ", "}(fields) + ")"
 }
