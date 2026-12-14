@@ -3434,10 +3434,15 @@ Returns:
 
 Ticks:
     - A value call returns a string.
-    - A lifted call ticks when an input ticks and the call is admitted.
+    - A lifted call ticks when an input ticks and all inputs are admitted
+      and read successfully.
 
 Validity:
-    Each input connection must be valid. A fixed list must be all valid.
+    Each input connection must be valid. A fixed list waits for `all_valid`.
+    An unsized list needs only `valid` for admission.
+
+Raises:
+    - `value.unset_read`: a lifted call reads an unsized `list<str>` with a gap.
 
 Examples:
     ~~~hgl
@@ -3447,7 +3452,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-11, EXPR-14, FN-6, FN-8, FN-11, FN-12, FN-18, GEN-6
+    OPS-11, END-8, EXPR-14, FN-6, FN-8, FN-11, FN-12, FN-18, GEN-6, TIME-1
 */
 export operator join<...As>{separator: str = " "}(pieces: ...As) -> str
 

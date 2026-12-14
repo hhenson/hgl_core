@@ -144,9 +144,11 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   consecutive strings. The separator is a configuration parameter (FN-18)
   that defaults to one space. A connection given as the separator rejects
   (`connection.as_constant`, EXPR-14). With zero strings, the result is
-  empty text. One string gives that string. A lifted call ticks when an
-  input ticks and every input is valid, with a fixed list all valid
-  (FN-6, FN-11, FN-12).
+  empty text. One string gives that string. When an input ticks, a lifted
+  call publishes if every input is admitted and read successfully (FN-6,
+  FN-11, FN-12). Each input needs `valid`. A fixed list waits for
+  `all_valid`. A valid unsized `list<str>` with a gap is admitted, but
+  reading it whole fails with `value.unset_read` (END-8, TIME-1).
 - **OPS-12.** `<=>` gives a type its order and its equality. Where
   `compare_` has a candidate for two types, core's default candidates of
   `eq_`, `lt_`, `le_`, `gt_`, and `ge_` for them read its outcome, as the
