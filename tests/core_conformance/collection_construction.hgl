@@ -13,14 +13,14 @@ Status:
     agreed
 */
 test make_set_of_values {
-    let wanted: set<i64> = [1, 2]
+    let wanted: set<i64> = {1, 2}
     let none: set<i64> = {,}
     assert make_set_(1, 2) == wanted
     assert make_set_(1, 2, 1) == wanted
     assert make_set_(2, 1, 2, 1) == wanted
     let empty: set<i64> = make_set_()
     assert empty == none
-    let names: set<str> = ["bid"]
+    let names: set<str> = {"bid",}
     assert make_set_("bid", "bid") == names
 }
 
@@ -37,15 +37,15 @@ Status:
     agreed
 */
 test make_dict_of_values {
-    let quote: dict<str, f64> = ["bid": 1.0, "ask": 2.0]
-    let last: dict<str, f64> = ["a": 1.0]
+    let quote: dict<str, f64> = {"bid": 1.0, "ask": 2.0}
+    let last: dict<str, f64> = {"a": 1.0}
     let none: dict<str, f64> = {:}
     assert make_dict_(("bid", 1.0), ("ask", 2.0)) == quote
     assert make_dict_(("a", 2.0), ("a", 1.0)) == last
     let empty: dict<str, f64> = make_dict_()
     assert empty == none
     let pair: tuple<str, f64> = ("a", 3.0)
-    let held: dict<str, f64> = ["a": 3.0]
+    let held: dict<str, f64> = {"a": 3.0}
     assert make_dict_(pair) == held
 }
 
@@ -68,15 +68,15 @@ Status:
 test make_set_lifted {
     assert eval both(bid: [1, _, 3, 2, _], ask: [_, 2, 1, _, 2]) == [
         _,
-        delta<set<i64>>(added: [1, 2]),
-        delta<set<i64>>(added: [3], removed: [2]),
-        delta<set<i64>>(added: [2], removed: [3]),
-        delta<set<i64>>(removed: [1])
+        delta<set<i64>>(added: {1, 2}),
+        delta<set<i64>>(added: {3,}, removed: {2,}),
+        delta<set<i64>>(added: {2,}, removed: {3,}),
+        delta<set<i64>>(removed: {1,})
     ]
     assert eval both(bid: [1, 2, 3], ask: [2, 1, _]) == [
-        delta<set<i64>>(added: [1, 2]),
+        delta<set<i64>>(added: {1, 2}),
         _,
-        delta<set<i64>>(added: [3], removed: [2])
+        delta<set<i64>>(added: {3,}, removed: {2,})
     ]
 }
 
@@ -95,8 +95,8 @@ Status:
     agreed
 */
 test make_dict_lifted {
-    let first: dict<str, f64> = ["a": 1.0]
-    let second: dict<str, f64> = ["a": 2.0]
-    let third: dict<str, f64> = ["b": 2.0]
+    let first: dict<str, f64> = {"a": 1.0}
+    let second: dict<str, f64> = {"a": 2.0}
+    let third: dict<str, f64> = {"b": 2.0}
     assert eval one(entry: [("a", 1.0), ("a", 2.0), ("b", 2.0)]) == [first, second, third]
 }

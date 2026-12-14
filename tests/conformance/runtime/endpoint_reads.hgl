@@ -147,13 +147,13 @@ test a_window_below_its_minimum_reads_as_null {
 
 fn publish_tuple_book(step: i64) -> dict<str, tuple<i64, i64>> {
     when {
-        if step == 0 { return ["ready": (7, 8)] }
+        if step == 0 { return {"ready": (7, 8)} }
         let unset: delta<tuple<i64, i64>> = (null, null)
-        if step == 1 { return delta<dict<str, tuple<i64, i64>>>(updated: ["unset": unset]) }
+        if step == 1 { return delta<dict<str, tuple<i64, i64>>>(updated: {"unset": unset}) }
         let partial: delta<tuple<i64, i64>> = (3, null)
-        if step == 2 { return delta<dict<str, tuple<i64, i64>>>(updated: ["partial": partial]) }
+        if step == 2 { return delta<dict<str, tuple<i64, i64>>>(updated: {"partial": partial}) }
         let finish: delta<tuple<i64, i64>> = (null, 4)
-        return delta<dict<str, tuple<i64, i64>>>(updated: ["partial": finish])
+        return delta<dict<str, tuple<i64, i64>>>(updated: {"partial": finish})
     }
 }
 
@@ -178,7 +178,7 @@ Status:
     agreed
 */
 test a_whole_dictionary_distinguishes_unset_and_partial_entries {
-    assert eval tuple_book_value(step: [0, 1]) == [["ready": (7, 8)], ["ready": (7, 8)]]
+    assert eval tuple_book_value(step: [0, 1]) == [{"ready": (7, 8)}, {"ready": (7, 8)}]
     assert raises("value.unset_read") {
         eval tuple_book_value(step: [0, 1, 2])
     }
@@ -287,13 +287,13 @@ Status:
 */
 test a_nested_child_is_observed_without_reading_its_parent {
     assert eval child_metadata(values: [
-        [],
-        ["outer": [2: 8]],
-        ["outer": [1: 7, 2: 8]],
-        delta<dict<str, dict<i64, i64>>>(updated: ["outer": delta<dict<i64, i64>>(updated: [2: 9])]),
-        delta<dict<str, dict<i64, i64>>>(updated: ["outer": delta<dict<i64, i64>>(updated: [1: 7])]),
-        ["outer": [2: 9]],
-        ["other": [1: 7]],
+        {:},
+        {"outer": {2: 8}},
+        {"outer": {1: 7, 2: 8}},
+        delta<dict<str, dict<i64, i64>>>(updated: {"outer": delta<dict<i64, i64>>(updated: {2: 9})}),
+        delta<dict<str, dict<i64, i64>>>(updated: {"outer": delta<dict<i64, i64>>(updated: {1: 7})}),
+        {"outer": {2: 9}},
+        {"other": {1: 7}},
     ]) == [
         [false, false, false],
         [false, false, false],
@@ -328,7 +328,7 @@ Status:
 */
 test a_dynamic_nested_child_delta_checks_the_child_tick {
     assert eval child_delta(
-        values: [_, ["outer": [2: 8]], _, ["outer": [1: 7]], _],
+        values: [_, {"outer": {2: 8}}, _, {"outer": {1: 7}}, _],
         key: [2, 2, 2, 1, 1],
     ) == [-1, 8, -1, 7, -1]
 }
@@ -351,11 +351,11 @@ Status:
 */
 test a_nested_collection_can_be_observed {
     assert eval collection_validity(values: [
-        [],
-        ["outer": [2: ["other": 1]]],
-        ["outer": [1: []]],
-        ["outer": [1: ["held": 7]]],
-        ["outer": [2: ["other": 1]]],
+        {:},
+        {"outer": {2: {"other": 1}}},
+        {"outer": {1: {:}}},
+        {"outer": {1: {"held": 7}}},
+        {"outer": {2: {"other": 1}}},
     ]) == [false, false, true, true, false]
 }
 
@@ -378,14 +378,14 @@ Status:
 */
 test guarded_nested_dictionary_payload_read {
     assert eval item(values: [
-        [],
-        ["outer": []],
-        ["outer": ["other": 5]],
-        ["outer": ["inner": 7]],
-        delta<dict<str, dict<str, i64>>>(updated: ["outer": delta<dict<str, i64>>(removed: ["inner"])]),
-        delta<dict<str, dict<str, i64>>>(updated: ["outer": delta<dict<str, i64>>(updated: ["inner": 8])]),
-        delta<dict<str, dict<str, i64>>>(removed: ["outer"]),
-        ["outer": ["inner": 9]],
+        {:},
+        {"outer": {:}},
+        {"outer": {"other": 5}},
+        {"outer": {"inner": 7}},
+        delta<dict<str, dict<str, i64>>>(updated: {"outer": delta<dict<str, i64>>(removed: {"inner",})}),
+        delta<dict<str, dict<str, i64>>>(updated: {"outer": delta<dict<str, i64>>(updated: {"inner": 8})}),
+        delta<dict<str, dict<str, i64>>>(removed: {"outer",}),
+        {"outer": {"inner": 9}},
     ]) == [_, _, _, 7, _, 8, _, 9]
 }
 
@@ -408,10 +408,10 @@ Status:
 test guarded_dynamic_nested_dictionary_payload_read {
     assert eval dynamic_item(
         values: [
-            ["outer": ["inner": 7]],
-            ["outer": ["inner": 7]],
-            ["outer": ["inner": 8]],
-            ["outer": []],
+            {"outer": {"inner": 7}},
+            {"outer": {"inner": 7}},
+            {"outer": {"inner": 8}},
+            {"outer": {:}},
         ],
         outer: ["outer", "outer", "outer", "outer"],
         inner: ["inner", "missing", "inner", "inner"],
@@ -500,9 +500,9 @@ test a_partial_dictionary_tuple_entry_reads_as_err {
     let ask: delta<tuple<i64, str>> = (null, "complete")
     assert eval read_tuple_entry(
         book: [
-            delta<dict<str, tuple<i64, str>>>(updated: ["x": bid]),
-            delta<dict<str, tuple<i64, str>>>(updated: ["x": ask]),
-            ["x": (1, "complete")],
+            delta<dict<str, tuple<i64, str>>>(updated: {"x": bid}),
+            delta<dict<str, tuple<i64, str>>>(updated: {"x": ask}),
+            {"x": (1, "complete")},
         ],
         key: ["x", "x", "absent"],
     ) == ["unset", "complete", "unset"]
@@ -529,7 +529,7 @@ Status:
 */
 test a_child_binding_captures_the_dictionary_key {
     assert eval keyed_read(
-        book: [["bid": 3, "other": 8], _, _],
+        book: [{"bid": 3, "other": 8}, _, _],
         key: ["bid", "absent", "other"],
     ) == [(true, 3), (false, null), (true, 8)]
 }
@@ -557,7 +557,7 @@ test a_child_binding_does_not_read_or_check_its_position {
 fn partial_pairs(step: i64) -> list<tuple<i64, i64>, 2> {
     when {
         let change: delta<tuple<i64, i64>> = if step == 0 { (3, null) } else { (null, 4) }
-        return delta<list<tuple<i64, i64>, 2>>(updated: [0: change])
+        return delta<list<tuple<i64, i64>, 2>>(updated: {0: change})
     }
 }
 
@@ -614,7 +614,7 @@ test a_plain_read_of_an_unset_child_fails {
 fn gaps(step: i64) -> list<i64> {
     when {
         if step == 0 { return [1] }
-        return delta<list<i64>>(updated: [2: 4])
+        return delta<list<i64>>(updated: {2: 4})
     }
 }
 
@@ -643,7 +643,7 @@ test a_growing_list_with_a_gap_has_a_result_form {
 # ERR-14 and ERR-15: a comparison with null takes the nullable form
 # of a runtime-checked child, directly or through its bound endpoint.
 fn publish_scalar_child(index: i64, value: i64) -> list<i64, 2> {
-    when { return delta<list<i64, 2>>(updated: [index: value]) }
+    when { return delta<list<i64, 2>>(updated: {index: value}) }
 }
 
 fn child_null_forms(parts: list<i64, 2>, index: i64) -> tuple<bool, bool, bool, i64> {
@@ -684,7 +684,7 @@ fn compare_nullable_child(parts: list<i64?, 2>, index: i64) -> bool =>
     generic_child_is_null(parts, index)
 
 fn publish_nullable_child(index: i64) -> list<i64?, 2> {
-    when { return delta<list<i64?, 2>>(updated: [index: delta<i64?>()]) }
+    when { return delta<list<i64?, 2>>(updated: {index: delta<i64?>()}) }
 }
 
 fn compare_partial_nullable_child(index: i64, probe: i64) -> bool =>
@@ -895,7 +895,7 @@ Status:
 */
 test a_nested_read_of_an_unset_bound_child_fails {
     assert raises("value.unset_read") {
-        eval bound_nested(values: [["a": ["b": []]]])
+        eval bound_nested(values: [{"a": {"b": {:}}}])
     }
 }
 
@@ -917,7 +917,7 @@ Status:
 */
 test a_single_read_of_an_unset_bound_child_fails {
     assert raises("value.unset_read") {
-        eval bound_single(values: [["a": ["b": []]]])
+        eval bound_single(values: [{"a": {"b": {:}}}])
     }
 }
 
@@ -934,21 +934,21 @@ fn whole_is_null<T>(probe: i64, value: T) -> bool {
 
 fn publish_dictionary(step: i64) -> dict<str, tuple<i64, i64>> {
     when {
-        if step == 0 { return ["ready": (7, 8)] }
+        if step == 0 { return {"ready": (7, 8)} }
         let partial: delta<tuple<i64, i64>> = (3, null)
         if step == 1 {
-            return delta<dict<str, tuple<i64, i64>>>(updated: ["partial": partial])
+            return delta<dict<str, tuple<i64, i64>>>(updated: {"partial": partial})
         }
         let finish: delta<tuple<i64, i64>> = (null, 4)
-        return delta<dict<str, tuple<i64, i64>>>(updated: ["partial": finish])
+        return delta<dict<str, tuple<i64, i64>>>(updated: {"partial": finish})
     }
 }
 
 fn publish_list(step: i64) -> list<i64> {
     when {
         if step == 0 { return [1] }
-        if step == 1 { return delta<list<i64>>(updated: [2: 4]) }
-        return delta<list<i64>>(updated: [1: 3])
+        if step == 1 { return delta<list<i64>>(updated: {2: 4}) }
+        return delta<list<i64>>(updated: {1: 3})
     }
 }
 

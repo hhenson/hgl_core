@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 217,
+  "cases_with_more_than_three_rules": 218,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "c6f7a6253b271b5210f63ed6c856a4b4444e00a1",
   "rules": {
@@ -3159,7 +3159,9 @@
     },
     "EXPR-9": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::empty_and_nested_collection_text"
+        ],
         "language_accepted": [
           "conformance.language.accepted::a_dictionary_delta_with_distinct_keys_is_accepted",
           "conformance.language.accepted::a_list_delta_with_distinct_positions_is_accepted",

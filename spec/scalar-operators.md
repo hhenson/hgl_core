@@ -309,7 +309,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | An enum to `str` | The member's name: `"buy"` for `Side.buy` (the language's TYPE-7) |
 | An enum to `i64` | The member's number |
 | `i64` to an enum | The member of that number |
-| A list, a set, a dictionary, a tuple or a struct to `str` | The value as a program writes it, a `str` among its parts in quotes: `[1, 2]`, `["a": 1]`, `(1, "a")`, `Point(x: 1.0, y: 2.0)` ([formatting](formatting.md), FMT-5) |
+| A list, a set, a dictionary, a tuple or a struct to `str` | The value as a program writes it, a `str` among its parts in quotes: `[1, 2]`, `{1, 2}`, `{"a": 1}`, `(1, "a")`, `Point(x: 1.0, y: 2.0)` ([formatting](formatting.md), FMT-5) |
 | A list, set or dictionary delta to `str` | Its TYPE-16 constructor, omitting empty or null properties (FMT-5) |
 | A nullable to `str` | The payload's text, or `null` where the value has none |
 | `error` to `str` | Its constructor, a null `code` left out: `error(message: "bad")`, `error(message: "bad", code: "convert.invalid")` |
@@ -462,16 +462,16 @@ test collection_order {
     assert (1, "b") < (1, "c")
     assert Point(x: 1.0, y: 5.0) < Point(x: 2.0, y: 0.0)
 
-    let one: set<i64> = [9]
-    let low: set<i64> = [1, 2]
-    let high: set<i64> = [2, 3]
+    let one: set<i64> = {9,}
+    let low: set<i64> = {1, 2}
+    let high: set<i64> = {2, 3}
     assert one < low && one < high               # fewer members
     assert (low <=> high) == .unordered && low != high
     assert !(low < high) && !(low >= high)
 
-    let few: dict<str, i64> = ["a": 9]
-    let left: dict<str, i64> = ["a": 1, "b": 2]
-    let right: dict<str, i64> = ["a": 1, "b": 3]
+    let few: dict<str, i64> = {"a": 9}
+    let left: dict<str, i64> = {"a": 1, "b": 2}
+    let right: dict<str, i64> = {"a": 1, "b": 3}
     assert few < left
     assert (left <=> right) == .unordered        # one size, a value differs
     assert (left <=> left) == .equivalent

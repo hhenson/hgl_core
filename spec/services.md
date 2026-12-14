@@ -1114,9 +1114,9 @@ and `c` replaces `b`, and the cycle delivers `c`.
 
 Expected observation (CSVC-11), with deltas: a channel's result type is
 `dict<str, i64>`, its call is written `conflate(wire(x))`, its result
-holds `{:}`, and a native adaptor offers `delta<dict<str, i64>>(updated: ["a": 1])`, then
-`delta<dict<str, i64>>(updated: ["b": 2])`, then
-`delta<dict<str, i64>>(updated: ["a": 3])`, before a cycle begins. The
+holds `{:}`, and a native adaptor offers `delta<dict<str, i64>>(updated: {"a": 1})`, then
+`delta<dict<str, i64>>(updated: {"b": 2})`, then
+`delta<dict<str, i64>>(updated: {"a": 3})`, before a cycle begins. The
 three merge into the one pending arrival, the later `"a"` winning, and
 the cycle takes it: the result holds `{"a": 3, "b": 2}`, with both
 entries modified.
@@ -1152,7 +1152,7 @@ not (CSVC-20).
 Proposed illustration (CSVC-33), with the sends as CSVC-20 has them: a
 channel's parameter type is `list<i64>`, and the call's argument
 publishes `[]` at S,
-`delta<list<i64>>(updated: [1: 5])` at S + 1us, which leaves position 0
+`delta<list<i64>>(updated: {1: 5})` at S + 1us, which leaves position 0
 unset, and `[]` at S + 2us.
 
 | Time | Sent | What serves the channel is given |
@@ -1196,9 +1196,9 @@ was made in. T + 3us is not scheduled.
 
 Expected observation (CSVC-20, items 4 to 6): a channel's result type
 is `dict<str, i64>`, its call is written `wire(x)`, its result holds
-`{:}`, and a native adaptor offers `delta<dict<str, i64>>(updated: ["a": 1])`, then
-`delta<dict<str, i64>>(updated: ["b": 2])`, then
-`delta<dict<str, i64>>(updated: ["a": 3])`, before a cycle begins. The
+`{:}`, and a native adaptor offers `delta<dict<str, i64>>(updated: {"a": 1})`, then
+`delta<dict<str, i64>>(updated: {"b": 2})`, then
+`delta<dict<str, i64>>(updated: {"a": 3})`, before a cycle begins. The
 queue holds three arrivals, each as offered. The cycle's take merges
 the first two into one tick and stops at the third, which names a key
 that the tick already names: the result holds `{"a": 1, "b": 2}` with
@@ -1218,12 +1218,12 @@ a cycle begins, to a call written `wire(x)`.
 
 | The result type | The two deltas | Taken |
 | --- | --- | --- |
-| `set<str>` | `delta<set<str>>(added: ["a"])`, then `delta<set<str>>(added: ["b"])` | One tick in that cycle: both members are added |
-| `set<str>` | `delta<set<str>>(added: ["a"])`, then `delta<set<str>>(removed: ["a"])` | Two ticks, in two cycles: the second names a member that the first names |
+| `set<str>` | `delta<set<str>>(added: {"a",})`, then `delta<set<str>>(added: {"b",})` | One tick in that cycle: both members are added |
+| `set<str>` | `delta<set<str>>(added: {"a",})`, then `delta<set<str>>(removed: {"a",})` | Two ticks, in two cycles: the second names a member that the first names |
 | `Pair` | `delta<Pair>(a: 1)`, then `delta<Pair>(b: 2)` | One tick: both fields are modified |
-| `list<i64>` | `delta<list<i64>>(updated: [0: 1])`, then `delta<list<i64>>(updated: [1: 2])` | One tick: both positions are modified |
-| `list<i64>` | `delta<list<i64>>(updated: [0: 1])`, then `delta<list<i64>>(size_modified: 3)` | Proposed: two ticks, since a delta whose `size_modified` is not null names every position |
-| `dict<i64, Pair>` | `delta<dict<i64, Pair>>(updated: [1: delta<Pair>(a: 1)])`, then `delta<dict<i64, Pair>>(updated: [1: delta<Pair>(b: 2)])` | Two ticks: both name key 1, and the fields within it are not compared |
+| `list<i64>` | `delta<list<i64>>(updated: {0: 1})`, then `delta<list<i64>>(updated: {1: 2})` | One tick: both positions are modified |
+| `list<i64>` | `delta<list<i64>>(updated: {0: 1})`, then `delta<list<i64>>(size_modified: 3)` | Proposed: two ticks, since a delta whose `size_modified` is not null names every position |
+| `dict<i64, Pair>` | `delta<dict<i64, Pair>>(updated: {1: delta<Pair>(a: 1)})`, then `delta<dict<i64, Pair>>(updated: {1: delta<Pair>(b: 2)})` | Two ticks: both name key 1, and the fields within it are not compared |
 
 Here and below, `Pair` is a struct with two `i64` fields, `a` and `b`.
 
@@ -1248,9 +1248,9 @@ the two deltas after it merge into it (CSVC-11).
 Expected observation (CSVC-3, item 7), deltas that leave a field
 unset: a channel's result type is `dict<i64, Pair>`, its call is
 written `wire(x)`, and nothing has been offered. A native adaptor
-offers `delta<dict<i64, Pair>>(updated: [1: delta<Pair>(a: 1)])`, then
-`delta<dict<i64, Pair>>(updated: [2: delta<Pair>(a: 5, b: 6)])`, then
-`delta<dict<i64, Pair>>(updated: [1: delta<Pair>(b: 2)])`, before a
+offers `delta<dict<i64, Pair>>(updated: {1: delta<Pair>(a: 1)})`, then
+`delta<dict<i64, Pair>>(updated: {2: delta<Pair>(a: 5, b: 6)})`, then
+`delta<dict<i64, Pair>>(updated: {1: delta<Pair>(b: 2)})`, before a
 cycle begins.
 
 | Cycle | The tick taken | The call's result |
@@ -1280,16 +1280,16 @@ Nothing holds the `b: 2` of before: the connector keeps no value
 (CSVC-20, item 5), and the result of a child that starts again holds
 none. With `conflate(wire(x))` the table is the same. For a result
 type of `dict<str, i64>`, with `{"a": 1, "b": 2}` taken, then
-`delta<dict<str, i64>>(updated: ["a": 3])` offered while `open` is
+`delta<dict<str, i64>>(updated: {"a": 3})` offered while `open` is
 false, the first take of the child that starts again leaves the result
 holding `{"a": 3}`.
 
 Proposed illustration (CSVC-37), the two forms of `burst`: a
 channel's result type is `dict<str, i64>`, the bound is three or more,
 nothing has been offered, and a native adaptor offers
-`delta<dict<str, i64>>(updated: ["a": 1])`, then
-`delta<dict<str, i64>>(updated: ["b": 2])`, then
-`delta<dict<str, i64>>(updated: ["a": 3])`, before a cycle begins. All
+`delta<dict<str, i64>>(updated: {"a": 1})`, then
+`delta<dict<str, i64>>(updated: {"b": 2})`, then
+`delta<dict<str, i64>>(updated: {"a": 3})`, before a cycle begins. All
 three are accepted, three arrivals, and each tick leaves the call's
 connection a whole dictionary.
 
@@ -1373,8 +1373,8 @@ scheduled after it, and the trace is `[_, 7]`.
 Expected observation (CSVC-20) for a channel whose result type is
 `dict<i64, Pair>`. The HGL adaptor
 that serves it assigns
-`delta<dict<i64, Pair>>(updated: [1: delta<Pair>(a: 1)])` in one cycle
-and `delta<dict<i64, Pair>>(updated: [1: delta<Pair>(b: 2)])` in the
+`delta<dict<i64, Pair>>(updated: {1: delta<Pair>(a: 1)})` in one cycle
+and `delta<dict<i64, Pair>>(updated: {1: delta<Pair>(b: 2)})` in the
 next. After the first the dictionary is valid, and all valid one level
 deep, and is not readable whole: the tick makes no arrival, fails
 nothing and schedules nothing. The second makes one arrival,

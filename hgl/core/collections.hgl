@@ -43,7 +43,7 @@ Validity:
 
 Examples:
     ~~~hgl
-    let quotes: set<i64> = [1, 2]
+    let quotes: set<i64> = {1, 2}
     assert make_set_(1, 2) == quotes
     assert make_set_(1, 2, 1) == quotes
     ~~~
@@ -55,10 +55,10 @@ Examples:
     ~~~hgl
     fn members(bid: i64, ask: i64) -> set<i64> => make_set_(bid, ask)
     assert eval members(bid: [1, 2, 3, 1], ask: [2, 1, _, _]) == [
-        delta<set<i64>>(added: [1, 2]),
+        delta<set<i64>>(added: {1, 2}),
         _,
-        delta<set<i64>>(added: [3], removed: [2]),
-        delta<set<i64>>(removed: [3])
+        delta<set<i64>>(added: {3,}, removed: {2,}),
+        delta<set<i64>>(removed: {3,})
     ]
     ~~~
 
@@ -68,13 +68,13 @@ Rules:
 export operator make_set_<T>(members: ...T) -> set<T>
 
 impl const fn make_set_<T>(members: ...T) -> set<T> {
-    var seen: dict<T, bool> = []
+    var seen: dict<T, bool> = {:}
     for member in members { seen[member] = true }
     return keys(seen)
 }
 
 /**
-The dictionary of its key-value pairs: `[name: bid]`, with a key that is a connection, is `make_dict_((name, bid))`.
+The dictionary of its key-value pairs.
 
 Each argument is a `tuple<K, V>` of a key and its value. Of two pairs
 with one key, the value written last is held. Called by name it takes
@@ -114,16 +114,16 @@ Validity:
     that is silent gives the value it holds. A pair given by name as
     one `tuple<K, V>` connection, `make_dict_(entry)`, is supplied only
     where the tuple is all valid: while it is valid and not all valid,
-    the call is not evaluated. The pair of the literal `[name: bid]` is
-    supplied where `name` and `bid` would each be as arguments of their
+    the call is not evaluated. A lifted dictionary literal's pair is
+    supplied where its key and value would each be as arguments of their
     own (EXPR-33). A key or a value that is a struct, a tuple, a fixed
     list or a window is supplied only where it is all valid.
 
 Examples:
     ~~~hgl
-    let quote: dict<str, f64> = ["bid": 1.0, "ask": 2.0]
+    let quote: dict<str, f64> = {"bid": 1.0, "ask": 2.0}
     assert make_dict_(("bid", 1.0), ("ask", 2.0)) == quote
-    let last: dict<str, f64> = ["a": 1.0]
+    let last: dict<str, f64> = {"a": 1.0}
     assert make_dict_(("a", 2.0), ("a", 1.0)) == last
     ~~~
 
@@ -132,9 +132,9 @@ Examples:
 
     ~~~hgl
     fn one(entry: tuple<str, f64>) -> dict<str, f64> => make_dict_(entry)
-    let first: dict<str, f64> = ["a": 1.0]
-    let second: dict<str, f64> = ["a": 2.0]
-    let third: dict<str, f64> = ["b": 2.0]
+    let first: dict<str, f64> = {"a": 1.0}
+    let second: dict<str, f64> = {"a": 2.0}
+    let third: dict<str, f64> = {"b": 2.0}
     assert eval one(entry: [("a", 1.0), ("a", 2.0), ("b", 2.0)]) == [first, second, third]
     ~~~
 
@@ -144,7 +144,7 @@ Rules:
 export operator make_dict_<K, V>(entries: ...tuple<K, V>) -> dict<K, V>
 
 impl const fn make_dict_<K, V>(entries: ...tuple<K, V>) -> dict<K, V> {
-    var out: dict<K, V> = []
+    var out: dict<K, V> = {:}
     for entry in entries { out[entry[0]] = entry[1] }
     return out
 }

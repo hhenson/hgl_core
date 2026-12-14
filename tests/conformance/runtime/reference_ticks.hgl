@@ -218,7 +218,7 @@ fn route_item<T>(idx: i64, items: list<T, 3>) -> ref T {
 }
 
 fn set_one_item(slot: i64, reading: i64) -> list<i64, 3> {
-    when { return delta<list<i64, 3>>(updated: [slot: reading]) }
+    when { return delta<list<i64, 3>>(updated: {slot: reading}) }
 }
 
 fn sample_reference(take: bool, ref target: i64) -> ref i64 {
@@ -327,11 +327,11 @@ test a_designated_key_follows_later_membership {
     assert eval follow_selected_entry(
         key: ["a", _, _, _, _, "b", _, "b"],
         input: [
-            [], ["a": 1], ["a": 2, "b": 30], ["b": 31],
-            ["a": 5, "b": 31], _, ["b": 35], _,
+            {:}, {"a": 1}, {"a": 2, "b": 30}, {"b": 31},
+            {"a": 5, "b": 31}, _, {"b": 35}, _,
         ],
     ) == [_, 1, 2, _, 5, 31, 35, _]
-    assert eval follow_fixed_key(input: [[], [1: 4], [2: 8], [1: 7]]) == [_, 4, _, 7]
+    assert eval follow_fixed_key(input: [{:}, {1: 4}, {2: 8}, {1: 7}]) == [_, 4, _, 7]
 }
 
 fn select_entry_on(wake: i64, key: str, input: dict<str, i64>) -> ref i64 {
@@ -356,7 +356,7 @@ test a_key_change_alone_does_not_change_the_selected_endpoint {
     assert eval follow_entry_selected_on(
         wake: [1, _, _, 2],
         key: ["a", "b", _, _],
-        input: [["a": 1, "b": 8], _, delta<dict<str, i64>>(updated: ["a": 2]), _],
+        input: [{"a": 1, "b": 8}, _, delta<dict<str, i64>>(updated: {"a": 2}), _],
     ) == [1, _, 2, 8]
 }
 
@@ -409,7 +409,7 @@ Status:
 test dictionary_key_moves_to_invalid {
     assert eval read_entry_activity(
         key: ["a", "b", _, _],
-        values: [["a": 7], _, _, ["a": 7, "b": 9]],
+        values: [{"a": 7}, _, _, {"a": 7, "b": 9}],
     ) == [7, -1, _, 9]
 }
 
@@ -432,7 +432,7 @@ test nested_dictionary_key_moves_to_invalid {
     assert eval read_nested_entry_activity(
         outer: ["o", _, _, _],
         key: [1, 2, _, _],
-        values: [["o": [1: 7]], _, _, ["o": [1: 7, 2: 9]]],
+        values: [{"o": {1: 7}}, _, _, {"o": {1: 7, 2: 9}}],
     ) == [7, -1, _, 9]
 }
 
@@ -466,7 +466,7 @@ Status:
 */
 test first_write_after_expiry_wakes_a_ref_follower_once {
     assert eval watched_expired_reference(
-        d: [delta<dict<str, f64>>(updated: {"a": 1.0}), delta<dict<str, f64>>(removed: ["a"]), _, _],
+        d: [delta<dict<str, f64>>(updated: {"a": 1.0}), delta<dict<str, f64>>(removed: {"a",}), _, _],
         key: ["a", _, _, _],
         poke: [1, _, 2, 3],
     ) == [true, _, true, _]
@@ -487,7 +487,7 @@ Status:
 */
 test an_ordinary_reader_gets_no_tick_after_expiry {
     assert eval plain_expired_reference(
-        d: [delta<dict<str, f64>>(updated: {"a": 1.0}), delta<dict<str, f64>>(removed: ["a"]), _, _],
+        d: [delta<dict<str, f64>>(updated: {"a": 1.0}), delta<dict<str, f64>>(removed: {"a",}), _, _],
         key: ["a", _, _, _],
         poke: [1, _, 2, 3],
     ) == [1.0, _, _, _]
