@@ -1,7 +1,7 @@
 # Indexing and members
 
 Status: IDX-1 through IDX-7 are agreed, with two proposals: the `list.index`
-fixed-list read and write rejection code in IDX-6 and IDX-7 (GEN-21), and the
+fixed-list read and write rejection code in IDX-6 and IDX-7 (GEN-33), and the
 write option's name, kind and values (GEN-26).
 `hgl/` exports `getitem_` and `getattr_`, and does not yet declare core's
 candidates for the language's own types or the write identities (`setitem_`
@@ -128,7 +128,7 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   outside bounds fails the reading node with `value.index_out_of_range`
   (ERR-7), and a constant index outside `list<V, N>` or
   `atomic<list<V, N>>` rejects where compiled (GEN-21). Proposed: the
-  rejection's code, `list.index` (GEN-21). A lifted value candidate fails its
+  rejection's code, `list.index` (GEN-33). A lifted value candidate fails its
   node in a cycle where the value read fails (GEN-21).
 - **IDX-7.** Structural dictionary/list writes, nested and atomic member
   writes, and the list-write option. IDX-6 gives the
@@ -249,7 +249,7 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   its kind (GEN-6), and its values, `.fail`, the default, and `.skip`, which
   core's declaration settles (GEN-26). A constant index outside a fixed-size
   list still rejects where it is compiled. Proposed: the fixed-list write
-  rejection has code `list.index`, as the read does (IDX-6, GEN-21).
+  rejection has code `list.index`, as the read does (IDX-6, GEN-33).
 
 ## Examples
 

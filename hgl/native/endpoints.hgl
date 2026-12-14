@@ -387,7 +387,7 @@ What an endpoint ticked in this cycle: a `delta<T>`.
 | A scalar | the value it ticked |
 | A nullable scalar, `i64?` | the optional of the value or the null: a ticked null is `delta<i64?>()`, and is a delta |
 | A collection | the change of this cycle; for a list, also its new size where it moves |
-| A window | the value that arrived; for `rolling_window<f64?, 3>` a `delta<f64?>`, which tells a null that arrived from none |
+| A window | the value that arrived. For a nullable `V`, `delta<atomic<V>>` distinguishes a null arrival from none. For `f64?` this is `delta<f64?>`. For `list<i64>?` it is `delta<atomic<list<i64>?>>` |
 
 At the start of a branch while the program runs, a held non-window input
 other than a `signal`, bound to an endpoint that is already valid, has an

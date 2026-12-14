@@ -19,7 +19,8 @@ language's forms yet, so no example here is compiled or run.
 The language's
 [services chapter](https://github.com/hhenson/hgl_spec/blob/main/spec/language/services-and-adaptors.md)
 says what a service, a channel, an adaptor and a `bind` are, and in which
-cycle a value crosses each (SVC-1 to SVC-47). This contract says what the
+cycle a value crosses each (SVC-1 to SVC-49, excluding the unused
+SVC-26 and SVC-45). This contract says what the
 run does for them: the cycle an outside event runs in, how many a
 native adaptor's queue holds, how a channel call receives them, what a link's status is, when a
 fed-back value is delivered, what an adaptor reads of its clients, what a
@@ -214,7 +215,9 @@ flowchart LR
      requests. Only a time-out is the run's (CSVC-7).
   4. The status of an instance that an HGL adaptor serves is the
      language's to give: `connected`, unless the adaptor sets another
-     (SVC-34).
+     (SVC-34). Proposed in the language are the restriction on naming
+     a channel parameter `status` (SVC-48) and the assignment by which
+     an HGL adaptor sets status (SVC-49).
   5. When a setting is delivered, the status at the start, and whether
      the run itself sets one are other rules' (CSVC-13, CSVC-22,
      CSVC-21).
@@ -1222,7 +1225,7 @@ a cycle begins, to a call written `wire(x)`.
 | `list<i64>` | `delta<list<i64>>(updated: [0: 1])`, then `delta<list<i64>>(size_modified: 3)` | Proposed: two ticks, since a delta whose `size_modified` is not null names every position |
 | `dict<i64, Pair>` | `delta<dict<i64, Pair>>(updated: [1: delta<Pair>(a: 1)])`, then `delta<dict<i64, Pair>>(updated: [1: delta<Pair>(b: 2)])` | Two ticks: both name key 1, and the fields within it are not compared |
 
-`Pair` is `struct Pair { a: i64, b: i64 }` here and below.
+Here and below, `Pair` is a struct with two `i64` fields, `a` and `b`.
 
 Expected observation (CSVC-3, item 7, CSVC-20, items 4 and 5), with
 the members of `burst`'s list proposed (CSVC-37): a channel whose
@@ -1367,8 +1370,8 @@ starts, and `echo` assigns what is sent.
 The arrival schedules S + 1us, so the run does not end at S. Nothing is
 scheduled after it, and the trace is `[_, 7]`.
 
-Expected observation (CSVC-20), with `struct Pair { a: i64, b: i64 }`
-and a channel whose result type is `dict<i64, Pair>`. The HGL adaptor
+Expected observation (CSVC-20) for a channel whose result type is
+`dict<i64, Pair>`. The HGL adaptor
 that serves it assigns
 `delta<dict<i64, Pair>>(updated: [1: delta<Pair>(a: 1)])` in one cycle
 and `delta<dict<i64, Pair>>(updated: [1: delta<Pair>(b: 2)])` in the
