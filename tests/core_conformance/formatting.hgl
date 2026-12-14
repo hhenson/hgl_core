@@ -50,7 +50,8 @@ test format_scalars {
 
 /**
 The quoted string specifier writes the same HGL literal as a string in a
-collection, preserving Unicode and escaping quotes, backslashes and controls.
+collection, preserving Unicode and escaping quotes, backslashes, the line
+breaks, the tab, U+0000 to U+001F and U+007F, and no other character.
 
 Rules:
     FMT-4, FMT-5, FMT-7, LEX-24
@@ -59,8 +60,8 @@ Status:
     agreed
 */
 test format_hgl_string_literal {
-    let raw = "日'\"\\\n\r\t\u{0}\u{1}\u{7f}"
-    let literal = "\"日'\\\"\\\\\\n\\r\\t\\u{0}\\u{1}\\u{7f}\""
+    let raw = "日'\"\\\n\r\t\u{0}\u{1}\u{7f}\u{85}"
+    let literal = "\"日'\\\"\\\\\\n\\r\\t\\u{0}\\u{1}\\u{7f}\u{85}\""
     let texts: list<str> = [raw]
     assert format("{:?}", raw) == literal
     assert format("label={text:?}", text: raw) == "label=" + literal

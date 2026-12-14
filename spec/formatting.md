@@ -142,8 +142,12 @@ impl fn format<...As, ...Ks>{
   does, each side as a part is: `ok(3)`, `err(error(message: "bad"))`.
   A `duration` below zero is written after a `-`; a set and a
   dictionary are written in the order a `for` over them visits; a part
-  that is null is written `null`; and a `str` among the parts is written
-  with the escapes its literal has.
+  that is null is written `null`; and a `str` among the parts is
+  written with the escapes its literal has: `"` and `\` are written
+  `\"` and `\\`; a line feed, a carriage return and a tab `\n`, `\r`
+  and `\t`; every other character from U+0000 to U+001F, and U+007F,
+  as `\u{...}` with its hexadecimal digits in lower case and no
+  leading zero; every other character as itself.
 - **FMT-6.** `format` is an operator with a candidate for value code and
   one for a graph. Called where a graph is built its result is a text
   that ticks: in each cycle in which an argument ticks, once every

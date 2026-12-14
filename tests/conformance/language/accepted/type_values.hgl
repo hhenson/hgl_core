@@ -287,6 +287,44 @@ test late_type_generic_arguments {
     assert unassigned == 5
 }
 
+struct Named<const key: str> { value: i64 }
+struct Keyed<const names: list<str>> { value: i64 }
+struct Paired<const pair: tuple<str, i64>> { value: i64 }
+struct Maybe<const key: str?> { value: i64 }
+struct Two<const first: str, const second: str> { value: i64 }
+
+/**
+A `str` in a value argument of a generic struct's type is written as its
+string literal, in quotes and with the escapes FMT-5 gives a `str` among a
+compound value's parts, wherever it stands in the argument.
+
+Rules:
+    TYPE-18, FMT-5
+
+Status:
+    agreed
+*/
+test generic_struct_str_argument_text {
+    assert convert<str>(type(Named<"cost">(value: 1))) == "Named<\"cost\">"
+    assert convert<str>(type(Named<"a, b">(value: 1))) == "Named<\"a, b\">"
+    assert convert<str>(type(Named<"say \"hi\"">(value: 1))) ==
+        "Named<\"say \\\"hi\\\"\">"
+    assert convert<str>(type(Named<"i64">(value: 1))) == "Named<\"i64\">"
+    assert convert<str>(type(Named<"a\nb">(value: 1))) == "Named<\"a\\nb\">"
+    assert convert<str>(type(Keyed<["bid", "ask"]>(value: 1))) ==
+        "Keyed<[\"bid\", \"ask\"]>"
+    assert convert<str>(type(Paired<("bid", 1)>(value: 1))) ==
+        "Paired<(\"bid\", 1)>"
+    assert convert<str>(type(Maybe<"null">(value: 1))) == "Maybe<\"null\">"
+    assert convert<str>(type(Maybe<null>(value: 1))) == "Maybe<null>"
+    assert convert<str>(type(Two<"x, y", "z">(value: 1))) ==
+        "Two<\"x, y\", \"z\">"
+    assert convert<str>(type(Two<"x", "y, z">(value: 1))) ==
+        "Two<\"x\", \"y, z\">"
+    assert type(Two<"x, y", "z">(value: 1)) !=
+        type(Two<"x", "y, z">(value: 1))
+}
+
 # TYPE-18, GEN-13: a type query in a field depends on the concrete struct
 # arguments. A containing layout forwards the same identity to that field.
 const fn empty_items<T>() -> list<T> => []
