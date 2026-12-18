@@ -1,8 +1,13 @@
 # Diagnostics
 
-Status: DBG-1 through DBG-9 are agreed. The operator and its value
-candidate are declared in `hgl/core/diagnostics.hgl`. The graph candidate
-below is its reference declaration.
+Status: DBG-1 through DBG-9 are agreed, but for DBG-9's sentence that
+begins "Proposed:". The operator and its value
+candidate, and its scalar graph and trigger candidates, are declared in
+`hgl/core/diagnostics.hgl`. The single graph declaration below is the
+reference; `hgl/` splits it into the two candidates and does not declare
+the option `print_delta` (DBG-4) yet. A graph call over another type
+than `i64`, `f64`, `bool` or `str` selects the value candidate until
+`print_delta` is declared (hgl_core#423).
 
 ## Scope and API
 
@@ -86,7 +91,10 @@ impl const fn debug_print<...As, ...Ks>(
   puts it on the stream and flushes it. Its options in a graph are
   `format`'s there (FMT-8), given on to it, and the line is that text,
   written as it ticks; what differs is that `require_valid` is false
-  unless given, so that a line shows what has no value yet.
+  unless given, so that a line shows what has no value yet. Proposed: the
+  graph and trigger candidates call the functions that `format`'s temporal
+  candidates call (CORE-11), so a program's candidate of `format` changes
+  no line.
 
 ## Examples
 

@@ -25,7 +25,7 @@ Status:
 */
 const fn ink() -> delta<dict<str, i64>> {
     # expect-error(name, "delta.argument_name")
-    return delta<dict<str, i64>>(added: ["ink": 2])
+    return delta<dict<str, i64>>(added: {"ink": 2})
 }
 
 /**
@@ -39,7 +39,7 @@ Status:
 */
 const fn repeat() -> delta<list<i64>> {
     # expect-error(name, "delta.duplicate_argument")
-    return delta<list<i64>>(removed: [3], removed: [7])
+    return delta<list<i64>>(removed: {3,}, removed: {7,})
 }
 
 /**
@@ -60,7 +60,7 @@ const fn hatch(change: delta<atomic<list<i64>?>>) -> delta<list<i64>?> {
 A delta's properties are immutable even when the binding that holds it is mutable.
 
 Rules:
-    TYPE-16, EXPR-3
+    TYPE-16, EXPR-3, GEN-20
 
 Status:
     agreed
@@ -68,7 +68,7 @@ Status:
 const fn seal(change: delta<dict<i64, str>>) -> delta<dict<i64, str>> {
     var next = change
     # expect-error(name, "binding.immutable")
-    next.removed = [3]
+    next.removed = {3,}
     return next
 }
 
@@ -126,7 +126,7 @@ Status:
 */
 const fn chart() -> delta<dict<i64, str>> {
     # expect-error(type, "delta.overlap")
-    return delta<dict<i64, str>>(updated: [16: "inlet"], removed: [0x10])
+    return delta<dict<i64, str>>(updated: {16: "inlet"}, removed: {0x10,})
 }
 
 /**
@@ -140,7 +140,7 @@ Status:
 */
 const fn pier() -> delta<list<str, 3>> {
     # expect-error(type, "delta.index_bounds")
-    return delta<list<str, 3>>(removed: [3])
+    return delta<list<str, 3>>(removed: {3,})
 }
 
 /**
@@ -154,5 +154,5 @@ Status:
 */
 const fn channel() -> delta<list<str>> {
     # expect-error(type, "delta.index_bounds")
-    return delta<list<str>>(updated: [-2: "buoy"])
+    return delta<list<str>>(updated: {-2: "buoy"})
 }

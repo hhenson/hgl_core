@@ -1,7 +1,7 @@
 # Indexing and members
 
 Status: IDX-1 through IDX-7 are agreed, with two proposals: the `list.index`
-fixed-list read and write rejection code in IDX-6 and IDX-7 (GEN-21), and the
+fixed-list read and write rejection code in IDX-6 and IDX-7 (GEN-33), and the
 write option's name, kind and values (GEN-26).
 `hgl/` exports `getitem_` and `getattr_`, and does not yet declare core's
 candidates for the language's own types or the write identities (`setitem_`
@@ -39,13 +39,17 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
 
 - **IDX-1.** Read identities and bindings. `x[k]` binds `getitem_(x, k)`, and
   `x.name` binds `getattr_(x, "name")`, where `name` is a `str` constant (the
-  language's GEN-19). `getattr_(x, name)` called with a constant `name` binds
-  as `x.name` does. Assignments into a place (`x[k] = v`, `x.name = v`) bind
-  neither identity (GEN-20). Nor does an ordinary-value place of the
-  language's own types passed to a `var` parameter (FN-15), an implied member,
-  or a qualified name (GEN-19).
-- **IDX-2.** Reads that take no candidate. In a hook, a collection's child
-  (`parts[i]`, `quote.bid`, including a `ref` parameter's child) is an
+  language's GEN-19). `getattr_(x, name)` written with a constant `name` is
+  the read `x.name` and binds as that read does; of a structural connection's
+  field it is the structural projection (GEN-19b). Assignments into a place
+  (`x[k] = v`, `x.name = v`) bind neither identity (GEN-20). Nor does a place
+  of the language's own types that holds an ordinary value, given to a `var`
+  parameter (FN-15; GEN-19c, condition 2). That exception stops there: a place
+  that a program's candidate reads is read, as GEN-20 says, and so is a place
+  in a connection, as GEN-21 says (GEN-19c, condition 3). Nor is an implied
+  member or a qualified name a read (GEN-19c, condition 4).
+- **IDX-2.** Reads that take no candidate. In a hook, a child of a type
+  with children (`parts[i]`, `quote.bid`, including a `ref` parameter's child) is an
   endpoint and makes no call (ERR-14, TIME-9, FN-16). A property of a
   capability (CAP-1, TIME-8), a native type (NATIVE-6), or a `delta<T>`
   (TYPE-16), and `.value` and `.error` of a `result` (ERR-3) or `capture`
@@ -79,7 +83,22 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   field's value (GEN-19, EXPR-7). An `error`'s fields are read-only (GEN-20).
 - **IDX-6.** Graph reads and program candidates. A program may declare a value
   candidate (`impl const fn`) or a temporal candidate (`impl fn`) of
-  `getitem_` or `getattr_` for its own types, selected by GEN-5 (GEN-19). In
+  `getitem_` for its own types, selected by GEN-5 (GEN-19). Of `getattr_`, it
+  may declare one for a type with no member of its own, an enum, or a generic
+  one; a struct's or an `error`'s dot binds core's candidate whatever is
+  declared, or, of a hook's child, calls none (GEN-19c), and a candidate
+  declared outside core naming one of them as its first parameter's type
+  rejects where declared (GEN-19, condition 6). A native type's properties are
+  likewise all the members it has: any other name rejects (`member.unknown`)
+  whatever is declared, and a candidate of `getattr_` or `setattr_` declared
+  outside core naming a native type as its first parameter's type rejects
+  where declared (GEN-19c, condition 5). The brackets of a list, a
+  dictionary and an ordinary tuple, and the written `getitem_(x, k)` call on
+  one, bind core's candidate whatever is declared (GEN-19d, condition 1): of
+  an ordinary value, of a structural connection and of an atomic one, each as
+  GEN-19a has it. Of a hook's child they call none (GEN-19c). A candidate of
+  `getitem_` declared outside core that writes one of those types as its
+  first parameter's type rejects where declared (GEN-19d). In
   composition, a structural projection selects the child connection through
   the temporal candidate, or lifts the value candidate (FN-6) where the type
   declares no temporal one; an atomic projection lifts the value candidate
@@ -89,7 +108,9 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   input must satisfy ordinary `valid`, silent valid inputs retain their
   values, and a struct, tuple, fixed-size list, or window read whole
   requires `all_valid` (an incomplete one binds no fallback and invokes no
-  call), while an unsized list or dictionary requires ordinary `valid`. Core's
+  call), while an unsized list or dictionary requires ordinary `valid`; a
+  child at any depth that is a struct, tuple, fixed-size list or window,
+  valid and not all valid, also holds the call back (LIFT-11). Core's
   structural candidates select a child connection without creating a node
   for a constant struct field, tuple index, in-bounds `list<V, N>` index,
   or non-negative constant `list<V>` index (EXPR-7, GEN-19, GEN-21). Core's
@@ -107,7 +128,7 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   outside bounds fails the reading node with `value.index_out_of_range`
   (ERR-7), and a constant index outside `list<V, N>` or
   `atomic<list<V, N>>` rejects where compiled (GEN-21). Proposed: the
-  rejection's code, `list.index` (GEN-21). A lifted value candidate fails its
+  rejection's code, `list.index` (GEN-33). A lifted value candidate fails its
   node in a cycle where the value read fails (GEN-21).
 - **IDX-7.** Structural dictionary/list writes, nested and atomic member
   writes, and the list-write option. IDX-6 gives the
@@ -179,7 +200,7 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   `value.index_out_of_range`, or under the option GEN-20 gives leaves
   the output what the original holds. A constant index outside an
   `atomic<list<V, N>>` does not run: it rejects where it is compiled,
-  whatever option the call gives (EXPR-3), as its read does, and a
+  whatever option the call gives (EXPR-7), as its read does, and a
   position outside a tuple rejects as its read does (`tuple.index`).
   What follows is the contract of core's candidates for a structural
   dictionary and a structural list; a candidate a program declares leaves its `var` what its
@@ -228,7 +249,7 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   its kind (GEN-6), and its values, `.fail`, the default, and `.skip`, which
   core's declaration settles (GEN-26). A constant index outside a fixed-size
   list still rejects where it is compiled. Proposed: the fixed-list write
-  rejection has code `list.index`, as the read does (IDX-6, GEN-21).
+  rejection has code `list.index`, as the read does (IDX-6, GEN-33).
 
 ## Examples
 
@@ -240,13 +261,18 @@ struct FlagBox {
     flag: bool
 }
 
+enum Side { buy, sell }
+
 impl const fn getitem_(container: FlagBox, key: bool) -> bool => key
-impl const fn getattr_(value: FlagBox, const name: str) -> bool => value.flag
+impl const fn getattr_(value: Side, const name: str) -> bool => convert<str>(value) == name
 
 test explicit_reads {
     let box = FlagBox(flag: true)
+    let side = Side.buy
     assert getitem_(box, true)
-    assert getattr_(box, "flag")
+    assert getattr_(side, "buy")
+    assert side.buy
+    assert box.flag
 }
 ```
 

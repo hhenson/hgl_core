@@ -19,12 +19,19 @@ operator, core-owned type, and concrete vs generic core candidate, and audits
 every non-native HGL body in core for calls to exported operators that are not
 authorized by the body's positive `requires` constraints or protected by such a
 candidate. Unresolved calls cannot be absorbed by the baseline.
+Brackets with a connection entry are judged only under a known list, set or
+dict type.
 
 Optionally (`--check-switch-eq`), it also checks `switch` statements whose
 selector type is a core-owned type lacking a concrete `eq_` candidate (CTRL-6).
-Once core declares `getitem_`, `getattr_`, `setitem_`, and `setattr_` (GEN-19,
-GEN-20; hhenson/hgl_core#185), indexing, field access, and place assignments
-should also be checked against those exported operators.
+Brackets on a list, a dictionary or a tuple and dots on a struct are not
+judged: a read or an assignment through one binds core's candidate whatever a
+program declares, but for a read of a hook's child, which calls none (GEN-19c;
+GEN-19d; GEN-19, condition 6; GEN-20, condition 4; CORE-11).
+A bracket or a dot read whose operand is a `T?` or a `result` of one of those
+is closed in the same way (GEN-19e, conditions 1 and 4-6; CORE-11); an
+assignment into a place that holds a `T?` or a `result` is not covered by that
+rule and is not judged yet.
 
 Exit codes:
   0  No unexpected findings, stale baseline entries, or unresolved calls.
@@ -3466,35 +3473,94 @@ class BodyAuditor:
                     elem_types.append(info.ty or "unknown")
                     any_temp = any_temp or info.is_temporal
             return ExprInfo(f"tuple<{', '.join(elem_types)}>", any_temp)
-        if k == "SequenceExpr":
+        if k in ("SequenceExpr", "SetExpr", "KeyedExpr"):
             any_temp = False
-            has_pairs = False
+            temporal_key = False
+            has_pairs = k == "KeyedExpr"
             element_types: list[str | None] = []
             key_types: list[str | None] = []
             value_types: list[str | None] = []
-            expected_gen = split_generic_type(strip_nullable(expected_type)) if expected_type is not None else None
+            expected_shape = strip_nullable(expected_type) if expected_type is not None else ""
+            expected_gen = split_generic_type(expected_shape)
+            expected_name = expected_gen[0] if expected_gen is not None else expected_shape
+            struct_literal = k == "KeyedExpr" and expected_name in self.index.struct_types
+            struct_fields: dict[str, str] = {}
+            if struct_literal:
+                parameters = self.index.struct_generic_params.get(expected_name, ())
+                arguments = expected_gen[1] if expected_gen is not None else []
+                if len(parameters) == len(arguments):
+                    struct_fields = self._struct_constructor_fields(
+                        expected_name, dict(zip(parameters, arguments))
+                    ) or {}
             expected_element = (
                 expected_gen[1][0]
                 if expected_gen is not None and expected_gen[0] in ("list", "set")
                 else None
             )
+            pair_types = None
+            if expected_gen is not None and expected_name == "dict":
+                pair_types = expected_gen[1]
+            elif expected_name == "list" and expected_element is not None:
+                pair_types = unwrap_generic(expected_element, "tuple")
+            expected_key, expected_value = pair_types if pair_types and len(pair_types) == 2 else (None, None)
             for c in node.significant_children():
-                if c.kind not in ("LBracket", "RBracket", "Comma"):
+                if c.kind not in ("LBracket", "RBracket", "LBrace", "RBrace", "Comma", "Colon"):
                     if c.kind == "SequencePair":
                         has_pairs = True
                         parts = [part for part in c.significant_children() if part.kind != "Colon"]
                         if len(parts) >= 2:
-                            expected_key = expected_gen[1][0] if expected_gen is not None and expected_gen[0] == "dict" else None
-                            expected_value = expected_gen[1][1] if expected_gen is not None and expected_gen[0] == "dict" else None
+                            if struct_literal:
+                                field_type = struct_fields.get(parts[0].text(self.src), "unknown")
+                                field_info = self.visit_expr(parts[-1], expected_type=field_type)
+                                any_temp = any_temp or field_info.is_temporal
+                                continue
                             key_info = self.visit_expr(parts[0], expected_type=expected_key)
                             value_info = self.visit_expr(parts[-1], expected_type=expected_value)
                             key_types.append(key_info.ty)
                             value_types.append(value_info.ty)
+                            temporal_key = temporal_key or key_info.is_temporal
                             any_temp = any_temp or key_info.is_temporal or value_info.is_temporal
                         continue
                     info = self.visit_expr(c, expected_type=expected_element)
                     element_types.append(info.ty)
                     any_temp = any_temp or info.is_temporal
+            if struct_literal:
+                return ExprInfo(expected_type, any_temp)
+
+            if k == "SequenceExpr" and any_temp and expected_name not in ("list", "set", "dict"):
+                line, col = self.sf.line_col(node.start)
+                self.unresolved_calls.append(
+                    f"{self.sf.rel_path}:{line}:{col}: unresolved temporal sequence context in `{self.body_sig}`"
+                )
+                return ExprInfo("unknown", any_temp)
+
+            # EXPR-33 passes each set member or dictionary pair to the implicit
+            # operator. A dictionary with ordinary keys remains structural.
+            implicit_op = None
+            if not has_pairs and any_temp and (k == "SetExpr" or expected_name == "set"):
+                implicit_op = "make_set_"
+                operands = tuple(ty or "unknown" for ty in element_types)
+            elif has_pairs and temporal_key and (k == "KeyedExpr" or expected_name == "dict"):
+                implicit_op = "make_dict_"
+                operands = tuple(
+                    f"tuple<{key}, {value}>"
+                    if key not in (None, "unknown") and value not in (None, "unknown")
+                    else "unknown"
+                    for key, value in zip(key_types, value_types)
+                )
+            if implicit_op is not None:
+                self.check_operator_call(
+                    node=node,
+                    op=implicit_op,
+                    arg_types=operands,
+                    named_arg_types={},
+                    config_names=set(),
+                    option_values={},
+                    target_type=None,
+                    expected_type=expected_type,
+                    has_temporal_arg=True,
+                )
+
             if expected_gen is not None and expected_gen[0] in ("list", "set") and not has_pairs:
                 if any(
                     ty is None
@@ -3510,7 +3576,7 @@ class BodyAuditor:
                 ):
                     return ExprInfo("unknown", any_temp)
             if has_pairs:
-                if expected_gen is not None and expected_gen[0] == "dict":
+                if expected_name in ("dict", "list"):
                     return ExprInfo(expected_type, any_temp)
                 if key_types and value_types:
                     key_join = join_branch_types(
@@ -3539,6 +3605,8 @@ class BodyAuditor:
                     self.index.struct_generic_params,
                 )
                 if joined is not None:
+                    if k == "SetExpr":
+                        return ExprInfo(f"set<{joined}>", any_temp)
                     return ExprInfo(f"sequence<{joined}, {len(element_types)}>", any_temp)
             return ExprInfo(expected_type, any_temp)
         if k == "RangeExpr":
@@ -3839,6 +3907,9 @@ class BodyAuditor:
                 add(opt.name, opt.type_str, cand.all_generic_params)
             for opt in cand.const_generic_params:
                 add(opt.name, opt.type_str, cand.all_generic_params)
+        for param in self.index.operator_params.get(callee_name, ()):
+            if not param.is_pack and not param.is_named_pack:
+                add(param.name, param.type_str, self.index.operator_generic_params[callee_name])
         plain = self.index.plain_fns.get(callee_name)
         if plain is not None:
             for p in plain.value_params:
@@ -3864,7 +3935,16 @@ class BodyAuditor:
                 None if (type_identifiers(p.type_str) & plain.generic_type_params) else p.type_str
                 for p in plain.value_params
             ]
-        return None
+        params = self.index.operator_params.get(callee_name)
+        if params is None:
+            return None
+        types: list[str | None] = []
+        generics = self.index.operator_generic_params[callee_name]
+        for param in params:
+            if param.is_pack or param.is_named_pack:
+                break
+            types.append(None if type_identifiers(param.type_str) & generics else param.type_str)
+        return types
 
     def _infer_plain_fn_return(self, spec: PlainFnSpec, pos_types: list[str]) -> str | None:
         if spec.return_type is None:

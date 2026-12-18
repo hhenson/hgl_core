@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Compare what core conformance cases write to the process streams.
+
+Core's tests cannot read the process streams, so a case that writes through
+`write` or `debug_print` asserts its publications and describes its lines in
+prose. This harness captures those lines outside the program and compares
+them byte for byte with `tests/core_conformance/run_output.json`, which maps a
+case's full name to the lines it writes to stdout and to stderr, each line
+ended by one newline. An empty list asserts that nothing is written.
+
+The harness builds the listed cases with `hgl test --target hgraph --keep DIR`
+and then runs each case alone in its own process through the target's test
+executable, `DIR/bin/test-<module, dots as dashes> RESULTS NAME`, whose
+streams are the program's (hgl-compiler docs/architecture/hgraph.md). The
+case must also pass there. The environment must name the hgraph SDK as for
+`hgl test`.
+
+Exit 0 when every case passes and writes its lines, 1 when one does not or
+`hgl test` fails, and 2 when the expectations or the options are wrong.
+"""
+
+import argparse
+import difflib
+import json
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+EXPECTATIONS = Path("tests/core_conformance/run_output.json")
+TEST_ROOT = Path("tests/core_conformance")
+STREAMS = ("stdout", "stderr")
+CASE_TIMEOUT = 120
+
+
+class ExpectationError(Exception):
+    pass
+
+
+@dataclass
+class Case:
+    name: str
+    module: str
+    stdout: bytes
+    stderr: bytes
+
+
+def stream_bytes(lines):
+    return "".join(line + "\n" for line in lines).encode("utf-8")
+
+
+def load_expectations(path):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ExpectationError(f"cannot read {path}: {error}") from error
+    if not isinstance(data, dict) or not data:
+        raise ExpectationError(f"{path}: expected an object of cases")
+    cases = []
+    for name, streams in data.items():
+        module, sep, test = name.partition("::")
+        if not sep or not module or not test or "::" in test:
+            raise ExpectationError(f"{path}: {name!r} is not module::test")
+        if not isinstance(streams, dict) or set(streams) != set(STREAMS):
+            raise ExpectationError(f"{path}: {name} must give exactly stdout and stderr")
+        for stream in STREAMS:
+            lines = streams[stream]
+            if not isinstance(lines, list) or not all(
+                isinstance(line, str) and "\n" not in line and "\r" not in line
+                for line in lines
+            ):
+                raise ExpectationError(
+                    f"{path}: {name} {stream} must be a list of single lines"
+                )
+        cases.append(
+            Case(name, module, stream_bytes(streams["stdout"]), stream_bytes(streams["stderr"]))
+        )
+    return cases
+
+
+def executable(keep, module):
+    return Path(keep) / "bin" / ("test-" + module.replace(".", "-"))
+
+
+def build(hgl, keep, cases):
+    command = [
+        str(hgl), "test", "hgl", str(TEST_ROOT),
+        "--target", "hgraph",
+        "--test-path", str(TEST_ROOT),
+        "--keep", str(keep),
+    ]
+    for case in cases:
+        command += ["--test", case.name]
+    print("$ " + " ".join(command), flush=True)
+    return subprocess.run(command, cwd=REPO_ROOT).returncode
+
+
+def diff(stream, expected, actual):
+    lines = difflib.unified_diff(
+        expected.decode("utf-8", "replace").splitlines(keepends=True),
+        actual.decode("utf-8", "replace").splitlines(keepends=True),
+        f"expected {stream}",
+        f"actual {stream}",
+    )
+    text = "".join(lines)
+    if expected != actual and not text:
+        text = f"{stream} differs in bytes: expected {expected!r}, got {actual!r}\n"
+    return text
+
+
+def run_case(keep, case, scratch):
+    """Return a list of problems with one case; empty when it conforms."""
+    binary = executable(keep, case.module)
+    if not binary.is_file():
+        return [f"no test executable {binary}"]
+    results = Path(scratch) / "results.txt"
+    results.unlink(missing_ok=True)
+    try:
+        done = subprocess.run(
+            [str(binary), str(results), case.name],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=CASE_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired:
+        return [f"did not end within {CASE_TIMEOUT}s"]
+    problems = []
+    if done.returncode != 0:
+        problems.append(f"exit status {done.returncode}")
+    try:
+        recorded = results.read_text(encoding="utf-8").splitlines()
+    except OSError as error:
+        recorded = [f"<no results: {error}>"]
+    if recorded != ["start 0", "passed 0"]:
+        problems.append("did not pass: " + " | ".join(recorded))
+    for stream, expected, actual in (
+        ("stdout", case.stdout, done.stdout),
+        ("stderr", case.stderr, done.stderr),
+    ):
+        if expected != actual:
+            problems.append(diff(stream, expected, actual).rstrip("\n"))
+    return problems
+
+
+def check(keep, cases):
+    failed = 0
+    with tempfile.TemporaryDirectory(prefix="run-output-") as scratch:
+        for case in cases:
+            problems = run_case(keep, case, scratch)
+            if problems:
+                failed += 1
+                print(f"FAILED   {case.name}")
+                for problem in problems:
+                    for line in problem.splitlines():
+                        print(f"    {line}")
+            else:
+                print(f"passed   {case.name}")
+    print(f"run output cases: {len(cases) - failed} passed, {failed} failed")
+    return 1 if failed else 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
+    parser.add_argument("--hgl", help="the hgl compiler to build with")
+    parser.add_argument(
+        "--keep",
+        help="build directory to keep and reuse (default: a temporary directory)",
+    )
+    parser.add_argument(
+        "--expectations",
+        default=str(REPO_ROOT / EXPECTATIONS),
+        help="case-to-lines file (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--no-build",
+        action="store_true",
+        help="run the executables already in --keep without building",
+    )
+    args = parser.parse_args(argv)
+    try:
+        cases = load_expectations(args.expectations)
+    except ExpectationError as error:
+        print(f"check_run_output: {error}", file=sys.stderr)
+        return 2
+    if args.no_build and not args.keep:
+        print("check_run_output: --no-build needs --keep", file=sys.stderr)
+        return 2
+    if not args.no_build and not args.hgl:
+        print("check_run_output: --hgl is required to build", file=sys.stderr)
+        return 2
+    with tempfile.TemporaryDirectory(prefix="run-output-build-") as default_keep:
+        keep = Path(args.keep or default_keep).resolve()
+        status = 0 if args.no_build else build(args.hgl, keep, cases)
+        result = check(keep, cases)
+        if status != 0:
+            # A case that fails or does not build is also reported above.
+            print(f"check_run_output: hgl test exited {status}", file=sys.stderr)
+            return 1
+        return result
+
+
+if __name__ == "__main__":
+    sys.exit(main())

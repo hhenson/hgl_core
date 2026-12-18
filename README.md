@@ -5,7 +5,7 @@ portable implementations, required native support, and language and runtime
 conformance.
 
 - [Foundation charter](spec/foundation.md)
-- [Minimal API inventory](spec/minimal-api.md)
+- [Contract index](spec/minimal-api.md)
 - [Numeric operators and policies](spec/numeric-operators.md)
 - [Scalar operators and conversion](spec/scalar-operators.md)
 - [Temporal addition and subtraction](spec/temporal-arithmetic.md)
@@ -22,9 +22,10 @@ conformance.
 - [Diagnostics](spec/diagnostics.md)
 - [Tenors and calendars](spec/tenor-operations.md)
 - [Execution](spec/execution.md)
+- [Services and outside events](spec/services.md)
 - [Testing and eval contract](spec/testing-and-eval.md)
 - [Language specification](https://github.com/hhenson/hgl_spec)
-- [Open decisions](https://github.com/hhenson/hgl_core/issues/1)
+- [Open decisions](https://github.com/hhenson/hgl_core/issues)
 
 ## Resources
 
@@ -54,12 +55,15 @@ scheduling, and the global store's candidates,
 `hgl/native/endpoints.hgl` the endpoint operations,
 `hgl/native/lists.hgl` the operations that give a list more entries, and
 `hgl/native/tenors.hgl` a tenor's arithmetic, order, and text.
+`hgl/core/collections.hgl` has `make_set_` and `make_dict_`, the calls a
+set and a dictionary written with connections are, as HGL.
 `hgl/core/calendar.hgl` has the calendar and rolling-rule operators and, as
 HGL, the candidates that move a date by a tenor.
 Providers implement only those native declarations. `replay` and `record`,
 which an eval's run is wired with, are HGL in `hgl/core/core.hgl`. [Core conformance tests](https://github.com/hhenson/hgl_core/blob/main/tests/core_conformance/README.md) cover
 scalar wrappers, identity arithmetic, list operations and tenors.
-A target adapter and eval runner are needed to run the shared expectations.
+[Running the packs](tests/conformance/README.md#running-the-packs) says how the
+shared cases are run.
 
 ## Validation
 
@@ -76,10 +80,26 @@ Run `python3 scripts/check_rule_heads.py` to require the specification's
 (WRITE-3) `- **ID.**` rule-head form throughout `spec/`. The check and its tests
 are kept byte for byte with `scripts/check_rule_heads.py` and
 `scripts/test_check_rule_heads.py` in hgl_spec. These copies are from commit
-`50df122fe6690350ddc5fd89be7a4ed402971fd0`; their SHA-256 values are
-`7c8a86af2df28834d653593a791eba381a0c98051a65bd0e29edcddb6e833c39` and
-`7b7d75b589816626efd3396dcee6c2156c070b68ba92ceed6b01d6328db3c300`.
+`6a94caf90e89ebff173083505326878421f0db98`; their SHA-256 values are
+`754f907e0b53e54ce3bea253dd714be8ffbedb1734bc1dc5e006da14e5358478` and
+`7b54787cc0c3c4869bdefd58413bf2dfd24d8b609fa69f3e62d025e9634f594e`.
 Run the tests with `python3 scripts/test_check_rule_heads.py`.
+
+Run `python3 -B scripts/check_spec_accepted.py` (with `hgl` on `PATH` or
+`--hgl`) to compile each `hgl` fence immediately labelled `Accepted` in
+`spec/*.md`, and each fence whose first line is `module` under any other label,
+separately and against this checkout's `hgl/`. A module fence with an
+`# expect-error` line states a deliberate rejection and stays out. The checker wraps
+fragments in modules and maps compiler diagnostics back to their specification
+lines. `scripts/spec_accepted_fragments.json` supplies the scope stated by an
+expression or statement example and individually records compiler prerequisites
+as exact source-located diagnostics. Entries key fences by page and ordinal;
+diagnostic and excluded lines are relative to the fence's first content line, so
+edits outside a fence need no manifest update. A stale entry, changed location
+or code, or unexpected additional diagnostic fails the check. An unsupported
+fragment can also exclude its pending operation from a second compilation of
+the supported remainder. Run its regression
+suite with `python3 -B scripts/test_check_spec_accepted.py`.
 
 Run `python3 scripts/check_core_bodies.py` (with `hgl` on `PATH` or `--hgl`) to
 audit core HGL bodies in `hgl/` for exported-operator calls that a concrete
@@ -87,3 +107,10 @@ program candidate can redirect under GEN-5 (`scripts/known_redirectable_calls.js
 tracks pre-existing sites under #203; pass `--no-baseline` for the full list and
 `--check-switch-eq` for CTRL-6 `switch` checks). Run
 `python3 scripts/test_check_core_bodies.py` for the checker's regression suite.
+
+Run `python3 -B scripts/check_case_names.py HEAD...` (or `--pulls` for every
+fetched `refs/pull/N/head`) before a batch opens and at Ready of a case pull
+request. It needs only git. It fails when two heads, or a head and what has
+landed on `origin/main` since its merge base, add one top-level name to one
+module under `tests/`, which the compiler rejects as `name.duplicate` once both
+land. Run `python3 -B scripts/test_check_case_names.py` for its tests.

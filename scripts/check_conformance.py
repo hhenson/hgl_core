@@ -24,10 +24,14 @@ MODULE_SUITES = {
     "conformance.runtime": "runtime",
     "conformance.runtime.realtime": "runtime_realtime",
     "core_conformance": "core_conformance",
+    "core_conformance.business_days_always_less": "core_conformance",
+    "core_conformance.business_days_never_greater": "core_conformance",
     "core_conformance.cmp_result_always_equal": "core_conformance",
     "core_conformance.cmp_result_constant_conversion": "core_conformance",
     "core_conformance.cmp_result_name_conversion": "core_conformance",
     "core_conformance.cmp_result_ordering": "core_conformance",
+    "core_conformance.debug_print_format_candidate": "core_conformance",
+    "core_conformance.nullable_reduce_never_unequal": "core_conformance",
 }
 SUITE_DIRECTORIES = {
     "language_accepted": Path("tests/conformance/language/accepted"),
@@ -42,6 +46,7 @@ PROGRAM_DIRECTORIES = {
 }
 MAP_PATH = Path("tests/conformance/rule-map.json")
 RULE_HEAD = re.compile(r"^- \*\*([A-Z]+)-([0-9]+)\.\*\* \S", re.MULTILINE)
+PROPOSED_SENTENCE = r"Proposed(?:\s*,[^:\n]*)?:"
 RULE_ID = re.compile(r"^[A-Z][A-Z0-9]*-[0-9]+$")
 DECLARATION = re.compile(
     r"(?m)^(?P<indent>    |\t)?(?:export[ \t]+)?"
@@ -113,6 +118,10 @@ def blank_noncode(text):
                 result.append(" ")
                 index += 1
                 state = "line_comment"
+            elif text.startswith('"""', index):
+                result.extend("   ")
+                index += 3
+                state = "text_block"
             elif char == '"':
                 result.append(" ")
                 index += 1
@@ -133,10 +142,27 @@ def blank_noncode(text):
             index += 1
             if char == "\n":
                 state = "code"
-        else:
+        elif state == "text_block":
             if char == "\\" and index + 1 < len(text):
+                result.append(" ")
+                result.append("\n" if text[index + 1] == "\n" else " ")
+                index += 2
+            elif text.startswith('"""', index):
+                result.extend("   ")
+                index += 3
+                state = "code"
+            else:
+                result.append("\n" if char == "\n" else " ")
+                index += 1
+        else:
+            # An ordinary string ends at its line break, even after a `\` (LEX-15).
+            if char == "\\" and index + 1 < len(text) and text[index + 1] != "\n":
                 result.extend("  ")
                 index += 2
+            elif char == "\n":
+                result.append("\n")
+                index += 1
+                state = "code"
             else:
                 result.append(" ")
                 index += 1
@@ -641,22 +667,23 @@ def read_cases(root):
     return cases, errors
 
 
-def proposed_ranges(text):
-    proposed = set()
+def stated_ranges(text, status):
+    """Rule IDs a chapter's prose states to have `status` (proposed or reviewed)."""
+    stated = set()
     patterns = (
-        r"\b([A-Z]+)-([0-9]+)\s+(?:to|through)\s+([A-Z]+)-([0-9]+)([^.]{0,180}?)\bare\s+proposed\b",
-        r"\b([A-Z]+)-([0-9]+)\s+is\s+proposed\b",
+        rf"\b([A-Z]+)-([0-9]+)\s+(?:to|through)\s+([A-Z]+)-([0-9]+)([^.]{{0,180}}?)\bare\s+{status}\b",
+        rf"\b([A-Z]+)-([0-9]+)\s+is\s+{status}\b",
     )
     for match in re.finditer(patterns[0], text, re.DOTALL):
         first_family, first, last_family, last = match.groups()[:4]
         if first_family == last_family:
-            proposed.update(
+            stated.update(
                 f"{first_family}-{number}"
                 for number in range(int(first), int(last) + 1)
             )
     for match in re.finditer(patterns[1], text):
-        proposed.add(f"{match.group(1)}-{match.group(2)}")
-    return proposed
+        stated.add(f"{match.group(1)}-{match.group(2)}")
+    return stated
 
 
 def read_rules(root):
@@ -673,7 +700,8 @@ def read_rules(root):
     errors = []
     for path, text in documents:
         relative = path.relative_to(root)
-        proposed = proposed_ranges(text)
+        proposed = stated_ranges(text, "proposed")
+        reviewed = stated_ranges(text, "reviewed")
         heads = list(RULE_HEAD.finditer(text))
         for index, match in enumerate(heads):
             rule = f"{match.group(1)}-{match.group(2)}"
@@ -690,15 +718,18 @@ def read_rules(root):
                 if heading.startswith("## ")
             ]
             section_proposed = bool(headings and "proposed" in headings[-1].lower())
-            wholly_proposed = section_proposed or rule in proposed
-            has_proposed_sentence = bool(
-                re.search(r"\bProposed(?:\s*,[^:\n]*)?:", body)
+            leading_proposed = bool(
+                re.match(PROPOSED_SENTENCE, text[match.end() - 1 : end])
             )
+            wholly_proposed = section_proposed or leading_proposed or rule in proposed
+            has_proposed_sentence = bool(re.search(r"\b" + PROPOSED_SENTENCE, body))
             has_agreed_sentence = bool(re.search(r"\bAgreed:", body))
             if wholly_proposed and not has_agreed_sentence:
                 status = "proposed"
             elif has_proposed_sentence or wholly_proposed:
                 status = "mixed"
+            elif rule in reviewed:
+                status = "reviewed"
             else:
                 status = "agreed"
             rules[rule] = Rule(str(relative), status)
@@ -769,11 +800,14 @@ def language_revision(root):
 
 def validate(cases, rules):
     errors = []
+    # A name is unique within its suite. A rejected duplicate, such as the
+    # later of two tests of one name (TST-2), shares its name with the
+    # accepted case it repeats.
     names = set()
     for case in cases:
-        if case.name in names:
+        if (case.suite, case.name) in names:
             errors.append(f"duplicate case name {case.name}")
-        names.add(case.name)
+        names.add((case.suite, case.name))
         for rule in case.rules:
             if rule not in rules:
                 errors.append(f"{case.name}: unknown rule ID {rule}")

@@ -1,0 +1,8 @@
+# Conformance sources that hold CR, CRLF, a byte order mark or a form feed
+# (LEX-15, LEX-16): git keeps their bytes. source_layout.hgl holds a
+# continuation followed by spaces and a tab (LEX-26).
+tests/conformance/language/accepted/line_breaks_*.hgl -text -whitespace
+tests/conformance/language/accepted/bom_start.hgl -text -whitespace
+tests/conformance/language/rejected/line_breaks_*.hgl -text -whitespace
+tests/conformance/language/rejected/stray_characters.hgl -text -whitespace
+tests/conformance/language/accepted/source_layout.hgl whitespace=-trailing-space

@@ -6,9 +6,14 @@ struct; it does not yet declare OPS-14's other candidates. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the
 domains of the conversion operator, what each conversion yields, its
-options, and generic temporal identity handling. Runtime conformance
-execution and the native ABI remain pending. The sentences of OPS-2 and
-OPS-7 that begin "Proposed:" are proposed.
+options, and generic temporal identity handling. No native ABI is
+specified. The [rule map](../tests/conformance/rule-map.json) lists each
+rule's cases. The sentences of OPS-2 and OPS-7 that begin "Proposed:" are
+proposed: OPS-2 admits, and `hgl/` declares, the comparison of two
+`civil_datetime` values; which of the two is below is proposed.
+The tables of conversions have the rows of `requestor_id` and
+`request_id` (CSVC-23); `hgl/` declares neither type and neither
+conversion yet (hgl_core#565).
 
 ## Contract
 
@@ -73,19 +78,22 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   (TEN-3), and one of OPS-14's yield `unordered`; a candidate a program
   declares may. The
   other comparison forms return a bool.
-- **OPS-4.** `convert<T>(value)` converts a value to the type T. An integer
-  literal is an `f64` where one is expected; no other value changes type
-  without it. It admits the conversions of the second table below and
-  rejects every other.
+- **OPS-4.** `convert<T>(value)` converts a value to the type T. Core
+  supplies the conversions of the second table below. A program can
+  declare candidates of its own (GEN-4, GEN-5). A call with no matching
+  candidate rejects. An integer literal fits an expected `f64`, but an
+  `i64` binding needs conversion there (EXPR-5). Contextual typing,
+  widening and reading an argument as its parameter requires are
+  distinct from conversion (GEN-5d).
 - **OPS-5.** `&&`, `||`, and `!` take bools. A number or a string has no
-  truth value. A chain of three or more operands joined by `&&` alone is
-  `all_` over them, and one joined by `||` alone is `any_`. Core's candidate
-  of each for bools is the chain itself, `and_` or `or_` applied left to
-  right, short-circuiting as the links do.
-- **OPS-6.** A conversion yields what the third table below says.
-  `convert<list<B>>(values)` is admitted too, where `values` is a `list<A>`
-  and the struct `A` inherits from the abstract struct `B`; it yields the same
-  elements. The text of a number is all of the text: nothing stands before or
+  truth value. Three or more operands joined by `&&` alone with no
+  intervening parentheses call `all_`, and those joined by `||` alone
+  call `any_`. Core's candidates apply `and_` or `or_` from left to right.
+  In value and runtime code a symbol short-circuits, a chain as well as
+  a single link. A call by name evaluates every argument in written
+  order (EXPR-2, EXPR-6, EXPR-20).
+- **OPS-6.** Core's conversions yield what the third table below says.
+  The text of a number is all of the text: nothing stands before or
   after it, a space among them. The text a number converts to converts back
   to that number, a NaN to a NaN.
 - **OPS-7.** A conversion is configured as division is (NUM-3, NUM-9).
@@ -104,8 +112,11 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   an enum of the members shown. `invalid` determines the result type and is
   resolved during source checking, as NUM-9 does for division: it is a
   generic value parameter of those conversions, and a call gives it a
-  compile-time constant. `rounding` and `nan` are parameters. A conversion
-  that cannot fail returns T.
+  compile-time constant. `rounding` and `nan` are ordinary parameters.
+  In composition a connection given to either is an input of the lifted
+  call. A tick of that input can publish a new result with the retained
+  value. While the input is invalid its default applies (FN-6, FN-11).
+  A conversion that cannot fail returns T.
 - **OPS-9.** Same-type temporal addition and subtraction may select an
   `invalid: .identity`, a const generic `InvalidInputPolicy` whose member is
   `identity`. Addition requires a value `add_(T, T) -> T`;
@@ -133,8 +144,11 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   consecutive strings. The separator is a configuration parameter (FN-18)
   that defaults to one space. A connection given as the separator rejects
   (`connection.as_constant`, EXPR-14). With zero strings, the result is
-  empty text. One string gives that string. A lifted call follows FN-6,
-  ticking when an input ticks and every input is valid.
+  empty text. One string gives that string. When an input ticks, a lifted
+  call publishes if every input is admitted and read successfully (FN-6,
+  FN-11, FN-12). Each input needs `valid`. A fixed list waits for
+  `all_valid`. A valid unsized `list<str>` with a gap is admitted, but
+  reading it whole fails with `value.unset_read` (END-8, TIME-1).
 - **OPS-12.** `<=>` gives a type its order and its equality. Where
   `compare_` has a candidate for two types, core's default candidates of
   `eq_`, `lt_`, `le_`, `gt_`, and `ge_` for them read its outcome, as the
@@ -264,8 +278,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `datetime` | `date` |
 | `tenor` | `str` |
 | `Type` | `str` |
+| `requestor_id`, `request_id` | `str` |
 | An enum | `i64`, `str` |
 | A list, a set, a dictionary, a tuple, a struct | `str` |
+| `list<A>` where struct `A` inherits from abstract struct `B` | `list<B>` |
 | A list, set or dictionary delta | `str` |
 | A nullable whose payload's type has `str` | `str` |
 | `error` | `str` |
@@ -287,11 +303,13 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `date` to `datetime` | The start of that date, in UTC |
 | `datetime` to `date` | The date of the instant, in UTC |
 | `tenor` to `str` | Its text, in its largest units (TEN-9) |
+| `list<A>` to `list<B>` | The same elements |
 | `Type` to `str` | Its canonical diagnostic spelling (TYPE-18, FMT-5) |
+| `requestor_id` or `request_id` to `str` | The implementation's text: equal ids of one type give equal text, and unequal ids unequal text ([services](services.md), CSVC-23) |
 | An enum to `str` | The member's name: `"buy"` for `Side.buy` (the language's TYPE-7) |
 | An enum to `i64` | The member's number |
 | `i64` to an enum | The member of that number |
-| A list, a set, a dictionary, a tuple or a struct to `str` | The value as a program writes it, a `str` among its parts in quotes: `[1, 2]`, `["a": 1]`, `(1, "a")`, `Point(x: 1.0, y: 2.0)` ([formatting](formatting.md), FMT-5) |
+| A list, a set, a dictionary, a tuple or a struct to `str` | The value as a program writes it, a `str` among its parts in quotes: `[1, 2]`, `{1, 2}`, `{"a": 1}`, `(1, "a")`, `Point(x: 1.0, y: 2.0)` ([formatting](formatting.md), FMT-5) |
 | A list, set or dictionary delta to `str` | Its TYPE-16 constructor, omitting empty or null properties (FMT-5) |
 | A nullable to `str` | The payload's text, or `null` where the value has none |
 | `error` to `str` | Its constructor, a null `code` left out: `error(message: "bad")`, `error(message: "bad", code: "convert.invalid")` |
@@ -444,16 +462,16 @@ test collection_order {
     assert (1, "b") < (1, "c")
     assert Point(x: 1.0, y: 5.0) < Point(x: 2.0, y: 0.0)
 
-    let one: set<i64> = [9]
-    let low: set<i64> = [1, 2]
-    let high: set<i64> = [2, 3]
+    let one: set<i64> = {9,}
+    let low: set<i64> = {1, 2}
+    let high: set<i64> = {2, 3}
     assert one < low && one < high               # fewer members
     assert (low <=> high) == .unordered && low != high
     assert !(low < high) && !(low >= high)
 
-    let few: dict<str, i64> = ["a": 9]
-    let left: dict<str, i64> = ["a": 1, "b": 2]
-    let right: dict<str, i64> = ["a": 1, "b": 3]
+    let few: dict<str, i64> = {"a": 9}
+    let left: dict<str, i64> = {"a": 1, "b": 2}
+    let right: dict<str, i64> = {"a": 1, "b": 3}
     assert few < left
     assert (left <=> right) == .unordered        # one size, a value differs
     assert (left <=> left) == .equivalent

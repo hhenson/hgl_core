@@ -8,7 +8,8 @@ The [language rules FN-6 and FN-11 through FN-13](https://github.com/hhenson/hgl
 own source interpretation. Core owns the following runtime expectations.
 
 - **LIFT-1.** Ordinary validity comes from each input type's contract; lifting
-  adds no recursive full-validity or fixed-size condition to an unsized list.
+  adds no fixed-size condition to an unsized list and asks no element of it
+  to be valid. LIFT-11 gives the child that holds a helper back.
 
 ## Defaulted temporal argument
 
@@ -45,10 +46,11 @@ const fn total(values: list<f64>) -> f64 {
 }
 ```
 
-- **LIFT-3.** For a temporal list input, invoke `total` with the current
-  ordinary list when `valid(list_value)` holds. A valid `[1.0, 2.0, 3.0]`
-  yields 6.0. A later second-element change giving a valid `[1.0, 5.0, 3.0]`
-  yields 9.0. The helper is invoked once with the list; no per-element lifting
+- **LIFT-3.** For an unsized temporal list of `f64`, invoke `total` with
+  the current ordinary list when `valid(list_value)` holds. A fixed
+  list fits the same parameter (TYPE-10) and needs `all_valid` (LIFT-11).
+  A valid `[1.0, 2.0, 3.0]` yields 6.0. Changing the second element to
+  5.0 yields 9.0. The helper is invoked once with the list; no per-element lifting
   is introduced.
 
 ## Further conformance observations
@@ -67,9 +69,13 @@ const fn total(values: list<f64>) -> f64 {
   no required N is inferred.
 - **LIFT-10.** When a valid empty unsized list is passed to `total`, invoke and
   publish 0.0.
-- **LIFT-11.** When a struct, tuple or fixed-size list that is not all valid
-  (END-8), or a window that is not (END-9), is an input, there is no invocation:
-  lifting does not admit unreadable required data.
+- **LIFT-11.** A struct, tuple, fixed-size list or window that is valid
+  but not all valid prevents invocation (END-8, END-9). An invalid input
+  follows LIFT-4 to LIFT-6. There is also no invocation while a
+  child of an input, or a child of a child however deep, is a struct, tuple,
+  fixed-size list or window that is valid and not all valid: a field, a
+  position, an element of an unsized list and an entry of a dictionary
+  alike, optional or not (the language's FN-11).
 - **LIFT-12.** When a parameter with a default is given a struct, tuple,
   fixed-size list or window that is valid and not all valid, there is no
   invocation: the default binds for an input that is not valid, and not for
@@ -86,7 +92,7 @@ const fn total(values: list<f64>) -> f64 {
 Accepted value-function fragment using the language's `T?` annotation:
 
 ```hgl
-const fn nullable_probe(value: f64? = 2.0, trigger: i64) -> f64? => value
+const fn nullable_probe(trigger: i64, value: f64? = 2.0) -> f64? => value
 ```
 
 Supply temporal arguments for both parameters. `trigger` provides the indicated
@@ -128,5 +134,8 @@ notification while `value` exercises nullable/default binding.
   cannot itself be retained beyond that invocation. Source/provider lifetime
   checking must reject such an escape; retaining a permitted independent owning
   value is accepted. The [retained list case](../tests/conformance/runtime/collection_ticks.hgl)
-  exercises the owning result. The read-only view requires a public provider
-  fixture.
+  exercises the owning result. The view a declaration can state is an
+  `endpoint<T>` parameter of a native value function (the language's FN-8,
+  TIME-9), and the [endpoint cases](../tests/conformance/language/rejected/endpoint_escapes.hgl)
+  check that source gives it no other place. What a provider does with it
+  inside the call is the provider's, and has no case.

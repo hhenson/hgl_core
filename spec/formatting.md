@@ -4,6 +4,7 @@ Status: FMT-1 through FMT-9 are agreed. The [reference](#reference)
 lists every form in one place. The operator, its value candidate and `Marked` are declared in
 [`hgl/native/formatting.hgl`](../hgl/native/formatting.hgl).
 The scalar graph candidates are in [hgl/core/formatting.hgl](../hgl/core/formatting.hgl).
+`hgl/` does not declare the option `print_delta` (FMT-8) yet.
 
 ## Scope and API
 
@@ -112,7 +113,8 @@ impl fn format<...As, ...Ks>{
   gives ([scalar operators](scalar-operators.md), OPS-6). A `Type` is
   written by its native value `convert<str>` as its canonical spelling,
   the spelling a diagnostic writes: `list<i64, 2>`, `dict<str, f64>`,
-  `i64?`, and a struct by its name (TYPE-18). A `date`, a
+  `i64?`, and a struct by its name and, where it is generic, with its
+  arguments as TYPE-18 writes them (`Timed<5m>`). A `date`, a
   `time` and a `datetime` with no specifier are written in their ISO 8601
   form: `2026-11-22`; `09:30:00`, and where
   the fraction of a second is not zero with its six digits,
@@ -129,9 +131,12 @@ impl fn format<...As, ...Ks>{
   conversion, the call rejects where it is compiled.
   Core gives `convert<str>` for a list, a set, a dictionary, a tuple and
   a struct (OPS-4), which writes the value as a program writes it, each
-  part by this rule and a `str` among them in quotes: `[1, 2]` for a
-  list and for a set, `["a": 1]`, `(1, "a")`, and
+  part by this rule and a `str` among them in quotes. Lists use brackets,
+  `[1, 2]` or `[]`. Sets and dictionaries use braces (EXPR-9):
+  `{1, 2}`, `{1,}` or `{,}` for a set, and `{"a": 1}` or `{:}` for a
+  dictionary. A tuple writes `(1, "a")` and a struct writes
   `Point(x: 1.0, y: 2.0)` with every field in the order declared.
+  The nonempty set and dictionary properties of a delta use the same braces.
   Core gives `convert<str>` for a nullable whose payload's type has it,
   which writes the payload's text or `null`. It gives it for an `error`,
   written as its constructor with a null `code` left out,
@@ -140,8 +145,12 @@ impl fn format<...As, ...Ks>{
   does, each side as a part is: `ok(3)`, `err(error(message: "bad"))`.
   A `duration` below zero is written after a `-`; a set and a
   dictionary are written in the order a `for` over them visits; a part
-  that is null is written `null`; and a `str` among the parts is written
-  with the escapes its literal has.
+  that is null is written `null`; and a `str` among the parts is
+  written with the escapes its literal has: `"` and `\` are written
+  `\"` and `\\`; a line feed, a carriage return and a tab `\n`, `\r`
+  and `\t`; every other character from U+0000 to U+001F, and U+007F,
+  as `\u{...}` with its hexadecimal digits in lower case and no
+  leading zero; every other character as itself.
 - **FMT-6.** `format` is an operator with a candidate for value code and
   one for a graph. Called where a graph is built its result is a text
   that ticks: in each cycle in which an argument ticks, once every
@@ -293,17 +302,18 @@ Of a `duration`, `%H` is the hours left after its whole days, and
 | `time` | ISO 8601, with the fraction of a second, six digits, only where it is not zero | `09:30:00`, `09:30:00.250000` |
 | `datetime` | ISO 8601, in UTC, its fraction as a `time`'s | `2026-11-22T09:30:00Z` |
 | `duration` | Its literal, in its largest units | `1h30m`, `1s500ms`, `0s`, `-250ms` |
-| A list, a set | As a program writes it, a `str` among its parts in quotes | `[1, 2]`, `["a", "b"]` |
-| A dictionary | The same | `["a": 1]` |
+| A list | As a program writes it, a `str` among its parts in quotes | `[1, 2]`, `[]` |
+| A set | The same, with a comma for a single member | `{"a", "b"}`, `{"a",}`, `{,}` |
+| A dictionary | As a program writes it, a `str` among its parts in quotes | `{"a": 1}`, `{:}` |
 | A tuple | The same | `(1, "a")` |
 | A struct | The same, every field in the order declared | `Point(x: 1.0, y: 2.0)` |
 | An `error` | Its constructor, with a null `code` left out | `error(message: "bad")`, `error(message: "bad", code: "convert.invalid")` |
 | A `result` | As a program writes it, taken whole, each side as a part is | `ok(3)`, `err(error(message: "bad"))` |
 | A nullable argument | Its value's text, or `null` | `42`, `null` |
 | A null among the parts of a collection, tuple or struct | `null` | `[1, null]` |
-| A list delta | Its TYPE-16 constructor, omitting empty or null properties | `delta<list<i64>>(updated: [0: 4])` |
-| A set delta | The same | `delta<set<i64>>(added: [1, 2], removed: [3])` |
-| A dictionary delta | The same | `delta<dict<str, i64>>(updated: ["a": 1], removed: ["b"])` |
+| A list delta | Its TYPE-16 constructor, omitting empty or null properties | `delta<list<i64>>(updated: {0: 4})` |
+| A set delta | The same | `delta<set<i64>>(added: {1, 2}, removed: {3,})` |
+| A dictionary delta | The same | `delta<dict<str, i64>>(updated: {"a": 1}, removed: {"b",})` |
 | A `Marked<T>` that holds none | The `not_valid` text, with the prefix for a marked place where it ticked | `<not valid>`, `*<not valid>` |
 | Any other type | What `convert<str>` of it gives; the call rejects where the type has none | `1W6D` for a `tenor` |
 

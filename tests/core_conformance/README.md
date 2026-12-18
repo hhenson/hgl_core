@@ -21,6 +21,7 @@ source is `hgl/`.
 | `cmp_result_always_equal` | Isolated module (`core_conformance.cmp_result_always_equal`) checking OPS-12 defaults with a test-scoped `eq_(CmpResult, CmpResult)` returning true |
 | `identity_arithmetic` | Addition and subtraction under the identity policy, ordinary lifting and generic candidates |
 | `lists` | Append, extend, independence of an earlier list value, and an index outside a list |
+| `collection_construction` | `make_set_` and `make_dict_` called by name with values and lifted over connections |
 | `join` | Separator configuration in the list and positional-pack forms |
 | `mapping` | Fixed-size and keyed mapping, callback arguments and lifetimes, fixed-size reduction and growing ordered folds |
 | `dense_traces` | Empty frames, leading and trailing silence, and recording through the last publication |
@@ -32,14 +33,32 @@ source is `hgl/`.
 | `structural_conversion` | Collection text, component conversions and iteration order |
 | `nullable_result_text` | The text of a nullable, an `error` and a result, alone and as parts, and the `convert(T) -> str` requirement over them |
 | `output` | Output to each process stream and publications from a writing handler |
-| `diagnostics` | Value-code diagnostic bytes, explicit marks, wall time and handler publications |
+| `diagnostics` | Value-code diagnostic bytes, explicit marks, wall time, handler publications, and the graph and trigger forms' sampling, validity and marks |
 | `tenors` | Tenor arithmetic, text, calendar extension and rolling rules |
+| `business_days_never_greater` | Isolated module (`core_conformance.business_days_never_greater`) checking business-day counts with a test-scoped `gt_(i64, i64)` returning false |
+| `business_days_always_less` | Isolated module (`core_conformance.business_days_always_less`) checking business-day counts with a test-scoped `lt_(i64, i64)` returning true |
+| `nullable_reduce_never_unequal` | Isolated module (`core_conformance.nullable_reduce_never_unequal`) checking a nullable reduction's removed member with a test-scoped `ne_(bool, bool)` returning false |
+| `debug_print_format_candidate` | Isolated module (`core_conformance.debug_print_format_candidate`) checking `debug_print` in a graph, with and without `trigger`, under test-scoped temporal candidates of `format` that fail the run |
 | `zoned_datetimes` | A duration added to a zoned datetime, and equality by instant and zone or as UTC |
 
 Run `hgl test hgl tests/core_conformance --target hgraph --test-path tests/core_conformance`
 from the core checkout with that target installed; omitting `--test-path` also
 runs core documentation examples (TST-14, SDOC-9) and counts them with the
 suite. Shared runtime observations live in
-[the conformance suite](../conformance/README.md). The output cases describe
-the expected stream bytes for an external harness, as do the diagnostic
-cases. A trace assertion in those cases observes the publications.
+[the conformance suite](../conformance/README.md).
+
+A test cannot read the process streams, so a trace assertion in the output
+and diagnostic cases observes the publications. Their lines are compared
+outside the program: [`run_output.json`](run_output.json) maps a case's full
+name to the exact lines it writes to stdout and to stderr, in order, and an
+empty list to no output. With the hgraph SDK set as for `hgl test`, run
+
+```sh
+python3 -B scripts/check_run_output.py --hgl HGL
+```
+
+It builds the listed cases, runs each alone through the target's test
+executable and compares its streams byte for byte. Its own tests are
+`python3 -B scripts/test_check_run_output.py`. A line that differs by run,
+such as `debug_print_uses_explicit_marks_and_wall_time`'s wall-clock year,
+has no entry.

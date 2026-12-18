@@ -1,7 +1,8 @@
 # Execution
 
-Status: CRUN-1 through CRUN-8 are agreed. Outside events in real time, a
-stop a node asks for, and observers of a run have no rules yet.
+Status: CRUN-1 through CRUN-8 are agreed. Outside events are the
+[services contract](services.md)'s. A stop a node asks for, and observers
+of a run have no rules yet.
 
 ## Scope and API
 
@@ -56,11 +57,15 @@ ends, and what it gives back.
   A run whose start or end lies outside them is an HGL error with code
   `run.bounds`.
 - **CRUN-4.** In simulation a cycle runs at the next scheduled time without
-  waiting, and the run ends when nothing is scheduled before its `end`. The
-  same entry, arguments and configuration give the same cycles and the same
-  publications, where no node reads the host clock.
+  waiting, and the run ends when nothing is scheduled before its `end`. A
+  time is scheduled while something is due at it. A withdrawn wake does
+  not schedule its time: that time is scheduled only where something else
+  is due at it (CAP-4). The same entry, arguments and configuration give
+  the same cycles and the same publications, where no node reads the host
+  clock.
 - **CRUN-5.** In real time a cycle runs when the host clock reaches its
-  scheduled time, and at once when that time has passed.
+  scheduled time, and at once when that time has passed. An arrival from
+  outside makes a cycle due as well, at the time CSVC-1 gives.
 - **CRUN-6.** However a run ends, every node that started is stopped, in the
   reverse of the order they started in. A failure names its node and its
   phase: construction, start, evaluation or stop. A run that failed has no
@@ -95,7 +100,7 @@ fn replay<T>(const items: list<tuple<datetime, delta<T>>>) -> T {
 }
 
 fn record<T>(input: T, const key: str) {
-    cache entries: list<tuple<datetime, delta<T>>> = []
+    state entries: list<tuple<datetime, delta<T>>> = []
     inject clock, global_state
     when valid(input) && modified(input) {
         let change: result<delta<T>, error> = delta_value(input)
@@ -105,11 +110,12 @@ fn record<T>(input: T, const key: str) {
 }
 ```
 
-`replay` is a source that yields each entry at its time. `record` keeps
-its recording in a `cache`, which [`append`](list-operations.md) gives one
-more tuple at each publication. It reads the delta where a `result` is
-taken (END-3): in a cycle in which a value only leaves a window of a
-duration there is none, and it adds no tuple.
+`replay` is a source that yields each entry at its time. `record` starts
+with an empty list on a fresh run. On a target that supports checkpoints,
+restoring the run restores the list from node `state` (TIME-6).
+Each publication [appends](list-operations.md) one tuple to that list.
+`record` reads the delta where a `result` is taken (END-3). A cycle in
+which a value only leaves a duration window has no delta and adds no tuple.
 
 Illustration, complete module:
 
@@ -157,6 +163,11 @@ the earliest start. The replay list is `[(S, 7), (S + 2us, 0), (S + 3us, 9)]`.
 Nothing is scheduled at S + 4us, so the run ends. `record` puts its two
 tuples under the run's key at stop, and they are the run's output. Eval
 writes it dense (TST-6): `[7, _, _, 9]`.
+
+On a target that supports checkpoints, suppose the run resumes from a
+checkpoint taken after the cycle at S + 2us. The recorder then holds
+`[(S, 7)]`. The publication at S + 3us appends one tuple, so the output
+at stop is `[(S, 7), (S + 3us, 9)]`, the same as the uninterrupted run.
 
 | The run | Its output |
 | --- | --- |

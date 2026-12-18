@@ -2,7 +2,7 @@
 
 Status: TADD-1 through TADD-3 are agreed, including same-type identity handling
 (OPS-9). The HGL bodies are generic; native operations supply the ordinary value
-arithmetic. Runtime execution still needs a target adapter and eval runner.
+arithmetic.
 
 - **TADD-1.** The `invalid` option is a const generic. `invalid: .identity`
   admits one valid operand. Omitting it keeps ordinary operator selection and

@@ -1,0 +1,74 @@
+{
+  "core_conformance::debug_print_writes_value_lines": {
+    "stdout": ["ready", "quote 100.00 / 102.00", "score: 07"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_writes_in_a_handler": {
+    "stdout": ["tick 1 is 10", "count 1", "tick 2 is 40", "count 2"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_writes_a_line_when_an_argument_ticks": {
+    "stdout": ["quote 1 / <not valid>", "quote 1 / 2"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_without_arguments_writes_once_at_start": {
+    "stdout": ["started"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_require_valid_waits_for_every_argument": {
+    "stdout": ["quote 1 / 2"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_marks_the_arguments_that_ticked": {
+    "stdout": ["*1 / <not valid>", "1 / *2", "*3 / 2"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_sample_writes_one_line_in_every_n": {
+    "stdout": ["value 2", "value 4"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_trigger_writes_when_the_trigger_ticks": {
+    "stdout": ["at *2", "at 3"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_trigger_without_arguments_writes_at_each_tick": {
+    "stdout": ["beat", "beat"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_lines_follow_dependency_order": {
+    "stdout": ["first 4", "second 8", "first 9", "second 18"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_in_a_called_value_function_writes_in_place": {
+    "stdout": ["before 4", "value 4", "after 5", "before 9", "value 9", "after 10"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_trigger_sample_and_require_valid_combine": {
+    "stdout": ["sample 8", "sample 11"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_trigger_writes_invalid_marker_then_held_value": {
+    "stdout": ["ungated <not valid>", "ungated 7"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_sample_below_one_fails_at_start": {
+    "stdout": [],
+    "stderr": []
+  },
+  "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_graph_lines": {
+    "stdout": ["value 2 2 2"],
+    "stderr": []
+  },
+  "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines": {
+    "stdout": ["at 2 2 2", "at 3 3 3"],
+    "stderr": []
+  },
+  "core_conformance::writes_to_process_streams": {
+    "stdout": ["stdout-line"],
+    "stderr": ["stderr-line"]
+  },
+  "core_conformance::a_handler_writes_while_publishing": {
+    "stdout": ["tick 1", "tick 2"],
+    "stderr": ["counted", "counted"]
+  }
+}
