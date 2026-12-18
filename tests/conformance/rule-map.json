@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 219,
+  "cases_with_more_than_three_rules": 220,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "c6f7a6253b271b5210f63ed6c856a4b4444e00a1",
   "rules": {
@@ -4066,6 +4066,8 @@
           "conformance.language.accepted::a_pack_made_by_a_loop_is_given_to_a_call",
           "conformance.language.accepted::a_pack_takes_the_arguments_the_fixed_parameters_leave",
           "conformance.language.accepted::after_without_a_positional_argument_goes_to_the_next_parameter_left",
+          "conformance.language.accepted::an_expansion_decides_the_types_a_named_pack_gives_keys",
+          "conformance.language.accepted::an_expansion_gives_the_types_of_a_pack_without_its_names",
           "conformance.language.accepted::membership_guards_lookup_of_a_defaulted_argument",
           "conformance.language.accepted::one_positional_and_one_named_pack_in_a_declaration",
           "conformance.language.accepted::pack_membership_is_a_function_result",
@@ -4077,6 +4079,9 @@
           "conformance.language.accepted::without_several_names_matches_the_parameters_left_in_order"
         ],
         "language_rejected": [
+          "conformance.language.rejected::a_named_pack_keeps_the_order_given",
+          "conformance.language.rejected::a_named_pack_of_another_length",
+          "conformance.language.rejected::a_named_pack_of_another_type",
           "conformance.language.rejected::berths_const_pack",
           "conformance.language.rejected::berths_fixed_after_a_pack",
           "conformance.language.rejected::berths_pack_with_a_default",
@@ -4163,6 +4168,13 @@
           "conformance.language.accepted::a_mutually_recursive_field_requirement_holds",
           "conformance.language.accepted::a_prebound_generic_is_tested_and_an_unbound_one_is_bound",
           "conformance.language.accepted::an_empty_pack_and_a_fieldless_struct_meet_each_and_not_any",
+          "conformance.language.accepted::an_expansion_binds_the_types_the_fixed_arguments_leave",
+          "conformance.language.accepted::an_expansion_decides_the_types_a_named_pack_gives_keys",
+          "conformance.language.accepted::an_expansion_gives_a_struct_an_argument_for_each_type",
+          "conformance.language.accepted::an_expansion_gives_a_tuple_the_types_of_its_pack",
+          "conformance.language.accepted::an_expansion_gives_the_types_of_a_pack_without_its_names",
+          "conformance.language.accepted::an_expansion_writes_its_pattern_for_each_type",
+          "conformance.language.accepted::an_expansion_writes_the_pack_of_a_call",
           "conformance.language.accepted::an_operator_requires_admits_through_its_other_disjunct",
           "conformance.language.accepted::category_field_and_strip_null_requirements_accept",
           "conformance.language.accepted::inherited_packed_query_defaults",
@@ -4171,6 +4183,19 @@
           "conformance.language.accepted::requires_equality_and_positive_any_bind_bare_results_in_nullable_places"
         ],
         "language_rejected": [
+          "conformance.language.rejected::a_bare_pack_is_no_generic_argument",
+          "conformance.language.rejected::a_bare_pack_is_no_tuple_type",
+          "conformance.language.rejected::a_named_pack_keeps_the_order_given",
+          "conformance.language.rejected::a_named_pack_of_another_length",
+          "conformance.language.rejected::a_named_pack_of_another_type",
+          "conformance.language.rejected::a_pack_is_no_single_type",
+          "conformance.language.rejected::a_second_pack_in_a_pattern",
+          "conformance.language.rejected::an_expansion_binds_only_what_is_left",
+          "conformance.language.rejected::an_expansion_fixes_the_number_a_call_gives",
+          "conformance.language.rejected::an_expansion_for_no_pack_of_the_callee",
+          "conformance.language.rejected::an_expansion_no_length_of_which_fits",
+          "conformance.language.rejected::an_expansion_of_no_pack",
+          "conformance.language.rejected::an_inner_expansion_takes_the_pack",
           "conformance.language.rejected::concrete_as_parent",
           "conformance.language.rejected::dispatch_bundle",
           "conformance.language.rejected::empty_field_types",
@@ -4182,6 +4207,7 @@
           "conformance.language.rejected::spare_spool",
           "conformance.language.rejected::stamp_manifest_routes",
           "conformance.language.rejected::tuple_without_part_conversion",
+          "conformance.language.rejected::two_expansions_fix_no_split",
           "conformance.language.rejected::two_field_types",
           "conformance.language.rejected::unbound_field_types_name"
         ],
@@ -4412,6 +4438,8 @@
           "core_conformance::reflected_enum_destination"
         ],
         "language_accepted": [
+          "conformance.language.accepted::an_expansion_decides_the_types_a_named_pack_gives_keys",
+          "conformance.language.accepted::an_expansion_gives_the_types_of_a_pack_without_its_names",
           "conformance.language.accepted::inherited_named_query_defaults",
           "conformance.language.accepted::membership_guards_lookup_of_a_defaulted_argument",
           "conformance.language.accepted::pack_membership_in_a_conjunction_bypasses_in_operator",
@@ -4423,6 +4451,7 @@
           "conformance.language.accepted::reflected_positional_tail_has_zero_based_keys"
         ],
         "language_rejected": [
+          "conformance.language.rejected::a_named_pack_keeps_the_order_given",
           "conformance.language.rejected::callback_local_is_not_a_parameter_key",
           "conformance.language.rejected::ordinary_addition_declares_no_associative_law",
           "conformance.language.rejected::positional_pack_function_type",
@@ -4501,6 +4530,8 @@
           "conformance.language.accepted::a_plain_function_uses_its_generic_default_after_the_result_place",
           "conformance.language.accepted::a_prebound_generic_is_tested_and_an_unbound_one_is_bound",
           "conformance.language.accepted::a_written_type_leaves_the_generic_size_to_the_result_place",
+          "conformance.language.accepted::an_expansion_binds_the_types_the_fixed_arguments_leave",
+          "conformance.language.accepted::an_expansion_decides_the_types_a_named_pack_gives_keys",
           "conformance.language.accepted::argument_and_requirement_bind_before_generic_defaults",
           "conformance.language.accepted::bare_dependent_type_defaults",
           "conformance.language.accepted::declared_order_binds_reordered_named_arguments",
@@ -4511,6 +4542,8 @@
         "language_rejected": [
           "conformance.language.rejected::Nursery",
           "conformance.language.rejected::a_false_in_a_generic_signal_trace",
+          "conformance.language.rejected::a_pack_is_no_single_type",
+          "conformance.language.rejected::an_expansion_binds_only_what_is_left",
           "conformance.language.rejected::an_unwritten_store_read_rejects",
           "conformance.language.rejected::automatic",
           "conformance.language.rejected::extent",
@@ -5042,6 +5075,7 @@
           "conformance.language.accepted::a_caller_that_states_its_callee_requires_is_admitted",
           "conformance.language.accepted::a_named_requirement_admits_each_instance_its_candidate",
           "conformance.language.accepted::alone",
+          "conformance.language.accepted::an_expansion_writes_the_pack_of_a_call",
           "conformance.language.accepted::an_instance_unrolls_its_range_and_judges_its_labels",
           "conformance.language.accepted::an_instance_whose_candidate_takes_its_argument",
           "conformance.language.accepted::an_instance_whose_generic_label_is_distinct",
@@ -5066,6 +5100,7 @@
           "conformance.language.rejected::a_size_worked_out_from_a_generic_value_is_judged_in_the_instance",
           "conformance.language.rejected::a_wider_membership_does_not_meet_a_callee_requires",
           "conformance.language.rejected::a_window_delta_read_into_a_plain_place_rejects_in_the_instance",
+          "conformance.language.rejected::an_expansion_fixes_the_number_a_call_gives",
           "conformance.language.rejected::an_instance_returns_the_type_its_candidate_gives",
           "conformance.language.rejected::an_instance_selects_a_var_candidate_its_argument_cannot_take",
           "conformance.language.rejected::an_operator_in_a_pass_needs_a_candidate_from_the_requires",
@@ -5130,6 +5165,7 @@
         "language_accepted": [
           "conformance.language.accepted::a_plain_function_uses_its_generic_default_after_the_result_place",
           "conformance.language.accepted::a_written_type_leaves_the_generic_size_to_the_result_place",
+          "conformance.language.accepted::an_expansion_writes_the_pack_of_a_call",
           "conformance.language.accepted::argument_and_requirement_bind_before_generic_defaults",
           "conformance.language.accepted::bare_dependent_type_defaults",
           "conformance.language.accepted::default_selected_in_instance",
@@ -5142,9 +5178,13 @@
         "language_rejected": [
           "conformance.language.rejected::Dispatch",
           "conformance.language.rejected::Nursery",
+          "conformance.language.rejected::a_named_pack_of_another_length",
+          "conformance.language.rejected::a_named_pack_of_another_type",
+          "conformance.language.rejected::an_expansion_fixes_the_number_a_call_gives",
           "conformance.language.rejected::an_unwritten_store_read_rejects",
           "conformance.language.rejected::desk",
           "conformance.language.rejected::dispatch_bundle",
+          "conformance.language.rejected::two_expansions_fix_no_split",
           "conformance.language.rejected::wrong_default_frame"
         ],
         "runtime": [],
@@ -10398,8 +10438,8 @@
   ],
   "suite_counts": {
     "core_conformance": 256,
-    "language_accepted": 295,
-    "language_rejected": 611,
+    "language_accepted": 302,
+    "language_rejected": 625,
     "runtime": 538,
     "runtime_realtime": 2
   }

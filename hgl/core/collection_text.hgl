@@ -85,7 +85,7 @@ impl const fn convert<T>(value: tuple<T>) -> str
 }
 
 # FN-19, GEN-17: each pack entry indexes one tuple position in order.
-impl const fn convert<...Ts{2:*}>(value: tuple<Ts>) -> str
+impl const fn convert<...Ts{2:*}>(value: tuple<...Ts>) -> str
     requires each T in types(Ts) { collection_text_member(T) -> str } {
     var text = "("
     text += join{separator: ", "}(...{for index in arg_keys(Ts): collection_text_member(value[index])})
