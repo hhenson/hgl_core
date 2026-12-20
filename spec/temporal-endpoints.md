@@ -109,8 +109,14 @@ selectors follow the language contract rather than this one-endpoint table.
   A `result<delta<T>, error>` place gives `ok` of the delta or an
   `err` with that code. A `delta<T>?` place gives the delta or null.
   A window of a duration takes the result and nullable forms (TYPE-11, END-9).
-  At branch activation either window kind ticks without a delta; away from
-  activation only a window of a duration can. A modified endpoint of any
+  At branch activation either window kind ticks without a delta, a value
+  arriving in that cycle or not. At a feedback's first delivery of it
+  (CSVC-5, item 6), and as an entry of a `publish`'s dictionary that joins
+  (CSVC-44, item 2), either does so only where no value arrives with what
+  it holds: one that does is its delta, alone, and at a first delivery
+  that is the value that arrived at the near window in the cycle before.
+  Away from these only a window of a duration can. A modified endpoint
+  of any
   other type gives `ok` in the result form. Delta reads follow the
   admission rules for the endpoint (TIME-1, TIME-4).
 - **END-4.** Invalidation clears validity, modification, payload, and delta.
@@ -213,8 +219,10 @@ selectors follow the language contract rather than this one-endpoint table.
   notifies its active subscribers as a publication does (END-5). Each
   value leaves in a cycle of its own, and an exit and an arrival in one
   cycle are one tick. When the last value leaves, the window is empty. So
-  `all_valid(x)` becomes true only at an arrival, and may become false at
-  an exit. A read of a window's value gives a `list<V>` of the values
+  `all_valid(x)` becomes true only at an arrival, or at a feedback's first
+  delivery of the window, where what it is given holds its minimum with
+  no arrival (CSVC-5, item 6), and may become false at an exit. A read
+  of a window's value gives a `list<V>` of the values
   held, oldest first. Below `all_valid`, a `list<V>` place fails with
   `value.unset_read`, a `result<list<V>, error>` place gives an `err`
   with that code and a `list<V>?` place gives null (ERR-14). A lifted value function is given the window only
@@ -223,14 +231,17 @@ selectors follow the language contract rather than this one-endpoint table.
   `delta_value(x)` of a window is the value that arrived in the cycle
   (the language's TYPE-16), read before the window is all valid as after,
   except at branch activation: END-3 gives no delta then, even where a value
-  arrives in that cycle (the language's CTRL-2).
+  arrives in that cycle (the language's CTRL-2). At a feedback's first
+  delivery of a window the window is modified, and its delta is the value
+  that arrived at the near window in the cycle before, or none: no value
+  that arrived there earlier is its delta (CSVC-5, item 6).
   In a cycle in which a value only leaves a window of a duration, the
   window ticks and has no delta. In that cycle `delta_value(x)` gives an
   `err` coded `value.unset_read` in a `result<delta<T>, error>` place
   and null in a `delta<T>?` place (END-3). A place for `delta<T>`
   alone rejects a duration window's delta with `payload.unguarded` (TYPE-11).
-  A window of a tick count ticks only at an arrival and takes the
-  three forms of END-3.
+  Away from the places END-3 names, a window of a tick count ticks only
+  at an arrival. It takes the three forms of END-3.
   `removed_value(x)` is the value that left the window in the cycle: in
   one of a tick count, the oldest value an arrival pushes out; in one of a
   duration, the value that leaves by age, a value arriving then or not.
