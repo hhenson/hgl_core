@@ -63,7 +63,7 @@ language gives (SVC-3, SVC-7, SVC-47, SVC-20, SVC-16, SVC-44).
 | Instance | Of a channel: the channel, with its generic arguments, types and values alike (SVC-3b), at one path, with the adaptor bound to serve it. Each has its own pending arrivals, status and lifetime, and, where a native adaptor serves it, its own bound | SVC-3, SVC-11 |
 | Connector | The part of a native adaptor that the compiler supplies: its offers, its status setter and the part by which the adaptor ends itself, the queues they fill toward the graph, and the logic of their bounds. It works outside any cycle | CSVC-2, CSVC-9 |
 | Offer | Target code gives the connector a delta of a channel's output type, which for a scalar, and for an `atomic<V>` whose V is not nullable, is the value | CSVC-2, CSVC-9, CSVC-20 |
-| Arrival | What is held for a channel instance: a delta of its result type, and never a whole value that replaces what a result holds. It is what the instance's connector accepted of one offer, or of several that collapsed into one or, under `conflate`, merged into one; or the delta of a tick of what an HGL adaptor assigns, which merges under `conflate` | CSVC-1, CSVC-11, CSVC-12, CSVC-20, SVC-9 |
+| Arrival | What is held for a channel instance: a delta of its result type, and nothing else. It is what the instance's connector accepted of one offer, or of several that collapsed into one or, under `conflate`, merged into one; or the delta of a tick of what an HGL adaptor assigns, which merges under `conflate` | CSVC-1, CSVC-11, CSVC-12, CSVC-20, SVC-9 |
 | Pending | Of an arrival: held, and not yet taken or dropped | CSVC-2 |
 | Readable whole | Of a connection in a cycle: a read of it where a value of its type is required gives that value and does not fail (`value.unset_read`). A dictionary with an entry that lacks a required field is valid and not readable whole | The language's TIME-1, END-8 |
 | Take | Of a channel call in a cycle: to remove pending arrivals and publish them to its result | CSVC-3 |
@@ -166,8 +166,9 @@ flowchart LR
      language's TIME-7, END-5). A scalar and an atomic tick, one equal
      to the one before it included, and so does a burst's list. An
      arrival that leaves nothing to publish, a set's that adds the
-     members the result holds or a delta that names nothing, is taken
-     and is no tick: nothing is modified, and no delta is recorded.
+     members the result holds or a delta that names nothing given to
+     a result that is valid, is taken and is no tick: nothing is
+     modified, and no delta is recorded.
   4. With none pending the result does not tick. It is not valid before
      the first arrival it publishes, and afterwards holds what it last
      published, as any output does.
@@ -186,12 +187,12 @@ flowchart LR
      differs only in what is held for it: there arrivals merge as
      they are made (CSVC-11). The plain call takes one arrival in a
      cycle. It and `conflate` publish what they take as item 3 says,
-     as that change (the language's TIME-7). No arrival replaces what
-     the result holds: it changes what its delta names, and what
-     serves a channel removes what is to go, by a delta that names
-     it. Where the result type's delta is its value, that value is
-     all the result then holds: a service that is to replace declares
-     an atomic result type (CSVC-20, item 4). A delta has no required
+     as that change (the language's TIME-7). An arrival changes what
+     its delta names and leaves the rest: what serves a channel
+     removes what is to go, by a delta that names it. Where the
+     result type's delta is its value, that value is all the result
+     then holds: a service that is to replace declares an atomic
+     result type (CSVC-20, item 4). A delta has no required
      field (TYPE-16; decided on 2026-12-13): every delta is so
      published, whatever it leaves unset, and the result is read as
      any connection is (TIME-1). That holds where the result holds no
@@ -343,13 +344,13 @@ flowchart LR
   and an adaptor has the same cycle counts with its channel served in
   HGL as it has with it served natively (SVC-25), where the two make
   the same arrivals and no connector has stopped the native one
-  (CSVC-40). An HGL adaptor makes any arrival that a native adaptor
-  makes: each tick of what it assigns is one, whatever it leaves
-  unset (CSVC-20, item 2). Its arrivals do not collapse, and need no
-  rule to: each is made in a cycle, at most one in a cycle, and is as
-  a native adaptor's offer that is accepted while that cycle is under
-  way, which joins no arrival that was pending as the cycle began
-  (CSVC-20, item 6). No bound applies to
+  (CSVC-40). An HGL adaptor's arrivals are as a native adaptor's:
+  each tick of what it assigns is one, that tick's delta, whatever it
+  leaves unset (CSVC-20, item 2). Its arrivals do not collapse, and
+  need no rule to: each is made in a cycle, at most one in a cycle,
+  and for collapsing is as a native adaptor's offer that is accepted
+  while that cycle is under way, which joins no arrival that was
+  pending as the cycle began (CSVC-20, item 6). No bound applies to
   the arrivals of a channel that an HGL adaptor serves (CSVC-2).
 
   1. In simulation the same entry, arguments, configuration and
@@ -446,7 +447,8 @@ flowchart LR
 Each is agreed, by the owner's decisions of 2026-12-13 and of
 2026-12-20 (hgl_core#566), but CSVC-44 to CSVC-47: those four are
 proposed, each is marked so, and each is decided apart from the
-others.
+others. That CSVC-20 keeps its test of what a call sends is the
+architect's decision of 2026-12-20, following the owner's.
 
 | Subject | Rules |
 | --- | --- |
@@ -474,12 +476,13 @@ others.
   delta that changes the result as both would in order, the later
   winning wherever both change one thing. What that delta is where
   the later sets again, with fewer fields, an entry that the earlier
-  removed is not yet stated (hgl_core#601). For a result type whose
-  delta is its value, a scalar or an `atomic<V>` whose V is not
-  nullable, the later is then all of the one arrival: it replaces the
-  earlier, which is never delivered. Nothing else replaces (decided
-  on 2026-12-20): for any other type, what the later does not name
-  stays. The take
+  removed is not yet stated (hgl_core#601). A delta of a dictionary,
+  a struct, a set or a list leaves what it does not name: no such
+  arrival replaces what the one pending holds (decided on
+  2026-12-20). Where the result type's delta is its value, as a
+  scalar's is, and that of an `atomic<V>` whose V is not nullable,
+  the later is all of the one arrival: it replaces the earlier, which
+  is never delivered. The take
   publishes the one arrival as that change (CSVC-3, item 7). So
   deltas merge until the call takes them, whether or not two of them
   conflict: this is not the collapsing of CSVC-20, item 5, which
@@ -534,8 +537,9 @@ others.
   4. No arrival that an HGL adaptor makes collapses. Collapsing is a
      connector's queue's (CSVC-20, item 5), and an HGL adaptor has
      none. Its arrivals need no such rule: each is made in a cycle,
-     and is as an offer accepted while that cycle is under way
-     (CSVC-20, item 6; CSVC-8).
+     at most one in a cycle (item 1), and for collapsing is as an
+     offer accepted while that cycle is under way (CSVC-20, item 6;
+     CSVC-8).
 - **CSVC-19.** A channel call that is not live in a cycle, one in a
   branch not selected in it (the language's CTRL-2, SVC-40), takes
   nothing and sends nothing in it. This excepts CSVC-3, items 1 and 2,
@@ -577,7 +581,8 @@ others.
      result type before the child starts again or after (CSVC-3, item
      7).
   5. What the call sends is CSVC-20's: nothing in a cycle in which it
-     is not live, and its argument in the cycle its branch starts.
+     is not live, and its argument, where that is readable whole, in
+     the cycle its branch starts.
   6. An instance that no call names, one bound and called by no
      adaptor (CSVC-9), has no call, so none that is ever live: item 2
      holds of it for the whole of the run. Its pending arrivals make no
@@ -601,20 +606,19 @@ others.
   2. What an HGL adaptor assigns to the channel it serves makes an
      arrival in each cycle in which it ticks: the delta of that tick,
      whatever it leaves unset (decided on 2026-12-20). The test of
-     item 1 is not made of it, so an HGL adaptor makes any arrival
-     that a native adaptor makes, a `delta<Pair>(a: 1)` to a result
-     that holds no `b` among them.
-  3. Any other tick of the argument sends nothing, a tick while the
-     call is not live among them. It is no failure, and nothing
+     item 1 is not made of it: a tick that is `delta<Pair>(a: 1)`
+     makes an arrival, to a result that holds no `b` among them, as a
+     native adaptor's offer of that delta is one.
+  3. A tick of the argument that item 1 does not send sends nothing,
+     a tick while the call is not live among them. It is no failure, and nothing
      waits on its account: the next tick that leaves the argument
      readable whole is sent as item 1 says, and so is what the
      argument holds when the call's branch next starts.
   4. What crosses toward the graph is carried as a delta value (the
      language's TYPE-16), which for a scalar, and for an `atomic<V>`
      whose V is not nullable, is the value. Every arrival is one, and
-     none is a whole value that replaces what a result holds (decided
-     on 2026-12-20). A call's take publishes its arrival to the
-     result as that change (CSVC-3).
+     nothing else (decided on 2026-12-20). A call's take publishes
+     its arrival to the result as that change (CSVC-3).
 
      An offer gives a delta of the result type, and nothing else: a
      connector's queue is given deltas only (decided on 2026-12-20).
@@ -641,9 +645,9 @@ others.
      its value. Each arrival is then the dictionary. None collapses
      with another (item 5), each is delivered, and each take leaves
      the result holding that dictionary alone. Under `conflate` the
-     later replaces the one pending (CSVC-11). For any other type
-     what serves a channel removes what is to go, by a delta that
-     names it.
+     later replaces the one pending (CSVC-11). For a dictionary, a
+     struct, a set or a list, what serves a channel removes what is
+     to go, by a delta that names it.
 
      The send direction keeps its test (the architect's decision of
      2026-12-20, hgl_core#566): a call sends only where its argument
@@ -733,8 +737,8 @@ others.
   bound. What an HGL adaptor assigns to it makes no arrival. This
   excepts, for such an instance, the sentences for which an accepted
   offer and an assigned value are arrivals (CSVC-2, item 2,
-  CSVC-3, item 7, CSVC-12, CSVC-19, item 1, CSVC-20, items 2, 4, 5
-  and 6, and CSVC-21, item 3).
+  CSVC-3, item 7, CSVC-8, CSVC-12, CSVC-19, item 1, CSVC-20, items
+  2, 4, 5 and 6, and CSVC-21, item 3).
 - **CSVC-33.** Each instance of a channel that has a
   parameter has one connection of the parameter's type, which holds
   what was last sent on it. A value that the call sends (CSVC-20) is
