@@ -18,7 +18,7 @@ language's forms yet, so no example here is compiled or run.
 The language's
 [services chapter](https://github.com/hhenson/hgl_spec/blob/main/spec/language/services-and-adaptors.md)
 says what a service, a channel, an adaptor and a `bind` are, and in which
-cycle a value crosses each (SVC-1 to SVC-53, excluding the unused
+cycle a value crosses each (SVC-1 to SVC-55, excluding the unused
 SVC-26, SVC-45 and SVC-46). This contract says what the
 run does for them: the cycle an outside event runs in, how many a
 native adaptor's queue holds, how a channel call receives them, what a link's status is, when a
@@ -1143,11 +1143,11 @@ others.
      written with no `rolling_window` and no `signal` at any depth,
      the argument of a `delta` aside (TYPE-12). The language rejects
      a `publish` of another type where it is declared, and a generic
-     one where an instantiation gives it another (SVC-51, item 3,
-     SVC-3b). So `dict<requestor_id, T>` is a type, as it is not for
-     a `signal` (TYPE-12). And every tick of an argument has a delta
-     for its entry to tick with, as a `rolling_window` that ticks
-     where a value leaves it has none (the language's END-9).
+     one where an instantiation gives it another (SVC-54). So
+     `dict<requestor_id, T>` is a type, as it is not for a `signal`
+     (TYPE-12). And every tick of an argument has a delta for its
+     entry to tick with, as a `rolling_window` that ticks where a
+     value leaves it has none (the language's TYPE-11, END-9).
   2. An entry ticks in each cycle its client's argument ticks, and
      its delta is the argument's (TYPE-16). Nothing is made whole on
      the way: a tick of one field of a struct is that tick of the
@@ -1156,7 +1156,8 @@ others.
      empty then, as `keys` and `requests` are (CSVC-24).
 - **CSVC-45.** Proposed: A client of a `publish` has an entry of
   `published` (CSVC-44) while its argument is valid, and none while
-  it is not. Nothing else of a client reaches the adaptor.
+  it is not (the language's SVC-55). Nothing else of a client reaches
+  the adaptor.
 
   1. An entry joins in the first cycle its client's argument is valid,
      with what the argument then holds, whatever part of it ticks in
@@ -1186,7 +1187,7 @@ others.
   cycle does not tick in it. The adaptor reads the removal alone,
   whatever the argument publishes in that cycle: a dictionary's delta
   that both updates and removes one key is malformed (the language's
-  TYPE-16).
+  TYPE-16, SVC-55, item 3).
 
 ### The life of a native adaptor
 
