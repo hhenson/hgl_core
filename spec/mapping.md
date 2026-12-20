@@ -361,8 +361,9 @@ with a child function that returns a result.
 - **MAP-7.** There is one child of `f` for each key in the key set, or each
   position. A child starts in the cycle its key enters and stops in the
   cycle it leaves. A key that leaves and enters again in a later cycle has
-  a new child, with fresh state. A key that leaves and enters again within
-  one cycle keeps its child and its state. An update of an entry keeps the
+  a new child, with fresh state. Removing and restoring a held key in
+  one cycle leaves it out of the key set's delta (END-5), so the child
+  keeps its state. An update of an entry keeps the
   child. Over lists of a fixed size the `N` children are made where the
   graph is built and live as long as it does.
 - **MAP-8.** A child whose key, or position, a split argument has no entry
