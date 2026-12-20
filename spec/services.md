@@ -17,7 +17,7 @@ language's forms yet, so no example here is compiled or run.
 The language's
 [services chapter](https://github.com/hhenson/hgl_spec/blob/main/spec/language/services-and-adaptors.md)
 says what a service, a channel, an adaptor and a `bind` are, and in which
-cycle a value crosses each (SVC-1 to SVC-56, excluding the unused
+cycle a value crosses each (SVC-1 to SVC-55, excluding the unused
 SVC-26, SVC-45 and SVC-46). This contract says what the
 run does for them: the cycle an outside event runs in, how many a
 native adaptor's queue holds, how a channel call receives them, what a link's status is, when a
@@ -1148,18 +1148,19 @@ owner's.
   The language gives the member the name of the `publish`'s parameter
   (SVC-52), and this contract fixes no name for it.
 
-  1. T is no `signal`: the language rejects a `publish` of one where
-     it is declared, and a generic one where an instantiation gives
-     it one (SVC-54). So `dict<requestor_id, T>` is a type, as it is
-     not for a `signal` (TYPE-12).
+  1. T is a type that a channel carries (the language's SVC-41): one
+     written with no `rolling_window` and no `signal` at any depth,
+     the argument of a `delta` aside (TYPE-12). The language rejects
+     a `publish` of another type where it is declared, and a generic
+     one where an instantiation gives it another (SVC-54). So
+     `dict<requestor_id, T>` is a type, as it is not for a `signal`
+     (TYPE-12). And every tick of an argument has a delta for its
+     entry to tick with, as a `rolling_window` that ticks where a
+     value leaves it has none (the language's TYPE-11, END-9).
   2. An entry ticks in each cycle its client's argument ticks, and
      its delta is the argument's (TYPE-16). Nothing is made whole on
      the way: a tick of one field of a struct is that tick of the
-     entry. This item is not for a tick with which a value leaves a
-     `rolling_window`, which has no delta (the language's TYPE-11,
-     END-9): the language proposes to reject a `publish` whose type
-     has one at any depth (SVC-56), and this contract says nothing of
-     such an entry.
+     entry.
   3. The dictionary is valid from when the adaptor's graph starts,
      and empty then, as `keys` and `requests` are (CSVC-24).
 - **CSVC-45.** A client of a `publish` has an entry of the `publish`'s
