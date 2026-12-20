@@ -1,13 +1,14 @@
 # Services and outside events
 
 Status: CSVC-1 to CSVC-36, CSVC-38 to CSVC-40, CSVC-42 and CSVC-43
-are agreed. CSVC-44 is proposed.
+are agreed. CSVC-44 to CSVC-47 are proposed, and state no decision:
+each awaits the owner's review (hgl_spec#481).
 CSVC-1 to CSVC-9 state decisions of the owner-reviewed
 [design note](https://github.com/hhenson/hgl_spec/blob/main/explanations/services-and-adaptors.md)
 and name its items, and the note's item SVC-n is the language's rule
-SVC-n. The others state the owner's decisions of 2026-12-13 and
-of 2026-12-20 (hgl_core#566), which the note lists. No rule has the ID
-CSVC-37 or CSVC-41. `hgl/` declares none of `response`, `requestor_id`, `request_id`
+SVC-n. The other agreed rules state the owner's decisions of
+2026-12-13 and of 2026-12-20 (hgl_core#566), which the note lists.
+No rule has the ID CSVC-37 or CSVC-41. `hgl/` declares none of `response`, `requestor_id`, `request_id`
 and `channel_status` yet (hgl_core#565). CSVC-9 gives the shape of a
 native adaptor for C++ alone (hgl_core#564). No compiler implements the
 language's forms yet, so no example here is compiled or run.
@@ -443,8 +444,10 @@ flowchart LR
 ## Rules from CSVC-10
 
 Each is agreed, by the owner's decisions of 2026-12-13 and of
-2026-12-20 (hgl_core#566). CSVC-12, item 4, follows them by the
-architect's decision of 2026-12-20 (hgl_core#566).
+2026-12-20 (hgl_core#566), but CSVC-44 to CSVC-47: those four are
+proposed, each is marked so, and each is decided apart from the
+others. CSVC-12, item 4, follows the decisions by the architect's
+decision of 2026-12-20 (hgl_core#566).
 
 | Subject | Rules |
 | --- | --- |
@@ -452,6 +455,7 @@ architect's decision of 2026-12-20 (hgl_core#566).
 | Status | CSVC-21, CSVC-22, CSVC-13, CSVC-38, CSVC-34, CSVC-40, CSVC-42 |
 | Ids, keys and requests | CSVC-14, CSVC-23, CSVC-24, CSVC-29, CSVC-15, CSVC-32 |
 | Time-outs and responses | CSVC-25, CSVC-26, CSVC-35, CSVC-16, CSVC-17, CSVC-27, CSVC-28, CSVC-36 |
+| Publication | CSVC-43, CSVC-44, CSVC-45, CSVC-46, CSVC-47 |
 | The life of a native adaptor | CSVC-18, CSVC-30, CSVC-31 |
 
 ### Arrivals and the bound
@@ -1125,39 +1129,74 @@ architect's decision of 2026-12-20 (hgl_core#566).
      item 3 says. A reply for a request whose time-out is due in that
      cycle is dropped so too, and its time-out stands (CSVC-28, item
      3).
+### Publication
+
 - **CSVC-43.** The run gives each client of a `publish` (the
   language's SVC-50) a `requestor_id`, as it gives one to each client
   of a `request` (CSVC-6), and CSVC-14 and CSVC-23 hold of it. The run
-  holds no queue for a `publish`: nothing that a client publishes is
-  pending, counted against a bound, collapsed or dropped, and no
-  option of a `bind` or of a call sets a bound for one. The queue of
-  CSVC-2 and the bound of CSVC-10 are for what a native adaptor
-  offers on a channel, and for nothing that is published.
+  holds no queue for a `publish`: nothing that a client publishes
+  waits on one, is counted against a bound, or is collapsed, merged
+  or refused for want of room, and no option of a `bind` or of a call
+  sets a bound for one. The queue of CSVC-2 and the bound of CSVC-10
+  are for what a native adaptor offers on a channel, and for nothing
+  that is published. A feedback is no queue, and the end of a run is
+  as for any fed-back value. Where what is published crosses a
+  feedback, what the feedback has not delivered when the run ends is
+  not delivered, and no cycle runs for it (CSVC-5, item 3, CSVC-31,
+  item 3).
 - **CSVC-44.** Proposed: `published`, which an adaptor reads of a
   `publish` whose parameter's type is T (the language's SVC-52), is a
-  `dict<requestor_id, T>`.
+  `dict<requestor_id, T>`: the argument of each client, under that
+  client's `requestor_id`.
 
-  1. It has an entry for each client whose argument is valid: under
-     the client's `requestor_id`, the client's argument. The entry
-     ticks in each cycle the argument ticks, and its delta is the
-     argument's (the language's TYPE-16).
-  2. An entry joins in the first cycle its client's argument is valid,
-     with what the argument then holds. It leaves in the cycle the
-     argument stops being valid, and in the cycle the client is
-     removed.
-  3. An entry that leaves in a cycle does not tick in it: the adaptor
-     reads the removal alone, whatever the argument publishes in that
-     cycle.
-  4. A client that leaves and joins again while it is built keeps its
-     `requestor_id` (CSVC-14).
-  5. A join, a tick and a removal each reach the adaptor in the cycle
-     they happen, or, where the language delivers `published` through
-     a feedback (SVC-53), in the cycle after, which CSVC-5 schedules.
-     The feedback delivers the delta of each cycle whole and in order,
-     one cycle later.
-  6. `published` is valid from when the adaptor's graph starts, and
+  1. T is a type that a channel carries (the language's SVC-41): one
+     written with no `rolling_window` and no `signal` at any depth,
+     the argument of a `delta` aside (TYPE-12). The language rejects
+     a `publish` of another type where it is declared, and a generic
+     one where an instantiation gives it another (SVC-51, item 3,
+     SVC-3b). So `dict<requestor_id, T>` is a type, as it is not for
+     a `signal` (TYPE-12). And every tick of an argument has a delta
+     for its entry to tick with, as a `rolling_window` that ticks
+     where a value leaves it has none (the language's END-9).
+  2. An entry ticks in each cycle its client's argument ticks, and
+     its delta is the argument's (TYPE-16). Nothing is made whole on
+     the way: a tick of one field of a struct is that tick of the
+     entry.
+  3. `published` is valid from when the adaptor's graph starts, and
      empty then, as `keys` and `requests` are (CSVC-24).
+- **CSVC-45.** Proposed: A client of a `publish` has an entry of
+  `published` (CSVC-44) while its argument is valid, and none while
+  it is not. Nothing else of a client reaches the adaptor.
 
+  1. An entry joins in the first cycle its client's argument is valid,
+     with what the argument then holds, whatever part of it ticks in
+     that cycle. That of a client that is built with its argument
+     already valid joins in the cycle the client is built, though the
+     argument does not tick in it.
+  2. It leaves in the cycle the argument stops being valid, and in
+     the cycle the client is removed (the language's SVC-9, item 4).
+     The adaptor learns of each as the removal of the entry.
+  3. A client that leaves and joins again while it is built keeps its
+     `requestor_id` (CSVC-14).
+- **CSVC-46.** Proposed: A join, a tick and a removal of an entry of
+  `published` each reach the adaptor in the cycle they happen, or,
+  where the language delivers `published` through a feedback
+  (SVC-53), in the cycle after, which CSVC-5 schedules.
+
+  1. The feedback delivers the dictionary's delta of each cycle, in
+     order, one cycle later: what was published, and what of it
+     changed in that cycle (CSVC-5, item 2). None is merged with
+     another.
+  2. A delta that is due at or after the run's `end`, or that is not
+     yet delivered when the run stops, is not delivered, and no cycle
+     runs for it (CSVC-5, item 3, CSVC-31, item 3). So what a client
+     publishes one smallest step before the `end` does not reach an
+     adaptor that reads `published` through a feedback.
+- **CSVC-47.** Proposed: An entry of `published` that leaves in a
+  cycle does not tick in it. The adaptor reads the removal alone,
+  whatever the argument publishes in that cycle: a dictionary's delta
+  that both updates and removes one key is malformed (the language's
+  TYPE-16).
 
 ### The life of a native adaptor
 
