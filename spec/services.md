@@ -1136,6 +1136,7 @@ owner's.
      item 3 says. A reply for a request whose time-out is due in that
      cycle is dropped so too, and its time-out stands (CSVC-28, item
      3).
+
 ### Publication
 
 - **CSVC-43.** The run gives each client of a `publish` (the
@@ -1158,11 +1159,15 @@ owner's.
   (SVC-52), and this contract fixes no name for it.
 
   1. T is any type written with no `signal` at any depth, the
-     argument of a `delta` aside (TYPE-12). The language rejects a
-     `publish` of another type where it is declared, and a generic
-     one where an instantiation gives it another (SVC-54). So
+     argument of a `delta` aside (TYPE-12), and with no `?` on the
+     whole of it: `list<i64?>` is one, and `i64?` and
+     `rolling_window<f64, 3>?` are not (the language's TYPE-15). The
+     language rejects a `publish` of another type where it is
+     declared, and a generic one where an instantiation gives it
+     another, one with a `?` on the whole among them (SVC-54). So
      `dict<requestor_id, T>` is a type, as it is not for a `signal`
-     (TYPE-12). T may be a `rolling_window`, or be written with one.
+     (TYPE-12) nor for a `rolling_window<f64, 3>?` (TYPE-14). T may
+     be a `rolling_window`, or be written with one.
   2. An entry ticks in each cycle its client's argument ticks, and
      its delta is the argument's where it has one (TYPE-16). Nothing
      is made whole on the way: a tick of one field of a struct is
@@ -1183,9 +1188,15 @@ owner's.
      that cycle. That of a client that is built with its argument
      already valid joins in the cycle the client is built, though the
      argument does not tick in it.
-  2. It leaves in the cycle the argument stops being valid, and in
-     the cycle the client is removed (the language's SVC-9, item 4).
-     The adaptor learns of each as the removal of the entry.
+  2. An entry leaves in the cycle its client's argument stops being
+     valid, and in the cycle its client is removed (the language's
+     SVC-9, item 4). The adaptor learns of each as the removal of the
+     entry, and as nothing else. A client that has no entry when it
+     is removed, its argument never valid or no longer valid, changes
+     nothing in the dictionary, and the adaptor reads nothing of it
+     (SVC-55, item 4): where an argument stops being valid in one
+     cycle and its client is removed in a later one, the first cycle
+     alone removes an entry.
   3. A client that leaves and joins again while it is built keeps its
      `requestor_id` (CSVC-14).
 - **CSVC-46.** A join, a tick and a removal of an entry of a
@@ -1206,9 +1217,11 @@ owner's.
   3. A `rolling_window` in the dictionary crosses the feedback as
      CSVC-5, item 6, says. So an entry that is a window, and joins
      in a cycle in which no value arrives at it, reaches the adaptor
-     in the cycle after its next arrival, with that value alone, and
-     one whose client is removed before then does not reach it (the
-     language's SVC-53, item 7).
+     in the cycle after its next arrival, with that value alone. One
+     that leaves before then, its client removed or its argument no
+     longer valid, has had no entry at the adaptor, and the adaptor
+     reads neither a join nor a removal of it (CSVC-45, item 2, the
+     language's SVC-53, item 7, SVC-55, item 4).
 - **CSVC-47.** An entry of a `publish`'s dictionary (CSVC-44) that
   leaves in a cycle does not tick in it. The adaptor reads the removal
   alone, whatever the argument publishes in that cycle: a dictionary's delta
@@ -1616,7 +1629,10 @@ cycle of its own (CSVC-13), but those that a terminal `failed`
 discards (CSVC-40): bound with `max_status_pending: 1`, with two
 settings made in `start`, the first is discarded and the final `failed`
 alone is delivered. What it offers makes no cycle due.
-Each offer is accepted and its value is dropped (CSVC-39).
+Each offer made while the instance is open is accepted and its value
+is dropped (CSVC-39). The final `failed` closes the instance, and an
+offer made after it is not accepted (CSVC-31, item 1, CSVC-40, item
+4).
 
 ### A status
 
