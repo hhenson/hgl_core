@@ -59,7 +59,7 @@ language gives (SVC-3, SVC-7, SVC-47, SVC-20, SVC-16, SVC-44).
 | Term | Reading | Rule |
 | --- | --- | --- |
 | Instance | Of a channel: the channel, with its generic arguments, types and values alike (SVC-3b), at one path, with the adaptor bound to serve it. Each has its own pending arrivals, status and lifetime, and, where a native adaptor serves it, its own bound | SVC-3, SVC-11 |
-| Connector | The part of a native adaptor that the compiler supplies: its offers and its status setter, the queues they fill toward the graph, and the logic of their bounds. It works outside any cycle | CSVC-2, CSVC-9 |
+| Connector | The part of a native adaptor that the compiler supplies: its offers, its status setter and the part by which the adaptor ends itself, the queues they fill toward the graph, and the logic of their bounds. It works outside any cycle | CSVC-2, CSVC-9 |
 | Offer | Target code gives the connector a value of a channel's output type | CSVC-2, CSVC-9 |
 | Arrival | What is held for a channel instance, a whole value or a delta: what its connector accepted of one offer, or of several deltas that it collapsed into one, or what an HGL adaptor assigns | CSVC-1, CSVC-20, SVC-9 |
 | Pending | Of an arrival: held, and not yet taken or dropped | CSVC-2 |
@@ -67,7 +67,7 @@ language gives (SVC-3, SVC-7, SVC-47, SVC-20, SVC-16, SVC-44).
 | Take | Of a channel call in a cycle: to remove pending arrivals and publish them to its result | CSVC-3 |
 | Conflict | Of two deltas of one result type: the later names a part that the earlier names | CSVC-20 |
 | Collapse | Of a delta that a connector accepts: it joins the last pending arrival, a delta that it does not conflict with, and adds no arrival. The one arrival then stands for both, in order | CSVC-20 |
-| Full delta | Of a whole value of a type T: the `delta<T>` that names all that the value holds and removes nothing, which is the change that a publication of the value makes to a connection that holds none (the language's TIME-7, TYPE-16). For a scalar and for an atomic it is the value | CSVC-3 |
+| Full delta | Of a whole value of a type T: the `delta<T>` that names all that the value holds and removes nothing, which is the change that a publication of the value makes to a connection that holds none (the language's TIME-7, TYPE-16). For a scalar, and for an `atomic<V>` whose V is not nullable, it is the value | CSVC-3 |
 | Setting | Of a status: one call by which what serves a channel sets it | CSVC-4 |
 | Terminal | Of a `failed`: one with which its adaptor ends. The contract has two: the final `failed` of a link that flaps, and the one with which a native adaptor ends itself | CSVC-34, CSVC-40 |
 | Fed-back value | A value published into a feedback (the language's TIME-2) | CSVC-5 |
@@ -121,8 +121,8 @@ flowchart LR
   makes (CSVC-12).
 
   1. The bound is the `max_pending` of the `bind` that binds the native
-     adaptor, or the default where it writes none (CSVC-10). It bounds what the adaptor's own threads offer toward the
-     graph, and nothing else.
+     adaptor, or the default where it writes none (CSVC-10). It bounds the arrivals that the offers of the adaptor's
+     own threads leave pending toward the graph, and nothing else.
   2. An arrival is pending from when the connector accepts it until a
      channel call takes it or it is dropped (CSVC-3). Nothing else
      counts against the bound.
@@ -362,7 +362,7 @@ flowchart LR
   | `stop` | The implementation | Called when the run stops, or when the connector stops the adaptor (CSVC-13): at most once for each `start` |
   | An offer | The connector | Where the channel has a result type: gives the connector a value of that type, or a delta of it (CSVC-20). One kind returns at once, accepted or refused, and one waits for room (CSVC-2) |
   | A status setter | The connector | Sets the instance's status, with an `error` where it is `failed` (CSVC-4) |
-| A terminal `failed` | The connector | Ends the adaptor, with a `failed` and an `error` of the adaptor's own: its terminal `failed` (CSVC-40) |
+  | A terminal `failed` | The connector | Ends the adaptor, with a `failed` and an `error` of the adaptor's own: its terminal `failed` (CSVC-40) |
 
   1. A channel with no parameter has no input entry, and its
      implementation lists no `when` (SVC-30). One with no result type is
@@ -592,8 +592,10 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
      held as that value, and its delta is what the take's publication
      records, against what the result then holds. So one that
      replaces another under `conflate` (CSVC-11) loses no change.
-     `burst` publishes to no result of the channel's type, and gives
-     its list that value's full delta (CSVC-3, item 7).
+     `burst` alone differs. It publishes to no result of the
+     channel's type, and nothing last crossed for it: its list has
+     that value's full delta, which removes nothing (CSVC-3, item 7).
+     This excepts, for `burst`, the change from what last crossed.
   5. A connector's queue holds whole values and deltas, and keeps no
      value for a delta to change (decided on 2026-12-13). It
      collapses deltas as it fills (decided on 2026-12-20). A delta of
@@ -702,7 +704,8 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
      adaptor that sets `failed`.
   3. A status changes neither what is given nor what is accepted: what
      the adaptor sends is given to what serves the channel, and an
-     accepted offer is an arrival, under one status as under another.
+     accepted offer is an arrival or collapses into one (CSVC-20),
+     under one status as under another.
      CSVC-33 has a send that is given to nothing: that is so
      under every status, `connected` among them.
   4. The stop of a link that flaps is the connector's, and the end
@@ -862,9 +865,8 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
   3. A reset starts the adaptor only once its terminal `failed` is
      delivered. One in a cycle before the cycle that delivers it, the
      cycle at the run's start among them (CSVC-13), starts nothing,
-     and is not kept: it leaves the terminal `failed` waiting. This
-     excepts, for such a reset, CSVC-9's `start`, which is called once
-     more for each reset of a stopped adaptor. So a terminal `failed`
+     and is not kept: it leaves the terminal `failed` waiting, and no
+     `start` is called for it (CSVC-9). So a terminal `failed`
      is always delivered where the run has a cycle for it, and a reset
      that starts the adaptor finds no setting waiting (CSVC-40, items
      2 and 5). A reset in the cycle that delivers it,
@@ -1116,8 +1118,9 @@ With two arrivals pending, whole values, and the call written
 
 Expected observation (CSVC-2, CSVC-3). A native adaptor is bound with
 `max_pending: 2`, its instance's call is written `wire(x)`, and nothing
-is pending. The adaptor offers `a`, `b`, `c` in that order before a
-cycle begins, and offers nothing more. `a` and `b` are accepted.
+is pending. The adaptor offers `a`, `b`, `c`, whole values, in that
+order before a cycle begins, and offers nothing more. `a` and `b` are
+accepted.
 
 | The offer of `c` | Before the cycle | Once the cycle has taken `a` |
 | --- | --- | --- |
@@ -1129,7 +1132,8 @@ accepted before that cycle begins is not stated: `c` is delivered in a
 later cycle than `b`. Had two offers been waiting, the one that had
 waited longer would be accepted first (CSVC-2, item 4). With `a`, `b`
 and `c` all pending under a bound of three or more, the language's
-table of SVC-16 gives what each form delivers.
+table of SVC-16 gives what each form delivers, for a result type
+whose delta is its value.
 
 Expected observation (CSVC-11): with the call written
 `conflate(wire(x))` and `max_pending: 1`, each of `a`, `b` and `c`, three
@@ -1255,7 +1259,7 @@ a cycle begins, to a call written `wire(x)`.
 Here and below, `Pair` is a struct with two `i64` fields, `a` and `b`.
 
 Expected observation (CSVC-3, item 7, CSVC-20, items 4 and 5): a
-channel whose result type is `Pair`, under a bound of three or more.
+channel whose result type is `Pair`, under a bound of four or more.
 Nothing has been offered, and a native adaptor offers
 `delta<Pair>(a: 1)`, `Pair(a: 1, b: 2)`, `delta<Pair>(a: 3)` and
 `delta<Pair>(b: 4)`, in that order, before a cycle begins. All four
