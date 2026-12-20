@@ -200,10 +200,17 @@ flowchart LR
      `burst` has one form. Its list has one member for each arrival
      that it takes, a `delta<R>`, as that arrival was held, whatever
      serves the channel. So the plain call and `burst` are given the
-     same deltas: applied in order from the same start, the list's
-     members leave what the plain call's result holds. `burst`
-     applies no member to anything: what the members change is for
-     what reads the list to apply. Collapsing is required (CSVC-20,
+     same deltas of the same held arrivals: applied in order from the
+     same start, the list's members leave what the plain call's
+     result holds once it has taken those arrivals. Which arrivals
+     are held is not the same under each form. A delta collapses only
+     into an arrival that is still pending (CSVC-20, items 5 and 6),
+     so one that joins an arrival which the plain call has left
+     pending is an arrival of its own where `burst` has taken that
+     one. The deltas that each is given of the same accepted offers
+     then differ, and, applied in order from the same start, leave
+     the same value. `burst` applies no member to anything: what the
+     members change is for what reads the list to apply. Collapsing is required (CSVC-20,
      item 5), so the same arrivals give the same list in every
      implementation.
 
@@ -617,8 +624,10 @@ sends is the architect's decision of 2026-12-20, following them.
   4. What crosses toward the graph is carried as a delta value (the
      language's TYPE-16), which for a scalar, and for an `atomic<V>`
      whose V is not nullable, is the value. Every arrival is one, and
-     nothing else (decided on 2026-12-20). A call's take publishes
-     its arrival to the result as that change (CSVC-3).
+     nothing else (decided on 2026-12-20). The plain call and
+     `conflate` publish the arrival they take to the result as that
+     change, and `burst` gives each that it takes as a member of its
+     list and applies it to nothing (CSVC-3, item 7).
 
      An offer gives a delta of the result type, and nothing else: a
      connector's queue is given deltas only (decided on 2026-12-20).
@@ -643,9 +652,12 @@ sends is the architect's decision of 2026-12-20, following them.
      service whose arrivals are to replace what was there declares an
      atomic result type, as `atomic<dict<str, i64>>`, whose delta is
      its value. Each arrival is then the dictionary. None collapses
-     with another (item 5), each is delivered, and each take leaves
-     the result holding that dictionary alone. Under `conflate` the
-     later replaces the one pending (CSVC-11). For a dictionary, a
+     with another (item 5), and each is delivered. Each take of the
+     plain call leaves the result holding that dictionary alone.
+     `burst` gives each as a member of its list, and its result
+     holds no dictionary (CSVC-3, item 7). Under `conflate` the
+     later replaces the one pending (CSVC-11), and the take leaves
+     the result holding that one alone. For a dictionary, a
      struct, a set or a list, what serves a channel removes what is
      to go, by a delta that names it.
 
@@ -1526,7 +1538,11 @@ cycle of its own (CSVC-13), but those that a terminal `failed`
 discards (CSVC-40): bound with `max_status_pending: 1`, with two
 settings made in `start`, the first is discarded and the final `failed`
 alone is delivered. What it offers makes no cycle due.
-Each offer is accepted and its value is dropped (CSVC-39).
+Each offer made before the second setting is accepted and its value
+is dropped (CSVC-39). That setting finds the queue full, and the
+final `failed` made in its place closes the instance (CSVC-34): an
+offer made after it, before `start` returns included, is not
+accepted (CSVC-31, item 1, CSVC-40, item 4).
 
 ### A status
 
@@ -1569,7 +1585,7 @@ bound with
 | A reset in the cycle in which the fourth is made, before the terminal `failed` is delivered | Starts nothing, and is not kept. The adaptor stays stopped, and the terminal `failed` is delivered in the next cycle |
 | The fourth, had it been made inside the input entry, or by another thread while the input entry runs | The instance is closed from that setting, and `stop` is called once the input entry has returned |
 | The fourth, had it been made inside `start`, in the run's start phase, with three waiting | The instance is closed from that setting. `stop` is called in that phase once `start` has returned, and a failure of it is one of the start phase. Where that `start` itself fails, no `stop` is called, as CSVC-18 has of the run's stop |
-| A parameter of `set<str>`: the call sends `{"AAPL"}` before the stop, `{"AAPL", "MSFT"}` while the adaptor is stopped, and `{"AAPL"}` in a cycle after that of the reset | The second is given to nothing and is published to no connection, and the third is given to the restarted adaptor: after the terminal `failed` the connection of CSVC-33 holds no value, so the publication is a tick |
+| A parameter of `set<str>`: the call sends `{"AAPL",}` before the stop, `{"AAPL", "MSFT"}` while the adaptor is stopped, and `{"AAPL",}` in a cycle after that of the reset | The second is given to nothing and is published to no connection, and the third is given to the restarted adaptor: after the terminal `failed` the connection of CSVC-33 holds no value, so the publication is a tick |
 | What the call sends in the cycle of that reset, which starts the stopped adaptor again | Given to nothing, as on the closed instance. A reset sends nothing of itself |
 | A reset while the adaptor is not stopped, in a cycle in which the call sends a value of an `i64` parameter | The reset starts nothing. The value is given to the adaptor as in any other cycle: the input entry is called with it (CSVC-9, CSVC-33) |
 | In place of the fourth, the adaptor ends itself with a terminal `failed` of its own, with an error `e9` | The three that wait are discarded, and the calling adaptor reads one tick of the status, `failed`, with `e9`. The rest of this table holds of it as of the connector's: the instance is closed, `stop` is called, and only a reset starts the adaptor again |
