@@ -279,7 +279,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | An enum | `i64`, `str` |
 | A list, a set, a dictionary, a tuple, a struct | `str` |
 | `list<A>` where struct `A` inherits from abstract struct `B` | `list<B>` |
-| A list, set or dictionary delta | `str` |
+| A list, set, dictionary or nonempty tuple delta | `str` |
 | A nullable whose payload's type has `str` | `str` |
 | `error` | `str` |
 | A `result` whose value and error types have text | `str` |
@@ -308,6 +308,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `i64` to an enum | The member of that number |
 | A list, a set, a dictionary, a tuple or a struct to `str` | The value as a program writes it, a `str` among its parts in quotes: `[1, 2]`, `{1, 2}`, `{"a": 1}`, `(1, "a")`, `Point(x: 1.0, y: 2.0)` ([formatting](formatting.md), FMT-5) |
 | A list, set or dictionary delta to `str` | Its TYPE-16 constructor, omitting empty or null properties (FMT-5) |
+| A nonempty tuple's delta to `str` | Its TYPE-16 constructor, omitting an all-null `updated` and an empty `removed` (FMT-5, conformance planned) |
 | A nullable to `str` | The payload's text, or `null` where the value has none |
 | `error` to `str` | Its constructor, a null `code` left out: `error(message: "bad")`, `error(message: "bad", code: "convert.invalid")` |
 | A result to `str` | The value as a program writes it, taken whole, each side as a part is: `ok(3)`, `err(error(message: "bad"))` |

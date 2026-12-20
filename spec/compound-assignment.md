@@ -115,10 +115,10 @@ impl const fn ifloordiv_<const zero: ZeroPolicy>(var lhs: result<i64, error>, rh
   call (`operator.sequence_reading`, the language's GEN-5).
 - **ASG-5.** For a place in `out`, core's candidate takes a `var`
   `endpoint<T>`, an output, under the operator's name for the parameter.
-  It reads what the place holds, applies the candidate that the place's
-  type has for a `var`, and publishes the result
-  to the place as an assignment publishes it (the language's TIME-7): a
-  collection as its change from what the place held. So what `+=` is of
+  It reads what the place holds after the evaluation's earlier writes,
+  applies the candidate that the place's type has for a `var`, and
+  assigns the result to the place. This write contributes to the
+  cycle's one delta with all the others (TIME-7, END-5). So what `+=` is of
   a `var` it is of an output: a list or a set grows, text is appended to,
   and a type that declares `iadd_` alone has it. The language says where
   such a statement stands and what it rejects (EXPR-18). Proposed: the

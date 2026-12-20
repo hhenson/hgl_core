@@ -62,12 +62,31 @@ selectors follow the language contract rather than this one-endpoint table.
   is the value published. For a nullable scalar it is the optional that
   type gives it, which holds the value published or the null: a published
   null is `delta<i64?>()` for an `i64?` endpoint, and is no absent delta.
-  For a window it is the value that arrived (END-9). For a list, the
-  delta read gives the new size where it moves, never a negative one, and
-  on a shrink names the dropped tail positions in `removed`, also where
-  the delta written gave only a smaller `size_modified`, or a negative
-  one, which reduces the list by that
-  count and leaves it empty where the count is more than it holds. An
+  For a window it is the value that arrived (END-9).
+
+  A struct's delta gives each field's delta by name. A nonempty tuple's
+  delta gives each position's delta in `updated`. A null in either
+  means the child kept its state unless `removed` names it (TYPE-16i).
+  A struct's `removed` is a `set<str>` of field names and a tuple's a
+  `set<i64>` of positions. Each names exactly the children that were
+  valid before the cycle and are invalid after it, whether cleared by
+  `invalidate` (END-11), by a delta or by the loss of a connected
+  child's value. Losing a child while another remains valid gives a
+  tick. Losing the last valid child invalidates the parent, with no
+  tick or delta (END-4, END-7). Removing an invalid child does nothing.
+  A field named `removed` keeps its name in the delta. The set of
+  removals then cannot be written or read by name.
+  In `removed`, an unknown field name rejects with `member.unknown`
+  where constant and otherwise fails the publishing write with
+  `value.no_field`. For a tuple position outside its bounds the
+  corresponding codes are `delta.index_bounds` and
+  `value.index_out_of_range`. Conformance planned.
+
+  A list's delta gives the new size where it moves, never a negative
+  one, and on a shrink names the dropped tail positions in `removed`,
+  even where the delta written gave only a smaller `size_modified`
+  or a negative one. A negative one reduces the list by that count
+  and leaves it empty where the count is more than it holds. An
   `updated` entry written at the position after a `list<V>`'s last, with
   no `size_modified`, extends the list. An entry past a `list<V, N>`'s
   bounds in a delta made as the program runs fails the write that
@@ -115,37 +134,93 @@ selectors follow the language contract rather than this one-endpoint table.
   (CSVC-44, item 2), either does so only where no value arrives with what
   it holds: one that does is its delta, alone, and at a first delivery
   that is the value that arrived at the near window in the cycle before.
-  Away from these only a window of a duration can. A modified endpoint
-  of any
-  other type gives `ok` in the result form. Delta reads follow the
-  admission rules for the endpoint (TIME-1, TIME-4).
+  Away from these only a window of a duration can. For an admitted
+  read of a modified endpoint of any other type the result form
+  gives `ok` (TIME-1, TIME-4).
+
+  A node cannot read its own result's tick. In a handler's condition
+  or body and in `stop`, `modified` and `delta_value` of `out` or any
+  place in it, and `removed_value` of a window there, reject with
+  `out.tick_read` alone, whatever the guard or the place of the read
+  (TIME-9). For a `ref` result only `modified` has that code. The other
+  two reject with `ref.read` (FN-16). In `start` any use of `out` rejects
+  with `out.lifecycle`. Admitted reads of `out`, its parts, `valid(out)`
+  and `all_valid(out)` see what the writes so far have made.
+  The evaluation's writes do not move `last_modified(out)` (END-6).
+  Conformance planned.
 - **END-4.** Invalidation clears validity, modification, payload, and delta.
   The transition to invalid notifies active subscribers. A node awakened by
   it can observe the invalid input in `when valid([])`. An explicit
-  `modified(input)` guard is false on that transition, even on an active input. Repeated invalidation while invalid is
-  silent. Within a producer evaluation the last action determines the state:
-  publish then invalidate leaves the endpoint invalid. Invalidate then publish
-  leaves it valid and modified.
-- **END-5.** A publication notifies active subscribers, including when its
-  value repeats. A delta that names no change, written where the endpoint
-  is valid, is no publication (END-3): it marks nothing modified, moves no
-  `last_modified` (END-6), and notifies no subscriber. Nor is a collection
-  given whole that leaves nothing to publish; the language's TIME-7 says
-  which whole values those are. Further writes to
-  the already modified endpoint in the same evaluation update its
-  publication without notifying again. A downstream
-  node runs at most once per cycle and reads the completed value and delta.
+  `modified(input)` guard is false on that transition, even on an active
+  input. Repeated invalidation while invalid is silent. A write followed
+  by `invalidate` in one evaluation leaves the endpoint invalid.
+  This wakes active subscribers only if it was valid before the
+  evaluation.
+
+  After `invalidate(p)` a write in the same evaluation that gives a
+  value to `p` or any part of it is an error (TIME-7). This includes
+  a write to an enclosing whole where it supplies that value. After
+  `invalidate(out.bid)`, a write to `out.ask` is allowed, as is a
+  delta that omits `bid` or only removes it. A delta that makes an
+  invalid collection valid and empty still gives it a value (END-3).
+  For a `ref` result, giving `out` any designation after
+  `invalidate(out)` in the same evaluation is the error, even an empty
+  or expired designation (END-10).
+
+  The compiler rejects an assignment (including a compound assignment)
+  or a `return` with a value under `out.write_after_invalidate` when
+  every path to it in the same handler passes the invalidation and
+  the compiler can tell from the write that it gives the invalidated
+  place or a part of it a value (TIME-7). Any other violation fails
+  at the write with `value.write_after_invalidate` when the program
+  runs. This includes a write in a later handler, a write whose
+  overlap depends on a run-time key, index or delta (including an
+  index from the end of a growing list), and a write by a call taking
+  a `var` endpoint. Conformance planned.
+- **END-5.** All writes of one evaluation accumulate into one final
+  state. The cycle has at most one publication and one delta per
+  endpoint. The delta is the net change from what the endpoint held
+  before the evaluation, valid or not, to what it holds at the end
+  (TIME-7). For a scalar or other endpoint that publishes whole,
+  a write that leaves it valid gives the TYPE-16 delta of the last
+  value written, even on a repeat (END-2). A set reports only changes
+  in membership. A list reports its final size where it changed (END-3).
+
+  At each level the parent's delta reports a child that lost its
+  value as removed. For a child that ends valid, the parent reports
+  its delta if it names a change or the child became valid. A new
+  key given an empty set thus carries an empty set delta (END-3).
+  Removing a key, member, position or field by a delta
+  and setting it again in the same evaluation is allowed. A dictionary
+  key so restored appears in `updated` alone when its entry publishes.
+  The entry's delta includes what it lost. For example, let key 1
+  hold `Pair(a: 9, b: 9)`, a struct with two `i64` fields. Removing
+  key 1 and then setting it with `delta<Pair>(a: 1)` gives the update
+  `1: delta<Pair>(a: 1, removed: ["b"])`. Conformance planned.
+
+  Where the writes leave nothing to publish and change no validity,
+  the endpoint stays unmodified, keeps its `last_modified` (END-6)
+  and wakes no reader. This includes removing and restoring a member
+  of a valid set and writing then invalidating an initially invalid
+  endpoint. An initially invalid set that gains and loses a member
+  becomes valid and empty and ticks once. TIME-7 also gives which
+  collections written whole leave nothing to publish.
+  A publication notifies active subscribers once, even on a repeat.
+  A downstream node runs at most once per cycle and reads the
+  completed value and delta.
   Activity belongs to each input binding and controls whether it schedules
   its node. When the node runs, a publication on a passive input still
   satisfies `modified(input)` in that cycle. `is_active(input)` returns
   the current activity of the receiving node's direct input. A handler
   that requires both writes `when modified(input) && is_active(input)`.
   Active and passive inputs read the same validity, payload and delta.
-- **END-6.** `last_modified(value)` returns `datetime?`. It returns null while
-  the endpoint is invalid, including before its first publication and after
-  invalidation. While valid, it returns the retained publication's UTC
-  evaluation time. Silence preserves that time and an equal publication
-  supplies its own time. At the start of a branch while the program runs, a
+- **END-6.** `last_modified(value)` returns `datetime?`. For the node's own
+  `out` it observes the state before the evaluation (END-3). It returns
+  null while the endpoint is invalid, including before its first
+  publication and after invalidation. While valid, it returns the
+  retained publication's UTC evaluation time. Silence preserves that
+  time and an equal publication supplies its own time. At the start
+  of a branch while the program runs, a
   held non-signal input, including either window kind, bound to an endpoint
   that is already valid, instead returns that activation cycle's UTC
   evaluation time, even when the producer is silent (END-2; the language's
@@ -228,7 +303,8 @@ selectors follow the language contract rather than this one-endpoint table.
   with that code and a `list<V>?` place gives null (ERR-14). A lifted value function is given the window only
   where it is all valid: one that is valid and not all valid does not
   invoke it, though its parameter has a default (the language's FN-11).
-  `delta_value(x)` of a window is the value that arrived in the cycle
+  The read forms below apply only where END-3 and END-10 permit the
+  read. `delta_value(x)` of a window is the value that arrived in the cycle
   (the language's TYPE-16), read before the window is all valid as after,
   except at branch activation: END-3 gives no delta then, even where a value
   arrives in that cycle (the language's CTRL-2). At a feedback's first
@@ -292,7 +368,12 @@ selectors follow the language contract rather than this one-endpoint table.
   a node, a `ref` parameter is passive to what it designates: a
   publication of that endpoint does not wake the node, and `valid` of
   the parameter is whether a reference is present, whatever the endpoint
-  it designates holds. Where a `ref` parameter is active, the node is
+  it designates holds. The empty designation is a reference that
+  designates nothing, so a `ref` parameter given it is valid even
+  though an ordinary reader is invalid and gets no tick. A result
+  never written or left invalid by `invalidate(out)` (END-11) holds
+  no reference, so the parameter is invalid.
+  Where a `ref` parameter is active, the node is
   woken once where the parameter is first given a designation and where
   it is given another; a repeat of the live designation it holds does
   not wake it. Expiry of the designated endpoint alone does not wake it,
@@ -332,8 +413,9 @@ selectors follow the language contract rather than this one-endpoint table.
   `invalidate(out)` is whole-output
   invalidation (the language's TIME-7). A child of an output that is a
   type with children, `invalidate(out.bid)` for a struct result, is invalidated
-  alone: END-4 applies to that child, and END-7 gives the validity of
-  the output from its children. A place that is no endpoint rejects: a
+  alone. END-4 forbids giving that child a value again in the same
+  evaluation. END-7 gives the validity of the output from its children.
+  A place that is no endpoint rejects: a
   field of an `atomic<S>` output, where `out` alone is one. A part of
   `out` of a `ref` result rejects too, an endpoint the node does not
   write (END-10; the language's FN-16), as its assignment does
@@ -508,7 +590,7 @@ test set_writes_coalesce {
 | `t1` | `1` | Add `1` | `{1}` | 1 | Add `1` |
 | `t2` | `2` | Add `2, 3`, then remove `1, 2` | `{3}` | 1 | Add `3`, remove `1` |
 
-At `t2`, the addition and removal of `2` cancel in the set delta. The
+At `t2`, the delta is the change from `{1}` to `{3}`. The
 [core eval fixture](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/set_endpoints.hgl)
 checks the published `R` trace.
 

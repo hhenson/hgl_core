@@ -511,11 +511,12 @@ owner's.
   pending, whatever the bound, but for a cycle's candidate (item 1).
   Each is a delta (CSVC-20, item 4), and the one arrival is then the
   delta that changes the result as both would in order, the later
-  winning wherever both change one thing. What that delta is where
-  the later sets again, with fewer fields, an entry that the earlier
-  removed is not yet stated (hgl_core#601). A delta of a dictionary,
-  a struct, a set or a list leaves what it does not name: no such
-  arrival replaces what the one pending holds (decided on
+  winning wherever both change one thing. Where the earlier removes
+  a dictionary entry and the later sets it again with fewer fields,
+  the one arrival gives END-5's net change. The key is in `updated`
+  alone and the entry's delta names the fields it lost in `removed`.
+  A delta of a dictionary, a struct, a set or a list leaves what it
+  does not name. No such arrival replaces what the one pending holds (decided on
   2026-12-20). Where the result type's delta is its value, as a
   scalar's is, and that of an `atomic<V>` whose V is not nullable,
   the later is all of the one arrival: it replaces the earlier, which
@@ -733,7 +734,7 @@ owner's.
      | The result type | The parts that a delta names (the language's TYPE-16) |
      | --- | --- |
      | A dictionary | Each key of its `updated` and of its `removed` |
-     | A struct | Each field whose property in it is not null |
+     | A struct | Each field whose property in it is not null and each field it removes (TYPE-16i) |
      | A set | Each member of its `added` and of its `removed` |
      | A list, sized or not | Each position of its `updated` and of its `removed`. One whose `size_modified` is not null names every position, so it conflicts with every delta that names one (decided on 2026-12-20) |
 

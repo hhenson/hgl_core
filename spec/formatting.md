@@ -125,7 +125,10 @@ impl fn format<...As, ...Ks>{
   A nullable argument is written as its value's text when it has a
   value and as `null` when it has none. A list, set or dictionary delta
   is written as its constructor (TYPE-16), omitting empty or null
-  properties.
+  properties. For a tuple with positions, `convert<str>` writes its
+  delta as its constructor too. It omits `updated` where every position
+  is null and `removed` where empty. Conformance planned. The delta of
+  `tuple<>` is still written `()`. Core gives no text for a struct's delta.
   Other values use their type's `convert<str>`, core's or a candidate
   the program declares for a type of its own. Where the type has no
   conversion, the call rejects where it is compiled.
@@ -314,6 +317,7 @@ Of a `duration`, `%H` is the hours left after its whole days, and
 | A list delta | Its TYPE-16 constructor, omitting empty or null properties | `delta<list<i64>>(updated: {0: 4})` |
 | A set delta | The same | `delta<set<i64>>(added: {1, 2}, removed: {3,})` |
 | A dictionary delta | The same | `delta<dict<str, i64>>(updated: {"a": 1}, removed: {"b",})` |
+| A nonempty tuple's delta | Its TYPE-16 constructor, omitting an all-null `updated` and an empty `removed` | `delta<tuple<f64, i64>>(updated: (1.0, null), removed: {1,})` |
 | A `Marked<T>` that holds none | The `not_valid` text, with the prefix for a marked place where it ticked | `<not valid>`, `*<not valid>` |
 | Any other type | What `convert<str>` of it gives; the call rejects where the type has none | `1W6D` for a `tenor` |
 
