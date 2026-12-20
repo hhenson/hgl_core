@@ -1175,7 +1175,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-45": {
       "cases": {
@@ -1186,7 +1186,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-46": {
       "cases": {
@@ -1197,7 +1197,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-47": {
       "cases": {
@@ -1208,7 +1208,7 @@
         "runtime_realtime": []
       },
       "source": "spec/services.md",
-      "status": "proposed"
+      "status": "agreed"
     },
     "CSVC-5": {
       "cases": {
