@@ -256,7 +256,7 @@ flowchart LR
      CRUN-5). So a simulation with no `end` does not end while a
      fed-back value is not yet delivered.
   2. What is delivered is what was published: the value, and what of
-     it changed in that cycle. Item 6 is the exception.
+     it changed in that cycle. Item 6 says how a window is delivered.
   3. A time at or after the run's `end` has no cycle (CRUN-2): a value
      due then is not delivered.
   4. The language says where a feedback stands (SVC-23, SVC-24). Core
@@ -265,14 +265,30 @@ flowchart LR
      cycle. The call then delivers it as CSVC-7 says, at most one in a
      cycle.
   6. A `rolling_window`, alone or at any depth in what is published,
-     crosses a feedback by its arrivals alone. Each value that
-     arrives at the window is delivered in the next cycle to a window
-     of the same type, which stands at the far end in its place.
-     Nothing else of the window crosses: nothing is delivered where a
-     value only leaves, and a value that arrived before the cycle in
-     which the window was first fed back is not delivered. Each value
+     crosses a feedback as a window of the same type, which stands at
+     the far end in its place. The feedback's first delivery of a
+     window is in the cycle after the window reaches the feedback
+     valid: alone, or in an entry, a field or a position that joins
+     or becomes valid, and again for one that leaves and joins again.
+     In it the far window is given all that the near one held in the
+     cycle before, each value as having arrived one smallest step
+     after it arrived at the near one. They are values held, and no
+     arrivals of that cycle, and the cycle is scheduled as any
+     delivery's is (item 1), a value having arrived at the near
+     window or not. After that each value that
+     arrives at the near window is delivered in the next cycle, and
+     nothing is delivered where a value only leaves: each value
      leaves the far window by a window's own rule (the language's
-     TYPE-11, END-9), one cycle after it left the near one.
+     TYPE-11, END-9), one cycle after it left the near one. So the
+     far window holds in each cycle what the near one held one
+     smallest step before, and is valid and all valid as the near
+     one was then: it may become all valid at its first delivery,
+     with no arrival (END-9).
+     At its first delivery the far window counts as modified, and so
+     does what holds it. Its delta there is the value that arrived at
+     the near window in the cycle before, and it has none where none
+     arrived (END-3): no value that arrived at the near window
+     earlier is delivered as a delta.
 
 ### What an adaptor reads and assigns
 
@@ -1215,7 +1231,6 @@ owner's.
   `publish`'s dictionary (CSVC-44) each reach the adaptor in the cycle
   they happen, or, where the language delivers the dictionary through
   a feedback (SVC-53), in the cycle after, which CSVC-5 schedules.
-  Item 3 is the exception.
 
   1. The feedback delivers the dictionary's delta of each cycle, in
      order, one cycle later: what was published, and what of it
@@ -1227,13 +1242,10 @@ owner's.
      publishes one smallest step before the `end` does not reach an
      adaptor that reads the dictionary through a feedback.
   3. A `rolling_window` in the dictionary crosses the feedback as
-     CSVC-5, item 6, says. So an entry that is a window, and joins
-     in a cycle in which no value arrives at it, reaches the adaptor
-     in the cycle after its next arrival, with that value alone. One
-     that leaves before then, its client removed or its argument no
-     longer valid, has had no entry at the adaptor, and the adaptor
-     reads neither a join nor a removal of it (CSVC-45, item 2, the
-     language's SVC-53, item 7, SVC-55, item 4).
+     CSVC-5, item 6, says. So an entry that is a window, or holds
+     one, reaches the adaptor in the cycle after it joins, as any
+     entry does, with all that the window held in the cycle it joined
+     (the language's SVC-53, item 7).
 - **CSVC-47.** An entry of a `publish`'s dictionary (CSVC-44) that
   leaves in a cycle does not tick in it. The adaptor reads the removal
   alone, whatever the argument publishes in that cycle: a dictionary's delta
@@ -1766,6 +1778,83 @@ with 3: the client joins 3, which reaches `scaled.keys` at T + 1us
 through the feedback. Were `live` false again at T + 5us, the argument
 would stop being valid then (the language's CTRL-13), the client would
 leave 3 at T + 5us, and `keys` would lose it at T + 6us.
+
+### A window through a feedback
+
+Expected observation (CSVC-5, item 6, CSVC-44, CSVC-46), for this
+bounded fragment, with the body of its graph left out. `count_of`
+counts the entries.
+
+```hgl
+export publish recent(prices: rolling_window<f64, 3>)
+export feed seen() -> i64
+
+fn count_of(windows: dict<requestor_id, rolling_window<f64, 3>>) -> i64 { /* body left out */ }
+
+export adaptor book serves recent, seen {
+    seen = count_of(recent.prices)
+}
+```
+
+`seen` depends on `recent.prices`, so `book` reads the dictionary
+through a feedback (the language's SVC-53). The smallest step is 1us
+(CRUN-3). A client is built at T, in a child that a temporal `if`
+builds, with a window that already holds 1.0, 2.0 and 3.0. Then 4.0,
+5.0 and 6.0 arrive at that window at T + 2us, T + 3us and T + 4us. An
+empty cell is a cycle in which the entry does not tick.
+
+| Cycle | The entry of an adaptor that serves `recent` alone | The entry of `book` |
+| --- | --- | --- |
+| T | Joins, and holds 1.0, 2.0 and 3.0. No delta | None |
+| T + 1us | | Joins, and holds 1.0, 2.0 and 3.0. No delta |
+| T + 2us | Holds 2.0, 3.0 and 4.0. Delta 4.0 | |
+| T + 3us | Holds 3.0, 4.0 and 5.0. Delta 5.0 | Holds 2.0, 3.0 and 4.0. Delta 4.0 |
+| T + 4us | Holds 4.0, 5.0 and 6.0. Delta 6.0 | Holds 3.0, 4.0 and 5.0. Delta 5.0 |
+| T + 5us | | Holds 4.0, 5.0 and 6.0. Delta 6.0 |
+
+In the cycle an entry joins, its adaptor's dictionary counts as
+modified and the dictionary's delta names no entry for it (CSVC-44,
+item 2). `count_of` counts the entry from that cycle, and a read of
+the entry's value gives `[1.0, 2.0, 3.0]` there. From its join on,
+`book` reads in each cycle what the other adaptor read one cycle
+before.
+
+Expected observation (CSVC-5, item 6), of the times of the values a
+feedback's first delivery gives, for this bounded fragment, with the
+body of its graph left out. `count_of` counts the entries.
+
+```hgl
+export publish quotes(prices: rolling_window<f64, 10us>)
+export feed seen() -> i64
+
+fn count_of(windows: dict<requestor_id, rolling_window<f64, 10us>>) -> i64 { /* body left out */ }
+
+export adaptor ledger serves quotes, seen {
+    seen = count_of(quotes.prices)
+}
+```
+
+`seen` depends on `quotes.prices`, so `ledger` reads the dictionary
+through a feedback. The smallest step is 1us (CRUN-3). 1.0 arrives at
+a window at 0us, and 2.0 at 9us. A client that publishes that window
+is built at 5us, in a child that a temporal `if` builds. An empty
+cell is a cycle in which nothing happens to the window or the entry.
+
+| Time | The client's window | `ledger`'s entry |
+| --- | --- | --- |
+| 0us | 1.0 arrives | None |
+| 5us | The client is built. Holds 1.0 | None |
+| 6us | | Joins. Holds 1.0, as having arrived at 1us. No delta |
+| 9us | 2.0 arrives. The arrival times, 0us and 9us, span 9us: not all valid | |
+| 10us | | 2.0 arrives. The arrival times, 1us and 10us, span 9us: not all valid |
+| 11us | 1.0 leaves | |
+| 12us | | 1.0 leaves |
+
+Neither window is all valid in any cycle, and each exit at `ledger`
+is one cycle after the client's. Had 1.0 kept its time of 0us,
+`ledger`'s entry would span 10us at 10us and be all valid there, as
+the client's window never is, and 1.0 would leave both windows at
+11us.
 
 ### A time-out
 
