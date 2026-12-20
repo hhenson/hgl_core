@@ -272,9 +272,13 @@ flowchart LR
      or becomes valid, and again for one that leaves and joins again.
      In it the far window is given all that the near one held in the
      cycle before, each value as having arrived one smallest step
-     after it arrived at the near one. They are values held, and no
-     arrivals of that cycle, and the cycle is scheduled as any
-     delivery's is (item 1), a value having arrived at the near
+     after it arrived at the near one. A value that arrived at the
+     near window in the cycle before is the far window's arrival of
+     this cycle, as at any later delivery. It is counted once: it is
+     among what the window is given, once, and is its delta, alone.
+     Every value that arrived at the near window earlier is a value
+     held, and no arrival of this cycle. The cycle is scheduled as
+     any delivery's is (item 1), a value having arrived at the near
      window or not. After that each value that
      arrives at the near window is delivered in the next cycle, and
      nothing is delivered where a value only leaves: each value
@@ -286,9 +290,9 @@ flowchart LR
      with no arrival (END-9).
      At its first delivery the far window counts as modified, and so
      does what holds it. Its delta there is the value that arrived at
-     the near window in the cycle before, and it has none where none
-     arrived (END-3): no value that arrived at the near window
-     earlier is delivered as a delta.
+     the near window in the cycle before, alone, and it has none
+     where none arrived (END-3): no value that arrived at the near
+     window earlier is delivered as a delta.
 
 ### What an adaptor reads and assigns
 
