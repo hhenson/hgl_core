@@ -11,9 +11,6 @@ specified. The [rule map](../tests/conformance/rule-map.json) lists each
 rule's cases. The sentences of OPS-2 and OPS-7 that begin "Proposed:" are
 proposed: OPS-2 admits, and `hgl/` declares, the comparison of two
 `civil_datetime` values; which of the two is below is proposed.
-The tables of conversions have the rows of `requestor_id` and
-`request_id` (CSVC-23); `hgl/` declares neither type and neither
-conversion yet (hgl_core#565).
 
 ## Contract
 
