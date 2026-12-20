@@ -249,7 +249,7 @@ flowchart LR
      CRUN-5). So a simulation with no `end` does not end while a
      fed-back value is not yet delivered.
   2. What is delivered is what was published: the value, and what of
-     it changed in that cycle.
+     it changed in that cycle. Item 6 is the exception.
   3. A time at or after the run's `end` has no cycle (CRUN-2): a value
      due then is not delivered.
   4. The language says where a feedback stands (SVC-23, SVC-24). Core
@@ -257,6 +257,15 @@ flowchart LR
   5. A response that crosses a feedback reaches its call in that next
      cycle. The call then delivers it as CSVC-7 says, at most one in a
      cycle.
+  6. A `rolling_window`, alone or at any depth in what is published,
+     crosses a feedback by its arrivals alone. Each value that
+     arrives at the window is delivered in the next cycle to a window
+     of the same type, which stands at the far end in its place.
+     Nothing else of the window crosses: nothing is delivered where a
+     value only leaves, and a value that arrived before the cycle in
+     which the window was first fed back is not delivered. Each value
+     leaves the far window by a window's own rule (the language's
+     TYPE-11, END-9), one cycle after it left the near one.
 
 ### What an adaptor reads and assigns
 
@@ -1148,19 +1157,20 @@ owner's.
   The language gives the member the name of the `publish`'s parameter
   (SVC-52), and this contract fixes no name for it.
 
-  1. T is a type that a channel carries (the language's SVC-41): one
-     written with no `rolling_window` and no `signal` at any depth,
-     the argument of a `delta` aside (TYPE-12). The language rejects
-     a `publish` of another type where it is declared, and a generic
+  1. T is any type written with no `signal` at any depth, the
+     argument of a `delta` aside (TYPE-12). The language rejects a
+     `publish` of another type where it is declared, and a generic
      one where an instantiation gives it another (SVC-54). So
      `dict<requestor_id, T>` is a type, as it is not for a `signal`
-     (TYPE-12). And every tick of an argument has a delta for its
-     entry to tick with, as a `rolling_window` that ticks where a
-     value leaves it has none (the language's TYPE-11, END-9).
+     (TYPE-12). T may be a `rolling_window`, or be written with one.
   2. An entry ticks in each cycle its client's argument ticks, and
-     its delta is the argument's (TYPE-16). Nothing is made whole on
-     the way: a tick of one field of a struct is that tick of the
-     entry.
+     its delta is the argument's where it has one (TYPE-16). Nothing
+     is made whole on the way: a tick of one field of a struct is
+     that tick of the entry. An entry that is a `rolling_window`
+     ticks with no delta where a value only leaves it, and may join
+     in a cycle in which no value arrives at it (CSVC-45, item 1). In
+     both cycles the dictionary counts as modified and its delta
+     names no entry for it (the language's TYPE-11, CTRL-2, END-9).
   3. The dictionary is valid from when the adaptor's graph starts,
      and empty then, as `keys` and `requests` are (CSVC-24).
 - **CSVC-45.** A client of a `publish` has an entry of the `publish`'s
@@ -1182,6 +1192,7 @@ owner's.
   `publish`'s dictionary (CSVC-44) each reach the adaptor in the cycle
   they happen, or, where the language delivers the dictionary through
   a feedback (SVC-53), in the cycle after, which CSVC-5 schedules.
+  Item 3 is the exception.
 
   1. The feedback delivers the dictionary's delta of each cycle, in
      order, one cycle later: what was published, and what of it
@@ -1192,6 +1203,12 @@ owner's.
      runs for it (CSVC-5, item 3, CSVC-31, item 3). So what a client
      publishes one smallest step before the `end` does not reach an
      adaptor that reads the dictionary through a feedback.
+  3. A `rolling_window` in the dictionary crosses the feedback as
+     CSVC-5, item 6, says. So an entry that is a window, and joins
+     in a cycle in which no value arrives at it, reaches the adaptor
+     in the cycle after its next arrival, with that value alone, and
+     one whose client is removed before then does not reach it (the
+     language's SVC-53, item 7).
 - **CSVC-47.** An entry of a `publish`'s dictionary (CSVC-44) that
   leaves in a cycle does not tick in it. The adaptor reads the removal
   alone, whatever the argument publishes in that cycle: a dictionary's delta
