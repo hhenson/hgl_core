@@ -7,8 +7,7 @@ CSVC-1 to CSVC-9 state decisions of the owner-reviewed
 and name its items, and the note's item SVC-n is the language's rule
 SVC-n. The other agreed rules state the owner's decisions of
 2026-12-13 and of 2026-12-20 (hgl_core#566), which the note lists.
-No rule has the ID CSVC-37 or CSVC-41. `hgl/` declares none of `response`, `requestor_id`, `request_id`
-and `channel_status` yet (hgl_core#565). CSVC-9 gives the shape of a
+No rule has the ID CSVC-37 or CSVC-41. CSVC-9 gives the shape of a
 native adaptor for C++ alone (hgl_core#564). No compiler implements the
 language's forms yet, so no example here is compiled or run.
 
