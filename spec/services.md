@@ -61,14 +61,14 @@ language gives (SVC-3, SVC-7, SVC-47, SVC-20, SVC-16, SVC-44).
 | --- | --- | --- |
 | Instance | Of a channel: the channel, with its generic arguments, types and values alike (SVC-3b), at one path, with the adaptor bound to serve it. Each has its own pending arrivals, status and lifetime, and, where a native adaptor serves it, its own bound | SVC-3, SVC-11 |
 | Connector | The part of a native adaptor that the compiler supplies: its offers, its status setter and the part by which the adaptor ends itself, the queues they fill toward the graph, and the logic of their bounds. It works outside any cycle | CSVC-2, CSVC-9 |
-| Offer | Target code gives the connector a value of a channel's output type | CSVC-2, CSVC-9 |
-| Arrival | What is held for a channel instance, a whole value or a delta: what its connector accepted of one offer, or of several deltas that it collapsed into one, or what an HGL adaptor assigns | CSVC-1, CSVC-20, SVC-9 |
+| Offer | Target code gives the connector a value of a channel's output type, or a delta of it | CSVC-2, CSVC-9, CSVC-20 |
+| Arrival | What is held for a channel instance: a delta of its result type, and never a whole value that replaces what a result holds. It is what the instance's connector accepted of one offer, a whole value as its [full delta](#terms), or of several that collapsed into one or, under `conflate`, merged into one; or the change of what an HGL adaptor assigns, which collapses and merges alike | CSVC-1, CSVC-11, CSVC-12, CSVC-20, SVC-9 |
 | Pending | Of an arrival: held, and not yet taken or dropped | CSVC-2 |
 | Readable whole | Of a connection in a cycle: a read of it where a value of its type is required gives that value and does not fail (`value.unset_read`). A dictionary with an entry that lacks a required field is valid and not readable whole | The language's TIME-1, END-8 |
 | Take | Of a channel call in a cycle: to remove pending arrivals and publish them to its result | CSVC-3 |
 | Conflict | Of two deltas of one result type: the later names a part that the earlier names | CSVC-20 |
-| Collapse | Of a delta that a connector accepts: it joins the last pending arrival, a delta that it does not conflict with, and adds no arrival. The one arrival then stands for both, in order | CSVC-20 |
-| Full delta | Of a whole value of a type T: the `delta<T>` that names all that the value holds and removes nothing, which is the change that a publication of the value makes to a connection that holds none (the language's TIME-7, TYPE-16). For a scalar, and for an `atomic<V>` whose V is not nullable, it is the value | CSVC-3 |
+| Collapse | Of a delta that a connector accepts, or that an HGL adaptor's arrival is: it joins the last pending arrival of its instance, which it does not conflict with, and adds no arrival. The one arrival then stands for both, in order | CSVC-12, CSVC-20 |
+| Full delta | Of a whole value of a type T: the `delta<T>` that names all that the value holds and removes nothing, which is the change that a publication of the value makes to a connection that holds none (the language's TIME-7, TYPE-16). For a scalar, and for an `atomic<V>` whose V is not nullable, it is the value. That of a value that holds nothing, an empty dictionary among them, names nothing | CSVC-3, CSVC-20 |
 | Setting | Of a status: one call by which what serves a channel sets it | CSVC-4 |
 | Terminal | Of a `failed`: one with which its adaptor ends. The contract has two: the final `failed` of a link that flaps, and the one with which a native adaptor ends itself | CSVC-34, CSVC-40 |
 | Fed-back value | A value published into a feedback (the language's TIME-2) | CSVC-5 |
@@ -129,9 +129,9 @@ flowchart LR
      counts against the bound.
   3. At the bound an offer is not accepted, that of a delta that
      would collapse into a pending arrival among them (CSVC-20, item
-     5). What makes the offer chooses one of two: an offer that is
-     refused, which returns at once and says so, or an offer that
-     waits until there is room.
+     5; decided on 2026-12-20). What makes the offer chooses one of
+     two: an offer that is refused, which returns at once and says so,
+     or an offer that waits until there is room.
   4. Room that is freed goes first to the offer that has waited longest.
   5. A full bound that a native adaptor cannot deal with is a failure
      of the link: the status becomes `failed`, with an error (the
@@ -150,10 +150,10 @@ flowchart LR
 
   | Form | Takes | The result | Left pending |
   | --- | --- | --- | --- |
-  | `wire(x)` | The earliest | What it took, an R: a whole value, or a delta as that change (item 7) | The rest |
+  | `wire(x)` | The earliest | An R, to which what it took is published as that change (item 7) | The rest |
   | `burst(wire(x))` | All of them | One `atomic<list<delta<R>>>` that has a member for each, in arrival order (item 7) | None |
   | `burst{max_burst: n}(wire(x))` | The earliest n | One `atomic<list<delta<R>>>` that has a member for each, in arrival order (item 7) | The rest |
-  | `conflate(wire(x))` | The one pending: the most recent, with what merged into it (CSVC-11) | That arrival, an R | None: a whole value has replaced those before it, which are never delivered |
+  | `conflate(wire(x))` | The one pending, which stands for all that merged into it (CSVC-11) | An R, to which that arrival is published as that change (item 7) | None |
 
   1. A call takes in every cycle that begins while arrivals are pending,
      one that is due for another reason included (the note's SVC-19:
@@ -164,10 +164,11 @@ flowchart LR
   3. What a call takes is published to its result as a `return` of that
      value is, and is a tick only where that `return` is one (the
      language's TIME-7, END-5). A scalar and an atomic tick, one equal
-     to the one before it included, and so does a burst's list. A value
-     that leaves nothing to publish, a set given the members the result
-     holds or an empty list given to a valid empty one, is taken and is
-     no tick: nothing is modified, and no delta is recorded.
+     to the one before it included, and so does a burst's list. An
+     arrival that leaves nothing to publish, a set's that adds the
+     members the result holds or the full delta of an empty list
+     given to a valid empty one, is taken and is no tick: nothing is
+     modified, and no delta is recorded.
   4. With none pending the result does not tick. It is not valid before
      the first arrival it publishes, and afterwards holds what it last
      published, as any output does.
@@ -176,27 +177,33 @@ flowchart LR
   6. What is sent on a channel reaches what serves it in the cycle it
      is sent, and what a cycle takes does not depend on what the cycle
      sends (the note's SVC-25).
-  7. A native adaptor may offer a delta (CSVC-20). Its connector's
-     queue collapses deltas as it fills, so each pending arrival is a
-     whole value or one delta, which may stand for several that were
-     offered (CSVC-20, items 5 and 6; decided on 2026-12-20). A take
-     merges nothing: each form takes arrivals as the queue holds
-     them. `conflate` differs only in what its queue holds: there
-     arrivals merge as they are accepted (CSVC-11). The plain call
-     takes one arrival in a cycle. It and `conflate` publish a delta
-     as item 3 says, as that change (the language's TIME-7). A delta
-     has no required field (TYPE-16; decided on 2026-12-13): every
-     delta is so published, whatever it leaves unset, and the result
-     is read as any connection is (TIME-1). That holds where the
-     result holds no value too, as that of a child started again
-     holds none (CSVC-19): it then holds what the delta names, and no
-     more. `burst` has one form. Its list has one member for each
-     arrival that it takes, a `delta<R>`: a delta as the queue holds
-     it, and a whole value as its [full delta](#terms), whatever
-     serves the channel. `burst` applies no member to anything: what
-     the members change is for what reads the list to apply.
-     Collapsing is required (CSVC-20, item 5), so the same arrivals
-     give the same list in every implementation.
+  7. Every arrival is a delta of the result type (CSVC-20, item 4;
+     decided on 2026-12-20). A native adaptor may offer a whole value
+     or a delta, and its connector's queue holds deltas only: a whole
+     value is held as its [full delta](#terms), and is a delta as any
+     other from then. The queue collapses deltas as it fills, so one
+     pending arrival may stand for several that were offered (CSVC-20,
+     items 5 and 6), and the arrivals of an HGL adaptor collapse alike
+     (CSVC-12). A take merges nothing: each form takes arrivals as
+     they are held. `conflate` differs only in what is held for it:
+     there arrivals merge as they are made (CSVC-11). The plain call
+     takes one arrival in a cycle. It and `conflate` publish what they
+     take as item 3 says, as that change (the language's TIME-7). No
+     arrival replaces what the result holds: what serves a channel
+     removes what is to go, by a delta that names it. A delta has no
+     required field (TYPE-16; decided on 2026-12-13): every delta is
+     so published, whatever it leaves unset, and the result is read as
+     any connection is (TIME-1). That holds where the result holds no
+     value too, as that of a child started again holds none (CSVC-19):
+     it then holds what the delta names, and no more. `burst` has one
+     form. Its list has one member for each arrival that it takes, a
+     `delta<R>`, as that arrival was held, whatever serves the
+     channel. So the plain call and `burst` are given the same deltas:
+     applied in order from the same start, the list's members leave
+     what the plain call's result holds. `burst` applies no
+     member to anything: what the members change is for what reads the
+     list to apply. Collapsing is required (CSVC-20, item 5), so the
+     same arrivals give the same list in every implementation.
 
 ### Status
 
@@ -334,10 +341,14 @@ flowchart LR
   and an adaptor has the same cycle counts with its channel served in
   HGL as it has with it served natively (SVC-25), where the two make
   the same arrivals and no connector has stopped the native one
-  (CSVC-40). An HGL adaptor makes an arrival only of a whole value
-  (CSVC-20, items 2 and 3): it makes none for a delta that leaves a
-  field unset, which a native adaptor may offer and its call takes
-  (CSVC-3, item 7). No bound applies to
+  (CSVC-40). An HGL adaptor makes an arrival only where what it
+  assigns is readable whole (CSVC-20, items 2 and 3): it makes none
+  for a tick that leaves a field unset, where a native adaptor may
+  offer such a delta and its call takes it (CSVC-3, item 7). Its
+  arrivals are deltas, and collapse as a native adaptor's do
+  (CSVC-12): a graph that reads `burst` is given under a stub the
+  lists that it is given natively, for the same deltas made at the
+  same points. No bound applies to
   the arrivals of a channel that an HGL adaptor serves (CSVC-2).
 
   1. In simulation the same entry, arguments, configuration and
@@ -367,8 +378,8 @@ flowchart LR
 
   1. A channel with no parameter has no input entry, and its
      implementation lists no `when` (SVC-30). One with no result type is
-     given no offer. The entry takes the parameter's type and an offer
-     the result type.
+     given no offer. The entry takes the parameter's type, and an offer
+     the result type or a delta of it (CSVC-20, item 4).
   2. The run calls `start`, the input entry and `stop` of an instance
      one at a time, never two at once, and none of them may block.
      The same holds of the `stop` that a connector brings about
@@ -432,7 +443,8 @@ flowchart LR
 ## Rules from CSVC-10
 
 Each is agreed, by the owner's decisions of 2026-12-13 and of
-2026-12-20 (hgl_core#566).
+2026-12-20 (hgl_core#566). CSVC-12, item 4, follows them by the
+architect's decision of 2026-12-20 (hgl_core#566).
 
 | Subject | Rules |
 | --- | --- |
@@ -454,15 +466,15 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
 - **CSVC-11.** An instance whose call is written `conflate` holds at
   most one pending arrival as each cycle begins, and a native adaptor's
   bound refuses nothing under it. A new arrival merges into the one
-  pending, whatever the bound, but for a cycle's candidate (item 1). A
-  whole value replaces the one pending, which is dropped then. A delta
-  changes it: the one arrival then changes the result as both would in
-  order, the later winning wherever both change one thing. Where the
-  one pending is a whole value with deltas merged into it, the take
-  publishes the whole value and then those deltas, in the order they
-  were accepted, as writes of one evaluation: the result ticks at most
-  once, and only where one of the writes publishes (CSVC-3, item 3). A
-  subscriber then reads the completed value and delta (END-5). So
+  pending, whatever the bound, but for a cycle's candidate (item 1).
+  Each is a delta (CSVC-20, item 4), and the one arrival is then the
+  delta that changes the result as both would in order, the later
+  winning wherever both change one thing. Nothing replaces (decided on
+  2026-12-20): a whole value that is offered merges as its full delta,
+  which removes nothing. For a result type whose delta is its value, a
+  scalar or an `atomic<V>` whose V is not nullable, the later is then
+  all of the one arrival, and the earlier is never delivered. The take
+  publishes the one arrival as that change (CSVC-3, item 7). So
   deltas merge until the call takes them, whether or not two of them
   conflict: this is not the collapsing of CSVC-20, item 5, which
   `conflate` has in no case. That holds for an offer of either kind to
@@ -489,7 +501,7 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
      then, and one arrival stays pending. With none beside it the
      candidate stays pending. What an HGL adaptor assigns in that cycle
      is pending from the cycle's end (CSVC-12), and merges into the
-     candidate then: it is a whole value, and replaces it.
+     candidate then, as any arrival does.
 - **CSVC-12.** An arrival that an HGL adaptor makes (SVC-9) is pending
   from the end of the cycle it is made in. The run holds it, and no
   bound applies to it: `max_pending` is for a native adaptor's queue
@@ -504,8 +516,9 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
      under every form, where the call is live in that cycle too
      (CSVC-19).
   2. While the call is not live its arrivals gather, each behind those
-     before it. None is refused and none is dropped, but under
-     `conflate`, where each merges into the one pending (CSVC-11).
+     before it, or collapsed into the one before it (item 4). None is
+     refused and none is dropped. Under `conflate` each merges into
+     the one pending (CSVC-11).
   3. A call that is live again with arrivals pending (CSVC-19) takes
      as its form says (CSVC-3) in that cycle and then in consecutive
      cycles, each one smallest step after the one before, until none is
@@ -513,6 +526,19 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
      with nothing newly assigned. An arrival made behind others is
      taken in its turn: under the plain call after every one before
      it, and so not by the next cycle.
+  4. An arrival that an HGL adaptor makes is a delta of what it
+     assigns (CSVC-20, item 4), and collapses by the rule of a
+     connector's queue (CSVC-20, item 5; decided on 2026-12-20). The
+     test is made once, when the arrival becomes pending, at the end
+     of its cycle, against the last pending arrival of its instance,
+     one that the cycle left pending included: where the two do not
+     conflict it joins that arrival and adds none. No cycle is under
+     way then, so CSVC-20, item 6, fixes no arrival against it: it
+     collapses as a native adaptor's delta does that is accepted
+     between that cycle and the next. So an adaptor that reads `burst`
+     is given under a stub the lists that a native adaptor gives it,
+     where the two make the same deltas at the same points (CSVC-8).
+     This is not for `conflate`, which merges (CSVC-11).
 - **CSVC-19.** A channel call that is not live in a cycle, one in a
   branch not selected in it (the language's CTRL-2, SVC-40), takes
   nothing and sends nothing in it. This excepts CSVC-3, items 1 and 2,
@@ -544,9 +570,15 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
      adaptor does.
   4. Its result, as a branch's, is the language's (CTRL-2, CTRL-13):
      that of a child started again holds no value until the call
-     takes, which excepts CSVC-3, item 4. An arrival that is a whole
-     value is published whole to it (CSVC-20, item 4), and a delta as
-     that change (CSVC-3, item 7): nothing keeps what it held before.
+     takes, which excepts CSVC-3, item 4. The plain call and
+     `conflate` then publish what they take to it as that change
+     (CSVC-3, item 7): it holds what the arrival names and no more,
+     and nothing keeps what it held before. That is so whatever
+     serves the channel: an HGL adaptor's arrival is the delta of what
+     it assigns since its last (CSVC-20, item 4), and brings no whole
+     value again. `burst` publishes its list there, an atomic, and
+     keeps no value of the result type before the child starts again
+     or after (CSVC-3, item 7).
   5. What the call sends is CSVC-20's: nothing in a cycle in which it
      is not live, and its argument in the cycle its branch starts.
   6. An instance that no call names, one bound and called by no
@@ -556,7 +588,8 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
      is published and its settings are delivered as any instance's are
      (CSVC-22, CSVC-13). CSVC-39 says what becomes of what is offered
      and assigned to it.
-- **CSVC-20.** A value crosses a channel whole. A tick sends,
+- **CSVC-20.** What crosses a channel is a delta value (item 4),
+  and it crosses only from a connection that is whole. A tick sends,
   and a tick makes an arrival, only where it leaves the connection
   [readable whole](#terms). That it is valid, or all valid one level
   deep (END-7), is not enough.
@@ -570,51 +603,68 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
      language's CTRL-2, SVC-40). CSVC-33 says what a value sent
      gives what serves the channel.
   2. What an HGL adaptor assigns to the channel it serves makes an
-     arrival in each cycle in which it ticks and is readable whole: the
-     value so read, whatever part of it ticked.
+     arrival in each cycle in which it ticks and is readable whole.
+     Item 4 says what delta that arrival is.
   3. Any other tick of either sends nothing and makes no arrival, a
      tick of the argument while the call is not live among them. It is
      no failure, and nothing is held back for it: the next tick that
      leaves the connection readable whole crosses as items 1 and 2
      say, and so does what the argument holds when the call's branch
      next starts.
-  4. The value read fixes what crosses (items 1 and 2), and it is
-     carried as a delta value: what a publication of it records as
-     changed (the language's TIME-7), which for an atomic and for a
-     scalar is the value, and for a collection its change from what
-     last crossed that way. A call's take publishes so to its result
-     (CSVC-3). An offer gives what such a `return` takes: a whole value
-     of the result type, or a delta of it (TYPE-16). A delta that is
-     accepted (CSVC-2, CSVC-31) is held as a delta, an arrival of its
-     own or collapsed into the one before it (item 5): it has no
-     required field, and the test of items 1 to 3 is of a connection's
-     tick and is not made of it (CSVC-3, item 7). An arrival that is
-     a whole value, as each that an HGL adaptor makes is (item 2), is
-     held as that value, and its delta is what the take's publication
-     records, against what the result then holds. So one that
-     replaces another under `conflate` (CSVC-11) loses no change.
-     `burst` alone differs. It publishes to no result of the
-     channel's type, and nothing last crossed for it: its list has
-     that value's full delta, which removes nothing (CSVC-3, item 7).
-     This excepts, for `burst`, the change from what last crossed.
-  5. A connector's queue holds whole values and deltas, and keeps no
+  4. What crosses is carried as a delta value (the language's
+     TYPE-16), which for a scalar, and for an `atomic<V>` whose V is
+     not nullable, is the value. Every arrival is one, and none is a
+     whole value that replaces what a result holds (decided on
+     2026-12-20). So what serves a channel replaces a value only by
+     removing what is to go. A call's take publishes its arrival to
+     the result as that change (CSVC-3).
+
+     The send direction is as it was. The value read (item 1) is
+     published to the instance's connection, which holds what was
+     last sent (CSVC-33): there a value and its change from what last
+     crossed are one thing.
+
+     An offer gives a whole value of the result type, or a delta of
+     it. A whole value that is accepted (CSVC-2, CSVC-31) is held as
+     its [full delta](#terms) and has no other form: it removes
+     nothing, and is a delta as any other from then. A delta that is
+     accepted is held as offered. Each is then an arrival of its own,
+     or collapses into the one before it (item 5), or, under
+     `conflate`, merges into the one pending (CSVC-11). A delta has no
+     required field, and the test of items 1 to 3 is of a
+     connection's tick and is not made of an offer (CSVC-3, item 7).
+
+     An arrival that an HGL adaptor makes (item 2) is the delta of
+     what it assigns: what the ticks of that connection changed since
+     its last arrival, those that made none (item 3) among them, in
+     order, the later winning where two change one thing. Where it
+     has made no arrival, that is the full delta of the value read.
+     So its removals cross. A dictionary that gains `"a"` in one
+     cycle and `"b"` in a later one makes two deltas, each of which
+     sets its key. One that is published whole as `{"a": 1}` and then
+     as `{"b": 2}` drops `"a"` (TIME-7), and its second arrival sets
+     `"b"` and removes `"a"`.
+     Such an arrival collapses as an accepted offer does, when it
+     becomes pending (CSVC-12), and merges under `conflate`
+     (CSVC-11).
+  5. A connector's queue holds deltas only (item 4), and keeps no
      value for a delta to change (decided on 2026-12-13). It
      collapses deltas as it fills (decided on 2026-12-20). A delta of
      a dictionary, a struct, a set or a list that the connector
-     accepts [collapses](#terms) into the last pending arrival of its
-     instance where three things hold: that arrival is a delta, the
-     two do not [conflict](#terms), and item 6 does not fix that
-     arrival. It then adds no arrival, and nothing more counts
-     against the bound (CSVC-2): the one arrival is the delta that
-     names what the two name, and changes the result as the two would
-     have, taken in order. Every other accepted offer is an arrival
-     of its own, behind those pending: a whole value; a delta where
-     none is pending, or where the last pending is a whole value; a
+     accepts, a whole value's full delta among them,
+     [collapses](#terms) into the last pending arrival of its
+     instance where two things hold: the two do not
+     [conflict](#terms), and item 6 does not fix that arrival. It
+     then adds no arrival, and nothing more counts against the bound
+     (CSVC-2): the one arrival is the delta that names what the two
+     name, and changes the result as the two would have, taken in
+     order. Every other accepted offer is an arrival of its own,
+     behind those pending: one accepted where none is pending; a
      delta that conflicts with the last pending; and a delta of any
-     other type, a tuple's and a nullable's among them. A delta
-     collapses when it is accepted, or never: none joins an arrival
-     earlier than the last, and no two pending arrivals are joined
-     later. Collapsing is required, and is the only behaviour: a
+     other type, a scalar's, an atomic's, a tuple's and a nullable's
+     among them. A delta collapses when it is accepted, or never:
+     none joins an arrival earlier than the last, and no two pending
+     arrivals are joined later. Collapsing is required, and is the only behaviour: a
      connector collapses wherever this item has it and nowhere else,
      so the same offers, accepted at the same points between the same
      cycles, leave the same arrivals in every implementation.
@@ -636,27 +686,51 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
      | A set | Each member of its `added` and of its `removed` |
      | A list, sized or not | Each position of its `updated` and of its `removed`. One whose `size_modified` is not null names every position, so it conflicts with every delta that names one (decided on 2026-12-20) |
 
-     No whole value collapses, with what is before it or with what
-     is after: one that is offered, or that an HGL adaptor assigns
-     (item 2), is an arrival of its own. No take merges (CSVC-3, item
-     7): the plain call takes the earliest arrival, and `burst` each
-     one pending, as the queue holds them.
+     A whole value collapses as its full delta does, with what is
+     before it and with what is after (decided on 2026-12-20). The
+     full delta of a dictionary names its keys, and that of a set its
+     members: `{"a": 1}` offered whole and then
+     `delta<dict<str, i64>>(updated: {"b": 2})` are one arrival, which
+     sets both. That of a struct names every field that holds a
+     value, and that of a list that is not empty has its
+     `size_modified`, so names every position: a `Pair(a: 1, b: 2)`
+     offered whole conflicts with every delta of `Pair` that names a
+     field, before it or after. The full delta of a value that holds
+     nothing, an empty dictionary among them, names nothing. It
+     conflicts with nothing: it joins the last pending arrival, where
+     item 6 does not fix that one, and the arrival stands as it was.
+     Otherwise it is an arrival, and TIME-7 says whether its take is
+     a tick (CSVC-3, item 3).
+
+     It follows from the bound that collapsing needs room on the
+     queue: at the bound no offer is accepted (CSVC-2, item 3), so
+     none collapses. Under `max_pending: 1` one pending arrival fills
+     the queue, and each delta that is accepted is an arrival of its
+     own: the reader is given them delta by delta, none collapsed.
+     `conflate` is apart, as the bound refuses nothing under it
+     (CSVC-11).
+
+     The arrivals that an HGL adaptor makes collapse by this item
+     too, as each becomes pending (CSVC-12). No take merges (CSVC-3,
+     item 7): the plain call takes the earliest arrival, and `burst`
+     those that were pending as its cycle began, the earliest
+     `max_burst` of them where it writes one, each as it is held.
   6. The arrivals that were pending as a cycle began are fixed while
      that cycle is under way (CSVC-1, CSVC-3, CSVC-19): a delta
      accepted meanwhile collapses into none of them, whatever parts
      it names. It is an arrival behind them, and a later delta
      collapses into it as item 5 says. Once the cycle has ended, a
      delta collapses into the last pending arrival as item 5 says,
-     one that the cycle left pending included. What replaces an
-     arrival or merges with it under `conflate`, and whether a call
-     takes it, are the rules of those (CSVC-11, CSVC-19).
+     one that the cycle left pending included. What merges with an
+     arrival under `conflate`, and whether a call takes it, are the
+     rules of those (CSVC-11, CSVC-19).
   7. This rule is for every channel that the language admits (SVC-41):
      one whose types are written with no `rolling_window` and no
      `signal` at any depth, the argument of a `delta` aside (TYPE-12),
      and whose parameter is no `T?` of a T that is no ordinary value
      type (TYPE-14). A `delta<dict<i64, rolling_window<i64, 2>>>` is an
-     ordinary value type (TYPE-16), and a value of it crosses whole as
-     any other does.
+     ordinary value type (TYPE-16), and a value of it crosses as any
+     other does.
   8. Which result types `burst` admits is the language's (SVC-16):
      those that have a delta (TYPE-16).
 - **CSVC-39.** An instance that no call names (CSVC-19, item
@@ -665,8 +739,8 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
   bound. What an HGL adaptor assigns to it makes no arrival. This
   excepts, for such an instance, the sentences for which an accepted
   offer and an assigned value are arrivals (CSVC-2, item 2,
-  CSVC-3, item 7, CSVC-19, item 1, CSVC-20, items 2, 4, 5 and 6, and
-  CSVC-21, item 3).
+  CSVC-3, item 7, CSVC-12, CSVC-19, item 1, CSVC-20, items 2, 4, 5
+  and 6, and CSVC-21, item 3).
 - **CSVC-33.** Each instance of a channel that has a
   parameter has one connection of the parameter's type, which holds
   what was last sent on it. A value that the call sends (CSVC-20) is
@@ -705,8 +779,9 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
      adaptor that sets `failed`.
   3. A status changes neither what is given nor what is accepted: what
      the adaptor sends is given to what serves the channel, and an
-     accepted offer is an arrival or collapses into one (CSVC-20),
-     under one status as under another.
+     accepted offer is an arrival, collapses into one (CSVC-20) or,
+     under `conflate`, merges into the one pending (CSVC-11), under
+     one status as under another.
      CSVC-33 has a send that is given to nothing: that is so
      under every status, `connected` among them.
   4. The stop of a link that flaps is the connector's, and the end
@@ -806,8 +881,8 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
      in that cycle.
   3. Only settings are discarded. An arrival that the connector
      accepted before the terminal `failed` stays pending as any
-     arrival does. Whether and when a call takes it, and what replaces
-     it under `conflate`, are the rules of those as they stand
+     arrival does. Whether and when a call takes it, and what merges
+     with it under `conflate`, are the rules of those as they stand
      (CSVC-3, CSVC-11, CSVC-19, CSVC-39). A run that ends first drops
      it (CSVC-31, item 3).
   4. From the terminal `failed` until a reset, what is sent is
@@ -972,10 +1047,11 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
      is taken in it. A time-out answers only a request that "has none
      when its time-out has passed" (the language's SVC-7), and a
      response taken and not yet delivered is one (CSVC-35).
-  3. A time-out due in the cycle its client is removed is CSVC-28's.
-     CSVC-35 gives the cycle from which a request counts as answered,
-     and CSVC-36 has a reply whose entry ticks in the cycle its
-     client is removed.
+  3. A time-out due in the cycle its client is removed is CSVC-28's,
+     and so is a reply whose entry ticks in that cycle for its
+     request: item 1 is not for it. CSVC-35 gives the cycle from
+     which a request counts as answered, and CSVC-36 has every other
+     reply whose entry ticks in the cycle its client is removed.
 - **CSVC-35.** A request is answered in the cycle its response is
   taken, whenever that response is delivered (decided on 2026-12-13).
   So a request
@@ -1010,8 +1086,12 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
   2. No response is delivered to a removed client (the language's
      SVC-9): the time-out's response is delivered to nothing.
   3. Where a reply's entry for that request ticks in that cycle too,
-     nothing a program observes depends on the order of the three: the
-     request's entry has left `requests` as the cycle began, and
+     the reply is not taken: a removal drops every reply of its
+     cycle, whatever the ranks (CSVC-36, item 4). This excepts
+     CSVC-26, item 1, for that reply. The time-out still answers the
+     request, and its response is delivered to nothing (item 2). So
+     nothing a program observes depends on the order of the three:
+     the request's entry has left `requests` as the cycle began, and
      nothing is delivered.
   4. A client built later in the same place, a `map`'s child for the
      same key among them, is another client. It has a `requestor_id`
@@ -1042,7 +1122,9 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
      before the removal's rank included, is dropped (CSVC-6, item 6).
      The request is not answered, CSVC-15 keeps its entry for no
      further cycle and schedules none, and it leaves `requests` as
-     item 3 says.
+     item 3 says. A reply for a request whose time-out is due in that
+     cycle is dropped so too, and its time-out stands (CSVC-28, item
+     3).
 - **CSVC-43.** The run gives each client of a `publish` (the
   language's SVC-50) a `requestor_id`, as it gives one to each client
   of a `request` (CSVC-6), and CSVC-14 and CSVC-23 hold of it. The run
@@ -1145,14 +1227,17 @@ clock as the run comes to it, and N the next scheduled time.
 | P: the clock has not moved | `12:00:01.000000` | `12:00:00.000001`, one smallest step after P, when the clock reaches it |
 | P: the clock has not moved | `12:00:00.000001` | `12:00:00.000001`, when the clock reaches it: the two are one cycle |
 
-With two arrivals pending, whole values, and the call written
-`wire(x)`, that cycle takes the earlier (CSVC-3), and the other makes the cycle after it due.
+With two arrivals pending and the call written `wire(x)`, that cycle
+takes the earlier (CSVC-3), and the other makes the cycle after it
+due.
 
 ### The bound and the forms
 
 Expected observation (CSVC-2, CSVC-3). A native adaptor is bound with
 `max_pending: 2`, its instance's call is written `wire(x)`, and nothing
-is pending. The adaptor offers `a`, `b`, `c`, whole values, in that
+is pending. The channel's result type is one whose delta is its
+value, an `atomic<Msg>`, so that no arrival collapses (CSVC-20, item
+5). The adaptor offers `a`, `b`, `c`, three values of it, in that
 order before a cycle begins, and offers nothing more. `a` and `b` are
 accepted.
 
@@ -1170,9 +1255,11 @@ table of SVC-16 gives what each form delivers, for a result type
 whose delta is its value.
 
 Expected observation (CSVC-11): with the call written
-`conflate(wire(x))` and `max_pending: 1`, each of `a`, `b` and `c`, three
-whole values, is accepted, by either kind of offer: `b` replaces `a`
-and `c` replaces `b`, and the cycle delivers `c`.
+`conflate(wire(x))` and `max_pending: 1`, each of `a`, `b` and `c`, the
+same three values, is accepted, by either kind of offer. Each merges
+into the one pending, and for this result type the later is all of
+the one arrival: the cycle delivers `c`, and `a` and `b` are never
+delivered.
 
 Expected observation (CSVC-11), with deltas: a channel's result type is
 `dict<str, i64>`, its call is written `conflate(wire(x))`, its result
@@ -1181,10 +1268,15 @@ holds `{:}`, and a native adaptor offers `delta<dict<str, i64>>(updated: {"a": 1
 `delta<dict<str, i64>>(updated: {"a": 3})`, before a cycle begins. The
 three merge into the one pending arrival, the later `"a"` winning, and
 the cycle takes it: the result holds `{"a": 3, "b": 2}`, with both
-entries modified.
+entries modified. Offered as the whole values `{"a": 1}`, `{"b": 2}`
+and `{"a": 3}` instead, the three merge as their full deltas, which
+are those same deltas: the result holds `{"a": 3, "b": 2}`. None
+replaces the dictionary, and an adaptor that is to drop `"b"` offers
+a delta that removes it.
 
 Expected observation (CSVC-11, CSVC-19): the instance of `a`, `b` and
-`c`, whole values, with the call in a branch. `a` is pending as the
+`c`, with its call written `conflate(wire(x))` in a branch. `a` is
+pending as the
 cycle at T begins, and `b` is offered while T is under way, before the
 branch's selector is evaluated. `b` is accepted and held beside `a`:
 the instance holds two until the take, or until T ends.
@@ -1192,7 +1284,7 @@ the instance holds two until the take, or until T ends.
 | The branch at T | Taken at T | Pending as T ends |
 | --- | --- | --- |
 | Selected | `a` | `b`, which makes the next cycle due, and is taken in it where the branch is still selected |
-| Not selected | Nothing | `b` alone: `a` is dropped as T ends, and no cycle is due on `b`'s account |
+| Not selected | Nothing | One arrival, `b`: it merges into `a` as T ends, and for this result type is all of it. No cycle is due on its account |
 
 Expected observation (CSVC-3, item 3): a channel's output type is
 `set<i64>`, and `{1, 2}` is offered twice and taken in two cycles by
@@ -1201,8 +1293,8 @@ the result is not modified, no delta is recorded, and nothing stays
 pending. With an output type of `i64` and `7` offered twice, both takes
 tick.
 
-Expected observation (CSVC-19): the call `wire(x)` stands in a branch
-that is not selected for three cycles, and a native adaptor's offers of
+Expected observation (CSVC-19): the same instance, whose call
+`wire(x)` stands in a branch that is not selected for three cycles, and a native adaptor's offers of
 `a` and `b` are accepted meanwhile under `max_pending: 2`. No cycle is due on their account, and
 a third offer is refused or waits. In the first cycle in which the
 branch is selected again the call takes `a`, and `b` makes the next
@@ -1224,21 +1316,26 @@ unset, and `[]` at S + 2us.
 | S + 2us | `[]` | Nothing: the instance's connection holds `[]`, and the publication is no tick |
 
 A native adaptor's input entry is called once, at S, and an HGL
-adaptor's read of what is sent ticks once, at S. With a parameter type
-of `atomic<list<i64>>` the value sent at S + 2us is a tick, and both
-are given it. No status changes either case (CSVC-21): at S + 2us,
-the second send, under `connected` and under a `failed` that the
-adaptor set alike, a native adaptor is given nothing for `list<i64>`
-and is given `[]` for `atomic<list<i64>>`.
+adaptor's read of what is sent ticks once, at S. A parameter of
+`atomic<list<i64>>` takes a whole list alone (the language's TIME-7,
+TYPE-16), so its argument publishes no such update: there it
+publishes `[]` at S, nothing at S + 1us, and `[]` at S + 2us. The
+value sent at S + 2us is then a tick, the second send, and both are
+given it. No status changes either case (CSVC-21): at S + 2us, under
+`connected` and under a `failed` that the adaptor set alike, a native
+adaptor is given nothing for `list<i64>` and is given `[]` for
+`atomic<list<i64>>`.
 
 Expected observation (CSVC-11, CSVC-12, CSVC-19): an HGL adaptor serves
-the instance, and assigns `a` and then `b` in two cycles that other
+the instance, whose result type is still one whose delta is its
+value, and assigns `a` and then `b` in two cycles that other
 things make due, while the call's branch is not selected. Neither
-arrival schedules a cycle, and no bound applies to either.
+arrival schedules a cycle, no bound applies to either, and neither
+collapses.
 
 | The call | Pending after `b` is assigned | Taken once the branch is selected again |
 | --- | --- | --- |
-| `conflate(wire(x))` | `b`: it replaces `a` | `b`, in the first such cycle |
+| `conflate(wire(x))` | One arrival, `b`: it merges into `a`, and for this result type is all of it | `b`, in the first such cycle |
 | `wire(x)` | `a` and `b` | `a` in the first such cycle, and `b` in the next, one smallest step later |
 
 Expected observation (CSVC-12, CSVC-19), the same in simulation under
@@ -1275,7 +1372,15 @@ arrival, with `"b"` and `"a"` modified. Bound with `max_pending: 2`,
 all three are accepted, and the two arrivals fill the queue. A fourth
 offer is then refused or waits until a cycle takes one,
 `delta<dict<str, i64>>(updated: {"c": 4})` among them, though it
-would collapse into the second (CSVC-2, item 3).
+would collapse into the second (CSVC-2, item 3). Bound with
+`max_pending: 1`, the first fills the queue, and the second is
+refused or waits, though it would collapse into the first. Each of
+the three that is accepted is then an arrival of its own, taken in a
+cycle of its own: a bound of one gives the reader each delta as it
+was offered, and collapses none (decided on 2026-12-20). Offered as
+the whole values `{"a": 1}`, `{"b": 2}` and `{"a": 3}` instead, under
+a bound of two or more, the three are held as these same deltas and
+every cycle is the same: `"b"` stays.
 
 Expected observation (CSVC-20, item 5), the other structures, each
 with nothing offered before and two deltas offered and accepted before
@@ -1297,18 +1402,20 @@ channel whose result type is `Pair`, under a bound of four or more.
 Nothing has been offered, and a native adaptor offers
 `delta<Pair>(a: 1)`, `Pair(a: 1, b: 2)`, `delta<Pair>(a: 3)` and
 `delta<Pair>(b: 4)`, in that order, before a cycle begins. All four
-are accepted, and the queue holds three arrivals: the first delta,
-the whole value, which collapses with nothing, and the last two
-deltas as one, `delta<Pair>(a: 3, b: 4)`. Under `conflate` the whole
-value replaces the first delta, and the two deltas after it merge
-into it (CSVC-11).
+are accepted, and the queue holds three arrivals. The first delta is
+one. The whole value is held as its full delta,
+`delta<Pair>(a: 1, b: 2)`, which names `a` as the first does, and is
+the second. The third offer names a field that it names, and the
+fourth names none that the third names: the last two are one arrival,
+`delta<Pair>(a: 3, b: 4)`. Under `conflate` the four merge into one
+arrival, the later winning (CSVC-11).
 
 | The call | Published |
 | --- | --- |
-| `wire(x)` | `delta<Pair>(a: 1)` in that cycle: `a` is modified, and the result is valid with no `b`, so not readable whole. `Pair(a: 1, b: 2)` in the next. The third arrival in the third: both fields are modified, and the result holds `Pair(a: 3, b: 4)` |
-| `burst(wire(x))` | One list in that cycle, `[delta<Pair>(a: 1), delta<Pair>(a: 1, b: 2), delta<Pair>(a: 3, b: 4)]`: a member for each arrival, the second the whole value's full delta. Nothing is applied: the call holds no `Pair`, and what reads the list applies its members |
+| `wire(x)` | `delta<Pair>(a: 1)` in that cycle: `a` is modified, and the result is valid with no `b`, so not readable whole. `delta<Pair>(a: 1, b: 2)` in the next: both fields are modified, and the result holds `Pair(a: 1, b: 2)`. The third arrival in the third: both fields are modified, and the result holds `Pair(a: 3, b: 4)` |
+| `burst(wire(x))` | One list in that cycle, `[delta<Pair>(a: 1), delta<Pair>(a: 1, b: 2), delta<Pair>(a: 3, b: 4)]`: a member for each arrival, as it was held. Nothing is applied: the call holds no `Pair`, and what reads the list applies its members |
 | `burst{max_burst: 2}(wire(x))` | Two lists: the first two members in that cycle, and the third in the next |
-| `conflate(wire(x))` | One arrival in that cycle, the whole value with both deltas merged into it: the result holds `Pair(a: 3, b: 4)` |
+| `conflate(wire(x))` | One arrival in that cycle, `delta<Pair>(a: 3, b: 4)`: both fields are modified, and the result holds `Pair(a: 3, b: 4)` |
 
 Expected observation (CSVC-3, item 7), deltas that leave a field
 unset: a channel's result type is `dict<i64, Pair>`, its call is
@@ -1325,9 +1432,11 @@ cycle begins.
 
 Nothing is held back and nothing fails: a delta has no required field.
 A read of entry 1 whole in the first of those cycles is the
-language's (TIME-1). An HGL adaptor that assigned the same three
-deltas would make one arrival, of the whole value, in the cycle of the
-third (CSVC-20, items 2 and 3).
+language's (TIME-1). An HGL adaptor whose connection ticked with the
+same three deltas would make one arrival, in the cycle of the third,
+the first in which that connection is readable whole: its first, so
+the full delta of `{1: Pair(a: 1, b: 2), 2: Pair(a: 5, b: 6)}`
+(CSVC-20, items 2 to 4).
 
 Expected observation (CSVC-3, item 7, CSVC-19, item 4), the `Pair`
 channel with its call in a branch, `heard = if open { wire(x) }`.
@@ -1347,7 +1456,11 @@ none. With `conflate(wire(x))` the table is the same. For a result
 type of `dict<str, i64>`, with `{"a": 1, "b": 2}` taken, then
 `delta<dict<str, i64>>(updated: {"a": 3})` offered while `open` is
 false, the first take of the child that starts again leaves the result
-holding `{"a": 3}`.
+holding `{"a": 3}`. An HGL adaptor that serves the channel, and
+whose connection ticks with those changes, gives the same: what it
+assigns then holds `{"a": 3, "b": 2}`, its arrival is the delta that
+sets `"a"`, and the child that starts again holds `{"a": 3}`, and
+not the stub's whole value (CSVC-19, item 4).
 
 Expected observation (CSVC-3, item 7), `burst`'s list: a channel's
 result type is `dict<str, i64>`, its call is written
@@ -1363,18 +1476,21 @@ implementation:
 The call keeps no dictionary. What reads the list applies the
 members in order, and then holds `{"a": 3, "b": 2}`.
 
-Expected observation (CSVC-3, item 7), whole values under `burst`:
-the same call, with an HGL adaptor serving the channel. While the
-call's branch is not selected the adaptor assigns `{"a": 1}` in one
-cycle and `{"b": 2}` in another, two arrivals, each a whole value
-(CSVC-12, CSVC-20). The first take of the branch selected again
-publishes
-`[delta<dict<str, i64>>(updated: {"a": 1}), delta<dict<str, i64>>(updated: {"b": 2})]`:
-each member is a whole value's full delta, and neither collapses. The
-second member removes nothing, so a reader that applies both holds
-`{"a": 1, "b": 2}`, where the plain call's result, given the second
-whole, would hold `{"b": 2}`.
+Expected observation (CSVC-3, item 7, CSVC-12, item 4, CSVC-20, item
+4), an HGL adaptor under `burst` and under the plain call:
+`channel book() -> dict<str, i64>`, a stub serves it and has made no
+arrival, and the call's branch is not selected while the connection
+that the stub assigns ticks in two cycles.
 
+| The stub's connection ticks | Pending | `burst(book())`, the branch selected again | `book()`, the branch selected again |
+| --- | --- | --- | --- |
+| `updated: {"a": 1}`, then `updated: {"b": 2}` | One arrival: the second collapses into the first as it becomes pending | One list of one member, `[delta<dict<str, i64>>(updated: {"a": 1, "b": 2})]` | One cycle: the result holds `{"a": 1, "b": 2}` |
+| `updated: {"a": 1}`, then `removed: {"a",}` with `updated: {"b": 2}`, as where the stub's connection is published whole as `{"a": 1}` and then as `{"b": 2}` | Two arrivals: the second names `"a"`, which the first names | One list of two members, the second with the removal. Applied in order, they leave `{"b": 2}` | Two cycles: the result holds `{"a": 1}` and then `{"b": 2}` |
+
+Both readers are given the same deltas and end with the same value
+(decided on 2026-12-20). A native adaptor whose offers of those
+deltas are accepted at the same points leaves the same arrivals
+(CSVC-8).
 
 Expected observation (CSVC-19, item 6): `socket` of
 `examples.services.wire` is bound in a real-time run that never calls
@@ -1457,8 +1573,9 @@ that serves it assigns
 and `delta<dict<i64, Pair>>(updated: {1: delta<Pair>(b: 2)})` in the
 next. After the first the dictionary is valid, and all valid one level
 deep, and is not readable whole: the tick makes no arrival, fails
-nothing and schedules nothing. The second makes one arrival,
-`{1: Pair(a: 1, b: 2)}`.
+nothing and schedules nothing. The second makes one arrival, the
+adaptor's first: the full delta of `{1: Pair(a: 1, b: 2)}`,
+`delta<dict<i64, Pair>>(updated: {1: delta<Pair>(a: 1, b: 2)})`.
 
 ### Fed-back keys and requests
 
