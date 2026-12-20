@@ -1,6 +1,7 @@
 # Services and outside events
 
-Status: CSVC-1 to CSVC-36, CSVC-38 to CSVC-40 and CSVC-42 are agreed.
+Status: CSVC-1 to CSVC-36, CSVC-38 to CSVC-40, CSVC-42 and CSVC-43
+are agreed. CSVC-44 is proposed.
 CSVC-1 to CSVC-9 state decisions of the owner-reviewed
 [design note](https://github.com/hhenson/hgl_spec/blob/main/explanations/services-and-adaptors.md)
 and name its items, and the note's item SVC-n is the language's rule
@@ -16,7 +17,7 @@ language's forms yet, so no example here is compiled or run.
 The language's
 [services chapter](https://github.com/hhenson/hgl_spec/blob/main/spec/language/services-and-adaptors.md)
 says what a service, a channel, an adaptor and a `bind` are, and in which
-cycle a value crosses each (SVC-1 to SVC-49, excluding the unused
+cycle a value crosses each (SVC-1 to SVC-53, excluding the unused
 SVC-26, SVC-45 and SVC-46). This contract says what the
 run does for them: the cycle an outside event runs in, how many a
 native adaptor's queue holds, how a channel call receives them, what a link's status is, when a
@@ -27,7 +28,7 @@ response is, and what a target gives a native adaptor.
 | --- | --- |
 | `channel_status` | An enum, the state of a channel's link: `not_connected`, `connecting`, `connected`, `failed` (CSVC-4) |
 | `response<Req, Resp>` | A struct, what a call of a `request` gives: `request: Req`, `outcome: result<Resp, error>` (CSVC-7) |
-| `requestor_id` | A native type, the id of one client of a `request` (CSVC-6) |
+| `requestor_id` | A native type, the id of one client of a `request` or of a `publish` (CSVC-6, CSVC-43) |
 | `request_id` | A native type, the id of one request (CSVC-6) |
 
 ```hgl
@@ -1042,6 +1043,39 @@ Each is agreed, by the owner's decisions of 2026-12-13 and of
      The request is not answered, CSVC-15 keeps its entry for no
      further cycle and schedules none, and it leaves `requests` as
      item 3 says.
+- **CSVC-43.** The run gives each client of a `publish` (the
+  language's SVC-50) a `requestor_id`, as it gives one to each client
+  of a `request` (CSVC-6), and CSVC-14 and CSVC-23 hold of it. The run
+  holds no queue for a `publish`: nothing that a client publishes is
+  pending, counted against a bound, collapsed or dropped, and no
+  option of a `bind` or of a call sets a bound for one. The queue of
+  CSVC-2 and the bound of CSVC-10 are for what a native adaptor
+  offers on a channel, and for nothing that is published.
+- **CSVC-44.** Proposed: `published`, which an adaptor reads of a
+  `publish` whose parameter's type is T (the language's SVC-52), is a
+  `dict<requestor_id, T>`.
+
+  1. It has an entry for each client whose argument is valid: under
+     the client's `requestor_id`, the client's argument. The entry
+     ticks in each cycle the argument ticks, and its delta is the
+     argument's (the language's TYPE-16).
+  2. An entry joins in the first cycle its client's argument is valid,
+     with what the argument then holds. It leaves in the cycle the
+     argument stops being valid, and in the cycle the client is
+     removed.
+  3. An entry that leaves in a cycle does not tick in it: the adaptor
+     reads the removal alone, whatever the argument publishes in that
+     cycle.
+  4. A client that leaves and joins again while it is built keeps its
+     `requestor_id` (CSVC-14).
+  5. A join, a tick and a removal each reach the adaptor in the cycle
+     they happen, or, where the language delivers `published` through
+     a feedback (SVC-53), in the cycle after, which CSVC-5 schedules.
+     The feedback delivers the delta of each cycle whole and in order,
+     one cycle later.
+  6. `published` is valid from when the adaptor's graph starts, and
+     empty then, as `keys` and `requests` are (CSVC-24).
+
 
 ### The life of a native adaptor
 
