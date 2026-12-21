@@ -194,7 +194,10 @@ pending one, and `reset` every one. A node injects `scheduler` or
 cancellation. A node uses its scheduler in its hooks, and may give it to
 a parameter of type `Scheduler` of a `const fn`; it does not retain it.
 
-The scheduler's properties are read-only.
+The scheduler's properties are read-only. When a handler runs, wakes
+delivered in this evaluation are already due and no longer pending.
+Cancellation and replacement affect only pending wakes and leave
+`is_scheduled_now` true for the current delivery.
 
 What `schedule` takes for `at`:
 
@@ -319,7 +322,8 @@ export native type Scheduler {
     /**
     The time of the earliest pending wake, or null when none is pending.
 
-    This includes both tagged and untagged wakes.
+    This includes tagged and untagged wakes. It excludes all wakes
+    delivered in the current evaluation.
 
     Examples:
         ~~~hgl
@@ -339,8 +343,8 @@ export native type Scheduler {
     /**
     Whether a wake is pending.
 
-    Use `Scheduler.is_scheduled_now` to ask whether a wake is due in
-    this evaluation.
+    Wakes delivered in this evaluation no longer count as pending.
+    Use `Scheduler.is_scheduled_now` to ask whether a wake is due.
 
     Examples:
         ~~~hgl

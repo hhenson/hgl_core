@@ -72,6 +72,8 @@ and set its next evaluation
   wake per tag. Cancelling one by its tag leaves the others pending.
   The node evaluates at most once in that cycle (TIME-2). Wakes
   delivered in that cycle are no longer pending when the node runs.
+  Cancellation and replacement in a handler affect only pending wakes.
+  The current delivery stays due for the rest of the evaluation.
   `un_schedule(scheduler)` cancels the earliest pending wake without a
   tag, if any. Giving null as the tag does the same. A string, even
   the empty string, names a tag. `un_schedule(scheduler, tag: name)`
@@ -80,8 +82,7 @@ and set its next evaluation
   cancelled before the cycle it is due in is withdrawn: the node is not
   evaluated at its time on its account. Something else may still wake the
   node then, an active input or another pending wake, and
-  `is_scheduled_now` is true there only where another wake is due. One
-  cancelled or replaced in the evaluation it is due in has woken the node.
+  `is_scheduled_now` is true there only where another wake is due.
   A withdrawn wake wakes nothing outside its node either. Where the node is
   in a branch or a mapping child (the language's CTRL-2, CTRL-7), nothing
   that holds the child is evaluated at that time on its account, and the
