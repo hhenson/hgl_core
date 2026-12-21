@@ -80,6 +80,7 @@ fn read_all(a: result<i64, error>, c: i64, b: i64?) -> i64 {
             }
         }
         if valid(a) || valid(b) || valid(c) { return -2 }
+        if modified(a) || modified(b) || modified(c) { return -3 }
         return 0
     }
 }
@@ -141,23 +142,40 @@ test a_capture_of_the_producer_does_not_protect_a_strict_reader {
     assert raises("convert.invalid") { eval required_outside([5, -1, 7]) }
 }
 
-fn check_origin(a: result<i64, error>, checked_error: error, reader_error: error) -> i64 {
+fn guard_price(price: i64) -> i64 {
+    when {
+        if price == 9 { return 1 // (price - 9) }
+        return price
+    }
+}
+
+fn check_origin(a: result<i64, error>, checked_error: error, read: i64, reader_error: error) -> i64 {
     inject clock
+    cache reader_node: str = ""
     when modified(a) && valid(a) {
         if valid(checked_error) { return -2 }
-        if is_ok(a) {
-            if modified(reader_error) { return -3 }
-            return a.value
-        }
-        if a.error.context != null { return -4 }
-        if modified(reader_error) && valid(reader_error) {
+        let failed = modified(reader_error) && valid(reader_error)
+        if failed {
             let origin = reader_error.context
             if origin == null { return -5 }
             if origin.phase != "evaluate" || origin.evaluation_time != clock.evaluation_time {
                 return -6
             }
-            if reader_error == a.error { return -1 }
+            if reader_error.code == "numeric.division_by_zero" {
+                if is_err(a) || modified(read) { return -8 }
+                reader_node = origin.node
+                return 0
+            }
+            if reader_node == "" || origin.node != reader_node { return -9 }
         }
+        if is_ok(a) {
+            if failed || !modified(read) { return -3 }
+            if read != a.value { return -3 }
+            return read
+        }
+        if a.error.context != null { return -4 }
+        if modified(read) { return -8 }
+        if failed && reader_error == a.error { return -1 }
         return -7
     }
 }
@@ -165,13 +183,15 @@ fn check_origin(a: result<i64, error>, checked_error: error, reader_error: error
 fn required_inside(x: i64) -> i64 {
     let seen = capture(quote, x)
     let held = seen.value
-    let taken = capture(take_price, held)
-    return check_origin(held, seen.error, taken.error)
+    let taken = capture(guard_price, held)
+    return check_origin(held, seen.error, taken.value, taken.error)
 }
 
 /**
 A separate capture protects the reader. Its error ticks at each failed
-read. The original Err still has no context. The next price is ordinary data.
+read. The 9 fails inside the reader itself and gives that node's identity.
+Each failed read names the same node, in this evaluation. The original Err
+still has no context. Each success is a fresh publication of the reader.
 
 Rules:
     ERR-4, ERR-7, ERR-15
@@ -180,5 +200,5 @@ Status:
     agreed
 */
 test only_the_captured_reader_reports_the_failed_read {
-    assert eval required_inside([5, -1, -1, _, 7]) == [5, -1, -1, _, 7]
+    assert eval required_inside([5, 9, -1, -1, _, 7]) == [5, 0, -1, -1, _, 7]
 }
