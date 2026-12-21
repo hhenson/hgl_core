@@ -24,7 +24,8 @@ Args:
 
 Raises:
     - `format.syntax`: a brace belongs to no place.
-    - `format.argument`: a place has no argument, or asks for `{engine_time}`.
+    - `format.argument`: a place has no argument, or a value call asks for
+      `{engine_time}`, the plain call that writes during wiring included.
     - `format.unused`: no place takes an argument.
     - `format.specifier`: the argument does not admit a specifier or mark.
 
@@ -163,7 +164,8 @@ Write a line at graph start with no inputs or trigger.
 Give `sample` or `require_valid` explicitly to select this form, even
 when the option has its default value. A child gets one occasion to
 write each time it starts. If construction fails, there is no start
-line. The format string may ask for `{engine_time}` at start.
+line. The format string may ask for `{engine_time}`, the time the graph
+starts.
 
 Type Args:
     As: The empty pack of positional input types.

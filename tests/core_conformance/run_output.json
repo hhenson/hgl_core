@@ -91,8 +91,16 @@
     "stdout": ["open 2026-01-05T09:30:00.000002Z", "open 2026-01-05T09:30:00.000004Z"],
     "stderr": []
   },
-  "core_conformance::debug_print_samples_the_single_start": {
-    "stdout": ["open"],
+  "core_conformance::debug_print_sample_one_writes_the_start_line": {
+    "stdout": ["build", "open"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_sample_two_skips_the_start_line": {
+    "stdout": ["build"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_sample_zero_fails_at_start_after_wiring": {
+    "stdout": ["build"],
     "stderr": []
   },
   "core_conformance::debug_print_plain_during_wiring": {

@@ -76,7 +76,11 @@ impl const fn debug_print<...As, ...Ks>(
   written as what changed in the cycle, which is the default, or whole.
   The cycle's evaluation time and the time of day of the machine are no
   options: the format string asks for them, `{engine_time}` and
-  `{wall_time}` (FMT-9).
+  `{wall_time}` (FMT-9). A line at start (DBG-2) is made in no cycle:
+  there `{engine_time}` is the time its graph starts, which for the run's
+  own graph is the run's opening time, even when no cycle follows. The
+  plain call that writes during wiring is a value call, and asking for
+  `{engine_time}` in it rejects (`format.argument`).
 - **DBG-5.** In a graph an argument may have no value when another ticks.
   It is written as `<not valid>` (FMT-7). With `{require_valid: true}` no
   line is written until every argument is valid.
@@ -96,12 +100,15 @@ impl const fn debug_print<...As, ...Ks>(
 - **DBG-9.** `debug_print` is no native. Its candidates are written
   in HGL, in core, on `format`, which gives the line, and `write`, which
   puts it on the stream and flushes it. Its options in a graph are
-  `format`'s there (FMT-8), given on to it, and the line is that text,
-  written as it ticks; what differs is that `require_valid` is false
-  unless given, so that a line shows what has no value yet. Proposed: the
-  graph and trigger candidates call the functions that `format`'s temporal
-  candidates call (CORE-11), so a program's candidate of `format` changes
-  no line.
+  `format`'s there (FMT-8); what differs is that `require_valid` is false
+  unless given, so that a line shows what has no value yet. With an
+  argument or a trigger they are given on to `format`, and the line is
+  that text, written as it ticks. For a line at start (DBG-2) core applies
+  `sample` itself as the graph starts, and formats, writes and flushes the
+  line there, with no text that ticks and even if no cycle runs.
+  Proposed: the graph and trigger candidates call the functions that
+  `format`'s temporal candidates call (CORE-11), so a program's candidate
+  of `format` changes no line.
 
 ## Examples
 

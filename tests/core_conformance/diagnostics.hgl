@@ -483,12 +483,12 @@ test debug_print_dates_both_entries {
 
 fn diagnostic_start_rate(x: i64, const every: i64) -> i64 {
     debug_print{sample: every, require_valid: true}("open")
-    return x
+    return diagnostic_multiply(x, diagnostic_factor(3))
 }
 
 /**
-Without arguments there is only one occasion to sample. A rate of one
-writes open once. Two gives no line and zero fails at start without a line.
+Without arguments a start is the one occasion to sample. A rate of one
+writes it: the process writes build while wiring, then open once.
 
 Rules:
     DBG-2, DBG-4, FMT-8
@@ -496,9 +496,36 @@ Rules:
 Status:
     agreed
 */
-test debug_print_samples_the_single_start {
-    assert eval diagnostic_start_rate(x: [7, 9], every: 1) == [7, 9]
-    assert eval diagnostic_start_rate(x: [7, 9], every: 2) == [7, 9]
+test debug_print_sample_one_writes_the_start_line {
+    assert eval diagnostic_start_rate(x: [7, 9], every: 1) == [14, 18]
+}
+
+/**
+A rate of two skips the only occasion. The process writes build alone,
+and the ticks that follow add no occasion.
+
+Rules:
+    DBG-2, DBG-4, FMT-8
+
+Status:
+    agreed
+*/
+test debug_print_sample_two_skips_the_start_line {
+    assert eval diagnostic_start_rate(x: [7, 9], every: 2) == [14, 18]
+}
+
+/**
+A rate of zero fails as the graph starts, not while it is wired. The
+process writes build, from a call wired after the failing one, and no
+open.
+
+Rules:
+    DBG-2, DBG-4, FMT-8
+
+Status:
+    agreed
+*/
+test debug_print_sample_zero_fails_at_start_after_wiring {
     assert raises("numeric.out_of_range") {
         eval diagnostic_start_rate(x: [7], every: 0)
     }
