@@ -360,7 +360,16 @@ with a child function that returns a result.
   size share one `N`, which is `n`: the join has nothing to choose.
 - **MAP-7.** There is one child of `f` for each key in the key set, or each
   position. A child starts in the cycle its key enters and stops in the
-  cycle it leaves. A key that leaves and enters again in a later cycle has
+  cycle it leaves. When a key or position leaves, the child stops
+  without another evaluation. In `stop` it sees each input as it is in
+  that cycle (the language's TIME-5). A split input is invalid if its
+  argument has lost the key or position, even under `.inner`. The
+  guarantee in MAP-8 concerns keys and positions still in the join.
+  Other inputs keep their own values and changes. For example, if
+  `keys` drops a key as a dictionary first supplies its price, the
+  child can read that price in `stop`.
+
+  A key that leaves and enters again in a later cycle has
   a new child, with fresh state. Removing and restoring a held key in
   one cycle leaves it out of the key set's delta (END-5), so the child
   keeps its state. An update of an entry keeps the

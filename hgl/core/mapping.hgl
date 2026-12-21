@@ -98,6 +98,9 @@ Returns:
 
 Ticks:
     An entry ticks when its child publishes and is removed when its child stops.
+    When its key or position leaves, the child stops without another
+    evaluation. Its `stop` sees each input in that cycle. A split input
+    whose entry has gone is invalid even under `.inner`.
 
 Validity:
     An entry is valid after its child publishes. With `.outer`, `.left` or
