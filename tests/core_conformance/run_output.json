@@ -70,5 +70,37 @@
   "core_conformance::a_handler_writes_while_publishing": {
     "stdout": ["tick 1", "tick 2"],
     "stderr": ["counted", "counted"]
+  },
+  "core_conformance::debug_print_starts_after_construction": {
+    "stdout": ["build", "open"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_is_silent_if_construction_fails": {
+    "stdout": ["build"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_waits_for_a_child_to_start": {
+    "stdout": ["build"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_at_start_needs_no_tick": {
+    "stdout": ["open 2026-01-05T09:30:00Z"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_dates_both_entries": {
+    "stdout": ["open 2026-01-05T09:30:00.000002Z", "open 2026-01-05T09:30:00.000004Z"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_samples_the_single_start": {
+    "stdout": ["open"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_plain_during_wiring": {
+    "stdout": ["plain", "build"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_distinguishes_a_written_default": {
+    "stdout": ["open", "open", "build", "open", "open", "build", "open"],
+    "stderr": []
   }
 }

@@ -1,13 +1,12 @@
 # Diagnostics
 
 Status: DBG-1 through DBG-9 are agreed, but for DBG-9's sentence that
-begins "Proposed:". The operator and its value
-candidate, and its scalar graph and trigger candidates, are declared in
-`hgl/core/diagnostics.hgl`. The single graph declaration below is the
-reference; `hgl/` splits it into the two candidates and does not declare
-the option `print_delta` (DBG-4) yet. A graph call over another type
-than `i64`, `f64`, `bool` or `str` selects the value candidate until
-`print_delta` is declared (hgl_core#423).
+begins "Proposed:". The operator and its value, input,
+trigger and start candidates are declared in `hgl/core/diagnostics.hgl`.
+The graph declaration below describes the three temporal candidates
+together. Core does not declare the option `print_delta` (DBG-4) yet.
+A graph call over another type than `i64`, `f64`, `bool` or `str` selects
+the value candidate until `print_delta` is declared (hgl_core#423).
 
 ## Scope and API
 
@@ -30,7 +29,7 @@ may hold and every option, with what each writes.
 export operator debug_print<...As, ...Ks>(
     const fmt_str: str, args: ...As, kwargs: ...{Ks})
 
-# In a graph: a line whenever an argument ticks, or the trigger.
+# In a graph, write on an input tick, a trigger tick or at start (DBG-2, DBG-8).
 impl fn debug_print<...As, ...Ks>{
     const sample: i64 = 1,
     const print_delta: bool = true,
@@ -38,7 +37,7 @@ impl fn debug_print<...As, ...Ks>{
     trigger: signal?,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks})
 
-# In a node's handler or a value function: a line where it is executed.
+# A value call writes where it is executed, including during wiring.
 impl const fn debug_print<...As, ...Ks>(
     const fmt_str: str, args: ...As, kwargs: ...{Ks})
 {
@@ -53,9 +52,17 @@ impl const fn debug_print<...As, ...Ks>(
   gives no result. The line is written when the call is evaluated, to the
   stream itself: it is not held to the end of the cycle or of the run, and
   it is no part of a run's record.
-- **DBG-2.** Called where a graph is built, with no trigger (DBG-8), it
-  writes a line in each cycle in which any of its arguments ticks. With no
-  arguments it writes its line once, when the graph starts.
+- **DBG-2.** Called where a graph is built, with an argument and no trigger
+  (DBG-8), it writes a line in each cycle in which any of its arguments
+  ticks. With no arguments, no trigger and no option, as in
+  `debug_print("open")`, it is a value call: it writes its line while the
+  graph is wired (FN-3, FN-6), and the line stands even if construction
+  later fails. With no arguments and no trigger, an option that is given,
+  even at its default, asks for a line at start:
+  `debug_print{sample: 1}("open")` writes once each time its graph starts,
+  a child's at each start of the child, whether or not an input ever
+  ticks. A graph that fails to build writes no such line. Each start is
+  one occasion for `sample` (DBG-4), so a `sample` above 1 writes none.
 - **DBG-3.** Called in a node's handler or in a value function, it writes
   its line where it is executed, as a print does in any language, with the
   values its arguments have there. Its format string asks for
@@ -86,7 +93,7 @@ impl const fn debug_print<...As, ...Ks>(
   writes none, and the arguments are written as they stand. With no
   arguments a line is written at each tick of the trigger, and none when
   the graph starts.
-- **DBG-9.** `debug_print` is no native. Both its candidates are written
+- **DBG-9.** `debug_print` is no native. Its candidates are written
   in HGL, in core, on `format`, which gives the line, and `write`, which
   puts it on the stream and flushes it. Its options in a graph are
   `format`'s there (FMT-8), given on to it, and the line is that text,
