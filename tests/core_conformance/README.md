@@ -33,7 +33,7 @@ source is `hgl/`.
 | `structural_conversion` | Collection text, component conversions and iteration order |
 | `nullable_result_text` | The text of a nullable, an `error` and a result, alone and as parts, and the `convert(T) -> str` requirement over them |
 | `output` | Output to each process stream and publications from a writing handler |
-| `diagnostics` | Value-code diagnostic bytes, explicit marks, wall time, handler publications, and the graph and trigger forms' sampling, validity and marks |
+| `diagnostics` | Value-code diagnostic bytes, explicit marks, wall time, handler publications, the graph and trigger forms' sampling, validity and marks, and lines written during wiring or at start |
 | `tenors` | Tenor arithmetic, text, calendar extension and rolling rules |
 | `business_days_never_greater` | Isolated module (`core_conformance.business_days_never_greater`) checking business-day counts with a test-scoped `gt_(i64, i64)` returning false |
 | `business_days_always_less` | Isolated module (`core_conformance.business_days_always_less`) checking business-day counts with a test-scoped `lt_(i64, i64)` returning true |
