@@ -76,11 +76,11 @@ impl const fn debug_print<...As, ...Ks>(
   written as what changed in the cycle, which is the default, or whole.
   The cycle's evaluation time and the time of day of the machine are no
   options: the format string asks for them, `{engine_time}` and
-  `{wall_time}` (FMT-9). A line at start (DBG-2) is made in no cycle:
-  there `{engine_time}` is the time its graph starts, which for the run's
-  own graph is the run's opening time, even when no cycle follows. The
-  plain call that writes during wiring is a value call, and asking for
-  `{engine_time}` in it rejects (`format.argument`).
+  `{wall_time}` (FMT-9). For a line at start (DBG-2), `{engine_time}` is
+  the time its graph starts. For the run's own graph this is the run's
+  opening time, even when no cycle follows. The plain call that writes
+  during wiring is a value call, and asking for `{engine_time}` in it
+  rejects (`format.argument`).
 - **DBG-5.** In a graph an argument may have no value when another ticks.
   It is written as `<not valid>` (FMT-7). With `{require_valid: true}` no
   line is written until every argument is valid.
