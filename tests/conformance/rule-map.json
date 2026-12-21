@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 221,
+  "cases_with_more_than_three_rules": 223,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "0f94bf45bf999d446001b35a0554e112c4b0d3f9",
   "rules": {
@@ -143,6 +143,10 @@
           "conformance.language.rejected::wake_now"
         ],
         "runtime": [
+          "conformance.runtime::a_branch_times_its_wake_from_each_start",
+          "conformance.runtime::a_delivered_wake_is_no_longer_pending",
+          "conformance.runtime::a_later_wake_can_read_a_passive_input_that_was_invalid_at_the_first",
+          "conformance.runtime::a_position_times_its_wake_from_entry_into_the_list",
           "conformance.runtime::a_reset_removes_all_wakes_from_an_inputless_node",
           "conformance.runtime::a_scheduler_reports_its_earliest_pending_wake",
           "conformance.runtime::a_scheduler_wake_can_coincide_with_an_input",
@@ -159,7 +163,10 @@
           "conformance.runtime::an_eval_runs_until_nothing_is_scheduled",
           "conformance.runtime::an_input_tick_alone_is_not_a_scheduler_wake",
           "conformance.runtime::cancelling_the_later_tag_preserves_the_earlier_wake",
+          "conformance.runtime::moving_the_surviving_tag_withdraws_the_earlier_wake",
+          "conformance.runtime::one_cancellation_removes_a_repeated_untagged_wake",
           "conformance.runtime::scheduler_operations_change_the_pending_wakes",
+          "conformance.runtime::the_empty_tag_and_an_omitted_tag_can_share_a_time",
           "conformance.runtime::the_wall_clock_option_changes_nothing_in_simulation"
         ],
         "runtime_realtime": []
@@ -191,12 +198,16 @@
           "conformance.language.rejected::has_key_rejects",
           "conformance.language.rejected::indirect_key_rejects",
           "conformance.language.rejected::output_key_rejects",
+          "conformance.language.rejected::reading_a_nullable_as_integer",
+          "conformance.language.rejected::reading_an_integer_as_nullable",
           "conformance.language.rejected::reading_read_as_another_type",
           "conformance.language.rejected::reading_stored_twice",
+          "conformance.language.rejected::writing_a_different_type_after_a_read",
           "conformance.language.rejected::writing_to_the_runs_reserved_key"
         ],
         "runtime": [
           "conformance.runtime::a_failed_run_leaves_no_store_for_the_next_run",
+          "conformance.runtime::a_nullable_place_preserves_the_store_type",
           "conformance.runtime::a_store_write_does_not_wake_a_reader",
           "conformance.runtime::a_store_write_retains_the_value_at_the_write",
           "conformance.runtime::a_stored_null_is_distinct_from_an_absent_key",
@@ -240,9 +251,16 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_branch_times_its_wake_from_each_start",
+          "conformance.runtime::a_delivered_wake_is_no_longer_pending",
+          "conformance.runtime::a_position_times_its_wake_from_entry_into_the_list",
           "conformance.runtime::a_scheduler_reports_its_earliest_pending_wake",
+          "conformance.runtime::moving_the_surviving_tag_withdraws_the_earlier_wake",
+          "conformance.runtime::one_cancellation_removes_a_repeated_untagged_wake",
           "conformance.runtime::scheduler_operations_change_the_pending_wakes",
           "conformance.runtime::the_clock_properties_follow_their_definitions",
+          "conformance.runtime::the_clock_reports_the_time_of_each_input",
+          "conformance.runtime::the_empty_tag_and_an_omitted_tag_can_share_a_time",
           "conformance.runtime::the_evaluation_time_is_one_instant_for_a_cycle"
         ],
         "runtime_realtime": []
@@ -1492,6 +1510,7 @@
           "conformance.runtime::a_branch_starts_with_the_whole_struct_delta",
           "conformance.runtime::a_branch_starts_with_the_whole_tuple_delta",
           "conformance.runtime::a_branch_struct_delta_carries_only_held_fields",
+          "conformance.runtime::a_branch_times_its_wake_from_each_start",
           "conformance.runtime::a_branch_window_delta_in_a_nullable_place_is_null",
           "conformance.runtime::a_branch_window_delta_in_a_result_is_unset",
           "conformance.runtime::a_branch_window_value_read_gives_the_whole_window",
@@ -2344,6 +2363,7 @@
           "conformance.runtime::a_connection_reads_a_fallible_nullable_success",
           "conformance.runtime::a_growing_list_with_a_gap_has_a_result_form",
           "conformance.runtime::a_held_failure_returns_the_same_error",
+          "conformance.runtime::a_nullable_place_preserves_the_store_type",
           "conformance.runtime::a_nullable_success_is_distinct_from_a_failure",
           "conformance.runtime::a_partial_dictionary_whole_reads_as_err",
           "conformance.runtime::a_partial_dictionary_whole_reads_as_null",
@@ -6541,6 +6561,7 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_position_times_its_wake_from_entry_into_the_list",
           "conformance.runtime::a_returning_position_starts_a_new_child",
           "conformance.runtime::empty_publications_give_a_valid_empty_result",
           "conformance.runtime::growth_and_shrinkage_follow_the_input",
@@ -8701,11 +8722,16 @@
           "conformance.language.rejected::has_key_rejects",
           "conformance.language.rejected::indirect_key_rejects",
           "conformance.language.rejected::output_key_rejects",
+          "conformance.language.rejected::reading_a_nullable_as_integer",
+          "conformance.language.rejected::reading_an_integer_as_nullable",
           "conformance.language.rejected::reading_read_as_another_type",
           "conformance.language.rejected::reading_stored_twice",
+          "conformance.language.rejected::writing_a_different_type_after_a_read",
           "conformance.language.rejected::writing_to_the_runs_reserved_key"
         ],
-        "runtime": [],
+        "runtime": [
+          "conformance.runtime::a_nullable_place_preserves_the_store_type"
+        ],
         "runtime_realtime": []
       },
       "source": "spec/hgl_spec/spec/language/temporal-model.md",
@@ -8753,6 +8779,7 @@
           "conformance.runtime::a_disjunction_preserves_the_default_subscription",
           "conformance.runtime::a_handler_can_fall_through",
           "conformance.runtime::a_later_probe_does_not_replay_a_passive_invalidation",
+          "conformance.runtime::a_later_wake_can_read_a_passive_input_that_was_invalid_at_the_first",
           "conformance.runtime::a_manual_wake_still_checks_the_only_handlers_guard",
           "conformance.runtime::a_modified_test_guards_the_read_of_its_input",
           "conformance.runtime::a_passive_invalidation_is_visible_but_unmodified_on_a_probe",
@@ -8806,6 +8833,7 @@
           "conformance.language.rejected::unadmitted_delta"
         ],
         "runtime": [
+          "conformance.runtime::a_later_wake_can_read_a_passive_input_that_was_invalid_at_the_first",
           "conformance.runtime::a_modified_test_guards_the_read_of_its_input",
           "conformance.runtime::each_handler_checks_its_own_validity_requirements",
           "conformance.runtime::nullable_form_observes_publication_and_silence",
@@ -8963,6 +8991,8 @@
           "conformance.language.rejected::wake_now"
         ],
         "runtime": [
+          "conformance.runtime::a_branch_times_its_wake_from_each_start",
+          "conformance.runtime::a_position_times_its_wake_from_entry_into_the_list",
           "conformance.runtime::a_record_at_each_level_changes_no_publication",
           "conformance.runtime::a_scheduler_reports_its_earliest_pending_wake",
           "conformance.runtime::a_wake_before_now_is_dropped",
@@ -9001,10 +9031,13 @@
           "conformance.language.rejected::watch_constant_to_an_endpoint_pack"
         ],
         "runtime": [
+          "conformance.runtime::a_branch_times_its_wake_from_each_start",
+          "conformance.runtime::a_delivered_wake_is_no_longer_pending",
           "conformance.runtime::a_fixed_list_is_all_valid_once_every_position_is",
           "conformance.runtime::a_fixed_list_is_valid_once_one_position_is",
           "conformance.runtime::a_growing_list_keeps_its_vacant_positions",
           "conformance.runtime::a_manual_wake_still_checks_the_only_handlers_guard",
+          "conformance.runtime::a_position_times_its_wake_from_entry_into_the_list",
           "conformance.runtime::a_published_empty_fixed_list_satisfies_its_parents_all_valid",
           "conformance.runtime::a_scheduler_wake_can_coincide_with_an_input",
           "conformance.runtime::a_shared_output_keeps_its_other_subscribers",
@@ -9030,11 +9063,14 @@
           "conformance.runtime::an_empty_fixed_list_delta_publishes_and_wakes_its_reader_once",
           "conformance.runtime::an_entry_past_a_gap_leaves_the_positions_between_not_valid",
           "conformance.runtime::an_input_tick_alone_is_not_a_scheduler_wake",
+          "conformance.runtime::moving_the_surviving_tag_withdraws_the_earlier_wake",
+          "conformance.runtime::one_cancellation_removes_a_repeated_untagged_wake",
           "conformance.runtime::passivation_changes_wakes_and_preserves_data",
           "conformance.runtime::rebinding_an_alarm_nodes_input_does_not_run_the_handler_again",
           "conformance.runtime::reducing_a_list_past_its_length_leaves_it_empty",
           "conformance.runtime::removing_a_position_that_never_held_a_value_is_ignored",
           "conformance.runtime::scalar_only_tuple_deltas_preserve_an_empty_fixed_list_child",
+          "conformance.runtime::the_empty_tag_and_an_omitted_tag_can_share_a_time",
           "conformance.runtime::the_first_empty_fixed_list_input_wakes_its_reader"
         ],
         "runtime_realtime": []
@@ -10562,8 +10598,8 @@
   "suite_counts": {
     "core_conformance": 266,
     "language_accepted": 302,
-    "language_rejected": 625,
-    "runtime": 532,
+    "language_rejected": 628,
+    "runtime": 540,
     "runtime_realtime": 2
   }
 }
