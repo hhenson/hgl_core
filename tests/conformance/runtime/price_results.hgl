@@ -154,8 +154,7 @@ fn check_origin(a: result<i64, error>, checked_error: error, read: i64, reader_e
     cache reader_node: str = ""
     when modified(a) && valid(a) {
         if valid(checked_error) { return -2 }
-        let failed = modified(reader_error) && valid(reader_error)
-        if failed {
+        if modified(reader_error) && valid(reader_error) {
             let origin = reader_error.context
             if origin == null { return -5 }
             if origin.phase != "evaluate" || origin.evaluation_time != clock.evaluation_time {
@@ -169,13 +168,16 @@ fn check_origin(a: result<i64, error>, checked_error: error, read: i64, reader_e
             if reader_node == "" || origin.node != reader_node { return -9 }
         }
         if is_ok(a) {
-            if failed || !modified(read) { return -3 }
+            if modified(reader_error) { return -3 }
+            if !modified(read) { return -3 }
             if read != a.value { return -3 }
             return read
         }
         if a.error.context != null { return -4 }
         if modified(read) { return -8 }
-        if failed && reader_error == a.error { return -1 }
+        if modified(reader_error) && valid(reader_error) {
+            if reader_error == a.error { return -1 }
+        }
         return -7
     }
 }
