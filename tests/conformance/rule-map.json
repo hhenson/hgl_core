@@ -1929,16 +1929,19 @@
           "conformance.language.rejected::invalidate_value_input"
         ],
         "runtime": [
+          "conformance.runtime::a_bound_outcome_can_feed_both_readers",
           "conformance.runtime::a_later_probe_does_not_replay_a_passive_invalidation",
           "conformance.runtime::a_lifted_default_returns_after_invalidation",
           "conformance.runtime::a_passive_invalidation_is_visible_but_unmodified_on_a_probe",
           "conformance.runtime::a_sibling_tick_cannot_admit_a_node_with_an_invalid_input",
           "conformance.runtime::a_single_modified_guard_skips_invalidation",
+          "conformance.runtime::a_withdrawal_clears_all_three_forms_of_a_price",
           "conformance.runtime::an_active_invalidation_wakes_the_input_handler",
           "conformance.runtime::an_active_invalidation_wakes_the_node_without_a_data_tick",
           "conformance.runtime::an_empty_dictionary_delta_ticks_only_where_it_makes_the_dictionary_valid",
           "conformance.runtime::an_empty_list_delta_ticks_only_where_it_makes_the_list_valid",
           "conformance.runtime::an_empty_set_delta_ticks_only_where_it_makes_the_set_valid",
+          "conformance.runtime::an_error_and_a_null_are_two_valid_inputs_until_withdrawn",
           "conformance.runtime::dictionary_key_moves_to_invalid",
           "conformance.runtime::growing_list_position_becomes_invalid",
           "conformance.runtime::named_inputs_and_conjoined_guards_match_different_ticks",
@@ -2308,6 +2311,8 @@
         ],
         "runtime": [
           "conformance.runtime::a_bound_child_is_read_in_the_form_of_each_use",
+          "conformance.runtime::a_bound_outcome_can_feed_both_readers",
+          "conformance.runtime::a_capture_of_the_producer_does_not_protect_a_strict_reader",
           "conformance.runtime::a_composed_call_can_publish_its_whole_result",
           "conformance.runtime::a_composed_call_can_raise_at_its_node",
           "conformance.runtime::a_composed_result_can_publish_null_on_failure",
@@ -2317,9 +2322,12 @@
           "conformance.runtime::a_nullable_success_is_distinct_from_a_failure",
           "conformance.runtime::a_partial_dictionary_whole_reads_as_err",
           "conformance.runtime::a_partial_dictionary_whole_reads_as_null",
+          "conformance.runtime::a_required_price_raises_even_beside_the_two_data_forms",
           "conformance.runtime::a_runtime_tuple_child_takes_result_and_nullable_forms",
           "conformance.runtime::a_value_place_reads_a_fallible_nullable_success",
           "conformance.runtime::a_value_place_selects_the_result_form",
+          "conformance.runtime::a_withdrawal_clears_all_three_forms_of_a_price",
+          "conformance.runtime::an_error_and_a_null_are_two_valid_inputs_until_withdrawn",
           "conformance.runtime::child_equality_raises_for_an_unset_operand",
           "conformance.runtime::child_null_checks_read_the_nullable_form",
           "conformance.runtime::child_operator_calls_keep_the_result",
@@ -2333,6 +2341,7 @@
           "conformance.runtime::generic_nullable_duration_delta",
           "conformance.runtime::generic_nullable_whole_dictionary_read",
           "conformance.runtime::generic_nullable_whole_list_read",
+          "conformance.runtime::only_the_captured_reader_reports_the_failed_read",
           "conformance.runtime::operator_prefers_fewer_result_reads",
           "conformance.runtime::phase_failures",
           "conformance.runtime::reads_in_the_consumer",
@@ -2386,6 +2395,7 @@
         ],
         "runtime": [
           "conformance.runtime::a_returned_error_is_a_value_at_a_capture_boundary",
+          "conformance.runtime::an_error_and_a_null_are_two_valid_inputs_until_withdrawn",
           "conformance.runtime::returned_error_differs_from_silence_invalidation_and_null",
           "conformance.runtime::tagged_outcomes_publish_each_repeat"
         ],
@@ -2431,7 +2441,9 @@
           "conformance.language.rejected::an_error_code_that_no_block_declares"
         ],
         "runtime": [
+          "conformance.runtime::a_bound_outcome_can_feed_both_readers",
           "conformance.runtime::a_declared_code_stops_the_run",
+          "conformance.runtime::only_the_captured_reader_reports_the_failed_read",
           "conformance.runtime::propagating_a_retained_error_preserves_its_origin"
         ],
         "runtime_realtime": []
@@ -2452,12 +2464,14 @@
           "conformance.language.rejected::str_result_read_under_a_bool_error"
         ],
         "runtime": [
+          "conformance.runtime::a_capture_of_the_producer_does_not_protect_a_strict_reader",
           "conformance.runtime::a_captured_failure_keeps_the_child_live",
           "conformance.runtime::a_composed_call_can_raise_at_its_node",
           "conformance.runtime::a_connection_reads_a_fallible_nullable_success",
           "conformance.runtime::a_held_failure_returns_the_same_error",
           "conformance.runtime::a_null_read_fails_with_value_null",
           "conformance.runtime::a_nullable_success_is_distinct_from_a_failure",
+          "conformance.runtime::a_required_price_raises_even_beside_the_two_data_forms",
           "conformance.runtime::a_returned_error_is_a_value_at_a_capture_boundary",
           "conformance.runtime::a_value_place_reads_a_fallible_nullable_success",
           "conformance.runtime::a_value_place_selects_the_result_form",
@@ -2503,6 +2517,7 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_capture_of_the_producer_does_not_protect_a_strict_reader",
           "conformance.runtime::a_captured_error_ticks_again_then_stays_valid",
           "conformance.runtime::a_captured_failure_keeps_the_child_live",
           "conformance.runtime::a_raises_block_with_evals_goes_on_after_it",
@@ -2515,6 +2530,7 @@
           "conformance.runtime::captures_values_and_errors_from_a_candidate_node",
           "conformance.runtime::direct_keys_follow_entries",
           "conformance.runtime::lifted_null_before_admission",
+          "conformance.runtime::only_the_captured_reader_reports_the_failed_read",
           "conformance.runtime::propagating_a_retained_error_preserves_its_origin",
           "conformance.runtime::stop_failures_cross_a_capture_boundary",
           "conformance.runtime::unpublished_and_retained",
@@ -7500,6 +7516,7 @@
         "language_rejected": [],
         "runtime": [
           "conformance.runtime::a_failed_run_leaves_no_store_for_the_next_run",
+          "conformance.runtime::a_required_price_raises_even_beside_the_two_data_forms",
           "conformance.runtime::an_earlier_recording_survives_a_second_run",
           "conformance.runtime::the_first_node_to_start_is_the_last_to_stop"
         ],
@@ -10509,7 +10526,7 @@
     "core_conformance": 256,
     "language_accepted": 302,
     "language_rejected": 625,
-    "runtime": 526,
+    "runtime": 532,
     "runtime_realtime": 2
   }
 }
