@@ -3365,13 +3365,13 @@ export operator getitem_<C, K, V>(container: C, key: K) -> V
 /**
 Read a named field or member: `x.name` is `getattr_(x, "name")`.
 
-Core's read contract covers fields of a struct or an `error`, alongside
-candidates a program declares for a type with no member of its own, such
-as an enum. A struct's or an `error`'s dot binds core's candidate
-whatever is declared, a generic candidate included, or, of a hook's
-child, calls none (GEN-19c); a candidate declared outside core naming one
-of them as its first parameter's type rejects where declared (GEN-19,
-condition 6).
+Core supplies the fields of a struct or an `error` and the read-only
+date and clock properties. Those reads bind Core's candidate whatever
+a program declares, even a generic candidate. A hook's child calls none
+(GEN-19c). A candidate declared outside Core naming one of these types
+as its first parameter's type rejects where declared (GEN-19,
+condition 6). A program can supply a candidate for its own type with
+no members, such as an enum.
 The member name is a constant `str`. Written with one,
 `getattr_(x, "name")` is the read `x.name` and binds as it does (GEN-19b):
 of a structural connection's field it is the structural projection. An
@@ -3387,6 +3387,9 @@ first parameter's type rejects where declared (GEN-19c, condition 5).
 | Value | Member | Result |
 | --- | --- | --- |
 | Struct or `error` | Field name (`const str`) | That field's value |
+| `date` | `year`, `month`, `day` | An `i64`. Months and days start at 1 |
+| `time`, `zoned_time` | `hour`, `minute`, `second`, `microsecond` | An `i64`. Each part starts at 0 |
+| `civil_datetime`, `datetime`, `zoned_datetime` | Both sets of properties | An `i64` in local civil time, UTC or the value's own zone, respectively |
 | User type that is no struct, with `getattr_` | Constant `str` | What the selected candidate returns |
 
 Type Args:
@@ -3394,7 +3397,7 @@ Type Args:
     V: The type of the member returned.
 
 Args:
-    value: The struct, `error`, or user value read.
+    value: The struct, `error`, date or time value, or user value read.
     name: The constant member name.
 
 Returns:
@@ -3433,8 +3436,8 @@ Examples:
     ~~~
 
 Rules:
-    IDX-1, IDX-2, IDX-5, IDX-6, GEN-19, GEN-21, EXPR-7, FN-6, FN-11, FN-12,
-    LIFT-11
+    IDX-1, IDX-2, IDX-5, IDX-6, IDX-8, TYPE-2, GEN-19, GEN-20, GEN-21,
+    EXPR-7, FN-6, FN-11, FN-12, LIFT-11
 */
 export operator getattr_<S, V>(value: S, const name: str) -> V
 

@@ -2,7 +2,9 @@
 
 Status: agreed baseline, explicit operator configuration, approximate equality,
 full comparison, IEEE division default, the zero policy of every division,
-and checked-division result contract. No native ABI is specified. The
+and checked-division result contract. NUM-13 and NUM-14, `abs` and `sqrt`,
+are agreed, and `hgl/` does not yet declare either. No native ABI is
+specified. The
 [rule map](../tests/conformance/rule-map.json) lists each rule's cases.
 
 ## Contract
@@ -112,6 +114,30 @@ abs(a - b) <= max(abs_tolerance,
   division does not admit is a source rejection, `operator.no_candidate`.
   Under `.ieee` a floor division or a modulo with an `f64` operand is what
   IEEE arithmetic makes of the zero divisor.
+- **NUM-13.** `abs` is an operator, `abs<T, O>(value: T) -> O`, called by
+  name: `abs(-2.5)`. Core's candidates take an `i64`, an `f64` and a
+  `duration`. Each gives a value of the operand's type that is not below
+  zero: the operand, or its negation. The least `i64` and the least
+  `duration` have no negation,
+  and `abs` of either is an HGL error with code `numeric.out_of_range`
+  (NUM-2, OPS-10). `abs(-0.0)` is `0.0`, and `abs` of a NaN is a NaN. A
+  `tenor` has no candidate (`operator.no_candidate`). A program can
+  declare a candidate for a type of its own (GEN-4, GEN-5). Core's
+  candidates are value candidates: a call on a connection lifts (the
+  language's FN-6) and ticks each time the connection ticks, even with
+  the same result. The option `abs` of `==` (NUM-11) is a name written
+  in braces. It is no call of this operator, and both can stand in one
+  expression.
+- **NUM-14.** `sqrt` is an operator, `sqrt<T>(value: T) -> f64`, called by
+  name: `sqrt(2.0)`. Core's candidates take an `f64` and an `i64`. Each
+  gives the `f64` nearest to the exact square root. An `i64` is first made the
+  nearest `f64`, as `convert<f64>` makes it (OPS-4). The square root of a
+  number below zero is NaN, and nothing fails, as `0.0 / 0.0` fails
+  nothing (NUM-3). `sqrt(-0.0)` is `-0.0`, the square root of positive
+  infinity is positive infinity, and that of a NaN is a NaN. `sqrt`
+  takes no option. A program can declare a candidate for a type of its
+  own (GEN-4, GEN-5). Core's candidates are value candidates and lift as
+  those of `abs` do (NUM-13). A NaN result is present data (NUM-8).
 
 | Numeric expression | Full-comparison outcomes producing true |
 | --- | --- |
@@ -179,6 +205,16 @@ NaN/infinity names in the table describe outcomes, not source literal syntax.
 | Scalar tolerance helper configuring a temporal comparison over several ticks | Helper called once during graph construction; bound tolerance reused |
 | Tolerance helper inside a runtime-hook comparison evaluated several times | Helper called for each reached comparison evaluation |
 | Temporal endpoint supplied to the scalar `abs` option in composition, in either spelling | Source rejection, `connection.as_constant`; no implicit extra temporal input |
+| `abs(-3)`; `abs(-2.5)`; `abs(-90s)` | `3`; `2.5`; `90s` |
+| `abs` of the minimum i64; `abs` of the least duration | HGL errors with code `numeric.out_of_range`, without wrapping |
+| `1.0 / abs(-0.0)`; `abs` of a NaN | Positive infinity; NaN |
+| `abs(1M - 2D)` | Source rejection, `operator.no_candidate` |
+| `abs(1.0 - 1.005) <= 0.01`; `1.0 =={abs: abs(-0.01)} 1.005` | true; true: the option and the operator are separate names |
+| `sqrt(2.0)`; `sqrt(4)`; `sqrt(0.25)` | `1.4142135623730951`; `2.0`; `0.5` |
+| `sqrt(-1.0)`; `sqrt(-4)`; `sqrt` of a NaN | NaN in each case; no HGL error |
+| `1.0 / sqrt(-0.0)`; `sqrt` of positive infinity | Negative infinity; positive infinity |
+| `sqrt(9007199254740993)` | `94906265.62425156`, the square root of `9007199254740992.0` |
+| `abs` lifted over a connection that ticks -1.5 and then 1.5 | Two ticks of `1.5` |
 
 ## Checked-division examples
 
@@ -199,3 +235,23 @@ const fn percentage(a: f64, b: f64) -> result<f64, error> {
 the scaled quotient. Deliberate source rejection: a runtime-varying zero policy
 cannot select between f64 and result return types. Executable conformance is
 planned; these fragments declare no native entry points.
+
+## `abs` for a program's own type
+
+Accepted illustration, complete module (NUM-13). Conformance planned.
+
+```hgl
+module examples.money
+
+struct Money {
+    amount: f64
+    currency: str
+}
+
+impl const fn abs(value: Money) -> Money =>
+    Money(amount: abs(value.amount), currency: value.currency)
+
+test owed {
+    assert abs(Money(amount: -4.0, currency: "EUR")).amount == 4.0
+}
+```
