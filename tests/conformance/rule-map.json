@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 238,
+  "cases_with_more_than_three_rules": 242,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "fb16dde626deb1af4f3621f66b6cc5c5cf710ab3",
   "rules": {
@@ -2025,6 +2025,7 @@
         "core_conformance": [
           "core_conformance::graph_format_borrowed_input_loses_validity",
           "core_conformance::identity_arithmetic_invalidates_and_recovers",
+          "core_conformance::identity_arithmetic_leaves_out_an_operand_that_loses_its_last_part",
           "core_conformance::identity_arithmetic_of_structs",
           "core_conformance::identity_arithmetic_publications",
           "core_conformance::keyed_map_removes_a_child_result_on_invalidation",
@@ -2071,7 +2072,8 @@
     "END-5": {
       "cases": {
         "core_conformance": [
-          "core_conformance::graph_format_borrowed_input_loses_validity"
+          "core_conformance::graph_format_borrowed_input_loses_validity",
+          "core_conformance::identity_arithmetic_of_other_whole_values"
         ],
         "language_accepted": [],
         "language_rejected": [],
@@ -3724,6 +3726,8 @@
           "core_conformance::fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position",
           "core_conformance::fixed_nullable_ordered_keeps_member_and_seed_ticks_separate",
           "core_conformance::fixed_nullable_tree_leaves_an_unchanged_pair_idle",
+          "core_conformance::fixed_tree_reduction_does_not_drop_the_members_it_waits_for",
+          "core_conformance::fixed_tree_reduction_waits_for_a_partly_valid_member",
           "core_conformance::lifted_value_getitem_reads_lookup_and_repeat"
         ],
         "language_accepted": [],
@@ -3754,6 +3758,8 @@
     "FN-12": {
       "cases": {
         "core_conformance": [
+          "core_conformance::fixed_tree_reduction_does_not_drop_the_members_it_waits_for",
+          "core_conformance::fixed_tree_reduction_waits_for_a_partly_valid_member",
           "core_conformance::lifted_value_getitem_reads_lookup_and_repeat"
         ],
         "language_accepted": [],
@@ -7507,10 +7513,13 @@
           "core_conformance::identity_arithmetic_fails_for_a_growing_list_with_a_gap",
           "core_conformance::identity_arithmetic_invalidates_and_recovers",
           "core_conformance::identity_arithmetic_is_generic",
+          "core_conformance::identity_arithmetic_leaves_out_a_growing_list_that_shrinks_to_a_gap",
+          "core_conformance::identity_arithmetic_leaves_out_an_operand_that_loses_its_last_part",
           "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
           "core_conformance::identity_arithmetic_of_other_whole_values",
           "core_conformance::identity_arithmetic_of_structs",
           "core_conformance::identity_arithmetic_publications",
+          "core_conformance::identity_arithmetic_reads_a_gap_in_a_list_of_floats",
           "core_conformance::identity_arithmetic_takes_an_integer_literal_as_a_price",
           "core_conformance::repeated_invalidation_is_silent",
           "core_conformance::unconfigured_arithmetic_uses_lifting"
@@ -7583,6 +7592,7 @@
       "cases": {
         "core_conformance": [
           "core_conformance::fixed_nullable_ordered_keeps_member_and_seed_ticks_separate",
+          "core_conformance::fixed_nullable_reduction_takes_a_member_with_an_unset_optional_field",
           "core_conformance::fixed_nullable_reduction_takes_struct_members",
           "core_conformance::fixed_nullable_reduction_takes_tuple_members",
           "core_conformance::fixed_nullable_tree_leaves_an_unchanged_pair_idle",
@@ -7591,8 +7601,11 @@
           "core_conformance::fixed_reduction_distinguishes_a_null_from_an_invalid_nullable_member",
           "core_conformance::fixed_reduction_follows_the_callbacks_validity",
           "core_conformance::fixed_reduction_passes_null_to_a_nullable_combiner",
+          "core_conformance::fixed_reduction_passes_over_a_member_that_loses_its_last_part",
           "core_conformance::fixed_reduction_restarts_the_callback_when_a_member_returns",
+          "core_conformance::fixed_tree_reduction_does_not_drop_the_members_it_waits_for",
           "core_conformance::fixed_tree_reduction_uses_its_zero_when_no_member_is_valid",
+          "core_conformance::fixed_tree_reduction_waits_for_a_partly_valid_member",
           "core_conformance::growing_ordered_fold_skips_invalid_positions"
         ],
         "language_accepted": [],
@@ -7605,7 +7618,7 @@
         "runtime_realtime": []
       },
       "source": "spec/mapping.md",
-      "status": "agreed"
+      "status": "mixed"
     },
     "RED-3": {
       "cases": {
@@ -7618,7 +7631,9 @@
           "core_conformance::fixed_reduce_selects_tree_and_ordered_folds",
           "core_conformance::fixed_reduction_follows_the_callbacks_validity",
           "core_conformance::fixed_reduction_passes_null_to_a_nullable_combiner",
-          "core_conformance::fixed_tree_reduction_uses_its_zero_when_no_member_is_valid"
+          "core_conformance::fixed_tree_reduction_does_not_drop_the_members_it_waits_for",
+          "core_conformance::fixed_tree_reduction_uses_its_zero_when_no_member_is_valid",
+          "core_conformance::fixed_tree_reduction_waits_for_a_partly_valid_member"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -7653,12 +7668,14 @@
         "core_conformance": [
           "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal",
           "core_conformance::fixed_nullable_ordered_keeps_member_and_seed_ticks_separate",
+          "core_conformance::fixed_nullable_reduction_takes_a_member_with_an_unset_optional_field",
           "core_conformance::fixed_nullable_reduction_takes_struct_members",
           "core_conformance::fixed_nullable_reduction_takes_tuple_members",
           "core_conformance::fixed_ordered_reduction_requires_a_valid_seed",
           "core_conformance::fixed_reduce_selects_tree_and_ordered_folds",
           "core_conformance::fixed_reduction_follows_the_callbacks_validity",
           "core_conformance::fixed_reduction_passes_null_to_a_nullable_combiner",
+          "core_conformance::fixed_reduction_passes_over_a_member_that_loses_its_last_part",
           "core_conformance::growing_ordered_fold_skips_invalid_positions",
           "core_conformance::growing_ordered_fold_waits_for_its_seed",
           "core_conformance::growing_ordered_fold_wires_the_selected_temporal_instance"
@@ -8680,6 +8697,8 @@
       "cases": {
         "core_conformance": [
           "core_conformance::identity_arithmetic_invalidates_and_recovers",
+          "core_conformance::identity_arithmetic_leaves_out_a_growing_list_that_shrinks_to_a_gap",
+          "core_conformance::identity_arithmetic_leaves_out_an_operand_that_loses_its_last_part",
           "core_conformance::identity_arithmetic_of_other_whole_values",
           "core_conformance::identity_arithmetic_of_structs",
           "core_conformance::identity_arithmetic_publications",
@@ -8854,11 +8873,13 @@
     "TIME-1": {
       "cases": {
         "core_conformance": [
+          "core_conformance::fixed_nullable_reduction_takes_a_member_with_an_unset_optional_field",
           "core_conformance::fixed_nullable_reduction_takes_struct_members",
           "core_conformance::fixed_nullable_reduction_takes_tuple_members",
           "core_conformance::identity_arithmetic_fails_for_a_growing_list_with_a_gap",
           "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
-          "core_conformance::identity_arithmetic_of_structs"
+          "core_conformance::identity_arithmetic_of_structs",
+          "core_conformance::identity_arithmetic_reads_a_gap_in_a_list_of_floats"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -9173,6 +9194,7 @@
       "cases": {
         "core_conformance": [
           "core_conformance::dictionary_keys_tick_with_membership",
+          "core_conformance::identity_arithmetic_leaves_out_a_growing_list_that_shrinks_to_a_gap",
           "core_conformance::keyed_map_ignores_unpublished_children",
           "core_conformance::keyed_map_keeps_nested_result_deltas",
           "core_conformance::keyed_map_publishes_an_empty_child_dictionary",
@@ -9296,7 +9318,10 @@
     "TIME-9": {
       "cases": {
         "core_conformance": [
-          "core_conformance::a_hook_reads_a_struct_child_as_an_endpoint"
+          "core_conformance::a_hook_reads_a_struct_child_as_an_endpoint",
+          "core_conformance::fixed_reduction_passes_over_a_member_that_loses_its_last_part",
+          "core_conformance::identity_arithmetic_leaves_out_a_growing_list_that_shrinks_to_a_gap",
+          "core_conformance::identity_arithmetic_leaves_out_an_operand_that_loses_its_last_part"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -9374,6 +9399,7 @@
           "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal",
           "core_conformance.rolling_always_equal::rolling_always_equal_does_not_affect_rules",
           "core_conformance::identity_arithmetic_fails_for_a_growing_list_with_a_gap",
+          "core_conformance::identity_arithmetic_leaves_out_an_operand_that_loses_its_last_part",
           "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
           "core_conformance::identity_arithmetic_of_other_whole_values"
         ],
@@ -10915,7 +10941,7 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 274,
+    "core_conformance": 281,
     "language_accepted": 302,
     "language_rejected": 634,
     "runtime": 573,

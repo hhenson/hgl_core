@@ -334,7 +334,7 @@ result that have the required `add_`. A held null and an `err` are values,
 so each is given to `add_`, which here gives its right operand.
 
 Rules:
-    OPS-9, TADD-2, TADD-3, TST-1
+    OPS-9, END-5, TADD-2, TADD-3, TST-1
 
 Status:
     agreed
@@ -353,8 +353,10 @@ test identity_arithmetic_of_other_whole_values {
     fn result_sum(lhs: result<i64, error>, rhs: result<i64, error>) -> result<i64, error> =>
         lhs +{invalid: .identity} rhs
 
-    assert eval set_sum(lhs: [{1, 2}, _], rhs: [_, {1, 2, 3}]) ==
-        [{1, 2}, delta<set<i64>>(added: {3,})]
+    # A left operand that changes alone leaves the members as they are, which
+    # is no tick of a set (END-5).
+    assert eval set_sum(lhs: [{1, 2}, _, {1, 2, 4}], rhs: [_, {1, 2, 3}, _]) ==
+        [{1, 2}, delta<set<i64>>(added: {3,}), _]
     assert eval dictionary_sum(lhs: [["a": 1], _], rhs: [_, ["a": 2]]) == [["a": 1], ["a": 2]]
     assert eval nullable_sum(lhs: [IdentityPair(x: 1, y: 2), _], rhs: [_, null]) ==
         [IdentityPair(x: 1, y: 2), null]
@@ -391,4 +393,129 @@ test identity_arithmetic_fails_for_a_growing_list_with_a_gap {
     assert raises("value.unset_read") {
         eval growing_difference(lhs: [[1], delta<list<i64>>(updated: {2: 3})], rhs: [[9], _])
     }
+}
+
+struct IdentityPrices {
+    prices: list<f64>
+}
+
+impl const fn add_(lhs: IdentityPrices, rhs: IdentityPrices) -> IdentityPrices => rhs
+
+fn prices_sum(lhs: IdentityPrices, rhs: IdentityPrices) -> f64 {
+    let combined = identity_sum(lhs, rhs)
+    return combined.prices[0]
+}
+
+fn list_prices_sum(lhs: list<f64>, rhs: list<f64>) -> f64 {
+    let combined = lhs +{invalid: .identity} rhs
+    return combined[0]
+}
+
+/**
+A gap in a growing list of `f64` reads as NaN, so identity addition takes the
+list, and a struct that holds it, as an operand with a value.
+
+`add_` gives its right operand here. Its gap is at position one in the second
+step, and the result shows that the right operand took part.
+
+Rules:
+    OPS-9, TIME-1
+
+Status:
+    agreed
+*/
+test identity_arithmetic_reads_a_gap_in_a_list_of_floats {
+    assert eval list_prices_sum(
+        lhs: [[1.0], _],
+        rhs: [_, delta<list<f64>>(updated: {0: 5.0, 2: 3.0})]) == [1.0, 5.0]
+    assert eval prices_sum(
+        lhs: [IdentityPrices(prices: [1.0]), _],
+        rhs: [_, delta<IdentityPrices>(prices: delta<list<f64>>(updated: {0: 5.0, 2: 3.0}))]) ==
+        [1.0, 5.0]
+}
+
+fn second_price_difference(lhs: list<f64>, rhs: list<f64>) -> f64 {
+    let combined = lhs -{invalid: .identity} rhs
+    return combined[1]
+}
+
+/**
+A growing list that shrinks until only gaps are left is not valid, so identity
+arithmetic takes the other operand alone and does not read the list.
+
+Position one of the list is set and position zero is a gap. Shrinking it to
+one position leaves the gap. The sum and the difference of the `list<i64>`
+start after that: reading the gap fails, as the last case shows. The
+difference of the `list<f64>` runs throughout. It gives the left operand
+while that is valid, and then the right one, which `neg_` leaves as it is.
+
+Rules:
+    OPS-9, TADD-3, TIME-7, TIME-9
+
+Status:
+    agreed
+*/
+test identity_arithmetic_leaves_out_a_growing_list_that_shrinks_to_a_gap {
+    fn late_sum(
+        lhs: list<i64>, rhs: list<i64>, before: list<i64>, on: bool) -> list<i64> =>
+        if on { lhs +{invalid: .identity} rhs } else { before }
+    fn late_difference(
+        lhs: list<i64>, rhs: list<i64>, before: list<i64>, on: bool) -> list<i64> =>
+        if on { lhs -{invalid: .identity} rhs } else { before }
+
+    assert eval late_sum(
+        lhs: [delta<list<i64>>(updated: {1: 3}), delta<list<i64>>(size_modified: 1), _],
+        rhs: [[9], _, _], before: [[0], _, _], on: [false, _, true]) == [[0], _, [9]]
+    assert eval late_sum(
+        lhs: [[9], _, _],
+        rhs: [delta<list<i64>>(updated: {1: 3}), delta<list<i64>>(size_modified: 1), _],
+        before: [[0], _, _], on: [false, _, true]) == [[0], _, [9]]
+    assert eval late_difference(
+        lhs: [delta<list<i64>>(updated: {1: 3}), delta<list<i64>>(size_modified: 1), _],
+        rhs: [[9], _, _], before: [[0], _, _], on: [false, _, true]) == [[0], _, [9]]
+    assert eval second_price_difference(
+        lhs: [delta<list<f64>>(updated: {1: 3.0}), delta<list<f64>>(size_modified: 1)],
+        rhs: [[9.0, 8.0], _]) == [3.0, 8.0]
+    assert raises("value.unset_read") {
+        eval late_sum(
+            lhs: [delta<list<i64>>(updated: {1: 3}), _, _],
+            rhs: [[9], _, _], before: [[0], _, _], on: [false, _, true])
+    }
+}
+
+/**
+An operand that loses its last part is not valid, so identity arithmetic takes
+the other operand alone. The result is invalid when neither has a part left.
+
+The operations of `list<i64, 2>` are those that
+`identity_arithmetic_of_fixed_lists_and_tuples` declares.
+
+Rules:
+    OPS-9, END-4, TADD-3, TIME-9, TST-1
+
+Status:
+    agreed
+*/
+test identity_arithmetic_leaves_out_an_operand_that_loses_its_last_part {
+    fn row_sum(rows: list<list<i64, 2>, 2>) -> list<i64, 2> =>
+        rows[0] +{invalid: .identity} rows[1]
+    fn row_difference(rows: list<list<i64, 2>, 2>) -> list<i64, 2> =>
+        rows[0] -{invalid: .identity} rows[1]
+    fn row_validity(value: list<i64, 2>) -> bool {
+        when valid([]) { return valid(value) }
+    }
+    fn row_sum_validity(rows: list<list<i64, 2>, 2>) -> bool => row_validity(row_sum(rows))
+
+    assert eval row_sum(rows: [
+        [[1, 2], [5, 7]],
+        delta<list<list<i64, 2>, 2>>(updated: {0: delta<list<i64, 2>>(removed: {0, 1})}),
+    ]) == [[6, 9], [5, 7]]
+    assert eval row_difference(rows: [
+        [[1, 2], [5, 7]],
+        delta<list<list<i64, 2>, 2>>(updated: {0: delta<list<i64, 2>>(removed: {0, 1})}),
+    ]) == [[-4, -5], [-5, -7]]
+    assert eval row_sum_validity(rows: [
+        delta<list<list<i64, 2>, 2>>(updated: {0: delta<list<i64, 2>>(updated: {0: 1, 1: 2})}),
+        delta<list<list<i64, 2>, 2>>(updated: {0: delta<list<i64, 2>>(removed: {0, 1})}),
+    ]) == [true, false]
 }

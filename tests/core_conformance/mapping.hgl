@@ -858,6 +858,76 @@ test fixed_tree_reduction_uses_its_zero_when_no_member_is_valid {
     ) == [_, 0, 4]
 }
 
+const fn sum_reduction_pairs(left: tuple<i64, i64>, right: tuple<i64, i64>) -> tuple<i64, i64> =>
+    (left[0] + right[0], left[1] + right[1])
+
+# The hgraph target gives a tuple's connection to `zero` only where it is written
+# as nullable.
+fn pair_tree(pairs: list<tuple<i64, i64>, 2>, zero: tuple<i64, i64>?) -> tuple<i64, i64> =>
+    reduce{associative: true}(sum_reduction_pairs, pairs, zero)
+
+fn three_pair_tree(pairs: list<tuple<i64, i64>, 3>, zero: tuple<i64, i64>?) -> tuple<i64, i64> =>
+    reduce{associative: true}(sum_reduction_pairs, pairs, zero)
+
+/**
+A tree that waits for a member to be whole does not give its zero.
+
+Both members are valid in the first cycle, and the second has no value at
+position one, so the value function is not evaluated. The zero is valid in
+that cycle and is not the result: there are members to reduce. It is the
+result once both are withdrawn.
+
+Rules:
+    RED-2, RED-3, FN-11, FN-12
+
+Status:
+    agreed
+*/
+test fixed_tree_reduction_waits_for_a_partly_valid_member {
+    assert eval pair_tree(
+        pairs: [
+            delta<list<tuple<i64, i64>, 2>>(updated: {0: (1, 2), 1: (3, null)}),
+            delta<list<tuple<i64, i64>, 2>>(updated: {1: (null, 4)}),
+            delta<list<tuple<i64, i64>, 2>>(removed: {0, 1}),
+        ],
+        zero: [(0, 0), _, _],
+    ) == [_, (4, 6), (0, 0)]
+    # The zero is the result until a member arrives, and is not given again.
+    assert eval pair_tree(
+        pairs: [
+            _,
+            delta<list<tuple<i64, i64>, 2>>(updated: {0: (1, 2), 1: (3, null)}),
+            delta<list<tuple<i64, i64>, 2>>(updated: {1: (null, 4)}),
+        ],
+        zero: [(0, 0), _, _],
+    ) == [(0, 0), _, (4, 6)]
+}
+
+/**
+A tree that waits for a member to be whole does not give the members beside it.
+
+The first pair waits for position one of its second member. The third member
+is whole, and is not the result alone.
+
+Proposed: that the reduction waits (RED-2).
+
+Rules:
+    RED-2, RED-3, FN-11, FN-12
+
+Status:
+    proposed
+*/
+test fixed_tree_reduction_does_not_drop_the_members_it_waits_for {
+    assert eval three_pair_tree(
+        pairs: [
+            delta<list<tuple<i64, i64>, 3>>(updated: {0: (1, 2), 1: (3, null), 2: (5, 6)}),
+            delta<list<tuple<i64, i64>, 3>>(updated: {1: (null, 4)}),
+            delta<list<tuple<i64, i64>, 3>>(removed: {1,}),
+        ],
+        zero: [(0, 0), _, _],
+    ) == [_, (9, 12), (6, 8)]
+}
+
 fn count_reduction_step(accumulated: i64, member: i64) -> i64 {
     state visits: i64 = 0
     when {
@@ -1125,6 +1195,64 @@ test fixed_nullable_reduction_takes_struct_members {
         delta<list<ReductionLeg, 3>>(updated: {2: delta<ReductionLeg>(x: 3, y: 4)}),
         delta<list<ReductionLeg, 3>>(removed: {0,}),
     ]) == [ReductionLeg(x: 11, y: 11), ReductionLeg(x: 9, y: 10), ReductionLeg(x: 13, y: 14)]
+}
+
+const fn append_row(accumulated: i64, row: list<i64, 2>) -> i64 =>
+    accumulated * 10 + row[0] + row[1]
+
+fn plain_ordered_rows(rows: list<list<i64, 2>, 2>) -> i64 => reduce(append_row, rows, 1)
+
+/**
+A member that loses its last part is not valid, and a reduction passes over it.
+
+The tree form over these members is not run: the target writes no connection
+of a `list<i64, 2>?`, which its `zero` is (hgl-compiler#2351).
+
+Rules:
+    RED-2, RED-5, TIME-9
+
+Status:
+    agreed
+*/
+test fixed_reduction_passes_over_a_member_that_loses_its_last_part {
+    assert eval plain_ordered_rows(rows: [
+        [[1, 1], [3, 4]],
+        delta<list<list<i64, 2>, 2>>(updated: {0: delta<list<i64, 2>>(removed: {0, 1})}),
+    ]) == [127, 17]
+}
+
+struct ReductionOrder {
+    leg: ReductionLeg
+    size: i64
+    note: i64?
+}
+
+const fn append_nullable_order(accumulated: i64, order: ReductionOrder?) -> i64 {
+    if order == null { return accumulated * 10 + 5 }
+    let noted = if order.note == null { 0 } else { 4 }
+    return accumulated * 10 + order.leg.x + order.leg.y + order.size + noted
+}
+
+fn ordered_orders(orders: list<ReductionOrder, 1>) -> i64 =>
+    reduce(append_nullable_order, orders, 1)
+
+/**
+A nullable combiner receives a member of which only an optional field has no
+value, with null for that field.
+
+Rules:
+    RED-2, RED-5, TIME-1
+
+Status:
+    agreed
+*/
+test fixed_nullable_reduction_takes_a_member_with_an_unset_optional_field {
+    assert eval ordered_orders(orders: [
+        delta<list<ReductionOrder, 1>>(updated: {
+            0: delta<ReductionOrder>(leg: delta<ReductionLeg>(x: 1, y: 1), size: 1),
+        }),
+        delta<list<ReductionOrder, 1>>(updated: {0: delta<ReductionOrder>(note: 2)}),
+    ]) == [13, 17]
 }
 
 /**

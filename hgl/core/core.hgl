@@ -282,8 +282,9 @@ It is written `left +{invalid: .identity} right`, and `identity` is its
 only member. Without it a sum or a difference is lifted as any value
 operation is, and needs both operands valid. It takes two operands and a
 result of one type `T`, which has a value `add_(T, T) -> T`, or for `-` a
-value `sub_(T, T) -> T` and `neg_(T) -> T`; it converts nothing and
-invents no identity value. A call with the option whose operands and
+value `sub_(T, T) -> T` and `neg_(T) -> T`. Of a struct and a tuple these are
+asked of each part, and of `T` only where a part has none. It converts
+nothing and invents no identity value. A call with the option whose operands and
 result are not all of one type is admitted by no candidate, and is
 rejected with `operator.no_candidate`.
 
@@ -1267,7 +1268,9 @@ Options:
       lets the sum tick while only one operand has a value: that value
       is the sum, and the sum is invalidated when neither has one. With
       none given both need a value. It takes two operands of one type
-      `T` for which a value `T + T` gives a `T`. Written
+      `T` for which a value `T + T` gives a `T`. Of a struct and a tuple
+      that is asked of each part, and of `T` only where a part has none.
+      Written
       `left +{invalid: .identity} right`. Only temporal candidates
       declare it: a value function, a node's body and value code reject
       it.
@@ -1280,6 +1283,9 @@ Raises:
       outside its type's range, or a tenor's count outside the `i64` range.
     - `tenor.mixed_units`: a tenor of business days added to one of months
       and days.
+    - `value.unset_read`: in a graph, an operand that is a growing list with
+      a gap, where its element type has no value for one, as `i64` has none.
+      With `.identity`, also a part that is one.
 
 Ticks:
     In a graph the sum ticks each time an operand ticks while both have a
@@ -1289,6 +1295,9 @@ Ticks:
     one has a value: the sum of both, or the one value there is. When
     neither has a value any more, the sum is invalidated. A connection
     given to `calendar` ticks the sum as an operand does.
+    A set, as the sum or as a part of it, ticks only where its members
+    change, and an empty list or dictionary that stays empty does not tick
+    (END-5).
 
 Validity:
     Each operand that is a connection needs a value; with `.identity` one
@@ -1301,7 +1310,8 @@ Validity:
     operand's. Where a part's type has no `+`, declare one for it or for the
     whole type. A list, a set and a dictionary are each added whole, with
     their type's own `+`. A `list<i64>` with a gap then fails with
-    `value.unset_read`.
+    `value.unset_read`. An operand that loses its last part, or a growing
+    list that shrinks until only gaps are left, has no value.
     Proposed (OPS-9): a part that is null on one side, and null or without a
     value on the other, is null in the sum. A `+` that the whole type
     declares is called only where the parts have none, and then waits for a
@@ -1431,7 +1441,7 @@ Examples:
 
 Rules:
     RED-7, GEN-9, NUM-1, NUM-2, NUM-8, OPS-1, OPS-9, OPS-10, TEN-1, TEN-2, TEN-4, TEN-5,
-    TEN-6, TEN-7, END-1, END-4, EXPR-10, FN-3, FN-6, FN-11, GEN-5, GEN-6
+    TEN-6, TEN-7, END-1, END-4, END-5, EXPR-10, FN-3, FN-6, FN-11, GEN-5, GEN-6
 */
 export operator add_<L, R, O>(lhs: L, rhs: R) -> O
     properties<i64> { associative, commutative, identity = 0 }
@@ -1496,7 +1506,8 @@ Options:
       left value as it is, or the right value negated; the difference is
       invalidated when neither has one. With none given both need a
       value. It takes two operands of one type `T` for which a value
-      `T - T` and a value `-T` give a `T`. Written
+      `T - T` and a value `-T` give a `T`. Of a struct and a tuple these are
+      asked of each part, and of `T` only where a part has none. Written
       `left -{invalid: .identity} right`. Only temporal candidates
       declare it: a value function, a node's body and value code reject
       it.
@@ -1509,6 +1520,9 @@ Raises:
       outside its type's range, or a tenor's count outside the `i64` range.
     - `tenor.mixed_units`: a tenor of business days and one of months and
       days.
+    - `value.unset_read`: in a graph, an operand that is a growing list with
+      a gap, where its element type has no value for one, as `i64` has none.
+      With `.identity`, also a part that is one.
 
 Ticks:
     In a graph the difference ticks each time an operand ticks while both
@@ -1519,6 +1533,9 @@ Ticks:
     the left value, or the right value negated. When neither has a value
     any more, the difference is invalidated. A connection given to
     `calendar` ticks the difference as an operand does.
+    A set, as the difference or as a part of it, ticks only where its members
+    change, and an empty list or dictionary that stays empty does not tick
+    (END-5).
 
 Validity:
     Each operand that is a connection needs a value; with `.identity` one
@@ -1532,7 +1549,9 @@ Validity:
     negated where that is the right's. Where a part's type has no `-` or no
     unary `-`, declare them for it or for the whole type. A list, a set and a
     dictionary are each subtracted whole, with their type's own `-` and unary
-    `-`. A `list<i64>` with a gap then fails with `value.unset_read`.
+    `-`. A `list<i64>` with a gap then fails with `value.unset_read`. An
+    operand that loses its last part, or a growing list that shrinks until
+    only gaps are left, has no value.
     Proposed (OPS-9): a part that is null on one side, and null or without a
     value on the other, is null in the difference. The operators that the
     whole type declares are called only where the parts have none, and then
@@ -1664,7 +1683,7 @@ Examples:
 
 Rules:
     NUM-1, NUM-2, NUM-8, OPS-1, OPS-9, OPS-10, TEN-1, TEN-2, TEN-4, TEN-5,
-    TEN-6, TEN-7, END-1, END-4, EXPR-10, FN-3, FN-6, FN-11, GEN-5, GEN-6
+    TEN-6, TEN-7, END-1, END-4, END-5, EXPR-10, FN-3, FN-6, FN-11, GEN-5, GEN-6
 */
 export operator sub_<L, R, O>(lhs: L, rhs: R) -> O
 

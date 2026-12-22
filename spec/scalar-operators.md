@@ -136,18 +136,22 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   depth, and the value operations above are asked of the parts. Each field
   or position of the result is `+{invalid: .identity}`, or
   `-{invalid: .identity}`, of that part of the two operands. So an operand
-  with a part that has no value is valid. A part that one operand alone has
-  is that one's, negated where it is the right of a difference. A part that
-  neither has is not valid in the result. A part of type `T?` is taken as
-  its `T`: one that is null gives way to the other operand's, negated where
+  with a part that has no value is valid while another part of it has one
+  (the language's TIME-9). One that loses its last part is not valid, and
+  the result is what the other operand alone gives. A part that one operand
+  alone has is that one's, negated where it is the right of a difference. A
+  part that neither has is not valid in the result. A part of type `T?` is
+  taken as its `T`: one that is null gives way to the other operand's, negated where
   that is the right of a difference. Where a part's type has no such
   operation, the program declares it for that type or for the whole type.
   Declared for the whole type, the table is of the whole operands.
   A list, a set and a dictionary are operands of the table whole, and so is
   a part that is one: two that are valid give what the type's own operation
-  gives. A growing list with a gap is valid and is read whole as the
-  language's TIME-1 has it, so a `list<i64>` with one fails with
-  `value.unset_read`.
+  gives. A growing list with a gap is valid while a position of it has a
+  value, and is read whole as the language's TIME-1 has it, so a `list<i64>`
+  with one fails with `value.unset_read`. One that shrinks until only gaps
+  are left is not valid: it is not read, and the result is what the other
+  operand alone gives.
   Proposed: a part that is null on one side, and null or without a value on
   the other, is null in the result. Proposed: this is said of parts alone,
   and an operand that is itself null is a value, as above.
