@@ -5063,6 +5063,7 @@
         "core_conformance": [
           "core_conformance.business_days_always_less::business_days_always_less_does_not_affect_counts",
           "core_conformance.business_days_never_greater::business_days_never_greater_does_not_affect_counts",
+          "core_conformance.rolling_always_equal::rolling_always_equal_does_not_affect_rules",
           "core_conformance::a_program_compare_for_the_parent_is_selected",
           "core_conformance::a_struct_own_compare_is_not_used_through_the_parent",
           "core_conformance::accepted_cases_run_on_cpp",
@@ -8654,6 +8655,7 @@
     "TEN-8": {
       "cases": {
         "core_conformance": [
+          "core_conformance.rolling_always_equal::rolling_always_equal_does_not_affect_rules",
           "core_conformance::a_rule_rolls_to_a_business_day"
         ],
         "language_accepted": [],
@@ -9194,6 +9196,7 @@
           "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_graph_lines",
           "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines",
           "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal",
+          "core_conformance.rolling_always_equal::rolling_always_equal_does_not_affect_rules",
           "core_conformance::identity_arithmetic_fails_for_a_growing_list_with_a_gap",
           "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
           "core_conformance::identity_arithmetic_of_other_whole_values"
@@ -10702,7 +10705,7 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 277,
+    "core_conformance": 278,
     "language_accepted": 302,
     "language_rejected": 630,
     "runtime": 552,
