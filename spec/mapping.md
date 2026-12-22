@@ -1,14 +1,16 @@
 # Mapping and reduction
 
 Status: MAP-1 through MAP-10, RED-1 through RED-7 and SET-1 through SET-3
-are agreed, but for the sentences of MAP-2, MAP-5, MAP-10 and RED-2 that
+are agreed, but for the sentences of MAP-2, MAP-5 and MAP-10 that
 begin "Proposed:". MAP-2's two, the selection of a function given bare, stay
 proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
 `reduce` and defines their fixed-size candidates. The other candidates
 declare native implementation obligations. `hgl/` declares `keys`, and
 not yet `union`, `intersection` or `difference`. The properties of `add_`
 and `mul_` are declared under RED-7. The fixed-size bodies follow RED-2 for
-invalid positions and nullable combiners.
+invalid positions and nullable combiners, but that they still give a
+nullable combiner null for a struct, a tuple or a fixed-size list that
+cannot be read whole.
 
 ## Scope and API
 
@@ -419,11 +421,11 @@ of `T?`.
   `fn(L, R?) -> L` over a list of `R` or `fn(V?, V?) -> V?` over a list
   of `V`, is given every position, one that is not valid as null, and
   nothing is passed over for it: `fn(i64, i64?) -> i64` so reduces a
-  `list<i64, 3>`. Proposed: where the function takes the member type
-  as nullable, a struct, a tuple or a fixed-size list is given as null
-  unless it is valid and the language's TIME-1 gives it a whole value at
-  every depth, with null for an unset optional part and the table in TIME-1
-  for a gap in a growing list. Over a list whose members are themselves
+  `list<i64, 3>`. A member of which a part has no value is valid (the
+  language's TIME-9) and is given as it is. `reduce` does not test that it
+  is whole. A value function takes it as any lifted call does (the
+  language's FN-12): given a struct, a tuple or a fixed-size list, it is not
+  evaluated until that is whole. Over a list whose members are themselves
   nullable, `list<i64?, 3>`, the function takes the member type as it is: a
   member that holds null is valid and is given, and a position that is not
   valid is passed over.

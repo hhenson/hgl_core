@@ -267,66 +267,18 @@ test identity_arithmetic_of_structs {
 }
 
 /**
-A struct operand that is partly valid counts as not valid. The other
-operand is published, and with neither whole the result is invalid.
-
-Proposed: that a partly valid operand counts as not valid (OPS-9).
-
-Rules:
-    OPS-9, TIME-1
-
-Status:
-    proposed
-*/
-test identity_arithmetic_leaves_out_a_partly_valid_struct {
-    assert eval pair_sum(operands: [
-        delta<list<IdentityPair, 2>>(updated: {0: delta<IdentityPair>(x: 1)}),
-        delta<list<IdentityPair, 2>>(updated: {1: delta<IdentityPair>(x: 5, y: 7)}),
-        delta<list<IdentityPair, 2>>(updated: {0: delta<IdentityPair>(y: 2)}),
-        delta<list<IdentityPair, 2>>(removed: {1,}),
-        delta<list<IdentityPair, 2>>(updated: {1: delta<IdentityPair>(y: 9)}),
-    ]) == [
-        _,
-        IdentityPair(x: 5, y: 7),
-        IdentityPair(x: 6, y: 9),
-        IdentityPair(x: 1, y: 2),
-        IdentityPair(x: 1, y: 2),
-    ]
-    assert eval pair_difference(operands: [
-        delta<list<IdentityPair, 2>>(updated: {0: delta<IdentityPair>(x: 1)}),
-        delta<list<IdentityPair, 2>>(updated: {1: delta<IdentityPair>(x: 5, y: 7)}),
-        delta<list<IdentityPair, 2>>(updated: {0: delta<IdentityPair>(y: 2)}),
-        delta<list<IdentityPair, 2>>(removed: {1,}),
-        delta<list<IdentityPair, 2>>(updated: {1: delta<IdentityPair>(y: 9)}),
-    ]) == [
-        _,
-        IdentityPair(x: -5, y: -7),
-        IdentityPair(x: -4, y: -5),
-        IdentityPair(x: 1, y: 2),
-        IdentityPair(x: 1, y: 2),
-    ]
-    assert eval pair_sum_validity(operands: [
-        delta<list<IdentityPair, 2>>(updated: {0: delta<IdentityPair>(x: 1, y: 2)}),
-        delta<list<IdentityPair, 2>>(removed: {0,}),
-        delta<list<IdentityPair, 2>>(updated: {0: delta<IdentityPair>(x: 3)}),
-    ]) == [true, false]
-}
-
-/**
 Identity addition and subtraction apply to a fixed-size list and to a
-tuple that have the required value operations. One that is partly valid
-counts as not valid.
+tuple: both operands, the left alone, the right alone, and neither.
 
 The operations are declared inside the test. They are candidates for every
-test of this module (TST-1) and for nothing outside it.
-
-Proposed: that a partly valid operand counts as not valid (OPS-9).
+test of this module (TST-1) and for nothing outside it. Adding two lists
+position by position is this program's own `+`, and none of core's.
 
 Rules:
     OPS-9, TADD-2, TIME-1, TST-1
 
 Status:
-    proposed
+    agreed
 */
 test identity_arithmetic_of_fixed_lists_and_tuples {
     impl const fn add_(lhs: list<i64, 2>, rhs: list<i64, 2>) -> list<i64, 2> =>
@@ -349,31 +301,28 @@ test identity_arithmetic_of_fixed_lists_and_tuples {
     fn tuple_difference(operands: list<tuple<i64, i64>, 2>) -> tuple<i64, i64> =>
         operands[0] -{invalid: .identity} operands[1]
 
-    # Left alone, both, right alone, right partly valid, right whole again.
+    # Left alone, both, right alone, neither.
     assert eval list_sum(operands: [
         delta<list<list<i64, 2>, 2>>(updated: {0: delta<list<i64, 2>>(updated: {0: 1, 1: 2})}),
         delta<list<list<i64, 2>, 2>>(updated: {1: delta<list<i64, 2>>(updated: {0: 5, 1: 7})}),
         delta<list<list<i64, 2>, 2>>(removed: {0,}),
-        delta<list<list<i64, 2>, 2>>(updated: {1: delta<list<i64, 2>>(removed: {0,})}),
-        delta<list<list<i64, 2>, 2>>(updated: {1: delta<list<i64, 2>>(updated: {0: 3})}),
-    ]) == [[1, 2], [6, 9], [5, 7], _, [3, 7]]
+        delta<list<list<i64, 2>, 2>>(removed: {1,}),
+    ]) == [[1, 2], [6, 9], [5, 7], _]
     assert eval list_difference(operands: [
         delta<list<list<i64, 2>, 2>>(updated: {0: delta<list<i64, 2>>(updated: {0: 1, 1: 2})}),
         delta<list<list<i64, 2>, 2>>(updated: {1: delta<list<i64, 2>>(updated: {0: 5, 1: 7})}),
         delta<list<list<i64, 2>, 2>>(removed: {0,}),
-        delta<list<list<i64, 2>, 2>>(updated: {1: delta<list<i64, 2>>(removed: {0,})}),
-        delta<list<list<i64, 2>, 2>>(updated: {1: delta<list<i64, 2>>(updated: {0: 3})}),
-    ]) == [[1, 2], [-4, -5], [-5, -7], _, [-3, -7]]
-    # Right partly valid beside a whole left, both, right alone, neither.
+        delta<list<list<i64, 2>, 2>>(removed: {1,}),
+    ]) == [[1, 2], [-4, -5], [-5, -7], _]
     assert eval tuple_sum(operands: [
-        delta<list<tuple<i64, i64>, 2>>(updated: {0: (1, 2), 1: (5, null)}),
-        delta<list<tuple<i64, i64>, 2>>(updated: {1: (null, 7)}),
+        delta<list<tuple<i64, i64>, 2>>(updated: {0: (1, 2)}),
+        delta<list<tuple<i64, i64>, 2>>(updated: {1: (5, 7)}),
         delta<list<tuple<i64, i64>, 2>>(removed: {0,}),
         delta<list<tuple<i64, i64>, 2>>(removed: {1,}),
     ]) == [(1, 2), (6, 9), (5, 7), _]
     assert eval tuple_difference(operands: [
-        delta<list<tuple<i64, i64>, 2>>(updated: {0: (1, 2), 1: (5, null)}),
-        delta<list<tuple<i64, i64>, 2>>(updated: {1: (null, 7)}),
+        delta<list<tuple<i64, i64>, 2>>(updated: {0: (1, 2)}),
+        delta<list<tuple<i64, i64>, 2>>(updated: {1: (5, 7)}),
         delta<list<tuple<i64, i64>, 2>>(removed: {0,}),
         delta<list<tuple<i64, i64>, 2>>(removed: {1,}),
     ]) == [(1, 2), (-4, -5), (-5, -7), _]
@@ -415,60 +364,6 @@ test identity_arithmetic_of_other_whole_values {
         [ok(1), err(error(message: "no quote", code: "convert.invalid"))]
 }
 
-struct IdentityQuote {
-    pair: IdentityPair
-    size: i64
-    note: i64?
-}
-
-impl const fn add_(lhs: IdentityQuote, rhs: IdentityQuote) -> IdentityQuote =>
-    IdentityQuote(pair: lhs.pair + rhs.pair, size: lhs.size + rhs.size, note: rhs.note)
-impl const fn sub_(lhs: IdentityQuote, rhs: IdentityQuote) -> IdentityQuote =>
-    IdentityQuote(pair: lhs.pair - rhs.pair, size: lhs.size - rhs.size, note: rhs.note)
-impl const fn neg_(value: IdentityQuote) -> IdentityQuote =>
-    IdentityQuote(pair: -value.pair, size: -value.size, note: value.note)
-
-fn quote_sum(lhs: IdentityQuote, rhs: IdentityQuote) -> IdentityQuote => identity_sum(lhs, rhs)
-
-fn quote_difference(lhs: IdentityQuote, rhs: IdentityQuote) -> IdentityQuote =>
-    identity_difference(lhs, rhs)
-
-/**
-A struct operand counts as not valid while a required field of a struct in
-it has no value. An optional field that has no value does not hold it back.
-
-The right operand's `note` never arrives. Its `pair.y` arrives in the second
-step.
-
-Proposed: which operands count as not valid (OPS-9).
-
-Rules:
-    OPS-9, TIME-1
-
-Status:
-    proposed
-*/
-test identity_arithmetic_reads_nested_and_optional_fields {
-    assert eval quote_sum(
-        lhs: [IdentityQuote(pair: IdentityPair(x: 1, y: 2), size: 3, note: 4), _],
-        rhs: [
-            delta<IdentityQuote>(pair: delta<IdentityPair>(x: 5), size: 6),
-            delta<IdentityQuote>(pair: delta<IdentityPair>(y: 7)),
-        ]) == [
-        IdentityQuote(pair: IdentityPair(x: 1, y: 2), size: 3, note: 4),
-        IdentityQuote(pair: IdentityPair(x: 6, y: 9), size: 9, note: null),
-    ]
-    assert eval quote_difference(
-        lhs: [IdentityQuote(pair: IdentityPair(x: 1, y: 2), size: 3, note: 4), _],
-        rhs: [
-            delta<IdentityQuote>(pair: delta<IdentityPair>(x: 5), size: 6),
-            delta<IdentityQuote>(pair: delta<IdentityPair>(y: 7)),
-        ]) == [
-        IdentityQuote(pair: IdentityPair(x: 1, y: 2), size: 3, note: 4),
-        IdentityQuote(pair: IdentityPair(x: -4, y: -5), size: -3, note: null),
-    ]
-}
-
 /**
 A growing list with a gap is valid and has no whole value, so identity
 arithmetic fails with `value.unset_read`. It does not take the list for an
@@ -496,52 +391,4 @@ test identity_arithmetic_fails_for_a_growing_list_with_a_gap {
     assert raises("value.unset_read") {
         eval growing_difference(lhs: [[1], delta<list<i64>>(updated: {2: 3})], rhs: [[9], _])
     }
-}
-
-struct IdentityLevels {
-    counts: list<i64>
-}
-
-struct IdentityPrices {
-    prices: list<f64>
-}
-
-impl const fn add_(lhs: IdentityLevels, rhs: IdentityLevels) -> IdentityLevels => rhs
-impl const fn add_(lhs: IdentityPrices, rhs: IdentityPrices) -> IdentityPrices => rhs
-
-fn levels_sum(lhs: IdentityLevels, rhs: IdentityLevels) -> i64 {
-    let combined = identity_sum(lhs, rhs)
-    return combined.counts[0]
-}
-
-fn prices_sum(lhs: IdentityPrices, rhs: IdentityPrices) -> f64 {
-    let combined = identity_sum(lhs, rhs)
-    return combined.prices[0]
-}
-
-/**
-A struct operand that holds a growing list with a gap counts as not valid
-where the element type has no value for the gap, as an `i64` has none. A gap
-in a list of `f64` reads as NaN and leaves the operand valid.
-
-`add_` gives its right operand here, so the result shows whether the right
-operand took part. Its gap is at position one in the second step. The growing
-list given directly fails instead.
-
-Proposed: which operands count as not valid (OPS-9).
-
-Rules:
-    OPS-9, TIME-1
-
-Status:
-    proposed
-*/
-test identity_arithmetic_reads_a_gap_inside_a_struct {
-    assert eval levels_sum(
-        lhs: [IdentityLevels(counts: [1]), _],
-        rhs: [_, delta<IdentityLevels>(counts: delta<list<i64>>(updated: {0: 5, 2: 3}))]) == [1, 1]
-    assert eval prices_sum(
-        lhs: [IdentityPrices(prices: [1.0]), _],
-        rhs: [_, delta<IdentityPrices>(prices: delta<list<f64>>(updated: {0: 5.0, 2: 3.0}))]) ==
-        [1.0, 5.0]
 }
