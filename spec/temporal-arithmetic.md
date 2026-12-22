@@ -9,7 +9,8 @@ arithmetic.
   lifting.
 - **TADD-2.** These temporal candidates require the explicit option and
   `add_(T, T) -> T`, or `sub_(T, T) -> T` and `neg_(T) -> T`. They invent no
-  identity value or conversion.
+  identity value or conversion. Where OPS-9 takes the operands part by part,
+  this is asked of each part.
 - **TADD-3.** Each evaluation takes the first case that holds, in this order:
   both operands are valid, the left alone, the right alone, neither. In the
   first three cases the node returns what OPS-9's table gives. END-5 says when
