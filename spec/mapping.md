@@ -467,7 +467,11 @@ of `T?`.
 - **SET-2.** `union(a, b)` has the members either set has, and
   `intersection(a, b)` those both have. An input that is not valid is
   taken as a set with no members: `union` then has the other's members,
-  and `intersection` none.
+  and `intersection` none. Either input wakes a temporal call. At the
+  first wake it publishes the result, even when empty. The empty set
+  then becomes valid and wakes its readers (TIME-7). In each later
+  cycle the call publishes once if the resulting membership changes
+  and is silent otherwise.
 - **SET-3.** `difference(a, b)` has the members `a` has and `b` has not.
   It has a value candidate and a temporal candidate (the language's
   GEN-5, R8). A call given two ordinary sets selects the value candidate,
@@ -476,7 +480,9 @@ of `T?`.
   beside it as a constant (FN-3): the call is not lifted. The temporal
   candidate takes an input that is not valid as SET-2 does, as a set with
   no members: with `a` not valid it has none, and with `b` not valid it
-  has `a`'s.
+  has `a`'s. Its wakes and publications follow SET-2. If `b` first gives
+  `{"sat",}` while `a` is invalid, the call publishes a valid empty set.
+  When `a` then gives `{"mon", "sat"}`, the call adds `mon`.
 
 ## Examples
 
