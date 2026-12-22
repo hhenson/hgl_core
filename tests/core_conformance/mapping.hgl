@@ -1221,6 +1221,44 @@ test fixed_nullable_reduction_gives_null_for_a_partly_valid_struct {
     ]) == [null, ReductionLeg(x: 3, y: 4), null]
 }
 
+struct ReductionOrder {
+    leg: ReductionLeg
+    size: i64
+    note: i64?
+}
+
+const fn append_nullable_order(accumulated: i64, order: ReductionOrder?) -> i64 {
+    if order == null { return accumulated * 10 + 5 }
+    let noted = if order.note == null { 0 } else { 4 }
+    return accumulated * 10 + order.leg.x + order.leg.y + order.size + noted
+}
+
+fn ordered_orders(orders: list<ReductionOrder, 1>) -> i64 =>
+    reduce(append_nullable_order, orders, 1)
+
+/**
+A nullable combiner receives null while a required field of a struct in the
+member has no value, and the member while only an optional field has none.
+
+Proposed: which members are given as null (RED-2).
+
+Rules:
+    RED-2, RED-5, TIME-1
+
+Status:
+    proposed
+*/
+test fixed_nullable_reduction_reads_nested_and_optional_fields {
+    assert eval ordered_orders(orders: [
+        delta<list<ReductionOrder, 1>>(updated: {
+            0: delta<ReductionOrder>(leg: delta<ReductionLeg>(x: 1), size: 1),
+        }),
+        delta<list<ReductionOrder, 1>>(updated: {
+            0: delta<ReductionOrder>(leg: delta<ReductionLeg>(y: 1)),
+        }),
+    ]) == [15, 13]
+}
+
 /**
 A nullable combiner takes tuple members, and receives null for one that is
 not valid or is partly valid.

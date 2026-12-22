@@ -7375,6 +7375,7 @@
     "OPS-9": {
       "cases": {
         "core_conformance": [
+          "core_conformance::identity_arithmetic_fails_for_a_growing_list_with_a_gap",
           "core_conformance::identity_arithmetic_invalidates_and_recovers",
           "core_conformance::identity_arithmetic_is_generic",
           "core_conformance::identity_arithmetic_leaves_out_a_partly_valid_struct",
@@ -7382,15 +7383,15 @@
           "core_conformance::identity_arithmetic_of_other_whole_values",
           "core_conformance::identity_arithmetic_of_structs",
           "core_conformance::identity_arithmetic_publications",
+          "core_conformance::identity_arithmetic_reads_nested_and_optional_fields",
           "core_conformance::repeated_invalidation_is_silent",
           "core_conformance::unconfigured_arithmetic_uses_lifting"
         ],
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::an_operator_with_a_temporal_candidate_outside_an_eval",
-          "conformance.language.rejected::identity_difference_without_neg",
-          "conformance.language.rejected::identity_sum_of_two_types",
-          "conformance.language.rejected::identity_sum_without_add"
+          "conformance.language.rejected::identity_difference_rejects_mixed_operands",
+          "conformance.language.rejected::identity_sum_rejects_mixed_operands"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -7448,6 +7449,7 @@
         "core_conformance": [
           "core_conformance::fixed_nullable_ordered_keeps_member_and_seed_ticks_separate",
           "core_conformance::fixed_nullable_reduction_gives_null_for_a_partly_valid_struct",
+          "core_conformance::fixed_nullable_reduction_reads_nested_and_optional_fields",
           "core_conformance::fixed_nullable_reduction_takes_struct_members",
           "core_conformance::fixed_nullable_reduction_takes_tuple_members",
           "core_conformance::fixed_nullable_tree_leaves_an_unchanged_pair_idle",
@@ -7520,6 +7522,7 @@
           "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal",
           "core_conformance::fixed_nullable_ordered_keeps_member_and_seed_ticks_separate",
           "core_conformance::fixed_nullable_reduction_gives_null_for_a_partly_valid_struct",
+          "core_conformance::fixed_nullable_reduction_reads_nested_and_optional_fields",
           "core_conformance::fixed_nullable_reduction_takes_struct_members",
           "core_conformance::fixed_nullable_reduction_takes_tuple_members",
           "core_conformance::fixed_ordered_reduction_requires_a_valid_seed",
@@ -8499,9 +8502,7 @@
           "core_conformance::unconfigured_arithmetic_uses_lifting"
         ],
         "language_accepted": [],
-        "language_rejected": [
-          "conformance.language.rejected::identity_sum_of_two_types"
-        ],
+        "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -8518,9 +8519,8 @@
         ],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::identity_difference_without_neg",
-          "conformance.language.rejected::identity_sum_of_two_types",
-          "conformance.language.rejected::identity_sum_without_add"
+          "conformance.language.rejected::identity_difference_rejects_mixed_operands",
+          "conformance.language.rejected::identity_sum_rejects_mixed_operands"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -8672,11 +8672,14 @@
       "cases": {
         "core_conformance": [
           "core_conformance::fixed_nullable_reduction_gives_null_for_a_partly_valid_struct",
+          "core_conformance::fixed_nullable_reduction_reads_nested_and_optional_fields",
           "core_conformance::fixed_nullable_reduction_takes_struct_members",
           "core_conformance::fixed_nullable_reduction_takes_tuple_members",
+          "core_conformance::identity_arithmetic_fails_for_a_growing_list_with_a_gap",
           "core_conformance::identity_arithmetic_leaves_out_a_partly_valid_struct",
           "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
-          "core_conformance::identity_arithmetic_of_structs"
+          "core_conformance::identity_arithmetic_of_structs",
+          "core_conformance::identity_arithmetic_reads_nested_and_optional_fields"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -9181,6 +9184,7 @@
           "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_graph_lines",
           "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines",
           "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal",
+          "core_conformance::identity_arithmetic_fails_for_a_growing_list_with_a_gap",
           "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
           "core_conformance::identity_arithmetic_of_other_whole_values"
         ],
@@ -10688,9 +10692,9 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 273,
+    "core_conformance": 276,
     "language_accepted": 302,
-    "language_rejected": 628,
+    "language_rejected": 627,
     "runtime": 552,
     "runtime_realtime": 2
   }

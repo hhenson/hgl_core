@@ -271,8 +271,8 @@ Identity addition and subtraction apply to a fixed-size list and to a
 tuple that have the required value operations. One that is partly valid
 counts as not valid.
 
-The operations are declared inside the test, so no other test sees
-arithmetic of lists and tuples.
+The operations are declared inside the test. They are candidates for every
+test of this module (TST-1) and for nothing outside it.
 
 Proposed: that a partly valid operand counts as not valid (OPS-9).
 
@@ -336,7 +336,7 @@ test identity_arithmetic_of_fixed_lists_and_tuples {
 /**
 Identity addition applies to a set, a dictionary, a nullable struct and a
 result that have the required `add_`. A held null and an `err` are values,
-not operands that are not valid.
+so each is given to `add_`, which here gives its right operand.
 
 Rules:
     OPS-9, TADD-2, TADD-3, TST-1
@@ -363,5 +363,91 @@ test identity_arithmetic_of_other_whole_values {
     assert eval dictionary_sum(lhs: [["a": 1], _], rhs: [_, ["a": 2]]) == [["a": 1], ["a": 2]]
     assert eval nullable_sum(lhs: [IdentityPair(x: 1, y: 2), _], rhs: [_, null]) ==
         [IdentityPair(x: 1, y: 2), null]
-    assert eval result_sum(lhs: [_, ok(1)], rhs: [ok(2), _]) == [ok(2), ok(2)]
+    assert eval result_sum(
+        lhs: [ok(1), _],
+        rhs: [_, err(error(message: "no quote", code: "convert.invalid"))]) ==
+        [ok(1), err(error(message: "no quote", code: "convert.invalid"))]
+}
+
+struct IdentityQuote {
+    pair: IdentityPair
+    size: i64
+    note: i64?
+}
+
+impl const fn add_(lhs: IdentityQuote, rhs: IdentityQuote) -> IdentityQuote =>
+    IdentityQuote(pair: lhs.pair + rhs.pair, size: lhs.size + rhs.size, note: rhs.note)
+impl const fn sub_(lhs: IdentityQuote, rhs: IdentityQuote) -> IdentityQuote =>
+    IdentityQuote(pair: lhs.pair - rhs.pair, size: lhs.size - rhs.size, note: rhs.note)
+impl const fn neg_(value: IdentityQuote) -> IdentityQuote =>
+    IdentityQuote(pair: -value.pair, size: -value.size, note: value.note)
+
+fn quote_sum(lhs: IdentityQuote, rhs: IdentityQuote) -> IdentityQuote => identity_sum(lhs, rhs)
+
+fn quote_difference(lhs: IdentityQuote, rhs: IdentityQuote) -> IdentityQuote =>
+    identity_difference(lhs, rhs)
+
+/**
+A struct operand counts as not valid while a required field of a struct in
+it has no value. An optional field that has no value does not hold it back.
+
+The right operand's `note` never arrives. Its `pair.y` arrives in the second
+step.
+
+Proposed: which operands count as not valid (OPS-9).
+
+Rules:
+    OPS-9, TIME-1
+
+Status:
+    proposed
+*/
+test identity_arithmetic_reads_nested_and_optional_fields {
+    assert eval quote_sum(
+        lhs: [IdentityQuote(pair: IdentityPair(x: 1, y: 2), size: 3, note: 4), _],
+        rhs: [
+            delta<IdentityQuote>(pair: delta<IdentityPair>(x: 5), size: 6),
+            delta<IdentityQuote>(pair: delta<IdentityPair>(y: 7)),
+        ]) == [
+        IdentityQuote(pair: IdentityPair(x: 1, y: 2), size: 3, note: 4),
+        IdentityQuote(pair: IdentityPair(x: 6, y: 9), size: 9, note: null),
+    ]
+    assert eval quote_difference(
+        lhs: [IdentityQuote(pair: IdentityPair(x: 1, y: 2), size: 3, note: 4), _],
+        rhs: [
+            delta<IdentityQuote>(pair: delta<IdentityPair>(x: 5), size: 6),
+            delta<IdentityQuote>(pair: delta<IdentityPair>(y: 7)),
+        ]) == [
+        IdentityQuote(pair: IdentityPair(x: 1, y: 2), size: 3, note: 4),
+        IdentityQuote(pair: IdentityPair(x: -4, y: -5), size: -3, note: null),
+    ]
+}
+
+/**
+A growing list with a gap is valid and has no whole value, so identity
+arithmetic fails with `value.unset_read`. It does not take the list for an
+operand that is not valid.
+
+Rules:
+    OPS-9, TIME-1, TST-1
+
+Status:
+    agreed
+*/
+test identity_arithmetic_fails_for_a_growing_list_with_a_gap {
+    impl const fn add_(lhs: list<i64>, rhs: list<i64>) -> list<i64> => rhs
+    impl const fn sub_(lhs: list<i64>, rhs: list<i64>) -> list<i64> => rhs
+    impl const fn neg_(value: list<i64>) -> list<i64> => value
+
+    fn growing_sum(lhs: list<i64>, rhs: list<i64>) -> list<i64> => lhs +{invalid: .identity} rhs
+    fn growing_difference(lhs: list<i64>, rhs: list<i64>) -> list<i64> =>
+        lhs -{invalid: .identity} rhs
+
+    assert eval growing_sum(lhs: [[1], _], rhs: [_, [9]]) == [[1], [9]]
+    assert raises("value.unset_read") {
+        eval growing_sum(lhs: [[1], delta<list<i64>>(updated: {2: 3})], rhs: [[9], _])
+    }
+    assert raises("value.unset_read") {
+        eval growing_difference(lhs: [[1], delta<list<i64>>(updated: {2: 3})], rhs: [[9], _])
+    }
 }

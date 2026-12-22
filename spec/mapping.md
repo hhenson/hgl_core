@@ -416,9 +416,10 @@ with a child function that returns a result.
   `fn(L, R?) -> L` over a list of `R` or `fn(V?, V?) -> V?` over a list
   of `V`, is given every position, one that is not valid as null, and
   nothing is passed over for it: `fn(i64, i64?) -> i64` so reduces a
-  `list<i64, 3>`. Proposed: it is given null for a member that is a
-  struct, a tuple or a fixed-size list and is not all valid (the
-  language's TIME-9). Over a list whose members are themselves nullable,
+  `list<i64, 3>`. Proposed: a member that is a struct, a tuple or a
+  fixed-size list is given where it can be read whole (the language's
+  TIME-1), an optional part that has no value being null in it. One with a
+  required part, at any depth, that has no value is given as null. Over a list whose members are themselves nullable,
   `list<i64?, 3>`, the function takes the member type as it is: a member
   that holds null is valid and is given, and a position that is not valid
   is passed over.

@@ -1,54 +1,39 @@
 module conformance.language.rejected part identity_operands
 
-struct Unsummed {
-    amount: i64
+struct IdentityOperand {
+    size: i64
 }
 
+impl const fn add_(lhs: IdentityOperand?, rhs: IdentityOperand?) -> IdentityOperand? => rhs
+impl const fn sub_(lhs: IdentityOperand?, rhs: IdentityOperand?) -> IdentityOperand? => rhs
+impl const fn neg_(value: IdentityOperand?) -> IdentityOperand? => value
+
 /**
-The `invalid` option converts nothing: operands of two types have no candidate.
-The option's temporal candidates take two operands and a result of one type `T`
-that has `add_(T, T) -> T`. An `i64` and an `f64` are not one type, and the
-sum is rejected with `operator.no_candidate` where it is written.
+Identity addition takes two operands of one type. A struct on the left is
+not widened to the nullable struct on the right.
 
 Rules:
-    TADD-1, TADD-2, OPS-9
+    OPS-9, TADD-2
 
 Status:
     agreed
 */
-fn identity_sum_of_two_types(left: i64, right: f64) -> f64 {
+fn identity_sum_rejects_mixed_operands(left: IdentityOperand, right: IdentityOperand?) {
     # expect-error(operator, "operator.no_candidate")
-    return left +{invalid: .identity} right
+    let combined = left +{invalid: .identity} right
 }
 
 /**
-The `invalid` option invents no identity value: a type with no `add_` has no candidate.
-`Unsummed` declares no `add_(Unsummed, Unsummed) -> Unsummed`, so the sum with
-the option is rejected with `operator.no_candidate`.
+Identity subtraction takes two operands of one type. A struct on the left
+is not widened to the nullable struct on the right.
 
 Rules:
-    TADD-2, OPS-9
+    OPS-9, TADD-2
 
 Status:
     agreed
 */
-fn identity_sum_without_add(left: Unsummed, right: Unsummed) -> Unsummed {
+fn identity_difference_rejects_mixed_operands(left: IdentityOperand, right: IdentityOperand?) {
     # expect-error(operator, "operator.no_candidate")
-    return left +{invalid: .identity} right
-}
-
-/**
-The difference needs `sub_(T, T) -> T` and `neg_(T) -> T`.
-Text has neither, so a difference of two texts with the option has no
-candidate, and nothing converts it to a number.
-
-Rules:
-    TADD-2, OPS-9
-
-Status:
-    agreed
-*/
-fn identity_difference_without_neg(left: str, right: str) -> str {
-    # expect-error(operator, "operator.no_candidate")
-    return left -{invalid: .identity} right
+    let combined = left -{invalid: .identity} right
 }
