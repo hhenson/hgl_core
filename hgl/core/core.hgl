@@ -3494,19 +3494,34 @@ impl const fn ne_(lhs: zoned_datetime, rhs: zoned_datetime, utc: bool = false) -
 
 # OPS-9: the required option keeps these candidates out of unconfigured calls.
 # The requirements name value operations; a runtime body calls those candidates.
-# Each has one candidate, so both operands bind one `T`; the operator it calls
-# then selects how that `T` is read.
-impl fn add_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
-    requires invalid == .identity && add_(T, T) -> T => sum_of_present(lhs, rhs)
+# Each operand binds its own type and the two must be equal. One `T` for both
+# would take a `P` beside a `P?`, widened to it (TYPE-14). The `f64` candidates
+# take an integer literal beside an `f64`, as `price +{invalid: .identity} 1`.
+#
+# `.identity` is the only `InvalidInputPolicy`, so no condition tests it. A test
+# of an option beside `L == R` would refuse that literal (hgl-compiler#2329).
+impl fn add_<L, R, const invalid: InvalidInputPolicy>(lhs: L, rhs: R) -> L
+    requires L == R && same_operand(R) -> L && add_(L, L) -> L =>
+    sum_of_present(lhs, rhs)
+impl fn add_<const invalid: InvalidInputPolicy>(lhs: f64, rhs: f64) -> f64 =>
+    sum_of_present(lhs, rhs)
 
-impl fn sub_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
-    requires invalid == .identity && sub_(T, T) -> T && neg_(T) -> T =>
+impl fn sub_<L, R, const invalid: InvalidInputPolicy>(lhs: L, rhs: R) -> L
+    requires L == R && same_operand(R) -> L && sub_(L, L) -> L && neg_(L) -> L =>
     difference_of_present(lhs, rhs)
+impl fn sub_<const invalid: InvalidInputPolicy>(lhs: f64, rhs: f64) -> f64 =>
+    difference_of_present(lhs, rhs)
+
+# Gives a value of the right operand's type as the left's. The two are equal
+# wherever these candidates are selected, but a generic body has two names.
+operator same_operand<A, B>(value: A) -> B
+
+impl const fn same_operand<T>(value: T) -> T => value
 
 # A struct, a tuple or a fixed-size list is read whole only while it is all
 # valid, and a `T` can be one. A list's position read at an index worked out at
 # run time is checked there (TIME-1), and gives an `err` where it cannot be
-# read (ERR-14). So the first candidate takes every `T`, and an operand that
+# read (ERR-14). So the first candidate takes every type, and an operand that
 # cannot be read whole is left out.
 #
 # `valid` admits the whole read of the other candidates' types, but for a
@@ -3514,12 +3529,13 @@ impl fn sub_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
 # dictionary with a partly valid entry, still fails that read (TIME-1). The
 # hgraph target writes no list of sets, dictionaries, nullable structs or
 # results yet (hgl-compiler#1604, #2320).
-operator sum_of_present<T>(lhs: T, rhs: T) -> T
+operator sum_of_present<L, R>(lhs: L, rhs: R) -> L
 
-impl fn sum_of_present<T>(lhs: T, rhs: T) -> T
-    requires add_(T, T) -> T {
-    let operands: list<T, 2> = [lhs, rhs]
-    return sum_of_readable(operands, 0, 1)
+impl fn sum_of_present<L, R>(lhs: L, rhs: R) -> L
+    requires same_operand(R) -> L && add_(L, L) -> L {
+    let left: list<L, 1> = [lhs]
+    let right: list<R, 1> = [rhs]
+    return sum_of_readable(left, right, 0)
 }
 impl fn sum_of_present<T>(lhs: set<T>, rhs: set<T>) -> set<T>
     requires add_(set<T>, set<T>) -> set<T> =>
@@ -3546,25 +3562,26 @@ fn sum_of_valid<T>(lhs: T, rhs: T) -> T
     when valid([]) { invalidate(out) }
 }
 
-fn sum_of_readable<T>(operands: list<T, 2>, const left: i64, const right: i64) -> T
-    requires add_(T, T) -> T {
+fn sum_of_readable<L, R>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> L
+    requires same_operand(R) -> L && add_(L, L) -> L {
     inject out
     when valid([]) {
-        let lhs: result<T, error> = operands[left]
-        let rhs: result<T, error> = operands[right]
-        if is_ok(lhs) && is_ok(rhs) { return add_(lhs.value, rhs.value) }
+        let lhs: result<L, error> = left[position]
+        let rhs: result<R, error> = right[position]
+        if is_ok(lhs) && is_ok(rhs) { return add_(lhs.value, same_operand(rhs.value)) }
         if is_ok(lhs) { return lhs.value }
-        if is_ok(rhs) { return rhs.value }
+        if is_ok(rhs) { return same_operand(rhs.value) }
         invalidate(out)
     }
 }
 
-operator difference_of_present<T>(lhs: T, rhs: T) -> T
+operator difference_of_present<L, R>(lhs: L, rhs: R) -> L
 
-impl fn difference_of_present<T>(lhs: T, rhs: T) -> T
-    requires sub_(T, T) -> T && neg_(T) -> T {
-    let operands: list<T, 2> = [lhs, rhs]
-    return difference_of_readable(operands, 0, 1)
+impl fn difference_of_present<L, R>(lhs: L, rhs: R) -> L
+    requires same_operand(R) -> L && sub_(L, L) -> L && neg_(L) -> L {
+    let left: list<L, 1> = [lhs]
+    let right: list<R, 1> = [rhs]
+    return difference_of_readable(left, right, 0)
 }
 impl fn difference_of_present<T>(lhs: set<T>, rhs: set<T>) -> set<T>
     requires sub_(set<T>, set<T>) -> set<T> && neg_(set<T>) -> set<T> =>
@@ -3591,15 +3608,15 @@ fn difference_of_valid<T>(lhs: T, rhs: T) -> T
     when valid([]) { invalidate(out) }
 }
 
-fn difference_of_readable<T>(operands: list<T, 2>, const left: i64, const right: i64) -> T
-    requires sub_(T, T) -> T && neg_(T) -> T {
+fn difference_of_readable<L, R>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> L
+    requires same_operand(R) -> L && sub_(L, L) -> L && neg_(L) -> L {
     inject out
     when valid([]) {
-        let lhs: result<T, error> = operands[left]
-        let rhs: result<T, error> = operands[right]
-        if is_ok(lhs) && is_ok(rhs) { return sub_(lhs.value, rhs.value) }
+        let lhs: result<L, error> = left[position]
+        let rhs: result<R, error> = right[position]
+        if is_ok(lhs) && is_ok(rhs) { return sub_(lhs.value, same_operand(rhs.value)) }
         if is_ok(lhs) { return lhs.value }
-        if is_ok(rhs) { return neg_(rhs.value) }
+        if is_ok(rhs) { return neg_(same_operand(rhs.value)) }
         invalidate(out)
     }
 }

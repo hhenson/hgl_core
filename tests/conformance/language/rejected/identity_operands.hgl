@@ -90,3 +90,33 @@ fn identity_difference_rejects_mixed_operands(left: IdentityOperand, right: Iden
     # expect-error(operator, "operator.no_candidate")
     let combined = left -{invalid: .identity} right
 }
+
+/**
+Identity addition takes two operands of one type. A struct on the right is
+not widened to the nullable struct on the left.
+
+Rules:
+    OPS-9, TADD-2
+
+Status:
+    agreed
+*/
+fn identity_sum_rejects_a_nullable_left_operand(right: IdentityOperand, left: IdentityOperand?) {
+    # expect-error(operator, "operator.no_candidate")
+    let combined = left +{invalid: .identity} right
+}
+
+/**
+Identity subtraction takes two operands of one type. A struct on the right is
+not widened to the nullable struct on the left.
+
+Rules:
+    OPS-9, TADD-2
+
+Status:
+    agreed
+*/
+fn identity_difference_rejects_a_nullable_left_operand(right: IdentityOperand, left: IdentityOperand?) {
+    # expect-error(operator, "operator.no_candidate")
+    let combined = left -{invalid: .identity} right
+}

@@ -7386,15 +7386,18 @@
           "core_conformance::identity_arithmetic_publications",
           "core_conformance::identity_arithmetic_reads_a_gap_inside_a_struct",
           "core_conformance::identity_arithmetic_reads_nested_and_optional_fields",
+          "core_conformance::identity_arithmetic_takes_an_integer_literal_as_a_price",
           "core_conformance::repeated_invalidation_is_silent",
           "core_conformance::unconfigured_arithmetic_uses_lifting"
         ],
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::an_operator_with_a_temporal_candidate_outside_an_eval",
+          "conformance.language.rejected::identity_difference_rejects_a_nullable_left_operand",
           "conformance.language.rejected::identity_difference_rejects_mixed_operands",
           "conformance.language.rejected::identity_difference_without_neg",
           "conformance.language.rejected::identity_sum_of_two_types",
+          "conformance.language.rejected::identity_sum_rejects_a_nullable_left_operand",
           "conformance.language.rejected::identity_sum_rejects_mixed_operands",
           "conformance.language.rejected::identity_sum_without_add"
         ],
@@ -8504,6 +8507,7 @@
       "cases": {
         "core_conformance": [
           "core_conformance::identity_arithmetic_publications",
+          "core_conformance::identity_arithmetic_takes_an_integer_literal_as_a_price",
           "core_conformance::unconfigured_arithmetic_uses_lifting"
         ],
         "language_accepted": [],
@@ -8526,9 +8530,11 @@
         ],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::identity_difference_rejects_a_nullable_left_operand",
           "conformance.language.rejected::identity_difference_rejects_mixed_operands",
           "conformance.language.rejected::identity_difference_without_neg",
           "conformance.language.rejected::identity_sum_of_two_types",
+          "conformance.language.rejected::identity_sum_rejects_a_nullable_left_operand",
           "conformance.language.rejected::identity_sum_rejects_mixed_operands",
           "conformance.language.rejected::identity_sum_without_add"
         ],
@@ -8545,6 +8551,7 @@
           "core_conformance::identity_arithmetic_of_other_whole_values",
           "core_conformance::identity_arithmetic_of_structs",
           "core_conformance::identity_arithmetic_publications",
+          "core_conformance::identity_arithmetic_takes_an_integer_literal_as_a_price",
           "core_conformance::repeated_invalidation_is_silent"
         ],
         "language_accepted": [],
@@ -10705,9 +10712,9 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 278,
+    "core_conformance": 279,
     "language_accepted": 302,
-    "language_rejected": 630,
+    "language_rejected": 632,
     "runtime": 552,
     "runtime_realtime": 2
   }
