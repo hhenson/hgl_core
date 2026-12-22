@@ -265,13 +265,15 @@ flowchart LR
      delivers it as CSVC-7 says, at most one in a cycle.
   6. A `rolling_window`, alone or at any depth in what is published,
      crosses a feedback as a window of the same type, which stands at
-     the far end in its place. A reader at the far end sees what a
-     reader in its place at the near end saw one smallest step before.
-     Where the near reader samples a window (END-9), the far reader
-     samples it too. Each such delivery gives the far window what
-     the near one held, each arrival time shifted forward by one
-     smallest step. It includes a coincident arrival once, even the
-     first. The far window ticks without a delta or a removal.
+     the far end in its place. The feedback reads the near window as
+     an input of its own, and delivers what that input observes one
+     smallest step later. Its first delivery of a window already held
+     is a sample, even when a value arrives in the cycle observed. So
+     is a later delivery where that input samples the window again
+     (END-9). Each such delivery gives the far window what the near
+     one held, each arrival time shifted forward by one smallest step.
+     It includes a coincident arrival once, even the first. The far
+     window ticks without a delta or a removal.
      Its parent, if any, ticks with no update for the window (END-3).
      The run schedules this delivery even when nothing arrived (item 1).
      An ordinary arrival reaches the far window as an arrival one
@@ -281,7 +283,8 @@ flowchart LR
      (CSVC-44).
      Nothing is delivered where a value only leaves. Each value
      leaves the far window by a window's own rule (the language's
-     TYPE-11, END-9), one cycle after it left the near one. So the
+     TYPE-11, END-9), one smallest step after it left the near one,
+     and the far window ticks for that exit of its own. So the
      far window holds in each cycle what the near one held one
      smallest step before, and is valid and all valid as the near
      one was then: it may become all valid at its first delivery,
@@ -1223,9 +1226,10 @@ owner's.
      CSVC-5, item 6, says. So an entry that is a window, or holds
      one, reaches the adaptor in the cycle after it joins, as any
      entry does. Each valid window then holds the sample from the
-     join, with no window delta or removal. Later ticks preserve the
-     distinction between samples and arrivals (CSVC-44, item 2,
-     and the language's SVC-53, item 7).
+     join, with no window delta or removal. Later deliveries preserve
+     the distinction between samples and arrivals (CSVC-44, item 2,
+     and the language's SVC-53, item 7). A tick for an exit alone is
+     not delivered: the adaptor observes the exit of its own window.
 - **CSVC-47.** An entry of a `publish`'s dictionary (CSVC-44) that
   leaves in a cycle does not tick in it. The adaptor reads the removal
   alone, whatever the argument publishes in that cycle: a dictionary's delta

@@ -67,8 +67,9 @@ selectors follow the language contract rather than this one-endpoint table.
   A struct's delta gives each field's delta by name. A nonempty tuple's
   delta gives each position's delta in `updated`. In a delta written,
   null leaves the child alone unless `removed` names it (TYPE-16i).
-  In a delta read, null means the child has no delta. A window can
-  still have ticked (END-9).
+  In a delta read, null means there is no update for the child
+  (TYPE-16c). The child can still have ticked, as when its delta names
+  no change or a window in it has none (END-9).
   A struct's `removed` is a `set<str>` of field names and a tuple's a
   `set<i64>` of positions. Each names exactly the children that were
   valid before the cycle and are invalid after it, whether cleared by
@@ -228,7 +229,12 @@ selectors follow the language contract rather than this one-endpoint table.
   held non-signal input, including either window kind, bound to an endpoint
   that is already valid, instead returns that activation cycle's UTC
   evaluation time, even when the producer is silent (END-2; the language's
-  CTRL-2). A publication with a null payload has a timestamp.
+  CTRL-2). A reader outside a temporal `if` that selects a valid result
+  gets the selection cycle's time too, because the selection samples the
+  result. With `tick_on_change: false` it gets the selected result's own
+  `last_modified` (the language's CTRL-13). If `w` last published at 2us
+  and `if open { w }` selects it at 3us, the two times are 3us and 2us.
+  A publication with a null payload has a timestamp.
 - **END-7.** `valid(x)` of a type with children returns true where any element,
   field or entry is valid. One that has no child is valid once published,
   including an empty list or dictionary, `tuple<>`, a struct with no field
