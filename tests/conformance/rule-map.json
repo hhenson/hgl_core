@@ -6331,6 +6331,7 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_cleared_position_still_receives_a_whole_input",
           "conformance.runtime::lifted_nullable_binds_null_on_a_trigger"
         ],
         "runtime_realtime": []
@@ -6600,6 +6601,8 @@
           "conformance.language.rejected::map_nullable_lists_of_two_sizes"
         ],
         "runtime": [
+          "conformance.runtime::a_position_keeps_its_child_while_the_list_has_no_values",
+          "conformance.runtime::a_vacant_list_position_gets_its_key_on_entry",
           "conformance.runtime::an_unpublished_input_gives_no_result",
           "conformance.runtime::empty_publications_give_a_valid_empty_result",
           "conformance.runtime::growth_and_shrinkage_follow_the_input",
@@ -6630,8 +6633,11 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_cleared_position_still_receives_a_whole_input",
+          "conformance.runtime::a_position_keeps_its_child_while_the_list_has_no_values",
           "conformance.runtime::a_position_times_its_wake_from_entry_into_the_list",
           "conformance.runtime::a_returning_position_starts_a_new_child",
+          "conformance.runtime::a_vacant_list_position_gets_its_key_on_entry",
           "conformance.runtime::empty_publications_give_a_valid_empty_result",
           "conformance.runtime::growth_and_shrinkage_follow_the_input",
           "conformance.runtime::membership_and_invalidation",
@@ -6658,6 +6664,8 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_cleared_position_still_receives_a_whole_input",
+          "conformance.runtime::a_position_keeps_its_child_while_the_list_has_no_values",
           "conformance.runtime::membership_and_invalidation",
           "conformance.runtime::same_cycle_move_does_not_restart"
         ],
@@ -6681,6 +6689,7 @@
           "conformance.language.rejected::keyed_map_with_a_wrong_key_type"
         ],
         "runtime": [
+          "conformance.runtime::a_vacant_list_position_gets_its_key_on_entry",
           "conformance.runtime::the_position_and_a_whole_input_reach_each_child"
         ],
         "runtime_realtime": []
@@ -10768,7 +10777,7 @@
     "core_conformance": 280,
     "language_accepted": 302,
     "language_rejected": 634,
-    "runtime": 567,
+    "runtime": 570,
     "runtime_realtime": 2
   }
 }

@@ -372,17 +372,23 @@ of `T?`.
   keeps its state. An update of an entry keeps the
   child. Over lists of a fixed size the `N` children are made where the
   graph is built and live as long as it does.
-- **MAP-8.** A child whose key, or position, a split argument has no entry
-  for sees that input as not valid, until the entry arrives. This arises
-  under `.outer`, `.left` and `keys`, and never under `.inner`. Where `f`
-  is a value function, its lifted parameter of `T?` with no default is
-  then given null (the language's FN-11), as it is at a position of a
-  fixed-size list whose entry is not valid: a child that another input
-  wakes runs with null there, where a parameter of `T` with no default
-  would wait. With `xs` as `{"x": 1, "y": 2}`
-  and `ys` as `{"y": 10}`, `map{join: .outer}(sum_or, xs, ys)` publishes
-  `{"x": 1, "y": 12}`. A node's parameter is not lifted: it sees the
-  input as not valid.
+- **MAP-8.** A child sees a split input as invalid while that
+  argument lacks the key or position. This can happen with `.outer`,
+  `.left` or explicit `keys`. Where the `.inner` join chooses the
+  keys or positions, each split argument has them all. A position
+  within the bounds of a fixed or growing list can still hold no
+  value. Its input is then invalid under any join. Clearing the
+  position leaves the child running while the position remains in
+  the join (MAP-6, MAP-7).
+  When another input wakes the child, a lifted value function takes
+  null for an invalid input at a parameter of `T?` with no default
+  (the language's FN-11). A required parameter of `T` waits.
+  With `xs` as `{"x": 1, "y": 2}` and `ys` as `{"y": 10}`,
+  `map{join: .outer}(sum_or, xs, ys)` publishes `{"x": 1, "y": 12}`.
+  A node sees the invalid input and can distinguish it from a
+  published null (END-1, END-4). The
+  [growing list cases](../tests/conformance/runtime/growing_list_map.hgl)
+  check both observations at the same position.
 - **MAP-9.** Where `f` has a parameter of the name `key` gives, `"key"`
   unless the call says otherwise, that parameter is the child's key: a
   connection of K, or of `i64` for a position, which publishes once, in
