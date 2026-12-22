@@ -3495,22 +3495,37 @@ impl const fn ne_(lhs: zoned_datetime, rhs: zoned_datetime, utc: bool = false) -
 # OPS-9: the required option keeps these candidates out of unconfigured calls.
 # The requirements name value operations; a runtime body calls those candidates.
 # Each operand binds its own type and the two must be equal. One `T` for both
-# would take a `P` beside a `P?`, widened to it (TYPE-14). The `f64` candidates
-# take an integer literal beside an `f64`, as `price +{invalid: .identity} 1`.
+# would take a `P` beside a `P?`, or a struct beside one it inherits from,
+# widened to it (TYPE-14, TYPE-3).
 #
-# `.identity` is the only `InvalidInputPolicy`, so no condition tests it. A test
-# of an option beside `L == R` would refuse that literal (hgl-compiler#2329).
+# A literal takes its type from the other operand only through one `T`, as in
+# `price +{invalid: .identity} 1` and `prices +{invalid: .identity} [1]`. So the
+# types `literal_operand` names have a candidate with one. None is a type
+# another widens to.
+#
+# `.identity` is the only `InvalidInputPolicy`, so no condition tests it.
 impl fn add_<L, R, const invalid: InvalidInputPolicy>(lhs: L, rhs: R) -> L
     requires L == R && same_operand(R) -> L && add_(L, L) -> L =>
     sum_of_present(lhs, rhs)
-impl fn add_<const invalid: InvalidInputPolicy>(lhs: f64, rhs: f64) -> f64 =>
+impl fn add_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
+    requires literal_operand(T) && add_(T, T) -> T =>
     sum_of_present(lhs, rhs)
 
 impl fn sub_<L, R, const invalid: InvalidInputPolicy>(lhs: L, rhs: R) -> L
     requires L == R && same_operand(R) -> L && sub_(L, L) -> L && neg_(L) -> L =>
     difference_of_present(lhs, rhs)
-impl fn sub_<const invalid: InvalidInputPolicy>(lhs: f64, rhs: f64) -> f64 =>
+impl fn sub_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
+    requires literal_operand(T) && sub_(T, T) -> T && neg_(T) -> T =>
     difference_of_present(lhs, rhs)
+
+# Named only in the requirements above: the types whose literals can need the
+# other operand's type.
+operator literal_operand<T>(value: T) -> bool
+
+impl const fn literal_operand(value: f64) -> bool => true
+impl const fn literal_operand<T>(value: list<T>) -> bool => true
+impl const fn literal_operand<K, V>(value: dict<K, V>) -> bool => true
+impl const fn literal_operand<...Ts>(value: tuple<...Ts>) -> bool => true
 
 # Gives a value of the right operand's type as the left's. The two are equal
 # wherever these candidates are selected, but a generic body has two names.

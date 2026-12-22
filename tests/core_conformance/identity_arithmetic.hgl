@@ -129,6 +129,24 @@ test identity_arithmetic_takes_an_integer_literal_as_a_price {
     assert eval price_less_one([2.5, null, 4.0]) == [1.5, -1.0, 3.0]
 }
 
+# A list, a dictionary or a tuple written out beside an operand takes that
+# operand's type, so its integers are `f64` here (EXPR-5, OPS-9). These graphs
+# are checked and no test runs them: the hgraph target does not write a
+# constant connection of these types yet (hgl-compiler#449).
+impl const fn add_(lhs: list<f64>, rhs: list<f64>) -> list<f64> => rhs
+impl const fn sub_(lhs: list<f64>, rhs: list<f64>) -> list<f64> => lhs
+impl const fn neg_(value: list<f64>) -> list<f64> => value
+impl const fn add_(lhs: dict<str, f64>, rhs: dict<str, f64>) -> dict<str, f64> => rhs
+impl const fn add_(lhs: tuple<f64, i64>, rhs: tuple<f64, i64>) -> tuple<f64, i64> =>
+    (lhs[0] + rhs[0], lhs[1] + rhs[1])
+
+fn list_plus_literal(prices: list<f64>) -> list<f64> => prices +{invalid: .identity} [1]
+fn list_less_literal(prices: list<f64>) -> list<f64> => prices -{invalid: .identity} [1]
+fn dictionary_plus_literal(prices: dict<str, f64>) -> dict<str, f64> =>
+    prices +{invalid: .identity} ["a": 1]
+fn tuple_plus_literal(price: tuple<f64, i64>) -> tuple<f64, i64> =>
+    price +{invalid: .identity} (1, 2)
+
 /**
 Arithmetic without `invalid: .identity` keeps ordinary candidate
 selection and lifting, so the result ticks only while both operands are
