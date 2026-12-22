@@ -1,8 +1,8 @@
 # Mapping and reduction
 
 Status: MAP-1 through MAP-11, RED-1 through RED-8 and SET-1 through SET-3
-are agreed, but for the sentences of MAP-2, MAP-5, MAP-10, MAP-11 and RED-8
-that begin "Proposed:". `hgl/` does not declare the value candidates of
+are agreed, but for the sentences of MAP-2, MAP-5, MAP-10, MAP-11, RED-2 and
+RED-8 that begin "Proposed:". `hgl/` does not declare the value candidates of
 MAP-11 and RED-8 yet. MAP-2's two, the selection of a function given bare, stay
 proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
 `reduce` and defines their fixed-size candidates. The other candidates
@@ -428,6 +428,10 @@ of `T?`.
   unchanged. In the tree form a pair of which one side alone is valid
   gives that side, and `f` combines two that are valid. With no valid
   member, the result is `zero`, where given, and is otherwise not valid.
+  Whether a member is valid is asked of the members, and not of what `f` has
+  given: where `f` waits for a valid member to be whole and has given nothing
+  yet, the result is not `zero`. Proposed: nor is it the members beside those
+  `f` waits for, whatever the grouping (RED-3): the reduction waits too.
   When a member ceases to be valid, the result is that of the members
   that remain. A step runs while both its accumulator and member are valid.
   A step that stops starts again with fresh callback state. A function
@@ -435,11 +439,12 @@ of `T?`.
   `fn(L, R?) -> L` over a list of `R` or `fn(V?, V?) -> V?` over a list
   of `V`, is given every position, one that is not valid as null, and
   nothing is passed over for it: `fn(i64, i64?) -> i64` so reduces a
-  `list<i64, 3>`. A member of which a part has no value is valid (the
-  language's TIME-9) and is given as it is. `reduce` does not test that it
-  is whole. A value function takes it as any lifted call does (the
-  language's FN-12): given a struct, a tuple or a fixed-size list, it is not
-  evaluated until that is whole. Over a list whose members are themselves
+  `list<i64, 3>`. A member of which one part has a value and another has none
+  is valid (the language's TIME-9) and is given as it is. One that loses its
+  last part, or a growing list that shrinks until only gaps are left, is not
+  valid. `reduce` does not test that a member is whole. A value function
+  takes it as any lifted call does (the language's FN-12): given a struct, a
+  tuple or a fixed-size list, it is not evaluated until that is whole. Over a list whose members are themselves
   nullable, `list<i64?, 3>`, the function takes the member type as it is: a
   member that holds null is valid and is given, and a position that is not
   valid is passed over.
