@@ -10667,7 +10667,7 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 267,
+    "core_conformance": 268,
     "language_accepted": 302,
     "language_rejected": 628,
     "runtime": 552,
