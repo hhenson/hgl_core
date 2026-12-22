@@ -115,10 +115,14 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   for a constant struct field, tuple index, in-bounds `list<V, N>` index,
   or non-negative constant `list<V>` index (EXPR-7, GEN-19, GEN-21). Core's
   temporal candidate for a `dict<K, V>`, growing `list<V>` or fixed
-  `list<V, N>` with a connection key or index follows the child the current
-  key or index selects, and moves to another when it ticks (TIME-10). Where
-  the key or index is not valid, the read is not valid and does not fail. A
-  key a dictionary has not, or an index a growing list has not, constant or a
+  `list<V, N>` with a connection key or index follows the child it
+  selects (the language's TIME-10). If the key or index ticks and
+  still selects the same child, the reader ticks only if the child
+  does. The collection can change the selection on its own. For example,
+  `xs[-1]` follows the new last position when a growing list shrinks
+  to a shorter nonempty list. See END-9 for a window in the selection.
+  Where the key or index is invalid, the read is invalid and does not
+  fail. A key a dictionary has not, or an index a growing list has not, constant or a
   connection, makes the read not valid until that child exists, and is then
   that child's; on a growing list, an out-of-range index of either kind does
   not fail.

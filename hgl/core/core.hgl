@@ -3320,8 +3320,11 @@ Ticks:
       an in-bounds constant `list<V, N>`, non-negative constant
       `list<V>`, or tuple index, and follows the selected child for a
       connection index or key, or a negative constant index on a growing
-      `list<V>`. An atomic projection lifts the value candidate and ticks
-      when an input ticks and is admitted.
+      `list<V>`. Changing the index from `0` to `-2` on a list of two
+      keeps the same position and gives no tick of its own. Keeping
+      `-1` as the list grows selects the new last position.
+    - An atomic projection lifts the value candidate and ticks when an
+      input ticks and is admitted.
 
 Validity:
     - A structural child connection is not valid where the key is not
