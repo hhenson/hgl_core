@@ -1095,6 +1095,157 @@ test fixed_nullable_tree_leaves_an_unchanged_pair_idle {
     ]) == [2006, 3007, 4008]
 }
 
+struct ReductionLeg {
+    x: i64
+    y: i64
+}
+
+const fn append_nullable_leg(accumulated: i64, leg: ReductionLeg?) -> i64 {
+    if leg == null { return accumulated * 10 + 5 }
+    return accumulated * 10 + leg.x + leg.y
+}
+
+const fn sum_nullable_legs(left: ReductionLeg?, right: ReductionLeg?) -> ReductionLeg? {
+    let lhs = if left == null { ReductionLeg(x: 5, y: 5) } else { left }
+    let rhs = if right == null { ReductionLeg(x: 5, y: 5) } else { right }
+    return ReductionLeg(x: lhs.x + rhs.x, y: lhs.y + rhs.y)
+}
+
+const fn append_nullable_row(accumulated: i64, row: list<i64, 2>?) -> i64 {
+    if row == null { return accumulated * 10 + 5 }
+    return accumulated * 10 + row[0] + row[1]
+}
+
+const fn sum_nullable_rows(left: list<i64, 2>?, right: list<i64, 2>?) -> list<i64, 2>? {
+    let lhs: list<i64, 2> = if left == null { [5, 5] } else { left }
+    let rhs: list<i64, 2> = if right == null { [5, 5] } else { right }
+    return [lhs[0] + rhs[0], lhs[1] + rhs[1]]
+}
+
+const fn append_nullable_entry(accumulated: i64, entry: tuple<i64, i64>?) -> i64 {
+    if entry == null { return accumulated * 10 + 5 }
+    return accumulated * 10 + entry[0] + entry[1]
+}
+
+const fn sum_nullable_entries(left: tuple<i64, i64>?, right: tuple<i64, i64>?) -> tuple<i64, i64>? {
+    let lhs = if left == null { (5, 5) } else { left }
+    let rhs = if right == null { (5, 5) } else { right }
+    return (lhs[0] + rhs[0], lhs[1] + rhs[1])
+}
+
+fn ordered_legs(legs: list<ReductionLeg, 3>) -> i64 => reduce(append_nullable_leg, legs, 1)
+
+fn tree_legs(legs: list<ReductionLeg, 3>) -> ReductionLeg? =>
+    reduce{associative: true}(sum_nullable_legs, legs)
+
+fn one_leg(legs: list<ReductionLeg, 1>) -> ReductionLeg? =>
+    reduce{associative: true}(sum_nullable_legs, legs)
+
+# The target writes no connection of a `list<i64, 2>?` yet (hgl-compiler#2351,
+# which has the case), so `ordered_rows` and `tree_rows` are checked and not run.
+fn ordered_rows(rows: list<list<i64, 2>, 3>) -> i64 => reduce(append_nullable_row, rows, 1)
+
+const fn row_or_zeros(row: list<i64, 2>?) -> list<i64, 2> {
+    if row == null { return [0, 0] }
+    return row
+}
+
+fn tree_rows(rows: list<list<i64, 2>, 3>) -> list<i64, 2> =>
+    row_or_zeros(reduce{associative: true}(sum_nullable_rows, rows))
+
+fn ordered_entries(entries: list<tuple<i64, i64>, 3>) -> i64 =>
+    reduce(append_nullable_entry, entries, 1)
+
+fn tree_entries(entries: list<tuple<i64, i64>, 3>) -> tuple<i64, i64>? =>
+    reduce{associative: true}(sum_nullable_entries, entries)
+
+/**
+A nullable combiner takes struct members, and receives null for a position
+that is not valid.
+
+Rules:
+    RED-2, RED-3, RED-5, TIME-1
+
+Status:
+    agreed
+*/
+test fixed_nullable_reduction_takes_struct_members {
+    assert eval ordered_legs(legs: [
+        delta<list<ReductionLeg, 3>>(updated: {0: delta<ReductionLeg>(x: 1, y: 1)}),
+        delta<list<ReductionLeg, 3>>(updated: {2: delta<ReductionLeg>(x: 3, y: 4)}),
+        delta<list<ReductionLeg, 3>>(removed: {0,}),
+    ]) == [1255, 1257, 1557]
+    assert eval tree_legs(legs: [
+        delta<list<ReductionLeg, 3>>(updated: {0: delta<ReductionLeg>(x: 1, y: 1)}),
+        delta<list<ReductionLeg, 3>>(updated: {2: delta<ReductionLeg>(x: 3, y: 4)}),
+        delta<list<ReductionLeg, 3>>(removed: {0,}),
+    ]) == [ReductionLeg(x: 11, y: 11), ReductionLeg(x: 9, y: 10), ReductionLeg(x: 13, y: 14)]
+}
+
+/**
+A nullable combiner receives null for a struct member that is partly valid,
+and the member once every field has a value.
+
+Position one is never valid until the last step publishes one field of it,
+which changes nothing the combiner reads.
+
+Proposed: that a partly valid member is given as null (RED-2).
+
+Rules:
+    RED-2, RED-3, RED-5, TIME-1
+
+Status:
+    proposed
+*/
+test fixed_nullable_reduction_gives_null_for_a_partly_valid_struct {
+    assert eval ordered_legs(legs: [
+        delta<list<ReductionLeg, 3>>(updated: {
+            0: delta<ReductionLeg>(x: 1, y: 1),
+            2: delta<ReductionLeg>(x: 3),
+        }),
+        delta<list<ReductionLeg, 3>>(updated: {2: delta<ReductionLeg>(y: 4)}),
+        delta<list<ReductionLeg, 3>>(updated: {1: delta<ReductionLeg>(x: 8)}),
+    ]) == [1255, 1257, _]
+    assert eval tree_legs(legs: [
+        delta<list<ReductionLeg, 3>>(updated: {
+            0: delta<ReductionLeg>(x: 1, y: 1),
+            2: delta<ReductionLeg>(x: 3),
+        }),
+        delta<list<ReductionLeg, 3>>(updated: {2: delta<ReductionLeg>(y: 4)}),
+        delta<list<ReductionLeg, 3>>(updated: {1: delta<ReductionLeg>(x: 8)}),
+    ]) == [ReductionLeg(x: 11, y: 11), ReductionLeg(x: 9, y: 10), _]
+    assert eval one_leg(legs: [
+        delta<list<ReductionLeg, 1>>(updated: {0: delta<ReductionLeg>(x: 3)}),
+        delta<list<ReductionLeg, 1>>(updated: {0: delta<ReductionLeg>(y: 4)}),
+        delta<list<ReductionLeg, 1>>(removed: {0,}),
+    ]) == [null, ReductionLeg(x: 3, y: 4), null]
+}
+
+/**
+A nullable combiner takes tuple members, and receives null for one that is
+not valid or is partly valid.
+
+Proposed: that a partly valid member is given as null (RED-2).
+
+Rules:
+    RED-2, RED-3, RED-5, TIME-1
+
+Status:
+    proposed
+*/
+test fixed_nullable_reduction_takes_tuple_members {
+    assert eval ordered_entries(entries: [
+        delta<list<tuple<i64, i64>, 3>>(updated: {0: (1, 1), 2: (3, null)}),
+        delta<list<tuple<i64, i64>, 3>>(updated: {2: (null, 4)}),
+        delta<list<tuple<i64, i64>, 3>>(removed: {0,}),
+    ]) == [1255, 1257, 1557]
+    assert eval tree_entries(entries: [
+        delta<list<tuple<i64, i64>, 3>>(updated: {0: (1, 1), 2: (3, null)}),
+        delta<list<tuple<i64, i64>, 3>>(updated: {2: (null, 4)}),
+        delta<list<tuple<i64, i64>, 3>>(removed: {0,}),
+    ]) == [(11, 11), (9, 10), (13, 14)]
+}
+
 fn fixed_ordered_nullable_list(items: list<i64?, 3>) -> i64 =>
     reduce(append_nullable_digit, items, 1)
 

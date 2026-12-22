@@ -310,7 +310,8 @@ Validity:
     again, its callback has fresh state.
 
     Over a list of nonnullable members, a nullable combiner receives every
-    position, with null for an invalid endpoint. Over a list of nullable
+    position, with null for an invalid endpoint, and for a struct, a tuple
+    or a fixed-size list with a part that has no value. Over a list of nullable
     members, a published null is a valid member and an invalid endpoint
     is skipped. The nullable tree starts on the list's first publication
     and takes no part of `zero`.
@@ -462,7 +463,8 @@ impl fn reduce<L, R, N, const associative: bool = associative(f)>(
 }
 
 fn reduce_ordered_nullable_member<L, R>(f: fn(L, R?) -> L, accumulated: L, member: R) -> L {
-    let value = nullable_reduction_member(member, accumulated)
+    let position: list<R, 1> = [member]
+    let value = nullable_reduction_member(position, 0, accumulated)
     return if reduction_is_valid(accumulated) { f(accumulated, value) } else { accumulated }
 }
 
@@ -478,17 +480,23 @@ impl fn reduce<L, R, N, const associative: bool = associative(f)>(
     return accumulated
 }
 
-fn nullable_reduction_member<V>(member: V, wake: signal) -> V? {
-    state was_valid: bool = false
+# A struct, a tuple or a fixed-size list is read whole only while it is all
+# valid, and a `V` can be one. A list's position read at an index worked out at
+# run time is checked there (TIME-1), and gives an `err` where it cannot be
+# read (ERR-14). So one body takes every `V`: a member that is not valid, or is
+# partly valid, gives null.
+fn nullable_reduction_member<V>(position: list<V, 1>, const at: i64, wake: signal) -> V? {
+    state was_present: bool = false
     inject out
     when valid([]) {
-        let present = valid(member)
+        let member: result<V, error> = position[at]
+        let present = is_ok(member)
         # The other input can wake a position for its first publication.
         # A later tick of that input alone leaves the member idle.
-        if !valid(out) || (present && !was_valid) || (!present && was_valid)
-                || (present && modified(member)) {
-            was_valid = present
-            if valid(member) { return member }
+        if !valid(out) || (present && !was_present) || (!present && was_present)
+                || (present && modified(position)) {
+            was_present = present
+            if is_ok(member) { return member.value }
             return null
         }
     }
@@ -505,9 +513,12 @@ impl fn reduce<V, N, const associative: bool = associative(f)>(
     requires associative && N != 0
 {
     # A list tick supplies a null even for a position that has never published.
-    var accumulated = nullable_reduction_member(items[0], items)
+    let first: list<V, 1> = [items[0]]
+    var accumulated = nullable_reduction_member(first, 0, items)
     for i in 1..<N {
-        accumulated = reduce_tree_nullable_pair(f, accumulated, nullable_reduction_member(items[i], items))
+        let position: list<V, 1> = [items[i]]
+        let member = nullable_reduction_member(position, 0, items)
+        accumulated = reduce_tree_nullable_pair(f, accumulated, member)
     }
     return accumulated
 }

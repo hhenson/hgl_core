@@ -1262,6 +1262,8 @@ Validity:
     is enough. A `calendar` given a connection needs a value too: there is
     no tick until it has one. An operand that is silent in a cycle gives
     its last value.
+    With `.identity` a struct, a tuple or a fixed-size list with a part that
+    has no value counts as having none.
     A zero, an empty text, a null or a NaN is a value.
 
 Examples:
@@ -1461,6 +1463,8 @@ Validity:
     is enough. A `calendar` given a connection needs a value too: there is
     no tick until it has one. An operand that is silent in a cycle gives
     its last value.
+    With `.identity` a struct, a tuple or a fixed-size list with a part that
+    has no value counts as having none.
     A zero, an empty text, a null or a NaN is a value.
 
 Examples:
@@ -3407,6 +3411,57 @@ impl const fn ne_(lhs: zoned_datetime, rhs: zoned_datetime, utc: bool = false) -
 # The requirements name value operations; a runtime body calls those candidates.
 impl fn add_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
     requires invalid == .identity && add_(T, T) -> T {
+    let operands: list<T, 2> = [lhs, rhs]
+    return sum_of_readable(operands, 0, 1)
+}
+
+impl fn sub_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
+    requires invalid == .identity && sub_(T, T) -> T && neg_(T) -> T {
+    let operands: list<T, 2> = [lhs, rhs]
+    return difference_of_readable(operands, 0, 1)
+}
+
+# The hgraph target writes no list of sets, dictionaries, nullable structs or
+# results yet (hgl-compiler#1604, #2320), so their operands stay apart. `valid`
+# admits the whole read of a set, a dictionary and a result (TIME-1).
+impl fn add_<T, const invalid: InvalidInputPolicy>(lhs: set<T>, rhs: set<T>) -> set<T>
+    requires invalid == .identity && add_(set<T>, set<T>) -> set<T> =>
+    sum_of_valid(lhs, rhs)
+
+impl fn add_<K, V, const invalid: InvalidInputPolicy>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
+    requires invalid == .identity && add_(dict<K, V>, dict<K, V>) -> dict<K, V> =>
+    sum_of_valid(lhs, rhs)
+
+impl fn add_<T, const invalid: InvalidInputPolicy>(lhs: T?, rhs: T?) -> T?
+    requires invalid == .identity && add_(T?, T?) -> T? =>
+    sum_of_valid(lhs, rhs)
+
+impl fn add_<T, E, const invalid: InvalidInputPolicy>(lhs: result<T, E>, rhs: result<T, E>) -> result<T, E>
+    requires invalid == .identity && add_(result<T, E>, result<T, E>) -> result<T, E> =>
+    sum_of_valid(lhs, rhs)
+
+impl fn sub_<T, const invalid: InvalidInputPolicy>(lhs: set<T>, rhs: set<T>) -> set<T>
+    requires invalid == .identity && sub_(set<T>, set<T>) -> set<T>
+        && neg_(set<T>) -> set<T> =>
+    difference_of_valid(lhs, rhs)
+
+impl fn sub_<K, V, const invalid: InvalidInputPolicy>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
+    requires invalid == .identity && sub_(dict<K, V>, dict<K, V>) -> dict<K, V>
+        && neg_(dict<K, V>) -> dict<K, V> =>
+    difference_of_valid(lhs, rhs)
+
+impl fn sub_<T, const invalid: InvalidInputPolicy>(lhs: T?, rhs: T?) -> T?
+    requires invalid == .identity && sub_(T?, T?) -> T?
+        && neg_(T?) -> T? =>
+    difference_of_valid(lhs, rhs)
+
+impl fn sub_<T, E, const invalid: InvalidInputPolicy>(lhs: result<T, E>, rhs: result<T, E>) -> result<T, E>
+    requires invalid == .identity && sub_(result<T, E>, result<T, E>) -> result<T, E>
+        && neg_(result<T, E>) -> result<T, E> =>
+    difference_of_valid(lhs, rhs)
+
+fn sum_of_valid<T>(lhs: T, rhs: T) -> T
+    requires add_(T, T) -> T {
     inject out
     when valid(lhs, rhs) { return add_(lhs, rhs) }
     when valid(lhs) { return lhs }
@@ -3414,13 +3469,45 @@ impl fn add_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
     when valid([]) { invalidate(out) }
 }
 
-impl fn sub_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
-    requires invalid == .identity && sub_(T, T) -> T && neg_(T) -> T {
+fn difference_of_valid<T>(lhs: T, rhs: T) -> T
+    requires sub_(T, T) -> T && neg_(T) -> T {
     inject out
     when valid(lhs, rhs) { return sub_(lhs, rhs) }
     when valid(lhs) { return lhs }
     when valid(rhs) { return neg_(rhs) }
     when valid([]) { invalidate(out) }
+}
+
+# A struct, a tuple or a fixed-size list is read whole only while it is all
+# valid, and a `T` can be one. A list's position read at an index worked out at
+# run time is checked there (TIME-1), and gives an `err` where it cannot be
+# read (ERR-14). So one body takes every `T`: an operand that is not valid, or
+# is partly valid, is the `err`, and a null that a nullable operand holds is
+# an `ok`.
+fn sum_of_readable<T>(operands: list<T, 2>, const left: i64, const right: i64) -> T
+    requires add_(T, T) -> T {
+    inject out
+    when valid([]) {
+        let lhs: result<T, error> = operands[left]
+        let rhs: result<T, error> = operands[right]
+        if is_ok(lhs) && is_ok(rhs) { return add_(lhs.value, rhs.value) }
+        if is_ok(lhs) { return lhs.value }
+        if is_ok(rhs) { return rhs.value }
+        invalidate(out)
+    }
+}
+
+fn difference_of_readable<T>(operands: list<T, 2>, const left: i64, const right: i64) -> T
+    requires sub_(T, T) -> T && neg_(T) -> T {
+    inject out
+    when valid([]) {
+        let lhs: result<T, error> = operands[left]
+        let rhs: result<T, error> = operands[right]
+        if is_ok(lhs) && is_ok(rhs) { return sub_(lhs.value, rhs.value) }
+        if is_ok(lhs) { return lhs.value }
+        if is_ok(rhs) { return neg_(rhs.value) }
+        invalidate(out)
+    }
 }
 
 /**

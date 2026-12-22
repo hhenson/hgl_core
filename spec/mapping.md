@@ -1,8 +1,8 @@
 # Mapping and reduction
 
 Status: MAP-1 through MAP-10, RED-1 through RED-7 and SET-1 through SET-3
-are agreed, but for the sentences of MAP-2, MAP-5 and MAP-10 that begin
-"Proposed:". MAP-2's two, the selection of a function given bare, stay
+are agreed, but for the sentences of MAP-2, MAP-5, MAP-10 and RED-2 that
+begin "Proposed:". MAP-2's two, the selection of a function given bare, stay
 proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
 `reduce` and defines their fixed-size candidates. The other candidates
 declare native implementation obligations. `hgl/` declares `keys`, and
@@ -416,7 +416,9 @@ with a child function that returns a result.
   `fn(L, R?) -> L` over a list of `R` or `fn(V?, V?) -> V?` over a list
   of `V`, is given every position, one that is not valid as null, and
   nothing is passed over for it: `fn(i64, i64?) -> i64` so reduces a
-  `list<i64, 3>`. Over a list whose members are themselves nullable,
+  `list<i64, 3>`. Proposed: it is given null for a member that is a
+  struct, a tuple or a fixed-size list and is not all valid (the
+  language's TIME-9). Over a list whose members are themselves nullable,
   `list<i64?, 3>`, the function takes the member type as it is: a member
   that holds null is valid and is given, and a position that is not valid
   is passed over.
