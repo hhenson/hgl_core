@@ -32,6 +32,7 @@ MODULE_SUITES = {
     "core_conformance.cmp_result_ordering": "core_conformance",
     "core_conformance.debug_print_format_candidate": "core_conformance",
     "core_conformance.nullable_reduce_never_unequal": "core_conformance",
+    "core_conformance.rolling_always_equal": "core_conformance",
 }
 SUITE_DIRECTORIES = {
     "language_accepted": Path("tests/conformance/language/accepted"),

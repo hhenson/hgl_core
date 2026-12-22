@@ -333,6 +333,15 @@ class CheckCoreBodiesTests(unittest.TestCase):
         self.assertEqual(data["stale_baseline"], [])
         self.assertEqual(data["unresolved_calls"], [])
 
+    def test_current_core_has_no_redirectable_switch(self) -> None:
+        code, data = run_checker(
+            self.hgl_bin, CORE_DIR, "--baseline", str(BASELINE), "--check-switch-eq"
+        )
+        self.assertEqual(data["unexpected"], [], msg=json.dumps(data["unexpected"], indent=2))
+        self.assertEqual(data["stale_baseline"], [])
+        self.assertEqual(data["unresolved_calls"], [])
+        self.assertEqual(code, 0)
+
     def test_landed_ops12_defaults_clean_in_both_modes(self) -> None:
         code, data = run_checker(
             self.hgl_bin, CORE_DIR, "--no-baseline", "--check-switch-eq"
@@ -472,8 +481,7 @@ class CheckCoreBodiesTests(unittest.TestCase):
             self.assertEqual(data["unexpected"], [])
             self.assertEqual(data["stale_baseline"], [])
 
-            # CTRL-6 mode (`--check-switch-eq`): flags all 10 `switch compare_(lhs, rhs)` sites
-            # (plus calendar.hgl's `switch rolling_rule`).
+            # CTRL-6 mode (`--check-switch-eq`): flags all 10 `switch compare_(lhs, rhs)` sites.
             code_sw, data_sw = run_checker(
                 self.hgl_bin, mut_core, "--baseline", str(BASELINE), "--check-switch-eq"
             )
