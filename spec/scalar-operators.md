@@ -134,12 +134,17 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   `+{invalid: .identity}`, or `-{invalid: .identity}`, of that part of the
   two operands. So an operand with a part that has no value is valid. A part
   that one operand alone has is that one's, negated where it is the right of
-  a difference. A part that neither has is not valid in the result. Where a
+  a difference. A position or a key that one operand alone has is such a
+  part. A part that neither has is not valid in the result. A part of type
+  `T?` is taken as its `T`: one that is null gives way to the other
+  operand's, negated where that is the right of a difference. Where a
   part's type has no such operation, the program declares it for that type
   or for the whole type. Declared for the whole type, the table is of the
   whole operands.
-  Proposed: a position or a key that one operand alone has is a part that
-  one alone has. Proposed: where the parts have the operation, one that the
+  Proposed: a part that is null on one side, and null or without a value on
+  the other, is null in the result. Proposed: this is said of parts alone,
+  and an operand that is itself null is a value, as above.
+  Proposed: where the parts have the operation, one that the
   whole type declares is not called; a type declares a candidate with the
   option to give another result. Proposed: where the table is of the whole
   operands and both are valid, they are taken as a lifted call takes them

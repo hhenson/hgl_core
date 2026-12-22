@@ -1296,13 +1296,16 @@ Validity:
     no tick until it has one. An operand that is silent in a cycle gives
     its last value.
     With `.identity` a struct, a tuple, a list and a dictionary are added
-    part by part, to any depth: a part that one operand alone has is that
-    one's, and a part that neither has has no value in the sum. Where a
-    part's type has no `+`, declare one for it or for the whole type.
-    Proposed (OPS-9): a position or a key counts as such a part. A `+` that
-    the whole type declares is called only where the parts have none, and
-    then waits for a struct, a tuple or a fixed-size list until it is whole.
-    A zero, an empty text, a null or a NaN is a value.
+    part by part, to any depth: a part, a position or a key that one operand
+    alone has is that one's, and a part that neither has has no value in the
+    sum. A null part gives way to the other operand's. Where a part's type
+    has no `+`, declare one for it or for the whole type.
+    Proposed (OPS-9): a part that is null on one side, and null or without a
+    value on the other, is null in the sum. A `+` that the whole type
+    declares is called only where the parts have none, and then waits for a
+    struct, a tuple or a fixed-size list until it is whole.
+    A zero, an empty text or a NaN is a value, and so is a null that is the
+    whole operand.
 
 Examples:
     ~~~hgl
@@ -1530,15 +1533,18 @@ Validity:
     no tick until it has one. An operand that is silent in a cycle gives
     its last value.
     With `.identity` a struct, a tuple, a list and a dictionary are
-    subtracted part by part, to any depth: a part that the left alone has is
-    the left's, one that the right alone has is the right's negated, and a
-    part that neither has has no value in the difference. Where a part's
-    type has no `-` or no unary `-`, declare them for it or for the whole
-    type. Proposed (OPS-9): a position or a key counts as such a part. The
-    operators that the whole type declares are called only where the parts
-    have none, and then wait for a struct, a tuple or a fixed-size list until
-    it is whole.
-    A zero, an empty text, a null or a NaN is a value.
+    subtracted part by part, to any depth: a part, a position or a key that
+    the left alone has is the left's, one that the right alone has is the
+    right's negated, and a part that neither has has no value in the
+    difference. A null part gives way to the other operand's, negated where
+    that is the right's. Where a part's type has no `-` or no unary `-`,
+    declare them for it or for the whole type.
+    Proposed (OPS-9): a part that is null on one side, and null or without a
+    value on the other, is null in the difference. The operators that the
+    whole type declares are called only where the parts have none, and then
+    wait for a struct, a tuple or a fixed-size list until it is whole.
+    A zero, an empty text or a NaN is a value, and so is a null that is the
+    whole operand.
 
 Examples:
     ~~~hgl
