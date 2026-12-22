@@ -128,19 +128,22 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   Under `.identity`, use the table below. Input invalidation activates the
   node as END-4 specifies; silence retains input values and creates no work.
   Valid zero, empty text, null, and NaN remain values, not invalid inputs.
-  Under `.identity` a struct, a tuple, a list and a dictionary are taken
-  part by part, to any depth, and the value operations above are asked of
-  the parts. Each field, position or entry of the result is
-  `+{invalid: .identity}`, or `-{invalid: .identity}`, of that part of the
-  two operands. So an operand with a part that has no value is valid. A part
-  that one operand alone has is that one's, negated where it is the right of
-  a difference. A position or a key that one operand alone has is such a
-  part. A part that neither has is not valid in the result. A part of type
-  `T?` is taken as its `T`: one that is null gives way to the other
-  operand's, negated where that is the right of a difference. Where a
-  part's type has no such operation, the program declares it for that type
-  or for the whole type. Declared for the whole type, the table is of the
-  whole operands.
+  Under `.identity` a struct and a tuple are taken part by part, to any
+  depth, and the value operations above are asked of the parts. Each field
+  or position of the result is `+{invalid: .identity}`, or
+  `-{invalid: .identity}`, of that part of the two operands. So an operand
+  with a part that has no value is valid. A part that one operand alone has
+  is that one's, negated where it is the right of a difference. A part that
+  neither has is not valid in the result. A part of type `T?` is taken as
+  its `T`: one that is null gives way to the other operand's, negated where
+  that is the right of a difference. Where a part's type has no such
+  operation, the program declares it for that type or for the whole type.
+  Declared for the whole type, the table is of the whole operands.
+  A list, a set and a dictionary are operands of the table whole, and so is
+  a part that is one: two that are valid give what the type's own operation
+  gives. A growing list with a gap is valid and is read whole as the
+  language's TIME-1 has it, so a `list<i64>` with one fails with
+  `value.unset_read`.
   Proposed: a part that is null on one side, and null or without a value on
   the other, is null in the result. Proposed: this is said of parts alone,
   and an operand that is itself null is a value, as above.

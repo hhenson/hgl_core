@@ -271,8 +271,8 @@ Identity addition and subtraction apply to a fixed-size list and to a
 tuple: both operands, the left alone, the right alone, and neither.
 
 The operations are declared inside the test. They are candidates for every
-test of this module (TST-1) and for nothing outside it. They add part by
-part, as OPS-9 does.
+test of this module (TST-1) and for nothing outside it. Adding two lists
+position by position is this program's own `+`, and none of core's.
 
 Rules:
     OPS-9, TADD-2, TIME-1, TST-1
@@ -329,8 +329,8 @@ test identity_arithmetic_of_fixed_lists_and_tuples {
 }
 
 /**
-Identity addition applies to a set, a nullable struct and a result that
-have the required `add_`. A held null and an `err` are values,
+Identity addition applies to a set, a dictionary, a nullable struct and a
+result that have the required `add_`. A held null and an `err` are values,
 so each is given to `add_`, which here gives its right operand.
 
 Rules:
@@ -341,10 +341,13 @@ Status:
 */
 test identity_arithmetic_of_other_whole_values {
     impl const fn add_(lhs: set<i64>, rhs: set<i64>) -> set<i64> => rhs
+    impl const fn add_(lhs: dict<str, i64>, rhs: dict<str, i64>) -> dict<str, i64> => rhs
     impl const fn add_(lhs: IdentityPair?, rhs: IdentityPair?) -> IdentityPair? => rhs
     impl const fn add_(lhs: result<i64, error>, rhs: result<i64, error>) -> result<i64, error> => rhs
 
     fn set_sum(lhs: set<i64>, rhs: set<i64>) -> set<i64> => lhs +{invalid: .identity} rhs
+    fn dictionary_sum(lhs: dict<str, i64>, rhs: dict<str, i64>) -> dict<str, i64> =>
+        lhs +{invalid: .identity} rhs
     fn nullable_sum(lhs: IdentityPair?, rhs: IdentityPair?) -> IdentityPair? =>
         lhs +{invalid: .identity} rhs
     fn result_sum(lhs: result<i64, error>, rhs: result<i64, error>) -> result<i64, error> =>
@@ -352,10 +355,40 @@ test identity_arithmetic_of_other_whole_values {
 
     assert eval set_sum(lhs: [{1, 2}, _], rhs: [_, {1, 2, 3}]) ==
         [{1, 2}, delta<set<i64>>(added: {3,})]
+    assert eval dictionary_sum(lhs: [["a": 1], _], rhs: [_, ["a": 2]]) == [["a": 1], ["a": 2]]
     assert eval nullable_sum(lhs: [IdentityPair(x: 1, y: 2), _], rhs: [_, null]) ==
         [IdentityPair(x: 1, y: 2), null]
     assert eval result_sum(
         lhs: [ok(1), _],
         rhs: [_, err(error(message: "no quote", code: "convert.invalid"))]) ==
         [ok(1), err(error(message: "no quote", code: "convert.invalid"))]
+}
+
+/**
+A growing list with a gap is valid and has no whole value, so identity
+arithmetic fails with `value.unset_read`. It does not take the list for an
+operand that is not valid.
+
+Rules:
+    OPS-9, TIME-1, TST-1
+
+Status:
+    agreed
+*/
+test identity_arithmetic_fails_for_a_growing_list_with_a_gap {
+    impl const fn add_(lhs: list<i64>, rhs: list<i64>) -> list<i64> => rhs
+    impl const fn sub_(lhs: list<i64>, rhs: list<i64>) -> list<i64> => rhs
+    impl const fn neg_(value: list<i64>) -> list<i64> => value
+
+    fn growing_sum(lhs: list<i64>, rhs: list<i64>) -> list<i64> => lhs +{invalid: .identity} rhs
+    fn growing_difference(lhs: list<i64>, rhs: list<i64>) -> list<i64> =>
+        lhs -{invalid: .identity} rhs
+
+    assert eval growing_sum(lhs: [[1], _], rhs: [_, [9]]) == [[1], [9]]
+    assert raises("value.unset_read") {
+        eval growing_sum(lhs: [[1], delta<list<i64>>(updated: {2: 3})], rhs: [[9], _])
+    }
+    assert raises("value.unset_read") {
+        eval growing_difference(lhs: [[1], delta<list<i64>>(updated: {2: 3})], rhs: [[9], _])
+    }
 }

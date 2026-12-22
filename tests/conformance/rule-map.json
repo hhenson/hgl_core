@@ -7449,6 +7449,7 @@
     "OPS-9": {
       "cases": {
         "core_conformance": [
+          "core_conformance::identity_arithmetic_fails_for_a_growing_list_with_a_gap",
           "core_conformance::identity_arithmetic_invalidates_and_recovers",
           "core_conformance::identity_arithmetic_is_generic",
           "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
@@ -8789,6 +8790,7 @@
         "core_conformance": [
           "core_conformance::fixed_nullable_reduction_takes_struct_members",
           "core_conformance::fixed_nullable_reduction_takes_tuple_members",
+          "core_conformance::identity_arithmetic_fails_for_a_growing_list_with_a_gap",
           "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
           "core_conformance::identity_arithmetic_of_structs"
         ],
@@ -9305,6 +9307,7 @@
           "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines",
           "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal",
           "core_conformance.rolling_always_equal::rolling_always_equal_does_not_affect_rules",
+          "core_conformance::identity_arithmetic_fails_for_a_growing_list_with_a_gap",
           "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
           "core_conformance::identity_arithmetic_of_other_whole_values"
         ],
@@ -10840,7 +10843,7 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 273,
+    "core_conformance": 274,
     "language_accepted": 302,
     "language_rejected": 634,
     "runtime": 573,
