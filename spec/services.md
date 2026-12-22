@@ -265,33 +265,27 @@ flowchart LR
      delivers it as CSVC-7 says, at most one in a cycle.
   6. A `rolling_window`, alone or at any depth in what is published,
      crosses a feedback as a window of the same type, which stands at
-     the far end in its place. The feedback's first delivery of a
-     window is in the cycle after the window reaches the feedback
-     valid: alone, or in an entry, a field or a position that joins
-     or becomes valid, and again for one that leaves and joins again.
-     In it the far window is given all that the near one held in the
-     cycle before, each value as having arrived one smallest step
-     after it arrived at the near one. A value that arrived at the
-     near window in the cycle before is the far window's arrival of
-     this cycle, as at any later delivery. It is counted once: it is
-     among what the window is given, once, and is its delta, alone.
-     Every value that arrived at the near window earlier is a value
-     held, and no arrival of this cycle. The cycle is scheduled as
-     any delivery's is (item 1), a value having arrived at the near
-     window or not. After that each value that
-     arrives at the near window is delivered in the next cycle, and
-     nothing is delivered where a value only leaves: each value
+     the far end in its place. A reader at the far end sees what a
+     reader in its place at the near end saw one smallest step before.
+     Where the near reader samples a window (END-9), the far reader
+     samples it too. Each such delivery gives the far window what
+     the near one held, each arrival time shifted forward by one
+     smallest step. It includes a coincident arrival once, even the
+     first. The far window ticks without a delta or a removal.
+     Its parent, if any, ticks with no update for the window (END-3).
+     The run schedules this delivery even when nothing arrived (item 1).
+     An ordinary arrival reaches the far window as an arrival one
+     smallest step later. This includes the first arrival in a window
+     followed from the start of the run and the first in a field of
+     a continuing entry where the argument receives an arrival
+     (CSVC-44).
+     Nothing is delivered where a value only leaves. Each value
      leaves the far window by a window's own rule (the language's
      TYPE-11, END-9), one cycle after it left the near one. So the
      far window holds in each cycle what the near one held one
      smallest step before, and is valid and all valid as the near
      one was then: it may become all valid at its first delivery,
      with no arrival (END-9).
-     At its first delivery the far window counts as modified, and so
-     does what holds it. Its delta there is the value that arrived at
-     the near window in the cycle before, alone, and it has none
-     where none arrived (END-3): no value that arrived at the near
-     window earlier is delivered as a delta.
 
 ### What an adaptor reads and assigns
 
@@ -1043,6 +1037,15 @@ owner's.
   3. The key leaves and joins `keys` as for any client that leaves and
      joins (CSVC-6): in that cycle, or through a feedback in the cycle
      after.
+  4. The feedback on `keys` adds no delay to a tick of the assigned
+     stream. When the selection first designates an endpoint or
+     changes to one, the client samples that endpoint if it is valid
+     in that cycle (the language's SVC-37, TIME-10). A window at any
+     depth in the sample follows END-9. The client already follows
+     an invalid endpoint under a present key. While the selection
+     stays the same, the client receives each tick in the cycle it
+     occurs. An ordinary arrival that makes a window valid keeps
+     its delta.
 - **CSVC-15.** A request answered by a response the run takes from what
   its adaptor assigns (CSVC-6) leaves `requests` in the cycle one
   smallest step after the one that response was taken in, which the
@@ -1166,14 +1169,17 @@ owner's.
      `dict<requestor_id, T>` is a type, as it is not for a `signal`
      (TYPE-12) nor for a `rolling_window<f64, 3>?` (TYPE-14). T may
      be a `rolling_window`, or be written with one.
-  2. An entry ticks in each cycle its client's argument ticks, and
-     its delta is the argument's where it has one (TYPE-16). Nothing
-     is made whole on the way: a tick of one field of a struct is
-     that tick of the entry. An entry that is a `rolling_window`
-     ticks with no delta where a value only leaves it, and may join
-     in a cycle in which no value arrives at it (CSVC-45, item 1). In
-     both cycles the dictionary counts as modified and its delta
-     names no entry for it (the language's TYPE-11, CTRL-2, END-9).
+  2. After joining, an entry ticks as its client's argument ticks,
+     with the argument's delta where it has one (TYPE-16). A tick of
+     one field of a struct is that tick of the entry. Each join
+     samples every valid window in the argument (CSVC-45, item 1).
+     While the entry stays joined, a window at any depth is sampled
+     exactly when the argument samples it. An arrival that makes a
+     field valid or comes from a fresh producer in a new mapped child
+     keeps its delta. At a sample or an exit without an arrival the
+     window ticks without a delta. The dictionary counts as modified.
+     For an entry that is itself the window, `updated` omits its key
+     (END-3, END-9).
   3. The dictionary is valid from when the adaptor's graph starts,
      and empty then, as `keys` and `requests` are (CSVC-24).
 - **CSVC-45.** A client of a `publish` has an entry of the `publish`'s
@@ -1185,7 +1191,9 @@ owner's.
      with what the argument then holds, whatever part of it ticks in
      that cycle. That of a client that is built with its argument
      already valid joins in the cycle the client is built, though the
-     argument does not tick in it.
+     argument does not tick in it. Each valid window in the entry is
+     sampled on each join, including a return under the same
+     `requestor_id`.
   2. An entry leaves in the cycle its client's argument stops being
      valid, and in the cycle its client is removed (the language's
      SVC-9, item 4). The adaptor learns of each as the removal of the
@@ -1214,8 +1222,10 @@ owner's.
   3. A `rolling_window` in the dictionary crosses the feedback as
      CSVC-5, item 6, says. So an entry that is a window, or holds
      one, reaches the adaptor in the cycle after it joins, as any
-     entry does, with all that the window held in the cycle it joined
-     (the language's SVC-53, item 7).
+     entry does. Each valid window then holds the sample from the
+     join, with no window delta or removal. Later ticks preserve the
+     distinction between samples and arrivals (CSVC-44, item 2,
+     and the language's SVC-53, item 7).
 - **CSVC-47.** An entry of a `publish`'s dictionary (CSVC-44) that
   leaves in a cycle does not tick in it. The adaptor reads the removal
   alone, whatever the argument publishes in that cycle: a dictionary's delta
@@ -1749,6 +1759,21 @@ through the feedback. Were `live` false again at T + 5us, the argument
 would stop being valid then (the language's CTRL-13), the client would
 leave 3 at T + 5us, and `keys` would lose it at T + 6us.
 
+Expected observations (CSVC-29, END-9). Two clients hold key 1
+from 0us. In each case 4 and 5 arrive at 1us and 2us.
+
+- The adaptor assigns `[1: w, 2: other]` with connections `w` and
+  `other` of `rolling_window<i64, 3>`. At 0us `other` is valid and
+  `w` has never published. Both keys are present (the language's
+  EXPR-9). Both clients already follow `w` and get deltas 4 and 5.
+- In a dictionary missing key 1 at 0us, the entry first appears
+  with a `rolling_window<i64, 3>` holding 4 at 1us. Both clients
+  sample the window then. They tick with no window delta at 1us
+  and get delta 5 at 2us.
+
+In either case a third client joining at 2us samples the window
+holding 4 and 5 and has no window delta.
+
 ### A window through a feedback
 
 Expected observation (CSVC-5, item 6, CSVC-44, CSVC-46), for this
@@ -1789,6 +1814,14 @@ the entry's value gives `[1.0, 2.0, 3.0]` there. From its join on,
 `book` reads in each cycle what the other adaptor read one cycle
 before.
 
+If 4.0 arrives at T and 5.0 at T + 1us instead, each entry joins
+holding `[2.0, 3.0, 4.0]`. At T for the direct reader and T + 1us for
+`book`, the window ticks without a delta and the dictionary ticks
+without an update for that key. At each join `removed_value` gives
+an `err` coded `value.unset_read`. A reader already following the
+client's window sees `ok(1.0)` at T. Delta 5.0 and `ok(2.0)` follow
+at T + 1us for the direct reader and T + 2us for `book`.
+
 Expected observation (CSVC-5, item 6), of the times of the values a
 feedback's first delivery gives, for this bounded fragment, with the
 body of its graph left out. `count_of` counts the entries.
@@ -1825,6 +1858,11 @@ is one cycle after the client's. Had 1.0 kept its time of 0us,
 `ledger`'s entry would span 10us at 10us and be all valid there, as
 the client's window never is, and 1.0 would leave both windows at
 11us.
+
+If the client is built at 11us instead, 1.0 leaves as it joins.
+Only 2.0 is held. A direct entry at 11us and `ledger`'s entry at
+12us both give an `err` coded `value.unset_read` for `removed_value`.
+They report `ok(2.0)` at 20us and 21us respectively.
 
 ### A time-out
 
