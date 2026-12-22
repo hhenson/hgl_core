@@ -1,6 +1,8 @@
 # Scalar operators and conversion
 
-Status: OPS-12, OPS-13 and OPS-14 are agreed; `hgl/` declares OPS-12's
+Status: OPS-12, OPS-13 and OPS-14 are agreed, and OPS-15 but for its
+sentences that begin "Proposed:". `hgl/` declares none of OPS-15's
+candidates yet. It declares OPS-12's
 default candidates and OPS-14's candidate for two values typed as one abstract
 struct; it does not yet declare OPS-14's other candidates. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
@@ -25,7 +27,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 
 - **OPS-1.** The symbol operators admit the operand types of the first table
   below, beside those of the numeric contract and of the
-  [tenor contract](tenor-operations.md), and those a candidate a program
+  [tenor contract](tenor-operations.md), two collections, or one and an
+  entry ([collection operations](collection-operations.md), COLL-8, COLL-9),
+  the structs and tuples of OPS-15, and those a candidate a program
   declares takes, with the comparisons OPS-12 derives from it. Every other
   pairing is a source rejection, `operator.no_candidate`. An operation that commutes admits
   its operands in either order; one that does not admits the order shown. A
@@ -269,6 +273,27 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   language's GEN-5). In a graph the result is that of the lifted value
   candidate (FN-6), in each cycle and for each tick, whatever temporal
   candidate core declares for a collection's temporal form.
+- **OPS-15.** `+`, `-`, `*`, `/`, `//` and `%` of two values of one concrete
+  struct, or of one tuple type, give a value of that type. Each field, or
+  position, is what the operator gives for that part of the two. Unary `-`
+  gives each part negated. With one other value on either side, `price * 2.0`
+  or `2.0 * price`, each part takes that value. A part that is itself a struct
+  or a tuple is taken the same way, and one that is a list, a set or a
+  dictionary as COLL-8 and COLL-9 say: a list field is joined by `+`.
+  Core declares these as value candidates, each of which requires of every
+  part a value candidate of the operator that gives the part's own type (the
+  language's GEN-16). So `/` rejects for a struct with an `i64` field, as it
+  gives an `f64`, and `*` rejects for one with a list field
+  (`operator.no_candidate`). The program then declares the operator for that
+  part's type, or for the whole type. One declared for the whole type is more
+  specific than core's and is the one selected (the language's GEN-5).
+  A part of type `T?` that is null in either operand is null in the result. In
+  a graph the call is lifted, and waits until each operand is whole (the
+  language's FN-12). OPS-9 says what a null part, and one with no value, give
+  under `invalid: .identity`. The comparisons are OPS-12's and OPS-14's, not
+  this rule's. Proposed: core's candidates declare no option, and each part
+  takes its operator's defaults. Proposed: two values typed as one abstract
+  struct have no candidate of core's.
 
 | Operator | Operands | Result |
 | --- | --- | --- |
@@ -560,3 +585,27 @@ Their types are `result<i64, error>` for the first three, `i64`, and
 `result<f64, error>`. With `nan: 0` a NaN converts to 0; an infinity still
 fails. Deliberate source rejection: `convert<i64>(price, invalid: policy)`
 with `policy` no constant, which leaves the result type unresolved.
+
+Accepted illustration of OPS-15, a fragment; conformance planned:
+
+```hgl
+struct Quote {
+    bid: f64
+    ask: f64
+}
+
+test part_by_part {
+    let quote = Quote(bid: 1.0, ask: 2.0)
+    let move = Quote(bid: 0.5, ask: 0.5)
+    assert quote + move == Quote(bid: 1.5, ask: 2.5)
+    assert quote * 2.0 == Quote(bid: 2.0, ask: 4.0)
+    assert -move == Quote(bid: -0.5, ask: -0.5)
+
+    let count: tuple<i64, str> = (1, "a")
+    assert count + count == (2, "aa")
+}
+```
+
+Deliberate source rejections under OPS-15 (`operator.no_candidate`):
+`sizes / 2` for a struct `sizes` whose fields are each an `i64`, and
+`count - count`, since two `str` have no `-`.

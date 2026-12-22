@@ -121,6 +121,47 @@
         }
       ]
     },
+    "spec/collection-operations.md#3": {
+      "unsupported": "Core's candidates of `+` and `-` for collections are hgl_core#751.",
+      "diagnostics": [
+        {
+          "code": "operator.no_candidate",
+          "line": 3
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 4
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 11
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 12
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 13
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 19
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 20
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 23
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 28
+        }
+      ]
+    },
     "spec/compound-assignment.md#1": {
       "unsupported": "The compound identities and their candidates are hgl_core#187; configured compound parsing and binding are hgl-compiler#1051.",
       "diagnostics": [
@@ -208,6 +249,23 @@
       ],
       "supported_excludes": [
         28
+      ]
+    },
+    "spec/mapping.md#2": {
+      "unsupported": "The forms of `map` and `reduce` for value code are hgl_core#752.",
+      "diagnostics": [
+        {
+          "code": "type.mismatch",
+          "line": 1
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 3
+        },
+        {
+          "code": "call.role",
+          "line": 10
+        }
       ]
     },
     "spec/numeric-operators.md#1": {
@@ -350,6 +408,27 @@
           "}"
         ]
       }
+    },
+    "spec/scalar-operators.md#7": {
+      "unsupported": "Core's operators on the parts of a struct or a tuple are hgl_core#753.",
+      "diagnostics": [
+        {
+          "code": "operator.no_candidate",
+          "line": 9
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 10
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 11
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 14
+        }
+      ]
     },
     "spec/temporal-endpoints.md#1": {
       "scope": {

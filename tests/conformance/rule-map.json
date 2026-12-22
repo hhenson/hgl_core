@@ -410,6 +410,17 @@
       "source": "spec/collection-operations.md",
       "status": "agreed"
     },
+    "COLL-10": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/collection-operations.md",
+      "status": "agreed"
+    },
     "COLL-2": {
       "cases": {
         "core_conformance": [],
@@ -480,6 +491,28 @@
       },
       "source": "spec/collection-operations.md",
       "status": "agreed"
+    },
+    "COLL-8": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/collection-operations.md",
+      "status": "mixed"
+    },
+    "COLL-9": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/collection-operations.md",
+      "status": "mixed"
     },
     "CONF-1": {
       "cases": {
@@ -6514,6 +6547,17 @@
       "source": "spec/mapping.md",
       "status": "mixed"
     },
+    "MAP-11": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/mapping.md",
+      "status": "mixed"
+    },
     "MAP-2": {
       "cases": {
         "core_conformance": [
@@ -7238,6 +7282,17 @@
       "source": "spec/scalar-operators.md",
       "status": "agreed"
     },
+    "OPS-15": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/scalar-operators.md",
+      "status": "mixed"
+    },
     "OPS-2": {
       "cases": {
         "core_conformance": [
@@ -7653,6 +7708,17 @@
       },
       "source": "spec/mapping.md",
       "status": "agreed"
+    },
+    "RED-8": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/mapping.md",
+      "status": "mixed"
     },
     "RUN-1": {
       "cases": {
@@ -10754,6 +10820,9 @@
     "COLL-4",
     "COLL-5",
     "COLL-6",
+    "COLL-8",
+    "COLL-9",
+    "COLL-10",
     "ASG-2",
     "ASG-4",
     "ASG-5",
@@ -10769,10 +10838,13 @@
     "CORE-10",
     "IDX-7",
     "IDX-8",
+    "MAP-11",
+    "RED-8",
     "SET-2",
     "SET-3",
     "NUM-13",
     "NUM-14",
+    "OPS-15",
     "CSVC-1",
     "CSVC-2",
     "CSVC-3",
