@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 219,
+  "cases_with_more_than_three_rules": 217,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "0f94bf45bf999d446001b35a0554e112c4b0d3f9",
   "rules": {
@@ -1920,7 +1920,6 @@
           "core_conformance::identity_arithmetic_invalidates_and_recovers",
           "core_conformance::identity_arithmetic_publications",
           "core_conformance::keyed_map_removes_a_child_result_on_invalidation",
-          "core_conformance::keyed_map_republishes_an_empty_child_dictionary",
           "core_conformance::repeated_invalidation_is_silent"
         ],
         "language_accepted": [],
@@ -6349,7 +6348,6 @@
           "core_conformance::keyed_map_propagates_a_child_failure",
           "core_conformance::keyed_map_publishes_an_empty_child_dictionary",
           "core_conformance::keyed_map_removes_a_child_result_on_invalidation",
-          "core_conformance::keyed_map_republishes_an_empty_child_dictionary",
           "core_conformance::keyed_map_withdraws_a_pass_through_entry",
           "core_conformance::keyed_outer_join_keeps_children_across_changes_to_one_input"
         ],
@@ -7685,9 +7683,6 @@
       "cases": {
         "core_conformance": [
           "core_conformance::dictionary_keys_tick_with_membership",
-          "core_conformance::keyed_map_ignores_unpublished_children",
-          "core_conformance::keyed_map_removes_a_child_result_on_invalidation",
-          "core_conformance::keyed_map_withdraws_a_pass_through_entry",
           "core_conformance::keys_of_an_ordinary_dictionary"
         ],
         "language_accepted": [],
@@ -8830,7 +8825,6 @@
           "core_conformance::keyed_map_ignores_unpublished_children",
           "core_conformance::keyed_map_keeps_nested_result_deltas",
           "core_conformance::keyed_map_publishes_an_empty_child_dictionary",
-          "core_conformance::keyed_map_republishes_an_empty_child_dictionary",
           "core_conformance::make_set_lifted"
         ],
         "language_accepted": [],
@@ -10523,7 +10517,7 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 256,
+    "core_conformance": 255,
     "language_accepted": 302,
     "language_rejected": 625,
     "runtime": 532,
