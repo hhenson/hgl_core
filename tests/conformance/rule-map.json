@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 239,
+  "cases_with_more_than_three_rules": 241,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "fb16dde626deb1af4f3621f66b6cc5c5cf710ab3",
   "rules": {
@@ -317,6 +317,8 @@
         "runtime": [
           "conformance.runtime::a_recording_of_a_window_holds_its_arrivals_and_replays_the_same_window",
           "conformance.runtime::a_set_delta_changes_only_the_named_members",
+          "conformance.runtime::a_window_recording_has_no_entry_for_invalidation",
+          "conformance.runtime::a_window_recording_omits_the_sample",
           "conformance.runtime::eval_binds_const_arguments_once_for_the_run",
           "conformance.runtime::eval_wires_each_temporal_input_to_a_replay",
           "conformance.runtime::mixed_and_nested_value_argument_structs",
@@ -345,7 +347,10 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_recording_keeps_an_empty_delta",
           "conformance.runtime::a_recording_of_a_window_holds_its_arrivals_and_replays_the_same_window",
+          "conformance.runtime::a_window_recording_has_no_entry_for_invalidation",
+          "conformance.runtime::a_window_recording_omits_the_sample",
           "conformance.runtime::mixed_and_nested_value_argument_structs",
           "conformance.runtime::record_from_scalar",
           "conformance.runtime::recorded_collection_deltas_are_replayed",
@@ -794,6 +799,7 @@
           "conformance.language.rejected::output_key_rejects"
         ],
         "runtime": [
+          "conformance.runtime::a_recording_keeps_an_empty_delta",
           "conformance.runtime::a_simulation_runs_from_start_up_to_end",
           "conformance.runtime::an_earlier_recording_survives_a_second_run"
         ],
@@ -1386,6 +1392,7 @@
           "conformance.runtime::a_branch_runs_once_with_the_values_held_when_it_starts",
           "conformance.runtime::a_conditional_child_restarts_only_after_leaving_its_branch",
           "conformance.runtime::a_probe_reads_a_selected_producer_that_stayed_quiet",
+          "conformance.runtime::a_window_recording_omits_the_sample",
           "conformance.runtime::an_outer_producer_keeps_its_lifetime_across_branches",
           "conformance.runtime::an_unselected_child_does_not_read_the_store",
           "conformance.runtime::selected_child_can_write_without_a_result",
@@ -2004,6 +2011,7 @@
           "conformance.runtime::a_reference_clear_does_not_run_the_modified_handler",
           "conformance.runtime::a_sibling_tick_cannot_admit_a_node_with_an_invalid_input",
           "conformance.runtime::a_single_modified_guard_skips_invalidation",
+          "conformance.runtime::a_window_recording_has_no_entry_for_invalidation",
           "conformance.runtime::a_withdrawal_clears_all_three_forms_of_a_price",
           "conformance.runtime::an_active_invalidation_wakes_the_input_handler",
           "conformance.runtime::an_active_invalidation_wakes_the_node_without_a_data_tick",
@@ -6342,6 +6350,7 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_cleared_position_still_receives_a_whole_input",
           "conformance.runtime::lifted_nullable_binds_null_on_a_trigger"
         ],
         "runtime_realtime": []
@@ -6611,6 +6620,8 @@
           "conformance.language.rejected::map_nullable_lists_of_two_sizes"
         ],
         "runtime": [
+          "conformance.runtime::a_position_keeps_its_child_while_the_list_has_no_values",
+          "conformance.runtime::a_vacant_list_position_gets_its_key_on_entry",
           "conformance.runtime::an_unpublished_input_gives_no_result",
           "conformance.runtime::empty_publications_give_a_valid_empty_result",
           "conformance.runtime::growth_and_shrinkage_follow_the_input",
@@ -6641,8 +6652,11 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_cleared_position_still_receives_a_whole_input",
+          "conformance.runtime::a_position_keeps_its_child_while_the_list_has_no_values",
           "conformance.runtime::a_position_times_its_wake_from_entry_into_the_list",
           "conformance.runtime::a_returning_position_starts_a_new_child",
+          "conformance.runtime::a_vacant_list_position_gets_its_key_on_entry",
           "conformance.runtime::empty_publications_give_a_valid_empty_result",
           "conformance.runtime::growth_and_shrinkage_follow_the_input",
           "conformance.runtime::membership_and_invalidation",
@@ -6669,6 +6683,8 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_cleared_position_still_receives_a_whole_input",
+          "conformance.runtime::a_position_keeps_its_child_while_the_list_has_no_values",
           "conformance.runtime::membership_and_invalidation",
           "conformance.runtime::same_cycle_move_does_not_restart"
         ],
@@ -6692,6 +6708,7 @@
           "conformance.language.rejected::keyed_map_with_a_wrong_key_type"
         ],
         "runtime": [
+          "conformance.runtime::a_vacant_list_position_gets_its_key_on_entry",
           "conformance.runtime::the_position_and_a_whole_input_reach_each_child"
         ],
         "runtime_realtime": []
@@ -9127,6 +9144,7 @@
           "conformance.runtime::a_list_delta_reports_its_size_and_dropped_positions",
           "conformance.runtime::a_negative_size_reduces_the_list_by_that_count",
           "conformance.runtime::a_published_empty_fixed_list_satisfies_its_parents_all_valid",
+          "conformance.runtime::a_recording_keeps_an_empty_delta",
           "conformance.runtime::a_removal_of_a_position_that_holds_no_value_reads_back_as_no_change",
           "conformance.runtime::a_removal_of_an_absent_key_reads_back_as_no_change",
           "conformance.runtime::a_removal_of_an_absent_member_reads_back_as_no_change",
@@ -9439,9 +9457,11 @@
           "conformance.language.rejected::a_helper_of_a_test_evaluates_a_reading"
         ],
         "runtime": [
+          "conformance.runtime::a_recording_keeps_an_empty_delta",
           "conformance.runtime::a_recording_of_a_window_holds_its_arrivals_and_replays_the_same_window",
           "conformance.runtime::a_simulation_runs_from_start_up_to_end",
           "conformance.runtime::a_wake_stays_due_after_a_reset_inside_it",
+          "conformance.runtime::a_window_recording_omits_the_sample",
           "conformance.runtime::an_eval_runs_from_the_earliest_start_under_its_configuration"
         ],
         "runtime_realtime": []
@@ -9591,6 +9611,7 @@
         "runtime": [
           "conformance.runtime::a_null_trace_is_not_an_omitted_input",
           "conformance.runtime::a_pack_of_signals_left_empty",
+          "conformance.runtime::a_recording_keeps_an_empty_delta",
           "conformance.runtime::a_whole_dictionary_is_a_trace_cell",
           "conformance.runtime::a_whole_struct_is_a_trace_cell",
           "conformance.runtime::a_wrapper_gives_a_signal_its_connection",
@@ -9617,6 +9638,7 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_recording_keeps_an_empty_delta",
           "conformance.runtime::a_trace_comparison_checks_presence_data_and_length"
         ],
         "runtime_realtime": []
@@ -9634,7 +9656,9 @@
           "conformance.language.rejected::dense_input_with_a_timed_expectation"
         ],
         "runtime": [
-          "conformance.runtime::a_simulation_resumes_at_each_scheduled_time"
+          "conformance.runtime::a_recording_keeps_an_empty_delta",
+          "conformance.runtime::a_simulation_resumes_at_each_scheduled_time",
+          "conformance.runtime::a_window_recording_omits_the_sample"
         ],
         "runtime_realtime": []
       },
@@ -9783,6 +9807,7 @@
           "conformance.runtime::a_window_is_valid_before_its_minimum_and_all_valid_at_it",
           "conformance.runtime::a_window_of_a_duration_falls_back_under_its_minimum",
           "conformance.runtime::a_window_of_a_duration_has_no_delta_where_a_value_only_leaves",
+          "conformance.runtime::a_window_recording_omits_the_sample",
           "conformance.runtime::a_zero_minimum_is_held_by_the_first_value",
           "conformance.runtime::an_arrival_at_a_full_window_of_ticks_pushes_out_its_oldest_value",
           "conformance.runtime::an_arrival_at_branch_entry_is_in_the_window_but_has_no_delta",
@@ -10840,7 +10865,7 @@
     "core_conformance": 280,
     "language_accepted": 302,
     "language_rejected": 634,
-    "runtime": 567,
+    "runtime": 573,
     "runtime_realtime": 2
   }
 }
