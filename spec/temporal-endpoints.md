@@ -158,7 +158,8 @@ selectors follow the language contract rather than this one-endpoint table.
   input. Repeated invalidation while invalid is silent. A write followed
   by `invalidate` in one evaluation leaves the endpoint invalid.
   This wakes active subscribers only if it was valid before the
-  evaluation.
+  evaluation. Losing a valid input when its saved target expires
+  gives the same notification in the cycle of expiry (END-10).
 
   After `invalidate(p)` a write in the same evaluation that gives a
   value to `p` or any part of it is an error (TIME-7). This includes
@@ -406,10 +407,21 @@ selectors follow the language contract rather than this one-endpoint table.
   that connection's endpoint. Returning a whole `ref` parameter samples
   its current designation. Its reader continues to receive publications
   from that target across later changes to the parameter's designation,
-  until the node writes the result again. Returning an ordinary input or
-  a child path such as `items[idx]` designates that logical endpoint,
-  valid or not. Readers follow its binding (FN-16). A `ref` result designates one
-  endpoint whole: an assignment to a part of its `out`, `out.bid = x` or
+  until the node writes the result again or the target expires.
+
+  Removing a saved dictionary entry or shrinking a growing list past
+  a saved position ends that target in the removal cycle. An ordinary
+  reader still following it is invalid in that cycle. Its
+  `last_modified` is null (END-6). If it was valid, an active reader
+  wakes once without a tick (END-4). Expiry alone leaves a reference
+  follower quiet. An entry later added at the same key or a position
+  restored by growth is a new target. The saved designation cannot
+  reach it. Clearing a position that stays in bounds leaves the target
+  in place, so the reader can receive its next publication.
+
+  Returning an ordinary input or a child path such as `items[idx]`
+  designates that logical endpoint, valid or not. Readers follow its
+  binding (FN-16). A `ref` result designates one endpoint whole: an assignment to a part of its `out`, `out.bid = x` or
   `out[0] = x`, is rejected. So is `ref` on a `signal` parameter, which
   has no payload to designate (the language's FN-16, TYPE-12), and so is
   `ref` on a parameter or a result whose type is a window. The code of
@@ -424,7 +436,7 @@ selectors follow the language contract rather than this one-endpoint table.
   while its target holds no value; a node
   woken by its `ref` parameter and not by its target; a relay that
   follows its `ref` parameter; a follower's wake on the first write
-  after expiry; an ordinary reader's silence after expiry; and a
+  after expiry, the absence of price ticks after expiry and a
   follower's silence on a repeat. The
   [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/references.hgl)
   cover a read of a `ref` parameter's value and of its `delta_value`, an
@@ -574,6 +586,24 @@ The `false` tick shows that invalidation wakes `watch`. The `_` shows
 silence on repeated invalidation. The
 [core eval case](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/scalar_endpoints.hgl)
 checks the `W` trace.
+
+### Losing a saved price
+
+An ordinary reader follows a saved dictionary entry (END-10).
+One observer reads the price every cycle. Another subscribes only to
+the price and checks its validity on each wake (END-4). Both report
+`-1` for an invalid price. A dash means the subscriber did not run.
+
+| Time | Event | Clocked read | Subscriber reports |
+| --- | --- | --- | --- |
+| 0us | Save the entry at key 1 holding 7 | 7 | 7 |
+| 1us | Remove key 1 | -1 | -1 |
+| 2us | No change | -1 | — |
+| 3us | A new entry at key 1 publishes 8 | -1 | — |
+| 4us | Save the new entry | 8 | 8 |
+
+At 1us the subscriber reports the loss. The price itself has no tick.
+Conformance for the two observers is planned.
 
 ## Multiple writes in one cycle
 
