@@ -375,19 +375,21 @@ impl const fn sub_<R, C>(lhs: date, rhs: tenor, rolling_rule: R, calendar: C) ->
 impl const fn mul_(lhs: i64, rhs: tenor) -> tenor => mul_(rhs, lhs)
 
 # TEN-8: core's rolling rules, on any calendar. Each looks only the way
-# its rule needs: a calendar may have no business day the other way.
+# its rule needs: a calendar may have no business day the other way. The
+# member is read by its number, not by a `switch`, so no program candidate
+# of `eq_` on two `Rolling` redirects it (CTRL-6, GEN-5).
 impl const fn roll<C>(rolling_rule: Rolling, calendar: C, day: date) -> date
     requires business_day(C, date) -> bool {
-    switch rolling_rule {
-        case .following: return on_or_after(day, calendar)
-        case .preceding: return on_or_before(day, calendar)
-        case .modified_following:
-            let after = on_or_after(day, calendar)
-            if same_month(after, day) { return after }
-            return on_or_before(day, calendar)
-        case .modified_preceding:
-            let before = on_or_before(day, calendar)
-            if same_month(before, day) { return before }
-            return on_or_after(day, calendar)
+    let rule = rolling_number(rolling_rule)
+    if rule == rolling_number(Rolling.following) { return on_or_after(day, calendar) }
+    if rule == rolling_number(Rolling.preceding) { return on_or_before(day, calendar) }
+    if rule == rolling_number(Rolling.modified_following) {
+        let after = on_or_after(day, calendar)
+        if same_month(after, day) { return after }
+        return on_or_before(day, calendar)
     }
+    # The fourth member, modified_preceding.
+    let before = on_or_before(day, calendar)
+    if same_month(before, day) { return before }
+    return on_or_after(day, calendar)
 }

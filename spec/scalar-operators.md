@@ -8,7 +8,7 @@ of a duration or an instant result, the comparison outcome type, the
 domains of the conversion operator, what each conversion yields, its
 options, and generic temporal identity handling. No native ABI is
 specified. The [rule map](../tests/conformance/rule-map.json) lists each
-rule's cases. The sentences of OPS-2 and OPS-7 that begin "Proposed:" are
+rule's cases. The sentences of OPS-2, OPS-7 and OPS-9 that begin "Proposed:" are
 proposed: OPS-2 admits, and `hgl/` declares, the comparison of two
 `civil_datetime` values; which of the two is below is proposed.
 
@@ -125,6 +125,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   Under `.identity`, use the table below. Input invalidation activates the
   node as END-4 specifies; silence retains input values and creates no work.
   Valid zero, empty text, null, and NaN remain values, not invalid inputs.
+  Proposed: under `.identity` a struct, a tuple or a fixed-size list counts
+  as valid only if it is valid and the language's TIME-1 gives it a whole
+  value at every depth, with null for an unset optional part and the table
+  in TIME-1 for a gap in a growing list.
 - **OPS-10.** A `duration` result is the exact result rounded to the nearest
   duration the type holds, a tie to the even one. The type's resolution is
   the language's (TYPE-2): a microsecond. A `duration` or an instant result
