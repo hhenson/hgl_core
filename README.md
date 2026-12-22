@@ -102,7 +102,8 @@ the supported remainder. Run its regression
 suite with `python3 -B scripts/test_check_spec_accepted.py`.
 
 Run `python3 scripts/check_core_bodies.py` (with `hgl` on `PATH` or `--hgl`) to
-audit core HGL bodies in `hgl/` for exported-operator calls that a concrete
+audit core HGL bodies in `hgl/`, and the `expect` conditions, defaults and
+constant values of its declarations, for exported-operator calls that a concrete
 program candidate can redirect under GEN-5 (`scripts/known_redirectable_calls.json`
 tracks pre-existing sites under #203; pass `--no-baseline` for the full list and
 `--check-switch-eq` for CTRL-6 `switch` checks). Run
