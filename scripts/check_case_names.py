@@ -23,13 +23,15 @@ fn`, `impl const fn`) binds no name of its own (UNIT-3).
 Two declarations of one name in one module, added by two heads, are a
 candidate unless exactly one is a test, whose name is no binding (UNIT-6). A
 candidate is reported when git's merge of the two heads (`git merge-tree`,
-which writes objects and no ref) holds the name twice and neither head alone
-does. So a declaration both heads carry from one commit (a stack, or
-siblings on a shared commit) or insert at one place is one declaration, and
-one inserted at two places is two. A conflict in another file leaves this
-reading as it is. When one of the name's own files conflicts, a candidate is
-reported unless both declarations have one file and one text. Heads where
-one contains the other are not compared.
+which writes objects and no ref) holds more clashing pairs of the name, for
+some two roles, than either head alone. So a declaration both heads carry
+from one commit (a stack, or siblings on a shared commit) or insert at one
+place is one declaration, and one inserted at two places is two. A pair one
+head holds by itself, legal or not, hides no other declaration of the name.
+A conflict in another file leaves this reading as it is. When one of the
+name's own files conflicts, a candidate is reported unless both declarations
+have one file and one text. Heads where one contains the other are not
+compared.
 
 A temporal `fn` and a value `const fn` may share a name (UNIT-5), so one head
 may add both. Split across two heads the pair is reported: neither author
@@ -359,11 +361,14 @@ def compare(adds_a, adds_b):
 
 
 def confirm(git, one, two, pairs):
-    """Return the pairs whose name the merge of commits one and two holds twice.
+    """Return the pairs whose name the merge of commits one and two makes clash.
 
     A name the merge holds once was one declaration: carried by both heads
     from a shared commit or a stack, or inserted by both at one place. A name
-    either commit already holds twice is that head's own error, not a pair's.
+    either commit already holds twice is that head's own matter, a legal `fn`
+    and `const fn` (UNIT-5) or its own error. So the clashing pairs of the
+    name are counted by their two roles, and the merge must hold more of some
+    kind than either commit does.
     A conflict elsewhere, in the rule map say, leaves the name's own files
     merged and read. Where one of those files conflicts, a pair counts unless
     both declarations have one file and one text.
@@ -379,16 +384,20 @@ def confirm(git, one, two, pairs):
             kept += [(a, b) for a, b in group if (a.path, a.span) != (b.path, b.span)]
             continue
 
-        def twice(rev):
+        def clashing(rev):
             decls = [
                 d
                 for path in files
                 for d in declarations(git.show(rev, path), path)
                 if (d.module, d.name) == key
             ]
-            return any(clash(x.role, y.role) for x, y in itertools.combinations(decls, 2))
+            return Counter(
+                tuple(sorted((x.role, y.role)))
+                for x, y in itertools.combinations(decls, 2)
+                if clash(x.role, y.role)
+            )
 
-        if twice(tree) and not twice(one) and not twice(two):
+        if clashing(tree) - (clashing(one) | clashing(two)):
             kept += group
     return kept
 

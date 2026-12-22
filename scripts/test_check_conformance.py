@@ -616,6 +616,82 @@ class ConformanceCheckTest(unittest.TestCase):
         self.assertEqual(sorted(memberships), sorted(expected.values()))
         self.assertFalse(any("::test@" in name for name in memberships))
 
+    def test_layout_of_a_context_item_does_not_hide_it(self):
+        # #703: each form is a case that `hgl test` lists.
+        forms = {
+            "two spaces": "test {\n  test zz_a { assert true }\n}\n",
+            "eight spaces": "test {\n        test zz_a { assert true }\n}\n",
+            "name on the next line": "test {\n    test\n    zz_a { assert true }\n}\n",
+            "continued line": "test {\n    test \\\n    zz_a { assert true }\n}\n",
+            "top-level name on the next line": "test\nzz_a { assert true }\n",
+        }
+        for form, contents in forms.items():
+            with self.subTest(form=form):
+                path = self.write(
+                    "language/accepted/layout.hgl",
+                    "conformance.language.accepted",
+                    contents,
+                )
+                self.assert_rejected(
+                    self.invoke(),
+                    "case conformance.language.accepted::zz_a has no documentation",
+                )
+                lines = contents.splitlines(keepends=True)
+                index = next(i for i, line in enumerate(lines) if "test {" not in line)
+                if form.startswith("top-level"):
+                    index = 0
+                lines.insert(index, documented("").rstrip("\n") + "\n")
+                path.write_text(
+                    "module conformance.language.accepted\n\n" + "".join(lines),
+                    encoding="utf-8",
+                )
+                result = self.invoke()
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                document = json.loads(
+                    (self.root / "tests/conformance/rule-map.json").read_text(
+                        encoding="utf-8"
+                    )
+                )
+                self.assertIn(
+                    "conformance.language.accepted::zz_a",
+                    document["rules"]["AAA-1"]["cases"]["language_accepted"],
+                )
+                path.unlink()
+
+    def test_documentation_ending_on_the_line_of_a_context_item(self):
+        self.write(
+            "language/accepted/layout.hgl",
+            "conformance.language.accepted",
+            "test {\n"
+            + documented("test zz_a { assert true }").replace("*/\n", "*/ ")
+            + "}\n",
+        )
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("language pack, accepted: 1 cases", result.stdout)
+
+    def test_only_items_of_a_context_are_declarations(self):
+        text = (
+            "test {\n"
+            "  const fn sized<\n"
+            "    const N: i64,\n"
+            "    const M: i64\n"
+            "  >() -> i64 => N\n"
+            "  fn scale(\n"
+            "    value: i64,\n"
+            "    const factor: i64\n"
+            "  ) -> i64 { return value }\n"
+            "  test outer {\n"
+            "    const fn private() -> i64 => 1\n"
+            "    assert true\n"
+            "  }\n"
+            "}\n"
+        )
+        found = check_conformance.declarations(
+            text, check_conformance.blank_noncode(text)
+        )
+        self.assertEqual([item.name for item in found], ["sized", "scale", "outer"])
+
     def test_midline_attribute_is_not_a_declaration_prefix(self):
         path = self.write(
             "language/rejected/midline_attribute.hgl",
