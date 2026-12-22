@@ -415,15 +415,22 @@ selectors follow the language contract rather than this one-endpoint table.
   from that target across later changes to the parameter's designation,
   until the node writes the result again or the target expires.
 
-  Removing a saved dictionary entry or shrinking a growing list past
-  a saved position ends that target in the removal cycle. An ordinary
-  reader still following it is invalid in that cycle. Its
-  `last_modified` is null (END-6). If it was valid, an active reader
-  wakes once without a tick (END-4). Expiry alone leaves a reference
-  follower quiet. An entry later added at the same key or a position
-  restored by growth is a new target. The saved designation cannot
-  reach it. Clearing a position that stays in bounds leaves the target
-  in place, so the reader can receive its next publication.
+  A saved dictionary entry or growing-list position expires in a cycle
+  if it was present before the evaluation that writes the collection
+  and that evaluation ends without its key or with a size that leaves
+  the position out of bounds. A removal or a shrink that a later write
+  of the same evaluation undoes ends no target (END-5). For a saved
+  position 1, a shrink to size 1 and then an update at 1 leave the
+  reader following that position, with one publication.
+
+  An ordinary reader still following an expired target is invalid in
+  the cycle of expiry. Its `last_modified` is null (END-6). If it was
+  valid, an active reader wakes once without a tick (END-4). Expiry
+  alone leaves a reference follower quiet. An entry added at the same
+  key in a later cycle, or a position restored by growth in one, is a
+  new target. The saved designation cannot reach it. Clearing a position
+  that stays in bounds leaves the target in place, so the reader can
+  receive its next publication.
 
   Returning an ordinary input or a child path such as `items[idx]`
   designates that logical endpoint, valid or not. Readers follow its
