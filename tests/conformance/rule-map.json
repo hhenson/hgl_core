@@ -7391,7 +7391,10 @@
         "language_rejected": [
           "conformance.language.rejected::an_operator_with_a_temporal_candidate_outside_an_eval",
           "conformance.language.rejected::identity_difference_rejects_mixed_operands",
-          "conformance.language.rejected::identity_sum_rejects_mixed_operands"
+          "conformance.language.rejected::identity_difference_without_neg",
+          "conformance.language.rejected::identity_sum_of_two_types",
+          "conformance.language.rejected::identity_sum_rejects_mixed_operands",
+          "conformance.language.rejected::identity_sum_without_add"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -8502,7 +8505,9 @@
           "core_conformance::unconfigured_arithmetic_uses_lifting"
         ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::identity_sum_of_two_types"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -8520,7 +8525,10 @@
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::identity_difference_rejects_mixed_operands",
-          "conformance.language.rejected::identity_sum_rejects_mixed_operands"
+          "conformance.language.rejected::identity_difference_without_neg",
+          "conformance.language.rejected::identity_sum_of_two_types",
+          "conformance.language.rejected::identity_sum_rejects_mixed_operands",
+          "conformance.language.rejected::identity_sum_without_add"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -10694,7 +10702,7 @@
   "suite_counts": {
     "core_conformance": 276,
     "language_accepted": 302,
-    "language_rejected": 627,
+    "language_rejected": 630,
     "runtime": 552,
     "runtime_realtime": 2
   }
