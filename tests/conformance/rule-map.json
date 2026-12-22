@@ -5064,6 +5064,7 @@
         "core_conformance": [
           "core_conformance.business_days_always_less::business_days_always_less_does_not_affect_counts",
           "core_conformance.business_days_never_greater::business_days_never_greater_does_not_affect_counts",
+          "core_conformance.rolling_always_equal::rolling_always_equal_does_not_affect_rules",
           "core_conformance::a_program_compare_for_the_parent_is_selected",
           "core_conformance::a_struct_own_compare_is_not_used_through_the_parent",
           "core_conformance::accepted_cases_run_on_cpp",
@@ -8628,6 +8629,7 @@
     "TEN-8": {
       "cases": {
         "core_conformance": [
+          "core_conformance.rolling_always_equal::rolling_always_equal_does_not_affect_rules",
           "core_conformance::a_rule_rolls_to_a_business_day"
         ],
         "language_accepted": [],
@@ -9156,7 +9158,8 @@
           "core_conformance.cmp_result_ordering::cmp_result_user_order_does_not_recurse",
           "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_graph_lines",
           "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines",
-          "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal"
+          "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal",
+          "core_conformance.rolling_always_equal::rolling_always_equal_does_not_affect_rules"
         ],
         "language_accepted": [
           "cold.register::proof",

@@ -33,6 +33,7 @@ MODULE_SUITES = {
     "core_conformance.debug_print_format_candidate": "core_conformance",
     "core_conformance.logging_names": "core_conformance",
     "core_conformance.nullable_reduce_never_unequal": "core_conformance",
+    "core_conformance.rolling_always_equal": "core_conformance",
 }
 SUITE_DIRECTORIES = {
     "language_accepted": Path("tests/conformance/language/accepted"),
@@ -49,11 +50,14 @@ MAP_PATH = Path("tests/conformance/rule-map.json")
 RULE_HEAD = re.compile(r"^- \*\*([A-Z]+)-([0-9]+)\.\*\* \S", re.MULTILINE)
 PROPOSED_SENTENCE = r"Proposed(?:\s*,[^:\n]*)?:"
 RULE_ID = re.compile(r"^[A-Z][A-Z0-9]*-[0-9]+$")
+# Between two words of a header: spaces, a line break (LEX-5) or a `\`
+# continuation (LEX-26).
+GAP = r"(?:\s|\\(?=[ \t]*\n))+"
 DECLARATION = re.compile(
-    r"(?m)^(?P<indent>    |\t)?(?:export[ \t]+)?"
-    r"(?:(?P<named>(?:native[ \t]+)?(?:impl[ \t]+)?(?:const[ \t]+)?fn"
-    r"|test|integration_test|(?:abstract[ \t]+)?struct|enum|operator"
-    r"|native[ \t]+type|const)[ \t]+(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
+    rf"(?m)^(?P<indent>[ \t]*)(?:export{GAP})?"
+    rf"(?:(?P<named>(?:native{GAP})?(?:impl{GAP})?(?:const{GAP})?fn"
+    rf"|test|integration_test|(?:abstract{GAP})?struct|enum|operator"
+    rf"|native{GAP}type|const){GAP}(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
     r"|(?P<owner>instantiate|use)\b|(?P<errors>errors)(?=[ \t]*\{))"
 )
 UNNAMED_CONTEXT = re.compile(r"(?m)^test[ \t]*\{")
@@ -194,11 +198,22 @@ def trimmed_end(clean, start, end):
     return end
 
 
+def starts_item(before):
+    """Whether an item can start after `before`, a context's text up to there.
+
+    It cannot inside a nested block, nor in a parameter or generic list, where
+    `const N: i64` is a parameter.
+    """
+    return before.count("{") == before.count("}") and not before.rstrip().endswith(
+        ("(", "[", "<", ",", "\\")
+    )
+
+
 def declarations(text, clean):
     contexts = []
     for match in UNNAMED_CONTEXT.finditer(clean):
         close = matching_brace(clean, match.end() - 1)
-        contexts.append((match.start(), close - 1))
+        contexts.append((match.start(), close - 1, match.end()))
     entries = []
     for match in DECLARATION.finditer(clean):
         context = next(
@@ -209,7 +224,10 @@ def declarations(text, clean):
             ),
             None,
         )
-        if (context is None) == bool(match.group("indent")):
+        if context is None:
+            if match.group("indent"):
+                continue
+        elif not starts_item(clean[context[2] : match.start()]):
             continue
         entries.append((match, context))
 
@@ -217,14 +235,15 @@ def declarations(text, clean):
     previous_bound = 0
     for match, context in entries:
         attributes = LEADING_ATTRIBUTES.search(clean, previous_bound, match.start())
-        start = attributes.start() if attributes else match.start()
+        # A comment ending on the item's own line is blank, and so in `indent`.
+        start = attributes.start() if attributes else match.end("indent")
         positioned.append((match, context, start))
         previous_bound = match.end()
 
     found = []
     for index, (match, context, start) in enumerate(positioned):
         if match.group("named"):
-            kind = " ".join(match.group("named").split())
+            kind = " ".join(match.group("named").replace("\\", " ").split())
             name = match.group("name")
         else:
             kind = match.group("owner") or "errors"
@@ -235,7 +254,7 @@ def declarations(text, clean):
         if context:
             region_end = min(region_end, context[1])
         else:
-            for context_start, _ in contexts:
+            for context_start, *_ in contexts:
                 if match.start() < context_start < region_end:
                     region_end = context_start
                     break
