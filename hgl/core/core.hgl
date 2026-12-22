@@ -694,10 +694,10 @@ fn replay<T>(const items: list<tuple<datetime, delta<T>>>) -> T {
     }
 }
 
-# Each publication of `input`, with its evaluation time, put in the store
-# under `key` at stop (CEVAL-4). The delta is read into a `result`: a
-# cycle in which a value only leaves a window of a duration has none, and
-# adds no tuple (END-3, END-9). A run wires one to its entry's result
+# Each delta of `input`, with its evaluation time, put in the store
+# under `key` at stop (CEVAL-4). A tick of a window with no delta gives
+# an `err` on the read and adds no tuple (END-3, END-9). An empty delta
+# gives an `ok` and adds one. A run wires one to its entry's result
 # under the run's key (CRUN-8).
 fn record<T>(input: T, const key: str) {
     state entries: list<tuple<datetime, delta<T>>> = []
