@@ -202,8 +202,6 @@ test a_child_result_is_a_growing_list {
     ]
 }
 
-# MAP-10: a child that gives its input is forwarded, as hgraph's list map
-# takes no pass-through result.
 fn echo(x: i64) -> i64 => x
 
 fn echoed(values: list<i64>) -> list<i64> => map(echo, values)
@@ -212,9 +210,9 @@ fn watch_echoed(step: i64, values: list<i64>) -> tuple<bool, bool> =>
     list_result_state(step, echoed(values))
 
 /**
-A child that gives its input is forwarded.
-The map over a list takes no pass-through result, so the child's result is its
-own publication.
+When each child returns its input, the result follows the list by position.
+As the list shrinks, the positions that leave are removed in that cycle.
+The empty result stays valid and a second empty list gives no tick.
 
 Rules:
     MAP-10

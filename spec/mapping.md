@@ -303,9 +303,6 @@ would take as a value and return (FN-17). Its two candidates take what
 the selection does not: a `T`, or a `list<T, N>` read at `at`, for a `P`
 of `T?`.
 
-The hgraph target supports positional `map` over one split growing list
-with a child function that returns a result.
-
 ## Rules
 
 ### Mapping
