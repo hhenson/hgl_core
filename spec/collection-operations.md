@@ -1,9 +1,11 @@
 # Collection operations
 
-Status: COLL-1 through COLL-7 are agreed. The declarations are reference
+Status: COLL-1 through COLL-10 are agreed, but for the sentences of COLL-8
+and COLL-9 that begin "Proposed:". The declarations are reference
 declarations: `hgl/` declares `has` with the store's candidate alone
 ([capabilities](capabilities.md), CAP-6), `make_set_` and `make_dict_`
-with the candidates shown, and none of `len`, `remove` or `in_`.
+with the candidates shown, and none of `len`, `remove` or `in_`, nor
+`add_` or `sub_` for a collection.
 
 ## Scope and API
 
@@ -11,7 +13,8 @@ The [language specification](https://github.com/hhenson/hgl_spec/blob/main/spec/
 says what a list, a set and a dictionary are and how each is written out
 and read. This contract has the operations value code asks of a
 collection it holds: how many entries it has, whether it has a key, a
-member or a dictionary entry, and the same collection without one. It
+member or a dictionary entry, the same collection without one, and what
+`+` and `-` give for two of them. It
 has the two operators a set and a dictionary written out with
 connections are the calls of (the language's EXPR-33).
 [List operations](list-operations.md) give a list more entries, and
@@ -24,6 +27,8 @@ members one has and the other has not among them (SET-3).
 | `has(store, key)` | Whether a dictionary has the key, or a set the member |
 | `entry in values` | Whether a list or set has the entry, or a dictionary has the key or key-value entry |
 | `remove(var values, key)` | The dictionary without the key, or the set without the member |
+| `a + b` | Two lists joined, or the union of two sets or two dictionaries; also a list or a set with one entry more |
+| `a - b` | The members, or the entries by key, that `a` has and `b` has not |
 | `make_set_(members...)` | The set of its arguments; `{bid, ask}` with a connection |
 | `make_dict_(entries...)` | The dictionary of its key-value pairs |
 
@@ -57,6 +62,42 @@ impl const fn make_set_<T>(members: ...T) -> set<T>
 
 export operator make_dict_<K, V>(entries: ...tuple<K, V>) -> dict<K, V>
 impl const fn make_dict_<K, V>(entries: ...tuple<K, V>) -> dict<K, V>
+
+# COLL-8: one of `lhs`'s type is joined to it, and an entry goes last. The
+# two are declared as ASG-4 declares `iadd_`, for the same reason.
+impl const fn add_<C, T>(lhs: C, rhs: C) -> C
+    requires C in {list<T>, set<T>}
+{
+    var joined = lhs
+    extend(joined, rhs)
+    return joined
+}
+impl const fn add_<C, T>(lhs: C, rhs: T) -> C
+    requires C in {list<T>, set<T>}
+{
+    var joined = lhs
+    append(joined, rhs)
+    return joined
+}
+impl const fn add_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V> {
+    var joined = lhs
+    for key, value in rhs { joined[key] = value }
+    return joined
+}
+
+# COLL-9
+impl const fn sub_<T>(lhs: set<T>, rhs: set<T>) -> set<T> => difference(lhs, rhs)
+# Proposed: a set less one member.
+impl const fn sub_<T>(lhs: set<T>, rhs: T) -> set<T> {
+    var rest = lhs
+    remove(rest, rhs)
+    return rest
+}
+impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V> {
+    var rest = lhs
+    for key, value in rhs { remove(rest, key) }
+    return rest
+}
 ```
 
 Each candidate takes its operator's parameter names (the language's
@@ -132,6 +173,34 @@ no native.
   rejects a repeated constant: `make_set_(1, 2, 1)` is `{1, 2}`, and
   `make_dict_(("a", 2.0), ("a", 1.0))` holds 1.0 under `"a"`. That
   check is the literal's (EXPR-9, EXPR-33).
+- **COLL-8.** `a + b` joins two collections of one type and gives a new one.
+  Two lists give the entries of `a` and then those of `b`, in order. Two sets
+  give the members either has, as `union` does (SET-2). Two dictionaries give
+  the keys either has, and a key that both have holds `b`'s value. A list and
+  an entry, `xs + 3`, give the list with that entry last. A set and a member,
+  `marks + 2`, give the set with that member, and one it has already changes
+  nothing. The collection is the left operand: `3 + xs` has no candidate
+  (`operator.no_candidate`). Neither has a dictionary with one key-value pair.
+  Where the right operand fits both as a collection and as an entry, the call
+  is ambiguous (`operator.ambiguous`), as ASG-4 says of `+=`: `rows + []` for
+  a `list<list<i64>>`. Proposed: a `list<T, N>` and a `list<T, M>` give a
+  `list<T, N + M>`, a `list<T, N>` and an entry a `list<T, N + 1>`, and a list
+  of a fixed size with one that grows a `list<T>`.
+- **COLL-9.** `a - b` of two sets of one type has the members `a` has and `b`
+  has not, as `difference` does (SET-3). Of two dictionaries of one type it
+  has the entries of `a` whose key `b` has not, whatever value `b` holds for a
+  key. Two lists have no `-` (`operator.no_candidate`): [`map`](mapping.md)
+  applies `sub_` to their entries. Proposed: a set less a member, `marks - 2`,
+  is the set without it, and a member the set has not leaves it as it was.
+- **COLL-10.** The candidates of COLL-8 and COLL-9 are value candidates alone.
+  In a graph a call given a connection is lifted, waits for both operands, and
+  publishes as COLL-7 says of `make_set_` and `make_dict_`. Under
+  `invalid: .identity`, `+` gives the one operand that is valid (OPS-9). `-`
+  has no such form here, as neither type has a `neg_` (TADD-2): `difference`
+  takes a set that is not valid as one with no members (SET-3). `xs += ys`
+  gives what `xs = xs + ys` does: for a list and a set by ASG-4's candidates,
+  and for a dictionary by ASG-3's default, which is also what `-=` is of a set
+  and of a dictionary.
 
 ## Examples
 
@@ -288,3 +357,40 @@ set written out with two entries that are one constant, where
 `make_set_(1, 1)` is `{1,}`; and `{"a": 2.0, "a": 1.0}`
 (`dict.duplicate_key`), where `make_dict_(("a", 2.0), ("a", 1.0))`
 holds 1.0 under `"a"`.
+
+Accepted illustration of COLL-8 to COLL-10, a fragment; conformance
+planned:
+
+```hgl
+test joined {
+    let xs: list<i64> = [1, 2]
+    assert xs + [3] == [1, 2, 3]
+    assert xs + 3 == [1, 2, 3]
+    assert xs == [1, 2]
+
+    let marks: set<i64> = {1, 2}
+    let others: set<i64> = {2, 3}
+    let all: set<i64> = {1, 2, 3}
+    let mine: set<i64> = {1,}
+    assert marks + others == all
+    assert marks + 3 == all
+    assert marks - others == mine
+
+    let limits: dict<str, i64> = {"ask": 1, "bid": 2}
+    let changes: dict<str, i64> = {"bid": 10}
+    let changed: dict<str, i64> = {"ask": 1, "bid": 10}
+    let kept: dict<str, i64> = {"ask": 1}
+    assert limits + changes == changed          # the right side's value
+    assert limits - changes == kept             # by key alone
+
+    var book = limits
+    book += changes
+    assert book == changed
+}
+
+fn with_changes(limits: dict<str, i64>, changes: dict<str, i64>) -> dict<str, i64> =>
+    limits + changes
+```
+
+`with_changes` publishes nothing until both dictionaries are valid
+(COLL-10).

@@ -1,8 +1,9 @@
 # Mapping and reduction
 
-Status: MAP-1 through MAP-10, RED-1 through RED-7 and SET-1 through SET-3
-are agreed, but for the sentences of MAP-2, MAP-5 and MAP-10 that
-begin "Proposed:". MAP-2's two, the selection of a function given bare, stay
+Status: MAP-1 through MAP-11, RED-1 through RED-8 and SET-1 through SET-3
+are agreed, but for the sentences of MAP-2, MAP-5, MAP-10, MAP-11 and RED-8
+that begin "Proposed:". `hgl/` does not declare the value candidates of
+MAP-11 and RED-8 yet. MAP-2's two, the selection of a function given bare, stay
 proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
 `reduce` and defines their fixed-size candidates. The other candidates
 declare native implementation obligations. `hgl/` declares `keys`, and
@@ -402,6 +403,19 @@ of `T?`.
   one that leaves any node of its graph is.
   Proposed: When a child invalidates its result, its entry is removed
   until the child next publishes.
+- **MAP-11.** `map` has value candidates too, one beside each form of MAP-1
+  whose `f` gives a result. Each takes `f` as a `const fn` (the language's
+  GEN-6j). A value function so writes `map(mul_, prices, 2.0)`. In a graph a
+  call with a connection keeps the temporal candidate (the language's GEN-5o).
+  The result holds `f`'s result for each key, or each position, of the join
+  that MAP-5 and MAP-6 give. `key`, `join` and `keys` mean what they do in a
+  graph, and the parameter that `key` names takes the key, or the position, as
+  a value (MAP-9). A split argument that lacks the key or the position gives
+  null to a parameter of `T?`. Proposed: where the join lets a split argument
+  lack one, under `.outer`, `.left` or a given `keys`, its parameter is a
+  `T?`, and the call has no candidate otherwise (`operator.no_candidate`). A
+  failure of `f` is a failure of the call. Proposed: an `f` that gives no
+  result has no value candidate: value code writes a loop.
 
 ### Reduction
 
@@ -459,7 +473,21 @@ of `T?`.
   `add_` and for `mul_`, over `i64` and over `f64`. Over `f64` the grouping
   the tree form chooses can change the last digits of a result: the
   declaration is a contract (GEN-9), and a caller that needs one grouping
-  asks for the ordered form.
+  asks for the ordered form. `+` of two lists, two sets or two dictionaries
+  (COLL-8) is associative, and of two sets commutative. It is not commutative
+  of two dictionaries, where the right side's value is kept. Core declares
+  none of these laws, since a property clause names no generic type (the
+  language's GEN-9a). So `reduce(add_, rows, [])` over a list of lists joins
+  them by the ordered form, and `reduce{associative: true}(add_, rows)` asks
+  for the tree form.
+- **RED-8.** `reduce` has value candidates too, one beside each form of RED-3
+  and RED-5, over the same collections. Each takes `f` as a `const fn` (the
+  language's GEN-6j), and the laws select between the forms as they do in a
+  graph. Every member of an ordinary collection is there to be reduced, so
+  nothing is passed over. With no member the result is `zero`, where given.
+  Proposed: with no member and no `zero` the call fails, with the code
+  `value.index_out_of_range` of a read of a list's first entry where there is
+  none.
 
 ### Key sets
 
@@ -578,3 +606,19 @@ members `scaled` would have to narrow (MAP-2);
 `reduce(applied, events)`, the ordered form with no `zero` (RED-5); and
 `reduce(spread, prices, 0.0)`, where `spread` is not known to be
 associative and `prices` is a dictionary (RED-4). No execution is claimed.
+
+Accepted illustration of MAP-11 and RED-8, a fragment; conformance planned:
+
+```hgl
+const fn doubled(prices: list<f64>) -> list<f64> => map(mul_, prices, 2.0)
+
+const fn total(sizes: dict<str, i64>) -> i64 => reduce(add_, sizes, 0)
+
+test in_value_code {
+    assert doubled([1.0, 2.0]) == [2.0, 4.0]
+    assert total({"a": 1, "b": 2}) == 3
+    let left: list<i64> = [1, 2, 3]
+    let right: list<i64> = [10, 20]
+    assert map(add_, left, right) == [11, 22]       # the shorter (MAP-6)
+}
+```
