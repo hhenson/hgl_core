@@ -928,6 +928,130 @@ test fixed_tree_reduction_does_not_drop_the_members_it_waits_for {
     ) == [_, (9, 12), (6, 8)]
 }
 
+fn agreed_member(left: i64, right: i64) -> i64 {
+    inject out
+    when {
+        if left == right { return left }
+        invalidate(out)
+    }
+}
+
+fn agreed_tree(items: list<i64, 3>) -> i64 => reduce{associative: true}(agreed_member, items)
+
+fn agreed_tree_with_zero(items: list<i64, 3>, zero: i64) -> i64 =>
+    reduce{associative: true}(agreed_member, items, zero)
+
+fn agreed_tree_validity(items: list<i64, 3>, tick: i64) -> bool =>
+    observe_reduction_validity(agreed_tree(items), tick)
+
+/**
+A pair whose callback invalidates its result gives the next pair one valid side.
+
+The callback gives the value that both sides have, and otherwise invalidates.
+One and two do not agree, so three is the result alone. The result is
+invalidated while the last pair does not agree, and a pair that agrees again
+has a result again. Two members that do not agree are still members, so the
+zero does not take their place.
+
+Rules:
+    RED-2, RED-3, END-4
+
+Status:
+    agreed
+*/
+test fixed_tree_reduction_passes_over_a_result_its_callback_invalidates {
+    assert eval agreed_tree(items: [[1, 2, 3]]) == [3]
+    assert eval agreed_tree(items: [
+        [1, 2, 3],
+        delta<list<i64, 3>>(updated: {0: 2}),
+        delta<list<i64, 3>>(updated: {2: 2}),
+        delta<list<i64, 3>>(updated: {1: 5}),
+    ]) == [3, _, 2, 2]
+    assert eval agreed_tree_validity(
+        items: [
+            [1, 2, 3],
+            delta<list<i64, 3>>(updated: {0: 2}),
+            delta<list<i64, 3>>(updated: {2: 2}),
+            delta<list<i64, 3>>(updated: {1: 5}),
+            delta<list<i64, 3>>(removed: {2,}),
+            delta<list<i64, 3>>(updated: {2: 8}),
+        ],
+        tick: [1, 2, 3, 4, 5, 6],
+    ) == [true, false, true, true, false, true]
+    assert eval agreed_tree_with_zero(
+        items: [
+            delta<list<i64, 3>>(updated: {0: 1, 1: 2}),
+            delta<list<i64, 3>>(removed: {0, 1}),
+        ],
+        zero: [0, _],
+    ) == [_, 0]
+}
+
+fn agreed_pair(left: tuple<i64, i64>, right: tuple<i64, i64>) -> tuple<i64, i64> {
+    inject out
+    when all_valid(left) && all_valid(right) {
+        if left[0] == right[0] { return right }
+        invalidate(out)
+    }
+}
+
+fn agreed_pair_tree(pairs: list<tuple<i64, i64>, 3>) -> tuple<i64, i64> =>
+    reduce{associative: true}(agreed_pair, pairs)
+
+/**
+A callback that invalidates its result over whole members does not wait.
+
+The first members of the first two pairs do not agree, so the third pair is
+the result alone. In the second trace the callback waits for position one of
+the second pair, and the third is not the result alone.
+
+Proposed: that the reduction waits (RED-2).
+
+Rules:
+    RED-2, RED-3, FN-11
+
+Status:
+    proposed
+*/
+test fixed_tree_reduction_tells_an_invalidated_result_from_a_wait {
+    assert eval agreed_pair_tree(pairs: [[(1, 2), (3, 4), (5, 6)]]) == [(5, 6)]
+    assert eval agreed_pair_tree(pairs: [
+        delta<list<tuple<i64, i64>, 3>>(updated: {0: (1, 2), 1: (1, null), 2: (1, 6)}),
+        delta<list<tuple<i64, i64>, 3>>(updated: {1: (null, 4)}),
+        delta<list<tuple<i64, i64>, 3>>(updated: {1: (3, null)}),
+    ]) == [_, (1, 6), (1, 6)]
+}
+
+const fn count_price_row(total: i64, row: list<f64>) -> i64 => total + 1
+
+fn counted_rows(rows: list<list<f64>, 2>) -> i64 => reduce(count_price_row, rows, 0)
+
+/**
+An empty list is a member, and a list of gaps alone is not.
+
+The first row shrinks to size zero and is still counted. A row that shrinks
+until only a gap is left is passed over, and so is no longer counted.
+
+Rules:
+    RED-2, RED-5, TIME-7, TIME-9
+
+Status:
+    agreed
+*/
+test fixed_reduction_counts_an_empty_member {
+    assert eval counted_rows(rows: [
+        [[7.0], [8.0]],
+        delta<list<list<f64>, 2>>(updated: {0: delta<list<f64>>(size_modified: 0)}),
+    ]) == [2, 2]
+    assert eval counted_rows(rows: [
+        delta<list<list<f64>, 2>>(updated: {
+            0: delta<list<f64>>(updated: {1: 7.0}),
+            1: delta<list<f64>>(updated: {0: 8.0}),
+        }),
+        delta<list<list<f64>, 2>>(updated: {0: delta<list<f64>>(size_modified: 1)}),
+    ]) == [2, 1]
+}
+
 fn count_reduction_step(accumulated: i64, member: i64) -> i64 {
     state visits: i64 = 0
     when {

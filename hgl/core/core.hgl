@@ -1310,8 +1310,9 @@ Validity:
     operand's. Where a part's type has no `+`, declare one for it or for the
     whole type. A list, a set and a dictionary are each added whole, with
     their type's own `+`. A `list<i64>` with a gap then fails with
-    `value.unset_read`. An operand that loses its last part, or a growing
-    list that shrinks until only gaps are left, has no value.
+    `value.unset_read`. An operand that has parts left and a value in none
+    of them, as a growing list that shrinks until only gaps are left, has no
+    value. An empty list or dictionary is a value, and is added as any other.
     Proposed (OPS-9): a part that is null on one side, and null or without a
     value on the other, is null in the sum. A `+` that the whole type
     declares is called only where the parts have none, and then waits for a
@@ -1550,8 +1551,9 @@ Validity:
     unary `-`, declare them for it or for the whole type. A list, a set and a
     dictionary are each subtracted whole, with their type's own `-` and unary
     `-`. A `list<i64>` with a gap then fails with `value.unset_read`. An
-    operand that loses its last part, or a growing list that shrinks until
-    only gaps are left, has no value.
+    operand that has parts left and a value in none of them, as a growing list
+    that shrinks until only gaps are left, has no value. An empty list or
+    dictionary is a value, and is subtracted as any other.
     Proposed (OPS-9): a part that is null on one side, and null or without a
     value on the other, is null in the difference. The operators that the
     whole type declares are called only where the parts have none, and then

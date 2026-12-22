@@ -484,6 +484,36 @@ test identity_arithmetic_leaves_out_a_growing_list_that_shrinks_to_a_gap {
 }
 
 /**
+An empty list or dictionary is a value, so identity arithmetic combines it.
+
+The operand that shrinks to size zero, or loses its last key, is the one the
+value operation gives. The other operand is not the result alone.
+
+Rules:
+    OPS-9, TADD-3, TIME-7, TIME-9
+
+Status:
+    agreed
+*/
+test identity_arithmetic_combines_an_operand_that_becomes_empty {
+    fn prices_total(lhs: list<f64>, rhs: list<f64>) -> list<f64> => lhs +{invalid: .identity} rhs
+    fn prices_difference(lhs: list<f64>, rhs: list<f64>) -> list<f64> =>
+        lhs -{invalid: .identity} rhs
+    fn book_total(lhs: dict<str, f64>, rhs: dict<str, f64>) -> dict<str, f64> =>
+        lhs +{invalid: .identity} rhs
+
+    assert eval prices_total(
+        lhs: [[9.0, 8.0], _],
+        rhs: [[7.0], delta<list<f64>>(size_modified: 0)]) == [[7.0], []]
+    assert eval prices_difference(
+        lhs: [[7.0], delta<list<f64>>(size_modified: 0)],
+        rhs: [[9.0, 8.0], _]) == [[7.0], []]
+    assert eval book_total(
+        lhs: [["b": 9.0], _],
+        rhs: [["a": 7.0], delta<dict<str, f64>>(removed: {"a",})]) == [["a": 7.0], []]
+}
+
+/**
 An operand that loses its last part is not valid, so identity arithmetic takes
 the other operand alone. The result is invalid when neither has a part left.
 

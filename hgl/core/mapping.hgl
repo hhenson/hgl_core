@@ -308,10 +308,11 @@ Validity:
     past an invalid member. The tree form combines two valid sides and
     forwards the one valid side of a pair. While `f` waits for a valid
     member to be whole, `zero` does not take the result's place. Proposed
-    (RED-2): neither do the members beside it. A withdrawn member leaves the
-    reduction of the members that remain. A step combines while its
-    accumulator and member are both valid. When a stopped step starts
-    again, its callback has fresh state.
+    (RED-2): neither do the members beside it. Where `f` has whole members
+    and invalidates its result, the next pair forwards its other side. A
+    withdrawn member leaves the reduction of the members that remain. A step
+    combines while its accumulator and member are both valid. When a stopped
+    step starts again, its callback has fresh state.
 
     Over a list of nonnullable members, a nullable combiner receives every
     position, with null for an invalid endpoint. Over a list of nullable
@@ -320,7 +321,8 @@ Validity:
     and takes no part of `zero`.
 
     A member of which one part has a value and another has none is valid and
-    is given as it is. One that has lost its last part is not valid. A value
+    is given as it is. One that has parts left and a value in none of them is
+    not valid. An empty list or dictionary is valid and is combined. A value
     function given a struct, a tuple or a fixed-size list is not evaluated
     until that is whole.
 
@@ -482,20 +484,56 @@ fn reduction_has_member<V>(before: bool, member: V) -> bool {
     when valid([]) { return valid(before) && before || valid(member) }
 }
 
-# Whether the left side has a member, and whether the pair is combined.
-fn reduction_pair_state<V>(has_left: bool, left: V, right: V) -> tuple<bool, bool> {
+# Whether the pair waits, and whether it is combined.
+fn reduction_pair_state<V>(waits: bool, left: V, right: V) -> tuple<bool, bool> {
     when valid([]) {
-        return (valid(has_left) && has_left, valid(left) && valid(right))
+        return (valid(waits) && waits, valid(left) && valid(right))
     }
 }
 
-# A left side that has members and no value waits for one of them to be whole
-# (RED-2). It is given on as it is, and `right` alone does not take its place.
-fn reduce_tree_pair<V>(f: fn(V, V) -> V, has_left: bool, left: V, right: V) -> V {
-    let pair = reduction_pair_state(has_left, left, right)
-    return if pair[0] {
-        if pair[1] { f(left, right) } else { left }
-    } else { right }
+# Where the left side waits for a member to be whole (RED-2) it has no value. It
+# is given on as it is, and `right` alone does not take its place.
+fn reduce_tree_pair<V>(f: fn(V, V) -> V, waits: bool, left: V, right: V) -> V {
+    let pair = reduction_pair_state(waits, left, right)
+    return if pair[0] { left }
+    else if pair[1] { f(left, right) }
+    else if reduction_is_valid(left) { left }
+    else { right }
+}
+
+fn no_reduction_waits() -> bool => false
+
+# Whether a step waits for a member to be whole: an earlier one does, or `f` was
+# given a side that is valid in part and has no result. A callback that
+# invalidates its result over whole sides does not wait.
+operator reduction_waits<V>(before: bool, sides: list<V, 2>, combined: V) -> bool
+
+# FN-11 holds a value function back for a struct, a tuple or a fixed-size list
+# that is valid in part. A read of one at an index worked out at run time gives
+# an `err` (ERR-14).
+impl fn reduction_waits<V>(before: bool, sides: list<V, 2>, combined: V) -> bool {
+    when valid([]) {
+        if valid(before) && before { return true }
+        if valid(combined) || !all_valid(sides) { return false }
+        for i in 0..<2 {
+            let side: result<V, error> = sides[i]
+            if !is_ok(side) { return true }
+        }
+        return false
+    }
+}
+# A gap in a growing list holds nothing back, though the list may have no whole
+# value (FN-12). A list with no gap has none where an element is valid in part.
+impl fn reduction_waits<T>(before: bool, sides: list<list<T>, 2>, combined: list<T>) -> bool {
+    when valid([]) {
+        if valid(before) && before { return true }
+        if valid(combined) || !all_valid(sides) { return false }
+        for i in 0..<2 {
+            let side: result<list<T>, error> = sides[i]
+            if !is_ok(side) && all_valid(sides[i]) { return true }
+        }
+        return false
+    }
 }
 
 # `zero` wakes this where no member has published.
@@ -518,8 +556,12 @@ impl fn reduce<V, N, const associative: bool = associative(f)>(
 {
     var accumulated = items[0]
     var has_member = reduction_is_valid(items[0])
+    var waits = no_reduction_waits()
     for i in 1..<N {
-        accumulated = reduce_tree_pair(f, has_member, accumulated, items[i])
+        let combined = reduce_tree_pair(f, waits, accumulated, items[i])
+        let sides: list<V, 2> = [accumulated, items[i]]
+        waits = reduction_waits(waits, sides, combined)
+        accumulated = combined
         has_member = reduction_has_member(has_member, items[i])
     }
     return if tree_reduction_has_member(has_member, zero) {
