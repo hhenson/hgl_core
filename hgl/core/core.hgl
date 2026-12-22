@@ -716,8 +716,11 @@ Args:
 Options:
     - `tag`: a `str?`, null when none is given. A wake asked for under a
       tag replaces the pending wake of that tag, and
-      `un_schedule(scheduler, tag: name)` cancels it. A scheduler takes
-      it, and an alarm does not. Written
+      `un_schedule(scheduler, tag: name)` cancels it. Requests under
+      different tags for the same time stay separate. Requests without
+      a tag for the same time give one pending wake. Without a tag,
+      `un_schedule(scheduler)` cancels the earliest untagged wake, if any.
+      Only a scheduler takes a tag. Written
       `schedule(scheduler, 5s, tag: "poll")`.
     - `on_wall_clock`: a `bool`, false when none is given. In a run in
       real time `true` times the wake on the wall clock, `clock.now`. The

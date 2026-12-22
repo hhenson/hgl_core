@@ -65,16 +65,24 @@ and set its next evaluation
   injects a scheduler (TIME-9). `schedule(scheduler, at)` asks
   for a wake: `at` is a `duration` or a `datetime`. It takes a `tag`, a
   `str?` that is null when omitted, and `on_wall_clock`, a `bool` that is
-  false when omitted. `un_schedule(scheduler)` and
-  `un_schedule(scheduler, tag: name)` cancel a pending wake, and
-  `reset(scheduler)` every one. Any number of wakes may be pending. One
-  asked for under a tag replaces the pending wake of that tag;
-  `un_schedule(scheduler)` cancels the earliest. A wake replaced or
+  false when omitted. Any number of wakes may be pending. One
+  asked for under a tag replaces the pending wake of that tag.
+  Requests without a tag for the same time on one scheduler give one
+  pending wake. Requests under different tags for that time give one
+  wake per tag. Cancelling one by its tag leaves the others pending.
+  The node evaluates at most once in that cycle (TIME-2). Wakes
+  delivered in that cycle are no longer pending when the node runs.
+  Cancellation and replacement in a handler affect only pending wakes.
+  The current delivery stays due for the rest of the evaluation.
+  `un_schedule(scheduler)` cancels the earliest pending wake without a
+  tag, if any. Giving null as the tag does the same. A string, even
+  the empty string, names a tag. `un_schedule(scheduler, tag: name)`
+  with a string cancels the pending wake of that tag, if any.
+  `reset(scheduler)` cancels every pending wake. A wake replaced or
   cancelled before the cycle it is due in is withdrawn: the node is not
   evaluated at its time on its account. Something else may still wake the
   node then, an active input or another pending wake, and
-  `is_scheduled_now` is true there only where another wake is due. One
-  cancelled or replaced in the evaluation it is due in has woken the node.
+  `is_scheduled_now` is true there only where another wake is due.
   A withdrawn wake wakes nothing outside its node either. Where the node is
   in a branch or a mapping child (the language's CTRL-2, CTRL-7), nothing
   that holds the child is evaluated at that time on its account, and the
@@ -132,16 +140,19 @@ and set its next evaluation
   `value.missing_key`, as a dictionary's does (IDX-4). The place
   takes the result, raises the failure when it needs the value, or takes
   null in the nullable form (ERR-15). When V itself is nullable, a stored
-  null is a success.
-  `has(global_state, key)` is whether the key holds a value.
-  `put(global_state, key, value)` puts one there. A key keeps the type of
-  its first value: a `put` of another type is rejected where the two are in
-  one program, and fails otherwise, each with code `store.key_type` (the
-  language's TIME-12). Reading or writing the store wakes no node and is no temporal
-  input, so it orders no two nodes: a `put` is seen by what is evaluated
-  after it, and the language's TIME-2 leaves the order of two nodes of one
-  rank undefined. What one of them sees of the other's `put` in the same
-  cycle is undefined. The key `"run.output"` is the run's (CRUN-8): a
+  null is a success. `has(global_state, key)` is true when the key holds
+  a value, including null. Reading an absent key leaves it absent.
+  `put(global_state, key, value)` stores the value. A node may call it in
+  `start`, `when` and `stop`. Every `get` and `put` of one key binds the
+  same exact ordinary type, even before the first write (TIME-12).
+  For example, `get<i64>` taken in an `i64?` place binds `i64`, while
+  `get<i64?>` binds `i64?`. A later use of another type rejects in the
+  same program and fails otherwise, both with `store.key_type`.
+  Reading or writing the store wakes no node and is no temporal input.
+  It orders no two nodes. A `put` is seen by what is evaluated after it.
+  What a node sees of a `put` by another node of the same rank in the
+  same cycle is undefined (TIME-2).
+  The key `"run.output"` is the run's (CRUN-8): a
   program that names it is rejected, with code `store.reserved_key`.
   Proposed, with the language's TIME-12: in source where the program's
   text fixes the key, when its graph is built where a computation does,
@@ -161,18 +172,23 @@ and set its next evaluation
 
 | Member | Meaning |
 | --- | --- |
-| `clock.evaluation_time` | The logical time of the current cycle: the same for every node in it, and constant throughout it. In `start` it is the run's start time; `stop` retains the last cycle's |
+| `clock.evaluation_time` | The logical time of the current cycle, constant throughout it and the same for every node. In `start` it is the engine time of the cycle in which the graph starts. The root starts with the run. In `stop` it retains the last cycle's time |
 | `clock.now` | The engine's estimate of wall-clock time: the computer's clock in UTC in real time, and evaluation time plus the cycle time in simulation. It may change between reads |
 | `clock.cycle_time` | Real elapsed time since the current cycle began |
 | `clock.next_cycle_evaluation_time` | The earliest time a following cycle could have: evaluation time plus the engine's smallest step. It asks for no cycle |
 | `scheduler.is_scheduled` | True while a wake is pending |
-| `scheduler.next_scheduled_time` | The time of the earliest pending wake; null with none |
+| `scheduler.next_scheduled_time` | The time of the earliest pending wake, tagged or untagged, or null with none |
 | `schedule(scheduler, at)` | With a `duration`, a wake that long after the current evaluation time; with a `datetime`, a wake then |
-| `un_schedule(scheduler)` | Cancels the earliest pending wake |
-| `un_schedule(scheduler, tag: name)` | Cancels the wake asked for under `name` |
+| `un_schedule(scheduler)` or `un_schedule(scheduler, tag: null)` | Cancels the earliest untagged pending wake, if any |
+| `un_schedule(scheduler, tag: name)` with a string | Cancels the pending wake of that tag, if any |
 | `reset(scheduler)` | Cancels every pending wake |
-| A wake asked for under a tag | Replaces the pending wake of that tag |
+| Repeated requests without a tag for one time | One pending wake at that time |
+| A wake asked for under a tag | Replaces the pending wake of that tag. A wake with another tag at the same time stays pending |
 | `logger.level` | Records of a level below it (CAP-2) are dropped |
+
+A child that starts 2us into the run reads the run's start time plus
+2us in `start` (CTRL-2, MAP-7). A relative wake of 1us requested there
+is due 3us into the run (CAP-4, CAP-5).
 
 ## Accepted illustration
 
@@ -222,9 +238,9 @@ fn woken(value: f64, const every: duration = 1s) -> f64 {
 ```
 
 `stamp` gives its clock to `stamped`, whose parameter is of the clock's type,
-and logs through its logger. `quiet` reads a property of its scheduler and
-cancels what is pending. `counted` wakes itself each second under a tag, and
-counts in the global store under a key written out, which `start` gives a
+and logs through its logger. `quiet` checks for pending wakes and cancels
+the earliest untagged one, if any. `counted` wakes itself each second under
+a tag and counts in the global store under a key written out, which `start` gives a
 value where it has none. `woken` is woken by its
 input and by its alarm. Deliberate rejections: `clock.now = value`, a
 property assigned; `Clock()`, a capability constructed;

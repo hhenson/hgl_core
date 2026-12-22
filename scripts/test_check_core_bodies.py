@@ -5047,6 +5047,57 @@ export const fn good_wrap_numeric_explicit() -> bool {
                     self.assertEqual(run.returncode, 0, msg=run.stdout + run.stderr)
 
 
+    def test_arch_6038_crossed_candidates_are_ambiguous(self) -> None:
+        # GEN-5 R6, GEN-12a: each candidate is more specific in a different part.
+        cases = (
+            (
+                "export fn bad_gen_sized() -> i64",
+                "src_gen_sized([1])",
+                """
+operator src_gen_sized<X>(const x: X) -> i64
+impl fn src_gen_sized<T>(const x: list<T, 1>) -> i64 { yield 0us: 10 }
+impl const fn src_gen_sized(const x: list<i64>) -> i64 => 20
+export fn bad_gen_sized() -> i64 => src_gen_sized([1]) + 1
+""",
+            ),
+            (
+                "export fn bad_exact_gen_fixed() -> i64",
+                "exact_gen_fixed([1])",
+                """
+operator exact_gen_fixed<X>(const x: X) -> i64
+impl const fn exact_gen_fixed<T>(const x: list<T, 1>) -> i64 => 20
+impl fn exact_gen_fixed(const x: list<i64>) -> i64 { yield 0us: 10 }
+export fn bad_exact_gen_fixed() -> i64 => exact_gen_fixed([1]) + 1
+""",
+            ),
+            (
+                "export fn bad_second_fixed() -> i64",
+                "src_second_fixed([1], [2], 3)",
+                """
+operator src_second_fixed<X, Y, Z>(const x: X, const y: Y, const z: Z) -> i64
+impl fn src_second_fixed<T>(const x: list<i64>, const y: list<i64, 1>, const z: T) -> i64 { yield 0us: 10 }
+impl const fn src_second_fixed(const x: list<i64>, const y: list<i64>, const z: i64, const extra: i64 = 0) -> i64 => 20
+export fn bad_second_fixed() -> i64 => src_second_fixed([1], [2], 3) + 1
+""",
+            ),
+        )
+        for body_header, call_text, source in cases:
+            with self.subTest(call=call_text), tempfile.TemporaryDirectory(
+                prefix="core_677_crossed_"
+            ) as td:
+                mut_core = copy_core_tree(Path(td))
+                core_hgl = mut_core / "core" / "core.hgl"
+                core_hgl.write_text(
+                    core_hgl.read_text(encoding="utf-8") + source, encoding="utf-8"
+                )
+                chk = subprocess.run(
+                    [self.hgl_bin, "check", "--json", str(mut_core)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                assert_ambiguous_at(self, chk, core_hgl, body_header, call_text)
+
     def test_arch_6038_sequence_literals_and_wrap_dict(self) -> None:
         sys.path.insert(0, str(REPO_ROOT / "scripts"))
         import check_core_bodies as ccb
@@ -5315,7 +5366,7 @@ export fn good_scalar_list_pref() -> i64 => scalar_list_pref([1], 2) + 1
 
 operator src_gen_sized<X>(const x: X) -> i64
 impl fn src_gen_sized<T>(const x: list<T, 1>) -> i64 { yield 0us: 10 }
-impl const fn src_gen_sized(const x: list<i64>) -> i64 => 20
+impl const fn src_gen_sized<T>(const x: list<T>) -> i64 => 20
 export fn bad_gen_sized() -> i64 => src_gen_sized([1]) + 1
 
 operator src_generic_specific<X, Y>(const x: X, const y: Y) -> i64
@@ -5325,7 +5376,7 @@ export fn bad_generic_specific() -> i64 => src_generic_specific([1], 2) + 1
 
 operator exact_gen_fixed<X>(const x: X) -> i64
 impl const fn exact_gen_fixed<T>(const x: list<T, 1>) -> i64 => 20
-impl fn exact_gen_fixed(const x: list<i64>) -> i64 { yield 0us: 10 }
+impl fn exact_gen_fixed<T>(const x: list<T>) -> i64 { yield 0us: 10 }
 export fn good_exact_gen_fixed() -> i64 => exact_gen_fixed([1]) + 1
 
 operator src_second_const_fixed<X, Y>(const x: X, const y: Y) -> i64
@@ -5375,7 +5426,7 @@ export fn good_tie_both_temporal_third() -> i64 => tie_both_temporal_third([1]) 
 
 operator src_second_fixed<X, Y, Z>(const x: X, const y: Y, const z: Z) -> i64
 impl fn src_second_fixed<T>(const x: list<i64>, const y: list<i64, 1>, const z: T) -> i64 { yield 0us: 10 }
-impl const fn src_second_fixed(const x: list<i64>, const y: list<i64>, const z: i64, const extra: i64 = 0) -> i64 => 20
+impl const fn src_second_fixed<T>(const x: list<i64>, const y: list<i64>, const z: T, const extra: i64 = 0) -> i64 => 20
 export fn bad_second_fixed() -> i64 => src_second_fixed([1], [2], 3) + 1
 
 operator src_scalar_pass2<X, Y>(const x: X, const y: Y) -> i64
@@ -5553,7 +5604,7 @@ export const fn bad_inferred_read() -> i64 => convert<i64>(read([1], [CmpResult.
 
 operator fixed<X, Y>(x: X, const y: Y) -> i64
 impl fn fixed(x: list<f64, 1>, const y: i64) -> i64 { when valid(x) { return 10 } }
-impl const fn fixed(x: list<f64>, const y: f64) -> i64 => 40
+impl const fn fixed(x: list<f64>, const y: i64) -> i64 => 40
 export fn bad_fixed() -> i64 => fixed([1], 2) + 1
 
 operator exact<X>(const x: X) -> i64
@@ -5582,6 +5633,10 @@ export const fn bad_wrap_dict() -> i64 {
             unresolved = data["unresolved_calls"]
             self.assertEqual(len(unresolved), 57, msg=json.dumps(unresolved, indent=2))
             for body in (
+                "bad_gen_sized",
+                "good_exact_gen_fixed",
+                "bad_second_fixed",
+                "bad_fixed()",
                 "good_ret_phase",
                 "bad_ret_phase_temporal",
                 "bad_ret_supplied_default",
