@@ -11,9 +11,10 @@ arithmetic.
   `add_(T, T) -> T`, or `sub_(T, T) -> T` and `neg_(T) -> T`. They invent no
   identity value or conversion.
 - **TADD-3.** Each evaluation takes the first case that holds, in this order:
-  both operands are valid, the left alone, the right alone, neither. The first
-  three publish what OPS-9's table gives, once. With neither operand valid the
-  output is invalidated and nothing is published (END-4).
+  both operands are valid, the left alone, the right alone, neither. In the
+  first three cases the node returns what OPS-9's table gives. END-5 says when
+  the result ticks. With neither operand valid the output is invalidated and
+  nothing is published (END-4).
 
 ## Wired example
 

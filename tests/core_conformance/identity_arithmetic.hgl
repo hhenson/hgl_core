@@ -451,3 +451,51 @@ test identity_arithmetic_fails_for_a_growing_list_with_a_gap {
         eval growing_difference(lhs: [[1], delta<list<i64>>(updated: {2: 3})], rhs: [[9], _])
     }
 }
+
+struct IdentityLevels {
+    counts: list<i64>
+}
+
+struct IdentityPrices {
+    prices: list<f64>
+}
+
+impl const fn add_(lhs: IdentityLevels, rhs: IdentityLevels) -> IdentityLevels => rhs
+impl const fn add_(lhs: IdentityPrices, rhs: IdentityPrices) -> IdentityPrices => rhs
+
+fn levels_sum(lhs: IdentityLevels, rhs: IdentityLevels) -> i64 {
+    let combined = identity_sum(lhs, rhs)
+    return combined.counts[0]
+}
+
+fn prices_sum(lhs: IdentityPrices, rhs: IdentityPrices) -> f64 {
+    let combined = identity_sum(lhs, rhs)
+    return combined.prices[0]
+}
+
+/**
+A struct operand that holds a growing list with a gap counts as not valid
+where the element type has no value for the gap, as an `i64` has none. A gap
+in a list of `f64` reads as NaN and leaves the operand valid.
+
+`add_` gives its right operand here, so the result shows whether the right
+operand took part. Its gap is at position one in the second step. The growing
+list given directly fails instead.
+
+Proposed: which operands count as not valid (OPS-9).
+
+Rules:
+    OPS-9, TIME-1
+
+Status:
+    proposed
+*/
+test identity_arithmetic_reads_a_gap_inside_a_struct {
+    assert eval levels_sum(
+        lhs: [IdentityLevels(counts: [1]), _],
+        rhs: [_, delta<IdentityLevels>(counts: delta<list<i64>>(updated: {0: 5, 2: 3}))]) == [1, 1]
+    assert eval prices_sum(
+        lhs: [IdentityPrices(prices: [1.0]), _],
+        rhs: [_, delta<IdentityPrices>(prices: delta<list<f64>>(updated: {0: 5.0, 2: 3.0}))]) ==
+        [1.0, 5.0]
+}

@@ -125,11 +125,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   Under `.identity`, use the table below. Input invalidation activates the
   node as END-4 specifies; silence retains input values and creates no work.
   Valid zero, empty text, null, and NaN remain values, not invalid inputs.
-  Proposed: an operand that is a struct, a tuple or a fixed-size list is
-  valid here where it can be read whole (the language's TIME-1). One with a
-  required part, at any depth, that has no value counts as not valid. An
-  optional part that has no value is null in the whole value and leaves the
-  operand valid.
+  Proposed: under `.identity` a struct, a tuple or a fixed-size list counts
+  as valid only if it is valid and the language's TIME-1 gives it a whole
+  value at every depth, with null for an unset optional part and the table
+  in TIME-1 for a gap in a growing list.
 - **OPS-10.** A `duration` result is the exact result rounded to the nearest
   duration the type holds, a tie to the even one. The type's resolution is
   the language's (TYPE-2): a microsecond. A `duration` or an instant result

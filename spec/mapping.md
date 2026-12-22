@@ -416,13 +416,14 @@ with a child function that returns a result.
   `fn(L, R?) -> L` over a list of `R` or `fn(V?, V?) -> V?` over a list
   of `V`, is given every position, one that is not valid as null, and
   nothing is passed over for it: `fn(i64, i64?) -> i64` so reduces a
-  `list<i64, 3>`. Proposed: a member that is a struct, a tuple or a
-  fixed-size list is given where it can be read whole (the language's
-  TIME-1), an optional part that has no value being null in it. One with a
-  required part, at any depth, that has no value is given as null. Over a list whose members are themselves nullable,
-  `list<i64?, 3>`, the function takes the member type as it is: a member
-  that holds null is valid and is given, and a position that is not valid
-  is passed over.
+  `list<i64, 3>`. Proposed: where the function takes the member type
+  as nullable, a struct, a tuple or a fixed-size list is given as null
+  unless it is valid and the language's TIME-1 gives it a whole value at
+  every depth, with null for an unset optional part and the table in TIME-1
+  for a gap in a growing list. Over a list whose members are themselves
+  nullable, `list<i64?, 3>`, the function takes the member type as it is: a
+  member that holds null is valid and is given, and a position that is not
+  valid is passed over.
 - **RED-3.** The tree form combines the members in whatever grouping the
   implementation chooses. Its candidates take a function of one type,
   `fn(V, V) -> V`, and require `associative`. That option is

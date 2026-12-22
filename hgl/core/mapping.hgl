@@ -315,10 +315,10 @@ Validity:
     is skipped. The nullable tree starts on the list's first publication
     and takes no part of `zero`.
 
-    Proposed (RED-2): a nullable combiner receives a struct, a tuple or a
-    fixed-size list where it can be read whole. While a required part of it,
-    at any depth, has no value, it receives null. An optional part with no
-    value is null in the member.
+    Proposed (RED-2): where the combiner takes the member type as nullable, a
+    struct, a tuple or a fixed-size list is given as null unless it is valid
+    and TIME-1 gives it a whole value at every depth, with null for an unset
+    optional part and the table in TIME-1 for a gap in a growing list.
 
 Raises:
     - `operator.no_candidate`: An ordered reduction omits its zero or a set or dictionary lacks the required tree laws.

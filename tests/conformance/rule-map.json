@@ -7383,6 +7383,7 @@
           "core_conformance::identity_arithmetic_of_other_whole_values",
           "core_conformance::identity_arithmetic_of_structs",
           "core_conformance::identity_arithmetic_publications",
+          "core_conformance::identity_arithmetic_reads_a_gap_inside_a_struct",
           "core_conformance::identity_arithmetic_reads_nested_and_optional_fields",
           "core_conformance::repeated_invalidation_is_silent",
           "core_conformance::unconfigured_arithmetic_uses_lifting"
@@ -8687,6 +8688,7 @@
           "core_conformance::identity_arithmetic_leaves_out_a_partly_valid_struct",
           "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
           "core_conformance::identity_arithmetic_of_structs",
+          "core_conformance::identity_arithmetic_reads_a_gap_inside_a_struct",
           "core_conformance::identity_arithmetic_reads_nested_and_optional_fields"
         ],
         "language_accepted": [],
@@ -10700,7 +10702,7 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 276,
+    "core_conformance": 277,
     "language_accepted": 302,
     "language_rejected": 630,
     "runtime": 552,

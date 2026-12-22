@@ -1263,9 +1263,9 @@ Validity:
     no tick until it has one. An operand that is silent in a cycle gives
     its last value.
     Proposed (OPS-9): with `.identity` a struct, a tuple or a fixed-size list
-    has a value where it can be read whole. While a required part of it, at
-    any depth, has none, it counts as having none. An optional part with no
-    value is null.
+    counts as having a value only if it is valid and TIME-1 gives it a whole
+    value at every depth, with null for an unset optional part and the table
+    in TIME-1 for a gap in a growing list.
     A zero, an empty text, a null or a NaN is a value.
 
 Examples:
@@ -1505,9 +1505,9 @@ Validity:
     no tick until it has one. An operand that is silent in a cycle gives
     its last value.
     Proposed (OPS-9): with `.identity` a struct, a tuple or a fixed-size list
-    has a value where it can be read whole. While a required part of it, at
-    any depth, has none, it counts as having none. An optional part with no
-    value is null.
+    counts as having a value only if it is valid and TIME-1 gives it a whole
+    value at every depth, with null for an unset optional part and the table
+    in TIME-1 for a gap in a growing list.
     A zero, an empty text, a null or a NaN is a value.
 
 Examples:
