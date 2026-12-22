@@ -432,6 +432,9 @@ of `T?`.
   given: where `f` waits for a valid member to be whole and has given nothing
   yet, the result is not `zero`. Proposed: nor is it the members beside those
   `f` waits for, whatever the grouping (RED-3): the reduction waits too.
+  An `f` that was given whole members and has no result, as one that
+  invalidates its result, does not wait: its side of the next pair is not
+  valid, and that pair gives the other side.
   When a member ceases to be valid, the result is that of the members
   that remain. A step runs while both its accumulator and member are valid.
   A step that stops starts again with fresh callback state. A function
@@ -440,9 +443,11 @@ of `T?`.
   of `V`, is given every position, one that is not valid as null, and
   nothing is passed over for it: `fn(i64, i64?) -> i64` so reduces a
   `list<i64, 3>`. A member of which one part has a value and another has none
-  is valid (the language's TIME-9) and is given as it is. One that loses its
-  last part, or a growing list that shrinks until only gaps are left, is not
-  valid. `reduce` does not test that a member is whole. A value function
+  is valid (the language's TIME-9) and is given as it is. One that has parts
+  left and a value in none of them is not valid, as a growing list that
+  shrinks until only gaps are left. An empty list or dictionary has no part
+  left and is valid: it is a member, and `f` combines it. `reduce` does not
+  test that a member is whole. A value function
   takes it as any lifted call does (the language's FN-12): given a struct, a
   tuple or a fixed-size list, it is not evaluated until that is whole. Over a list whose members are themselves
   nullable, `list<i64?, 3>`, the function takes the member type as it is: a
