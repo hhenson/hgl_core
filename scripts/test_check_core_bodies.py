@@ -6802,6 +6802,37 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
             ("fn zz_composed(x: i64) -> i64", "zz_op", ("i64",)),
         )
 
+    def test_705_temporal_function_type_in_value_code(self) -> None:
+        # The concrete value candidate closes no `fn(...)`: the temporal one is generic.
+        prelude = (
+            "export operator zz_op<T>(x: T) -> T\n"
+            "impl const fn zz_op(x: i64) -> i64 => x\n"
+            "impl fn zz_op<T>(x: T) -> T { when { return x } }\n"
+            "const fn zz_graph(f: fn(i64) -> i64, x: i64) -> i64 => x\n"
+            "const fn zz_value(f: const fn(i64) -> i64, x: i64) -> i64 => f(x)\n"
+        )
+        cases = {
+            "body": ("const fn zz(x: i64) -> i64", " => {}(zz_op, x)"),
+            "hook": ("fn zz(x: i64) -> i64", " {{ when {{ return {}(zz_op, x) }} }}"),
+            "constant": ("const zz: i64", " = {}(zz_op, 1)"),
+            "field": ("struct Zz", " {{\n    x: i64 = {}(zz_op, 1)\n}}"),
+            "configuration": ("const fn zz{{const k: i64 = {}(zz_op, 1)}}(x: i64) -> i64", " => x"),
+            "expect": (
+                "const fn zz(x: i64) -> i64",
+                '\n    expect {}(zz_op, x) != 1 || true raises "numeric.out_of_range"\n    => x',
+            ),
+        }
+        for name, (header, rest) in cases.items():
+            with self.subTest(name):
+                data = self.check_probe(prelude + (header + rest).format("zz_graph") + "\n")
+                self.assertEqual(data["unresolved_calls"], [])
+                self.assertIn(
+                    (header.format("zz_graph"), "zz_op", ["i64"]),
+                    [(f["body"], f["call"], f["operand_types"]) for f in data["unexpected"]],
+                )
+                quiet = self.check_probe(prelude + (header + rest).format("zz_value") + "\n")
+                self.assertEqual([f for f in quiet["unexpected"] if f["operator"] == "zz_op"], [])
+
     def test_705_generic_function_type_is_unresolved(self) -> None:
         self.assert_probe_unresolved(
             "const fn zz_apply<V>(f: const fn(V, V) -> V, x: V) -> V => f(x, x)\n"

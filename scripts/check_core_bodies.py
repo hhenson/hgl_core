@@ -3854,7 +3854,7 @@ class BodyAuditor:
 
         The function type's parameter types and result select the candidate, so it is judged
         as the call they make: of a value candidate for `const fn(...)`, and of a temporal
-        one for `fn(...)`.
+        one for `fn(...)`, wherever the operator is given (FN-17a).
         """
         fn_type = split_function_type(expected_type)
         if fn_type is None or any(t.startswith("...") for t in fn_type.param_types):
@@ -3879,6 +3879,7 @@ class BodyAuditor:
                 self._resolve_explicit_operator_return(op, gen_args) or fn_type.return_type
             ),
             has_temporal_arg=not fn_type.is_const,
+            required_phase="const" if fn_type.is_const else "temporal",
         )
         return ExprInfo(expected_type, False)
 
@@ -6376,7 +6377,9 @@ class BodyAuditor:
         target_type: str | None,
         expected_type: str | None,
         has_temporal_arg: bool,
+        required_phase: str | None = None,
     ) -> None:
+        """Judge one call; `required_phase` states the phase where the place does not decide it."""
         if op not in self.index.exported_operators:
             return
         self.checked_calls += 1
@@ -6403,10 +6406,13 @@ class BodyAuditor:
             return
 
         # 2. Determine required concrete candidate phase under GEN-5.
-        is_temporal_composition = (
-            self.phase == "temporal" and not self.in_runtime_hook and has_temporal_arg
-        )
-        required_phase = "temporal" if is_temporal_composition else "const"
+        if required_phase is None:
+            required_phase = (
+                "temporal"
+                if self.phase == "temporal" and not self.in_runtime_hook and has_temporal_arg
+                else "const"
+            )
+        is_temporal_composition = required_phase == "temporal"
 
         # 3. Check if a concrete core candidate protects this call (exact match, matching result,
         #    matching phase, and verified `requires` guard).
