@@ -22,12 +22,16 @@ ends, and what it gives back.
 
 - **CRUN-1.** A run takes one entry, its `const` arguments, and one
   configuration, a `RunConfig`, which the run is given and the program
-  does not make (the language's RUN-6). It builds the entry's graph, starts
-  it, evaluates zero or more cycles, and stops it, once each. To run an
-  entry again is another run, with its own state, store and recording. A
-  run is a simulation or in real time, as the word it is written with says
-  (the language's RUN-3): an `eval` is a simulation and a `run` is in real
-  time.
+  does not make (the language's RUN-6). For both `eval` and an application's
+  `run`, the configuration and its bounds are checked first (CRUN-2,
+  CRUN-3). The entry's `const` arguments are evaluated next, the
+  defaults of omitted ones included, even when the run has zero length.
+  The run then wires the entry's body and makes its nodes (the
+  language's RUN-4). It starts the graph, evaluates zero or more
+  cycles, and stops it, once each. To run an entry again is another run,
+  with its own state, store and recording. A run is a simulation or in
+  real time, as the word it is written with says (the language's RUN-3):
+  an `eval` is a simulation and a `run` is in real time.
 - **CRUN-2.** A run's configuration is fixed for the run. `start` is
   inclusive and `end` exclusive: no cycle runs before `start`, and none at
   or after `end`. A `start` left out is the earliest start in simulation
@@ -67,9 +71,20 @@ ends, and what it gives back.
   scheduled time, and at once when that time has passed. An arrival from
   outside makes a cycle due as well, at the time CSVC-1 gives.
 - **CRUN-6.** However a run ends, every node that started is stopped, in the
-  reverse of the order they started in. A failure names its node and its
-  phase: construction, start, evaluation or stop. A run that failed has no
-  output.
+  reverse of the order they started in. A failure in constructing,
+  starting, evaluating or stopping a node names that node and the phase.
+  A failure in evaluating an entry argument or its default (CRUN-1) is
+  reported as construction, at the resolved start of the run. One in
+  wiring is reported as construction too (the language's RUN-4). A run
+  that failed has no output.
+
+  For example, suppose evaluating an entry argument would divide by
+  zero. With both an `end` and a `length`, the run fails with
+  `run.end_and_length` (CRUN-2). With a start at `latest_end` and a
+  length of 1us it fails with `run.bounds` (CRUN-3). With valid bounds
+  and a length of 0us the division is reported as a construction failure
+  at the start time. The same order applies when an omitted argument's
+  default would fail. Conformance planned.
 - **CRUN-7.** A run has one store (CAP-6). Before its graph is built the
   store holds what the run's application put there before its run statement
   (the language's UNIT-14), and nothing else: the store of a test's eval is
