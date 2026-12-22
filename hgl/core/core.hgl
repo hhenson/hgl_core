@@ -349,7 +349,7 @@ export enum InvalidInputPolicy {
 }
 
 /**
-The level of a log record: what `log` takes, and what a logger's `level` drops records below.
+The level of a log record: what `log_message` takes, and the least a logger's `level` keeps.
 
 `log_debug`, `log_info`, `log_warning` and `log_error` each write a
 record at their level. `logger.level` is the logger's current level: a
@@ -362,7 +362,7 @@ Examples:
     fn noted(value: i64, const level: LogLevel) -> i64 {
         inject logger
         when {
-            log(logger, level, "seen")
+            log_message(logger, level, "seen")
             return value
         }
     }
@@ -514,9 +514,41 @@ Rules:
 export const latest_end: datetime = forever - smallest_step
 
 /**
+Write one record of `message` at `level`.
+
+`log_debug`, `log_info`, `log_warning` and `log_error` each call it at
+their level. It is called with the `Logger` of a node, in a hook of the
+node that injects it or in a `const fn` the node gives the logger to.
+
+Args:
+    logger: The logger the record is written to.
+    level: The record's level, a `LogLevel`: `.debug`, `.info`,
+        `.warning` or `.error`.
+    message: The record's text.
+
+Examples:
+    ~~~hgl
+    fn reported(value: i64) -> i64 {
+        inject logger
+        when {
+            log_message(logger, .warning, "value seen")
+            return value
+        }
+    }
+    assert eval reported(value: [3, _, 4]) == [3, _, 4]
+    ~~~
+
+Rules:
+    CAP-2, TIME-8
+*/
+export const fn log_message(logger: Logger, level: LogLevel, message: str) {
+    log(logger, level, message)
+}
+
+/**
 Write a record of `message` at the debug level.
 
-It is `log(logger, .debug, message)`. The record is dropped where
+It is `log_message(logger, .debug, message)`. The record is dropped where
 `.debug` is below the logger's `level`. A node calls it in its hooks,
 and a source in its body, with the logger it injects, and so does a
 `const fn` given that logger; a graph and a value function inject no
@@ -542,16 +574,17 @@ Rules:
     CAP-2, CAP-8, TIME-8, FN-9
 */
 export const fn log_debug(logger: Logger, message: str) {
-    log(logger, .debug, message)
+    log_message(logger, .debug, message)
 }
 
 /**
 Write a record of `message` at the info level.
 
-It is `log(logger, .info, message)`. The record is dropped where `.info`
-is below the logger's `level`. A node calls it in its hooks, and a
-source in its body, with the logger it injects, and so does a `const fn`
-given that logger; a graph and a value function inject no logger.
+It is `log_message(logger, .info, message)`. The record is dropped where
+`.info` is below the logger's `level`. A node calls it in its hooks, and
+a source in its body, with the logger it injects, and so does a
+`const fn` given that logger; a graph and a value function inject no
+logger.
 
 Args:
     logger: The logger the record is written to.
@@ -573,13 +606,13 @@ Rules:
     CAP-2, CAP-8, TIME-8, FN-9
 */
 export const fn log_info(logger: Logger, message: str) {
-    log(logger, .info, message)
+    log_message(logger, .info, message)
 }
 
 /**
 Write a record of `message` at the warning level.
 
-It is `log(logger, .warning, message)`. The record is dropped where
+It is `log_message(logger, .warning, message)`. The record is dropped where
 `.warning` is below the logger's `level`. A node calls it in its hooks,
 and a source in its body, with the logger it injects, and so does a
 `const fn` given that logger; a graph and a value function inject no
@@ -612,13 +645,13 @@ Rules:
     CAP-2, CAP-8, TIME-8, FN-9
 */
 export const fn log_warning(logger: Logger, message: str) {
-    log(logger, .warning, message)
+    log_message(logger, .warning, message)
 }
 
 /**
 Write a record of `message` at the error level.
 
-It is `log(logger, .error, message)`. The record is dropped where
+It is `log_message(logger, .error, message)`. The record is dropped where
 `.error` is below the logger's `level`. A node calls it in its hooks,
 and a source in its body, with the logger it injects, and so does a
 `const fn` given that logger; a graph and a value function inject no
@@ -644,7 +677,7 @@ Rules:
     CAP-2, CAP-8, TIME-8, FN-9
 */
 export const fn log_error(logger: Logger, message: str) {
-    log(logger, .error, message)
+    log_message(logger, .error, message)
 }
 
 # `replay` and `record` are a run's own (CEVAL-1, CRUN-8). They are not

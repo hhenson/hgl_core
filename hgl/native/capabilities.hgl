@@ -2,16 +2,16 @@ module core part capabilities
 
 # The capabilities a node injects (the language's TIME-8), as native types,
 # and the native operations on them. Contract: spec/capabilities.md. The
-# `log_*` helpers and `LogLevel` are in hgl/core/core.hgl.
+# `log_*` functions and `LogLevel` are in hgl/core/core.hgl.
 
 /**
 The capability a node has by `inject logger`: it writes the node's log records.
 
 A node uses its logger in its hooks, and may give it to a parameter of
 type `Logger` of a `const fn`; it does not retain it. Nothing in a
-program constructs one. `log` writes a record at a `LogLevel`, and
-`log_debug`, `log_info`, `log_warning` and `log_error` each write one at
-their level.
+program constructs one. `log_message` writes a record at a `LogLevel`,
+and `log_debug`, `log_info`, `log_warning` and `log_error` each write one
+at their level.
 
 A property is read as an ordinary value, `logger.level`, and is not
 assigned.
@@ -43,7 +43,7 @@ export native type Logger {
         fn report(value: i64) -> i64 {
             inject logger
             when {
-                log(logger, logger.level, "received")
+                log_message(logger, logger.level, "received")
                 return value
             }
         }
@@ -680,35 +680,10 @@ export native type RunConfig {
     length: duration?
 }
 
-/**
-Write one record of `message` at `level`.
-
-`log_debug`, `log_info`, `log_warning` and `log_error` each call it at
-their level. It is called with the `Logger` of a node, in a hook of the
-node that injects it or in a `const fn` the node gives the logger to.
-
-Args:
-    logger: The logger the record is written to.
-    level: The record's level, a `LogLevel`: `.debug`, `.info`,
-        `.warning` or `.error`.
-    message: The record's text.
-
-Examples:
-    ~~~hgl
-    fn reported(value: i64) -> i64 {
-        inject logger
-        when {
-            log(logger, .warning, "value seen")
-            return value
-        }
-    }
-    assert eval reported(value: [3, _, 4]) == [3, _, 4]
-    ~~~
-
-Rules:
-    CAP-2, TIME-8
-*/
-export native const fn log(logger: Logger, level: LogLevel, message: str)
+# CAP-2: the native under `log_message` (hgl/core/core.hgl). It is private, so
+# `log` is free for any other module. It keeps this name until the compiler's
+# runtime library defines `log_message` (hgl-compiler#2359).
+native const fn log(logger: Logger, level: LogLevel, message: str)
 
 # CAP-4: a wake on the scheduler, under a tag or without one, on the
 # engine's clock or, in real time with `on_wall_clock`, the wall clock: a

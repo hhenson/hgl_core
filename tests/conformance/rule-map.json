@@ -108,7 +108,9 @@
     },
     "CAP-2": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance.logging_names::a_module_declares_log_beside_the_logger"
+        ],
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
@@ -10287,7 +10289,9 @@
     },
     "UNIT-12": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance.logging_names::a_module_declares_log_beside_the_logger"
+        ],
         "language_accepted": [
           "conformance.language.accepted::a_local_of_the_identitys_name_does_not_replace_the_call",
           "conformance.language.accepted::member_named_scheduled_is_selected",
@@ -10716,7 +10720,7 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 279,
+    "core_conformance": 280,
     "language_accepted": 302,
     "language_rejected": 634,
     "runtime": 552,
