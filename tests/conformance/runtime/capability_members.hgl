@@ -33,13 +33,13 @@ fn logged_at_every_level(value: i64) -> i64 {
         log_info(logger, "info record")
         log_warning(logger, "warning record")
         log_error(logger, "error record")
-        log(logger, .info, "record at a given level")
+        log_message(logger, .info, "record at a given level")
         return value
     }
 }
 
 /**
-`log` and each `log_*` helper can be called from a node without changing what it publishes.
+`log_message` and each level's own function leave what a node publishes unchanged.
 A node calls each at every tick, including a repeated value. The trace holds the
 node's values alone: a record is no part of a run's result, and the log sink is
 not observable here, so what each record holds and whether the level filters it
@@ -66,7 +66,7 @@ fn logger_level_is_declared(value: i64) -> bool {
 fn logged_at_the_current_level(value: i64) -> i64 {
     inject logger
     when {
-        log(logger, logger.level, "record at the logger's level")
+        log_message(logger, logger.level, "record at the logger's level")
         return value
     }
 }

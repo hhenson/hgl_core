@@ -15,7 +15,7 @@ read-only properties, and the operations on it.
 
 | Capability | Type | Properties | Operations |
 | --- | --- | --- | --- |
-| `logger` | `Logger` | `level: LogLevel` | `log`, `log_debug`, `log_info`, `log_warning`, `log_error` |
+| `logger` | `Logger` | `level: LogLevel` | `log_message`, `log_debug`, `log_info`, `log_warning`, `log_error` |
 | `clock` | `Clock` | `evaluation_time: datetime`, `now: datetime`, `cycle_time: duration`, `next_cycle_evaluation_time: datetime` | None |
 | `scheduler` | `Scheduler` | `next_scheduled_time: datetime?`, `is_scheduled: bool`, `is_scheduled_now: bool` | `schedule`, `un_schedule`, `reset` |
 | `alarm` | `Alarm` | None | `schedule` |
@@ -23,7 +23,7 @@ read-only properties, and the operations on it.
 | `run_config` | `RunConfig` | `start: datetime?`, `end: datetime?`, `length: duration?` | None |
 
 The types and the native operations are declared in
-`hgl/native/capabilities.hgl`; `LogLevel`, the `log_*` helpers, and the
+`hgl/native/capabilities.hgl`; `LogLevel`, the `log_*` functions, and the
 operators `schedule`, `get`, `has`, and `put` in `hgl/core/core.hgl`. Each
 of the four is an operator: its name has a meaning beyond one capability.
 `schedule` states its domain, a scheduler or an alarm and a duration or a
@@ -47,12 +47,12 @@ and set its next evaluation
   named as the capability with a capital: `Logger`, `Clock`, `Scheduler`,
   `Alarm`, `GlobalState`, `RunConfig`. Core constructs none in HGL. A
   property is read as an ordinary value and is not assigned.
-- **CAP-2.** `log(logger, level, message)` writes one record of `message` at
-  `level`, a `LogLevel`: `debug`, `info`, `warning`, or `error`. The
+- **CAP-2.** `log_message(logger, level, message)` writes one record of
+  `message` at `level`, a `LogLevel`: `debug`, `info`, `warning`, or `error`. The
   levels are ordered as declared: `debug` is below `info`, `info` below
   `warning`, and `warning` below `error`.
-  `log_debug`, `log_info`, `log_warning`, and `log_error` each call `log` at
-  their level. `logger.level` is the logger's current level.
+  `log_debug`, `log_info`, `log_warning`, and `log_error` each call
+  `log_message` at their level. `logger.level` is the logger's current level.
 - **CAP-3.** A clock has four properties: `evaluation_time`, `now`, and
   `next_cycle_evaluation_time`, each a `datetime`, and `cycle_time`, a
   `duration`. It has no operation.
@@ -244,6 +244,6 @@ a tag and counts in the global store under a key written out, which `start` give
 value where it has none. `woken` is woken by its
 input and by its alarm. Deliberate rejections: `clock.now = value`, a
 property assigned; `Clock()`, a capability constructed;
-`log(logger, "info", "text")`, a `str` where a `LogLevel` is taken;
+`log_message(logger, "info", "text")`, a `str` where a `LogLevel` is taken;
 `schedule(alarm, every, tag: "poll")`, a tag on an alarm; and
 `put(global_state, 7, 1)`, a key that is no string. Conformance is planned.
