@@ -16,7 +16,7 @@ ends, and what it gives back.
 | `smallest_step`, `never`, `earliest_start`, `forever`, `latest_end` | Constants: the least step between two cycles, a `duration`, and four instants, each a `datetime` (CRUN-3) |
 | `RunConfig` | The type of the capability `run_config` (CAP-7): `start: datetime?`, `end: datetime?`, `length: duration?`, each null where the configuration leaves it out. No call constructs one |
 | `replay<T>(const items: list<tuple<datetime, delta<T>>>) -> T` | A source of the publications `items` holds |
-| `record<T>(input: T, const key: str)` | A sink that retains each publication of `input` and puts them in the store under `key` at stop |
+| `record<T>(input: T, const key: str)` | A sink that retains the timed deltas of `input` and puts them in the store under `key` at stop |
 
 ## Rules
 
@@ -79,11 +79,13 @@ ends, and what it gives back.
   program puts a value there.
 - **CRUN-8.** The output of a run of an entry whose result type is T is a
   `list<tuple<datetime, delta<T>>>` (the language's TST-16): one tuple for
-  each publication of the result, in time order, holding the evaluation time
-  and what was published. An entry with no result has no output. The run
-  wires `record` to the entry's result under the key `"run.output"`, and its
-  output is the value under that key once the run has stopped. That key is
-  the run's: a program that names it is rejected (CAP-6).
+  each tick of the result that has a delta, in time order, holding the
+  evaluation time and that delta (CEVAL-4 in
+  [testing and eval](testing-and-eval.md)). An entry with no result has
+  no output. The run wires `record` to the entry's result under the key
+  `"run.output"`, and its output is the value under that key once the run
+  has stopped. That key is the run's: a program that names it is rejected
+  (CAP-6).
 
 ## Replay and record
 
@@ -113,9 +115,10 @@ fn record<T>(input: T, const key: str) {
 `replay` is a source that yields each entry at its time. `record` starts
 with an empty list on a fresh run. On a target that supports checkpoints,
 restoring the run restores the list from node `state` (TIME-6).
-Each publication [appends](list-operations.md) one tuple to that list.
-`record` reads the delta where a `result` is taken (END-3). A cycle in
-which a value only leaves a duration window has no delta and adds no tuple.
+On a tick, `record` reads the delta where a `result` is taken (END-3).
+It [appends](list-operations.md) one tuple where that read succeeds.
+So a window adds none when a value only leaves it, or when a reader
+receives its held values without a delta.
 
 Illustration, complete module:
 

@@ -57,17 +57,20 @@ examples write traces as the language's TST-5 to TST-9 say.
   gives an empty list.
 - **CEVAL-3.** Replay publishes each scalar entry at its timestamp, including
   repeated values. Silent slots publish nothing. Replay applies collection
-  entries under their shape's publication rules. A window's entries are
-  its arrivals, each at its time: the replayed window's own count or age
-  takes each value out, and so it holds what the recorded one held
-  (END-9).
-- **CEVAL-4.** On a fresh run the recording starts empty. Each publication
-  of its input adds a tuple of the evaluation time and an independently
-  retained delta. A cycle in which a value only leaves a window of a
-  duration has no delta, and adds none: `record` reads the delta where a
-  `result` is taken (END-3). Later writes leave earlier tuples intact. At
-  stop it puts the recording in the store under its key, an empty one
-  included.
+  entries under their shape's publication rules. Each entry of a window's
+  trace gives it one arrival at the recorded time. Its own count or age
+  takes each value out (END-9). This reproduces the contents of a
+  window that starts empty and changes only by those arrivals and
+  its own exits. The trace omits invalidations (END-4) and samples
+  (END-9). If the reader samples the window as a value arrives, the
+  trace omits that arrival too.
+- **CEVAL-4.** On a fresh run the recording starts empty. For each tick
+  of its input that has a delta, `record` adds a tuple of the evaluation
+  time and an independently retained delta. It reads the delta where a
+  `result` is taken (END-3). A window that ticks without a delta adds
+  no tuple. A parent that ticks with an empty delta adds one (ERR-14).
+  Later writes leave earlier tuples intact. At stop it puts the
+  recording in the store under its key, an empty one included.
 - **CEVAL-5.** Each eval is a fresh run with independent node state, store
   and recording. Its value is the run's output (CRUN-8), written dense
   under TST-6.
@@ -351,6 +354,21 @@ test runs_are_independent {
 
 The [core fixture](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/scalar_eval.hgl)
 checks all three calls.
+
+### Recording a window
+
+The [replay cases](../tests/conformance/runtime/recorded_replay.hgl)
+distinguish an absent delta from an empty one (CEVAL-3, CEVAL-4).
+
+| What happens | What the recorder keeps | What replay gives |
+| --- | --- | --- |
+| A count window of size two takes 1 and 2, is invalidated and takes 3 | `[1, 2, _, 3]` | 2 and 3 at the end. The original holds only 3. |
+| A reader joins a full window of size three as 4 arrives, then receives 5 | Only 5 at its time | One value, below the minimum of three. The original is ready. |
+| A node returns an empty dictionary delta twice, starting invalid | One tuple with the first empty delta | A valid empty dictionary. The second write caused no tick. |
+
+In the [duration case](../tests/conformance/runtime/window_ticks.hgl)
+the window starts empty and loses values only by age. Replaying the
+arrivals reproduces those exits too.
 
 ### Failed runs and missing recordings
 
