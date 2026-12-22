@@ -7,7 +7,7 @@ those declarations are still owed.
 
 | Contract | Rules | Subject |
 | --- | --- | --- |
-| [Numeric operators](numeric-operators.md) | NUM-1 to NUM-12 | Numeric domains, operator options, division and comparison of numbers |
+| [Numeric operators](numeric-operators.md) | NUM-1 to NUM-14 | Numeric domains, operator options, division and comparison of numbers, `abs` and `sqrt` |
 | [Scalar operators](scalar-operators.md) | OPS-1 to OPS-14 | Operators of the other scalar types, the comparison outcome, conversion |
 | [Temporal arithmetic](temporal-arithmetic.md) | TADD-1 to TADD-3 | Addition and subtraction of temporal values with an `invalid` policy |
 | [Value-function lifting](value-function-lifting.md) | LIFT-1 to LIFT-23 | What a value function lifted onto temporal inputs observes |
@@ -15,13 +15,13 @@ those declarations are still owed.
 | [Capabilities](capabilities.md) | CAP-1 to CAP-8 | Clock, logger, scheduler, alarm, global store |
 | [List operations](list-operations.md) | LIST-1 to LIST-3 | `append` and `extend` |
 | [Collection operations](collection-operations.md) | COLL-1 to COLL-7 | `len`, `has`, `remove`, `in_`, `make_set_`, `make_dict_` |
-| [Indexing and members](indexing-and-members.md) | IDX-1 to IDX-7 | `getitem_`, `getattr_`, `setitem_`, `setattr_` |
+| [Indexing and members](indexing-and-members.md) | IDX-1 to IDX-8 | `getitem_`, `getattr_`, `setitem_`, `setattr_` |
 | [Compound assignment](compound-assignment.md) | ASG-1 to ASG-7 | `+=` and the other compound identities |
 | [Mapping and reduction](mapping.md) | MAP-1 to MAP-10, RED-1 to RED-7, SET-1 to SET-3 | `map`, `reduce`, key sets |
 | [Output](output.md) | OUT-1, OUT-2 | `write` |
 | [Formatting](formatting.md) | FMT-1 to FMT-9 | Format strings and `format` |
 | [Diagnostics](diagnostics.md) | DBG-1 to DBG-9 | `debug_print` |
-| [Tenors and calendars](tenor-operations.md) | TEN-1 to TEN-9 | A tenor's operators, calendars, rolling rules |
+| [Tenors and calendars](tenor-operations.md) | TEN-1 to TEN-12 | A tenor's operators, calendars, rolling rules, month ends and weekdays |
 | [Execution](execution.md) | CRUN-1 to CRUN-8 | A run: its configuration, cycles, end and output |
 | [Services and outside events](services.md) | CSVC-1 to CSVC-47 | Arrivals on a channel, its status, fed-back values, requests and responses, what is published, native adaptors |
 | [Testing and eval](testing-and-eval.md) | CONF-1 to CONF-4, CEVAL-1 to CEVAL-6 | The conformance packs, `eval`, `replay`, `record` |

@@ -1,6 +1,7 @@
 # Tenors and calendars
 
-Status: TEN-1 through TEN-9 are agreed.
+Status: TEN-1 through TEN-12 are agreed. `hgl/` does not yet declare
+`end_of_month`, `day_of_week` or `DayOfWeek` (TEN-10 to TEN-12).
 
 ## Scope and API
 
@@ -14,12 +15,15 @@ a moved date is rolled onto one.
 | --- | --- |
 | `business_day<C>(calendar: C, day: date) -> bool` | An operator. A calendar is any value it has a candidate for |
 | `roll<R, C>(rolling_rule: R, calendar: C, day: date) -> date` | An operator. A rolling rule is any value it has a candidate for |
+| `end_of_month<D>(day: D) -> D` | An operator. Core's candidates give the last date in the month of a date, and of a `civil_datetime` and a `datetime` with the time of day kept (TEN-10) |
+| `day_of_week<D>(day: D) -> DayOfWeek` | An operator. Core's candidates give the weekday of a date and of the three types that hold one (TEN-11) |
+| `DayOfWeek` | An enum: `monday` to `sunday`, numbered 1 to 7 (TEN-12) |
 | `Weekdays` | A struct with no field: the calendar on which every day but a Saturday and a Sunday is a business day |
 | `Rolling` | An enum: `following`, `modified_following`, `preceding`, `modified_preceding` |
 
-The operators and the types are declared in `hgl/core/calendar.hgl`, with
-the candidates that move a date. A tenor's own arithmetic, order and text
-are native, in `hgl/native/tenors.hgl`.
+`business_day`, `roll`, `Weekdays` and `Rolling` are declared in
+`hgl/core/calendar.hgl`, with the candidates that move a date. A tenor's
+own arithmetic, order and text are native, in `hgl/native/tenors.hgl`.
 
 ## Rules
 
@@ -75,6 +79,41 @@ are native, in `hgl/native/tenors.hgl`.
   business days as `B`. A unit whose count is zero is not written; a tenor
   of no months and no days is `0D`. A count below zero has `-` before its
   units.
+- **TEN-10.** `end_of_month` is an operator. Core's candidates take a
+  `date`, a `civil_datetime` and a `datetime`, and each gives a value of
+  the type it takes. For a `date` that is the last date of the same
+  Gregorian month and year, even where that date falls on a weekend. It
+  takes no business calendar and no rolling rule. For example,
+  `end_of_month(@2026-02-10)` gives `@2026-02-28`,
+  `end_of_month(@2024-02-29)` gives `@2024-02-29` and
+  `end_of_month(@9999-12-01)` gives `@9999-12-31`. For a
+  `civil_datetime` it is the same time of day on that last date:
+  `end_of_month(@2026-02-10T09:30)` gives `@2026-02-28T09:30`. A
+  `datetime` is read in UTC (IDX-8): the result is the same time of day
+  in UTC on the last date of its month in UTC. So
+  `end_of_month(@2026-09-06T00:30+01:00)`, whose date in UTC is
+  5 September, gives `@2026-09-30T23:30Z`. Core has no candidate for a
+  `zoned_datetime`. Its zone's clock can skip or repeat the time of day
+  on the last date, and no rule chooses the instant then. A program can
+  declare a candidate for a type of its own, whose result is of that
+  type (GEN-4, GEN-5).
+- **TEN-11.** `day_of_week` is an operator. Core's candidates take a
+  `date`, a `civil_datetime`, a `datetime` and a `zoned_datetime`. Each
+  gives the weekday of the Gregorian date that the value's `year`,
+  `month` and `day` give (IDX-8). So a `datetime` is read in UTC and a
+  `zoned_datetime` in its own zone. For example, 29 February 2024 is a
+  Thursday. `@2026-09-06T00:30+01:00` is a Saturday, and the same
+  instant written `@2026-09-06T00:30+01:00[Europe/London]` is a Sunday.
+  A program can declare a candidate for a type of its own (GEN-4,
+  GEN-5). Core's candidates of this operator and of `end_of_month` are
+  value candidates. A call on a connection lifts (the language's FN-6).
+  It ticks each time the connection ticks, even with the same result.
+  Two ticks for dates a week apart give two ticks of the same weekday.
+- **TEN-12.** `DayOfWeek` is Core's enum of the seven weekdays. Its
+  members in order are `monday`, `tuesday`, `wednesday`, `thursday`,
+  `friday`, `saturday` and `sunday`, numbered 1 to 7, as ISO 8601
+  numbers them. `day_of_week(@2024-02-29)` gives `DayOfWeek.thursday`,
+  and `convert<i64>` of that gives 4 (the language's TYPE-7).
 
 | Operator | Operands | Result |
 | --- | --- | --- |
@@ -150,6 +189,38 @@ A tenor's own arithmetic, order, and text (TEN-2, TEN-3, TEN-9):
 | `1M <=> 45D`; `2B <=> 1M` | `unordered` |
 | `convert<str>(13D)`; `convert<str>(18M)` | `"1W6D"`; `"1Y6M"` |
 | `convert<str>(-(13D))`; `convert<str>(1M - 1D)` | `"-1W6D"`; `"1M-1D"` |
+
+Month ends and weekdays (TEN-10 to TEN-12). Conformance planned.
+2026-02-28 is a Saturday. The two September values denote the same
+instant:
+
+| Expression | Result |
+| --- | --- |
+| `end_of_month(@2026-02-10)` | `@2026-02-28`: the last date, though it is no business day |
+| `end_of_month(@2024-02-29)`; `end_of_month(@9999-12-01)` | `@2024-02-29`; `@9999-12-31` |
+| `end_of_month(@2026-02-10T09:30:15.123456)` | `@2026-02-28T09:30:15.123456`: the time of day is kept |
+| `end_of_month(@2026-09-06T00:30+01:00)` | `@2026-09-30T23:30Z`: the date in UTC is 5 September |
+| `day_of_week(@2024-02-29)` | `DayOfWeek.thursday` |
+| `day_of_week(@2026-09-06T00:30+01:00)` | `DayOfWeek.saturday`: the date in UTC is 5 September |
+| `day_of_week(@2026-09-06T00:30+01:00[Europe/London])` | `DayOfWeek.sunday` |
+| `convert<i64>(DayOfWeek.monday)`; `DayOfWeek(7)` | 1; `DayOfWeek.sunday` |
+| `day_of_week(@09:30)`; `end_of_month(@2026-09-06T00:30+01:00[Europe/London])` | Source rejection in both cases, `operator.no_candidate` |
+| `day_of_week` lifted over `@2024-02-29` and then `@2024-03-07` | Two ticks of `DayOfWeek.thursday` |
+
+Accepted illustration, complete module: both operators for a type of a
+program's own. Conformance planned.
+
+```hgl
+module examples.fiscal
+
+struct Period {
+    last: date
+}
+
+impl const fn end_of_month(day: Period) -> Period => Period(last: end_of_month(day.last))
+
+impl const fn day_of_week(day: Period) -> DayOfWeek => day_of_week(day.last)
+```
 
 Accepted illustration, complete module: a calendar and a rolling rule of a
 library's own.

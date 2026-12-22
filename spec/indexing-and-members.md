@@ -1,6 +1,6 @@
 # Indexing and members
 
-Status: IDX-1 through IDX-7 are agreed, with two proposals: the `list.index`
+Status: IDX-1 through IDX-8 are agreed, with two proposals: the `list.index`
 fixed-list read and write rejection code in IDX-6 and IDX-7 (GEN-33), and the
 write option's name, kind and values (GEN-26).
 `hgl/` exports `getitem_` and `getattr_`, and does not yet declare core's
@@ -85,10 +85,12 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   candidate (`impl const fn`) or a temporal candidate (`impl fn`) of
   `getitem_` for its own types, selected by GEN-5 (GEN-19). Of `getattr_`, it
   may declare one for a type with no member of its own, an enum, or a generic
-  one; a struct's or an `error`'s dot binds core's candidate whatever is
+  one. A read of a struct's field, an `error`'s field or a date or clock
+  property (IDX-8) binds Core's candidate whatever is
   declared, or, of a hook's child, calls none (GEN-19c), and a candidate
   declared outside core naming one of them as its first parameter's type
-  rejects where declared (GEN-19, condition 6). A native type's properties are
+  rejects where declared (GEN-19, condition 6). The same restriction
+  holds through a nullable or a result (GEN-19e). A native type's properties are
   likewise all the members it has: any other name rejects (`member.unknown`)
   whatever is declared, and a candidate of `getattr_` or `setattr_` declared
   outside core naming a native type as its first parameter's type rejects
@@ -254,8 +256,40 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   core's declaration settles (GEN-26). A constant index outside a fixed-size
   list still rejects where it is compiled. Proposed: the fixed-list write
   rejection has code `list.index`, as the read does (IDX-6, GEN-33).
+- **IDX-8.** Date and clock properties. For each property of a type
+  in the language's TYPE-2 table, Core supplies a value candidate of
+  `getattr_` taking the value and the constant name. It gives an `i64`.
+  Read a `datetime` in UTC and a `zoned_datetime` in its zone at the
+  instant in question. For a `date`, `time`, `civil_datetime` or
+  `zoned_time`, read the parts the value holds. No calendar or zone
+  conversion is needed for a `zoned_time`.
+
+  | Property | Value |
+  | --- | --- |
+  | `year` | The Gregorian year |
+  | `month` | January is 1 and December is 12 |
+  | `day` | Day of the month, from 1 |
+  | `hour` | Hour of the day, 0 to 23 |
+  | `minute`, `second` | Minute of the hour or second of the minute, 0 to 59 |
+  | `microsecond` | Microseconds since the start of the second, 0 to 999999 |
+
+  The properties are read-only. No candidate of `setattr_` writes
+  one (GEN-20). The read of a connection lifts the value candidate
+  (IDX-6). It ticks with the input, including when the part stays
+  the same. For example, 28 and 29 February 2024 give two ticks of 2
+  for `month`.
 
 ## Examples
+
+Accepted expressions for date and clock properties (IDX-8). Conformance
+planned. The two September values denote the same instant.
+
+| Expression | Result |
+| --- | --- |
+| `(@2024-02-29).day` | 29 |
+| `getattr_(@09:30:05.012, "microsecond")` | 12000 |
+| `(@2026-09-03T00:30+01:00).day` | 2 |
+| `(@2026-09-03T00:30+01:00[Europe/London]).day` | 3 |
 
 Accepted illustration; built-in `getitem_` / `getattr_` candidates and
 bracket/dot dispatch conformance remain planned:

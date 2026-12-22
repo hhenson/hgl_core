@@ -5502,6 +5502,17 @@
       "source": "spec/indexing-and-members.md",
       "status": "mixed"
     },
+    "IDX-8": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/indexing-and-members.md",
+      "status": "agreed"
+    },
     "LEX-1": {
       "cases": {
         "core_conformance": [],
@@ -6875,6 +6886,28 @@
           "conformance.language.rejected::duration_remainder_rejects_ieee",
           "conformance.language.rejected::duration_remainder_rejects_nan"
         ],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/numeric-operators.md",
+      "status": "agreed"
+    },
+    "NUM-13": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/numeric-operators.md",
+      "status": "agreed"
+    },
+    "NUM-14": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -8608,6 +8641,39 @@
         "core_conformance": [
           "core_conformance::a_tenor_is_its_counts"
         ],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/tenor-operations.md",
+      "status": "agreed"
+    },
+    "TEN-10": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/tenor-operations.md",
+      "status": "agreed"
+    },
+    "TEN-11": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/tenor-operations.md",
+      "status": "agreed"
+    },
+    "TEN-12": {
+      "cases": {
+        "core_conformance": [],
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [],
@@ -10715,8 +10781,11 @@
     "CORE-9",
     "CORE-10",
     "IDX-7",
+    "IDX-8",
     "SET-2",
     "SET-3",
+    "NUM-13",
+    "NUM-14",
     "CSVC-1",
     "CSVC-2",
     "CSVC-3",
@@ -10761,6 +10830,9 @@
     "CSVC-18",
     "CSVC-30",
     "CSVC-31",
+    "TEN-10",
+    "TEN-11",
+    "TEN-12",
     "CONF-1",
     "CONF-2",
     "CONF-3",
