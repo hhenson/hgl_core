@@ -247,6 +247,7 @@ def runtime(part, body):
 
 
 RAISED = "const fn raised(x: i64) -> i64 => x + 1\n"
+TEMPORAL_RAISED = "fn raised(x: i64) -> i64 {\n    return x\n}\n"
 
 
 class HeadTests(unittest.TestCase):
@@ -314,6 +315,57 @@ class HeadTests(unittest.TestCase):
         code, out = r.check("a", "b")
         self.assertEqual(code, 1)
         self.assertIn("| `raised` | `conformance.runtime` | a `one.hgl:3`, b `two.hgl:3` |", out)
+
+    def test_a_pair_in_one_head_hides_no_duplicate(self):
+        # #703: `const fn` and `fn` of one name are legal in one head (UNIT-5).
+        r = self.repo
+        r.head("a", {ACCEPTED + "one.hgl": accepted("one", RAISED + TEMPORAL_RAISED)})
+        r.head("b", {ACCEPTED + "two.hgl": accepted("two", RAISED)})
+        self.assertEqual(r.check("a")[0], 0)
+        code, out = r.check("a", "b")
+        self.assertEqual(code, 1, out)
+        self.assertIn("a `one.hgl:3`, a `one.hgl:4`, b `two.hgl:3`", out)
+
+    def test_a_pair_in_one_head_against_what_has_landed(self):
+        r = self.repo
+        r.head("a", {ACCEPTED + "one.hgl": accepted("one", RAISED + TEMPORAL_RAISED)})
+        r.head("b", {ACCEPTED + "two.hgl": accepted("two", RAISED)})
+        code, out = r.check("--base", "b", "a")
+        self.assertEqual(code, 1, out)
+        self.assertIn("b `two.hgl:3`", out)
+
+    def test_a_pair_completed_in_the_base_file_hides_no_duplicate(self):
+        r = self.repo
+        r.write(ACCEPTED + "one.hgl", accepted("one", TEMPORAL_RAISED))
+        r.commit("temporal")
+        r.head("a", {ACCEPTED + "one.hgl": accepted("one", TEMPORAL_RAISED + RAISED)})
+        r.head("b", {ACCEPTED + "two.hgl": accepted("two", RAISED)})
+        self.assertEqual(r.check("a")[0], 0)
+        code, out = r.check("a", "b")
+        self.assertEqual(code, 1, out)
+        self.assertIn("a `one.hgl:6`, b `two.hgl:3`", out)
+
+    def test_a_pair_whose_temporal_half_the_other_head_removes(self):
+        # The merge holds one clashing pair, as `a` does, but two `const fn`.
+        r = self.repo
+        filler = "".join(f"const fn filler_{i}() -> i64 => {i}\n" for i in range(9))
+        r.write(ACCEPTED + "one.hgl", accepted("one", TEMPORAL_RAISED + filler))
+        r.commit("temporal")
+        r.head("a", {ACCEPTED + "one.hgl": accepted("one", TEMPORAL_RAISED + filler + RAISED)})
+        r.head("b", {
+            ACCEPTED + "one.hgl": accepted("one", filler),
+            ACCEPTED + "two.hgl": accepted("two", RAISED),
+        })
+        code, out = r.check("a", "b")
+        self.assertEqual(code, 1, out)
+
+    def test_siblings_carrying_a_pair_pass(self):
+        r = self.repo
+        r.head("topic", {ACCEPTED + "one.hgl": accepted("one", RAISED + TEMPORAL_RAISED)})
+        r.head("a", {RUNTIME + "a.hgl": runtime("a", "")}, start="topic")
+        r.head("b", {RUNTIME + "b.hgl": runtime("b", "")}, start="topic")
+        code, out = r.check("a", "b")
+        self.assertEqual(code, 0, out)
 
     def test_two_heads_add_one_test_name(self):
         r = self.repo

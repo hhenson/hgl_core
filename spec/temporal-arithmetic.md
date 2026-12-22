@@ -10,10 +10,11 @@ arithmetic.
 - **TADD-2.** These temporal candidates require the explicit option and
   `add_(T, T) -> T`, or `sub_(T, T) -> T` and `neg_(T) -> T`. They invent no
   identity value or conversion.
-- **TADD-3.** Their guarded `when` clauses are in source order. The first
-  satisfied condition runs its body; `return` exits the node's current
-  evaluation. The final `valid([])` clause is reached only when neither operand
-  is valid (TIME-3, FN-7).
+- **TADD-3.** Each evaluation takes the first case that holds, in this order:
+  both operands are valid, the left alone, the right alone, neither. In the
+  first three cases the node returns what OPS-9's table gives. END-5 says when
+  the result ticks. With neither operand valid the output is invalidated and
+  nothing is published (END-4).
 
 ## Wired example
 

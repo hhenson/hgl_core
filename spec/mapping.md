@@ -1,8 +1,8 @@
 # Mapping and reduction
 
 Status: MAP-1 through MAP-10, RED-1 through RED-7 and SET-1 through SET-3
-are agreed, but for the sentences of MAP-2, MAP-5 and MAP-10 that begin
-"Proposed:". MAP-2's two, the selection of a function given bare, stay
+are agreed, but for the sentences of MAP-2, MAP-5, MAP-10 and RED-2 that
+begin "Proposed:". MAP-2's two, the selection of a function given bare, stay
 proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
 `reduce` and defines their fixed-size candidates. The other candidates
 declare native implementation obligations. `hgl/` declares `keys`, and
@@ -303,9 +303,6 @@ would take as a value and return (FN-17). Its two candidates take what
 the selection does not: a `T`, or a `list<T, N>` read at `at`, for a `P`
 of `T?`.
 
-The hgraph target supports positional `map` over one split growing list
-with a child function that returns a result.
-
 ## Rules
 
 ### Mapping
@@ -375,17 +372,23 @@ with a child function that returns a result.
   keeps its state. An update of an entry keeps the
   child. Over lists of a fixed size the `N` children are made where the
   graph is built and live as long as it does.
-- **MAP-8.** A child whose key, or position, a split argument has no entry
-  for sees that input as not valid, until the entry arrives. This arises
-  under `.outer`, `.left` and `keys`, and never under `.inner`. Where `f`
-  is a value function, its lifted parameter of `T?` with no default is
-  then given null (the language's FN-11), as it is at a position of a
-  fixed-size list whose entry is not valid: a child that another input
-  wakes runs with null there, where a parameter of `T` with no default
-  would wait. With `xs` as `{"x": 1, "y": 2}`
-  and `ys` as `{"y": 10}`, `map{join: .outer}(sum_or, xs, ys)` publishes
-  `{"x": 1, "y": 12}`. A node's parameter is not lifted: it sees the
-  input as not valid.
+- **MAP-8.** A child sees a split input as invalid while that
+  argument lacks the key or position. This can happen with `.outer`,
+  `.left` or explicit `keys`. Where the `.inner` join chooses the
+  keys or positions, each split argument has them all. A position
+  within the bounds of a fixed or growing list can still hold no
+  value. Its input is then invalid under any join. Clearing the
+  position leaves the child running while the position remains in
+  the join (MAP-6, MAP-7).
+  When another input wakes the child, a lifted value function takes
+  null for an invalid input at a parameter of `T?` with no default
+  (the language's FN-11). A required parameter of `T` waits.
+  With `xs` as `{"x": 1, "y": 2}` and `ys` as `{"y": 10}`,
+  `map{join: .outer}(sum_or, xs, ys)` publishes `{"x": 1, "y": 12}`.
+  A node sees the invalid input and can distinguish it from a
+  published null (END-1, END-4). The
+  [growing list cases](../tests/conformance/runtime/growing_list_map.hgl)
+  check both observations at the same position.
 - **MAP-9.** Where `f` has a parameter of the name `key` gives, `"key"`
   unless the call says otherwise, that parameter is the child's key: a
   connection of K, or of `i64` for a position, which publishes once, in
@@ -416,10 +419,14 @@ with a child function that returns a result.
   `fn(L, R?) -> L` over a list of `R` or `fn(V?, V?) -> V?` over a list
   of `V`, is given every position, one that is not valid as null, and
   nothing is passed over for it: `fn(i64, i64?) -> i64` so reduces a
-  `list<i64, 3>`. Over a list whose members are themselves nullable,
-  `list<i64?, 3>`, the function takes the member type as it is: a member
-  that holds null is valid and is given, and a position that is not valid
-  is passed over.
+  `list<i64, 3>`. Proposed: where the function takes the member type
+  as nullable, a struct, a tuple or a fixed-size list is given as null
+  unless it is valid and the language's TIME-1 gives it a whole value at
+  every depth, with null for an unset optional part and the table in TIME-1
+  for a gap in a growing list. Over a list whose members are themselves
+  nullable, `list<i64?, 3>`, the function takes the member type as it is: a
+  member that holds null is valid and is given, and a position that is not
+  valid is passed over.
 - **RED-3.** The tree form combines the members in whatever grouping the
   implementation chooses. Its candidates take a function of one type,
   `fn(V, V) -> V`, and require `associative`. That option is
@@ -460,7 +467,11 @@ with a child function that returns a result.
 - **SET-2.** `union(a, b)` has the members either set has, and
   `intersection(a, b)` those both have. An input that is not valid is
   taken as a set with no members: `union` then has the other's members,
-  and `intersection` none.
+  and `intersection` none. Either input wakes a temporal call. At the
+  first wake it publishes the result, even when empty. The empty set
+  then becomes valid and wakes its readers (TIME-7). In each later
+  cycle the call publishes once if the resulting membership changes
+  and is silent otherwise.
 - **SET-3.** `difference(a, b)` has the members `a` has and `b` has not.
   It has a value candidate and a temporal candidate (the language's
   GEN-5, R8). A call given two ordinary sets selects the value candidate,
@@ -469,7 +480,9 @@ with a child function that returns a result.
   beside it as a constant (FN-3): the call is not lifted. The temporal
   candidate takes an input that is not valid as SET-2 does, as a set with
   no members: with `a` not valid it has none, and with `b` not valid it
-  has `a`'s.
+  has `a`'s. Its wakes and publications follow SET-2. If `b` first gives
+  `{"sat",}` while `a` is invalid, the call publishes a valid empty set.
+  When `a` then gives `{"mon", "sat"}`, the call adds `mon`.
 
 ## Examples
 

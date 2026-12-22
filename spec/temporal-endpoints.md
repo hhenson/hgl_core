@@ -8,22 +8,22 @@ Status: END-1 through END-11 are agreed. `hgl/` still declares
 This slice covers owned scalar outputs and fixed, directly bound scalar
 inputs during evaluation. Nullable scalar values are included. END-7 gives
 the validity of a type with children (the language's TIME-9), END-8 the
-read of its child, END-9 a window's readiness and what it holds, END-10
+read of its child, END-9 a window's contents, readiness and samples, END-10
 when a reference ticks, and END-11 which operation writes its endpoint.
 Other observations of a type with children or a collection, the rest
-of a reference's contract, sampled/rebound inputs, and source scheduling have their separate contracts. The [language temporal model](https://github.com/hhenson/hgl_spec/blob/main/spec/language/temporal-model.md)
+of a reference's contract and source scheduling have separate contracts. The [language temporal model](https://github.com/hhenson/hgl_spec/blob/main/spec/language/temporal-model.md)
 owns endpoint interpretation, handler selection, and phase admission.
 
 | HGL observation | Runtime result / admission |
 | --- | --- |
 | `valid(value)` | bool; may inspect an invalid endpoint; for a type with children, see END-7 |
 | `all_valid(value)` | bool; a list, tuple, struct or dictionary, the nullable of one, or a window only; see END-7 and END-9 |
-| `modified(value)` | bool; whether the endpoint published in the current cycle, but for an input of a branch as it starts (END-2) and a window of a duration at an exit (END-9); a guard that admits a payload read as `valid` does |
+| `modified(value)` | bool; whether the endpoint ticked this cycle, including a branch input at start (END-2), a sample or a duration window's exit (END-9); a guard that admits a payload read as `valid` does |
 | Runtime parameter payload | T; requires readable valid input, subject to declared nullable/default argument binding |
 | A child of a type with children, `parts[1]`, `quote.bid` | An endpoint, valid or not; its payload requires its own admission; see END-8 |
 | A `ref` parameter, `ref low: i64`, and its children | Endpoints, not values: no payload or `delta_value` read (the language's FN-16); see END-10 |
 | `delta_value(value)` | The current cycle's `delta<T>` (TYPE-16), with the read form chosen by its place. A duration window takes the result and nullable forms. See END-3 and END-9. |
-| `removed_value(window)` | `result<V, error>`: the value that left the window in the cycle, or an `err` where none left; see END-9 |
+| `removed_value(window)` | `result<V, error>`: `err` at a sample or where no value left, otherwise `ok` of the value that left; see END-9 |
 | `is_active(input)` | bool; current activity of this direct input, including while invalid |
 | `last_modified(value)` | Agreed `datetime?`; see END-6 |
 
@@ -43,14 +43,13 @@ selectors follow the language contract rather than this one-endpoint table.
 - **END-2.** A scalar publication marks its endpoint modified for the current
   cycle, including when the payload repeats. An idle cycle leaves the endpoint
   unmodified and preserves its retained payload. A fixed, directly bound input
-  observes its output's state. One exception is an input of a node in a
-  branch started while the program runs (the language's CTRL-2): bound to
-  an endpoint that is already valid, it is modified in the cycle the branch
-  starts, published in that cycle or not, and wakes its node as a
-  publication does, so the branch's nodes run once with the values held.
-  Other inputs bound to that endpoint see it as it is. The other is a
-  window of a duration, modified at an exit with nothing published
-  (END-9). An input is not
+  observes its output's state. When a branch starts while the program
+  runs (the language's CTRL-2), an input bound to an already valid
+  endpoint counts as modified and wakes its node in that cycle, whether
+  the endpoint publishes or not. The nodes run once with the values held.
+  Other inputs bound to that endpoint see it as it is. A window is
+  also modified for a reader that samples it, and one of a duration
+  ticks at an exit even without an arrival (END-9). An input is not
   modified without being valid: `modified(x)`, as a guard, admits a read
   of `x` as `valid(x)` does (the language's TIME-4). The
   [conditional cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/conditional_graphs.hgl)
@@ -62,11 +61,15 @@ selectors follow the language contract rather than this one-endpoint table.
   is the value published. For a nullable scalar it is the optional that
   type gives it, which holds the value published or the null: a published
   null is `delta<i64?>()` for an `i64?` endpoint, and is no absent delta.
-  For a window it is the value that arrived (END-9).
+  For a window it is an arrival, absent at a sample or an exit
+  without an arrival (END-9).
 
   A struct's delta gives each field's delta by name. A nonempty tuple's
-  delta gives each position's delta in `updated`. A null in either
-  means the child kept its state unless `removed` names it (TYPE-16i).
+  delta gives each position's delta in `updated`. In a delta written,
+  null leaves the child alone unless `removed` names it (TYPE-16i).
+  In a delta read, null means there is no update for the child
+  (TYPE-16c). The child can still have ticked, as when its delta names
+  no change or a window in it has none (END-9).
   A struct's `removed` is a `set<str>` of field names and a tuple's a
   `set<i64>` of positions. Each names exactly the children that were
   valid before the cycle and are invalid after it, whether cleared by
@@ -119,24 +122,25 @@ selectors follow the language contract rather than this one-endpoint table.
   initial delta, whether or not that endpoint publishes in the cycle (END-2;
   the language's CTRL-2). It is the delta from holding nothing to the value
   held: the whole value where that can be read, otherwise the valid children,
-  with nothing removed. A window of either kind
-  is modified but has no delta, even where a value arrives in that cycle; a
-  window child contributes no update to its parent's delta. Outside this activation, an endpoint that
-  does not tick in the cycle has no delta. An
-  admitted `delta_value(x)` takes its form from its place (ERR-14, ERR-15).
+  with nothing removed. A reader that samples a window of either kind
+  sees it modified, with no delta. This applies even when a value arrives
+  in that cycle (END-9). A parent is modified and has a delta with no
+  update for the sampled window, possibly an empty delta. The same
+  holds at an exit without an arrival. A struct or tuple gives null
+  for the window. A list or dictionary omits it from `updated`. Neither
+  a sample nor the loss of a value by age invalidates the window.
+  An endpoint that does not tick has no delta.
+  An admitted `delta_value(x)` takes its form from its place (ERR-14,
+  ERR-15).
   A `delta<T>` place gives the delta or fails with `value.unset_read`.
   A `result<delta<T>, error>` place gives `ok` of the delta or an
   `err` with that code. A `delta<T>?` place gives the delta or null.
   A window of a duration takes the result and nullable forms (TYPE-11, END-9).
-  At branch activation either window kind ticks without a delta, a value
-  arriving in that cycle or not. At a feedback's first delivery of it
-  (CSVC-5, item 6), and as an entry of a `publish`'s dictionary that joins
-  (CSVC-44, item 2), either does so only where no value arrives with what
-  it holds: one that does is its delta, alone, and at a first delivery
-  that is the value that arrived at the near window in the cycle before.
-  Away from these only a window of a duration can. For an admitted
-  read of a modified endpoint of any other type the result form
-  gives `ok` (TIME-1, TIME-4).
+  Of the endpoints that admit this read, only a window can tick
+  without a delta. It does so at a sample and at an exit without an
+  arrival (END-9). Every other modified endpoint that admits the read
+  gives `ok` in the result form. Delta reads follow the admission rules
+  for the endpoint (TIME-1, TIME-4).
 
   A node cannot read its own result's tick. In a handler's condition
   or body and in `stop`, `modified` and `delta_value` of `out` or any
@@ -155,7 +159,8 @@ selectors follow the language contract rather than this one-endpoint table.
   input. Repeated invalidation while invalid is silent. A write followed
   by `invalidate` in one evaluation leaves the endpoint invalid.
   This wakes active subscribers only if it was valid before the
-  evaluation.
+  evaluation. Losing a valid input when its saved target expires
+  gives the same notification in the cycle of expiry (END-10).
 
   After `invalidate(p)` a write in the same evaluation that gives a
   value to `p` or any part of it is an error (TIME-7). This includes
@@ -224,7 +229,12 @@ selectors follow the language contract rather than this one-endpoint table.
   held non-signal input, including either window kind, bound to an endpoint
   that is already valid, instead returns that activation cycle's UTC
   evaluation time, even when the producer is silent (END-2; the language's
-  CTRL-2). A publication with a null payload has a timestamp.
+  CTRL-2). A reader outside a temporal `if` that selects a valid result
+  gets the selection cycle's time too, because the selection samples the
+  result. With `tick_on_change: false` it gets the selected result's own
+  `last_modified` (the language's CTRL-13). If `w` last published at 2us
+  and `if open { w }` selects it at 3us, the two times are 3us and 2us.
+  A publication with a null payload has a timestamp.
 - **END-7.** `valid(x)` of a type with children returns true where any element,
   field or entry is valid. One that has no child is valid once published,
   including an empty list or dictionary, `tuple<>`, a struct with no field
@@ -293,10 +303,9 @@ selectors follow the language contract rather than this one-endpoint table.
   arrives then. The window ticks for that exit: it is modified, and
   notifies its active subscribers as a publication does (END-5). Each
   value leaves in a cycle of its own, and an exit and an arrival in one
-  cycle are one tick. When the last value leaves, the window is empty. So
-  `all_valid(x)` becomes true only at an arrival, or at a feedback's first
-  delivery of the window, where what it is given holds its minimum with
-  no arrival (CSVC-5, item 6), and may become false at an exit. A read
+  cycle are one tick. When the last value leaves, the window is empty.
+  A reader can see `all_valid(x)` become true at an arrival or at a
+  sample that holds the minimum. It may become false at an exit. A read
   of a window's value gives a `list<V>` of the values
   held, oldest first. Below `all_valid`, a `list<V>` place fails with
   `value.unset_read`, a `result<list<V>, error>` place gives an `err`
@@ -304,26 +313,42 @@ selectors follow the language contract rather than this one-endpoint table.
   where it is all valid: one that is valid and not all valid does not
   invoke it, though its parameter has a default (the language's FN-11).
   The read forms below apply only where END-3 and END-10 permit the
-  read. `delta_value(x)` of a window is the value that arrived in the cycle
-  (the language's TYPE-16), read before the window is all valid as after,
-  except at branch activation: END-3 gives no delta then, even where a value
-  arrives in that cycle (the language's CTRL-2). At a feedback's first
-  delivery of a window the window is modified, and its delta is the value
-  that arrived at the near window in the cycle before, or none: no value
-  that arrived there earlier is its delta (CSVC-5, item 6).
-  In a cycle in which a value only leaves a window of a duration, the
-  window ticks and has no delta. In that cycle `delta_value(x)` gives an
-  `err` coded `value.unset_read` in a `result<delta<T>, error>` place
-  and null in a `delta<T>?` place (END-3). A place for `delta<T>`
-  alone rejects a duration window's delta with `payload.unguarded` (TYPE-11).
-  Away from the places END-3 names, a window of a tick count ticks only
-  at an arrival. It takes the three forms of END-3.
-  `removed_value(x)` is the value that left the window in the cycle: in
-  one of a tick count, the oldest value an arrival pushes out; in one of a
-  duration, the value that leaves by age, a value arriving then or not.
-  It is read only where its place expects a `result<V, error>`, and gives
-  `ok` of that value, or an `err` coded `value.unset_read` where none left
-  (the language's ERR-14). A `V` or `V?` place rejects the read with
+  read.
+  A reader following arrivals gets the value that arrived in the
+  cycle as `delta_value(x)`, even before the window is all valid
+  (the language's TYPE-16). Where a reader samples a valid window
+  (the language's TYPE-11, CTRL-13), the sample counts as modified
+  and wakes active dependants. It includes a value arriving in that
+  cycle once, even the first, and has no delta. This holds at any depth.
+  A mapped child returning a valid outer window as it starts gives the
+  dictionary a sample even in the run's first cycle. The dictionary
+  ticks without an update for that key. A child already following that
+  window when its first value arrives gives an update, as does a fresh
+  producer in the child.
+  When a selection or a `ref` result first designates an endpoint
+  or changes to it (the language's TIME-10), the reader samples
+  every valid window in it. This holds at any depth, whether the
+  reader observes the whole or projects a child. A key can select
+  a new entry on reinsertion. An index can select a new position
+  on regrowth. Clearing a position that stays in bounds leaves
+  it selected. While the designation stays the same, an ordinary
+  arrival that makes a window valid gives its delta, even in a
+  previously invalid field of the selected endpoint.
+  A window of a duration also ticks without a delta when a value only
+  leaves it. At a sample or such an exit the result form of
+  `delta_value(x)` gives an `err` coded `value.unset_read` and the
+  nullable form gives null (END-3). A place for `delta<T>` alone rejects a duration window's
+  delta with `payload.unguarded` (TYPE-11). A window of a tick count
+  ticks only at an arrival or a sample. Its plain delta read is
+  admitted and fails with `value.unset_read` at a sample.
+  `removed_value(x)` is read only where its place expects a
+  `result<V, error>`. A reader following the window gets `ok` of the
+  oldest value pushed out by an arrival or the value that left by
+  age, even if a new one arrived then. At a sample, or where no
+  value left, the read gives an `err` coded `value.unset_read`
+  (the language's ERR-14). A displacement or expiry in the sampled
+  cycle is visible only to readers already following the window.
+  A `V` or `V?` place rejects the read with
   `payload.unguarded` for every window (TYPE-11). A node publishes a V to
   a window, which arrives, and nothing else.
   For a nullable V the arrival delta is `delta<atomic<V>>` (TYPE-11,
@@ -334,7 +359,7 @@ selectors follow the language contract rather than this one-endpoint table.
   `delta<atomic<list<i64>?>>(value: [1, 2])` for the whole list and
   `delta<atomic<list<i64>?>>()` for null. Such a window also takes its
   delta as an arrival when `replay` publishes a recorded one (TIME-7).
-  `removed_value(x)` gives the V itself, null included.
+  A successful `removed_value(x)` gives the V itself, null included.
   A window emptied by exits stays valid. Where a value leaves and none
   arrives, `last_modified(x)` is the exit's time.
   The
@@ -347,6 +372,11 @@ selectors follow the language contract rather than this one-endpoint table.
   `removed_value` at those ticks, and the
   validity of a window emptied by exits; and a recording of a window of a
   duration, which holds its arrivals, and its replay. The
+  [sampling cases](../tests/conformance/runtime/window_samples.hgl)
+  check branch and map results, returning to a key, clearing a
+  position and shrinking a list, two indices for one position and
+  a window field at a change of designation, a first arrival and
+  an expiry. The
   [window rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/window_reads.hgl)
   cover a plain read of the delta of a window of a duration and of
   `removed_value`.
@@ -383,10 +413,28 @@ selectors follow the language contract rather than this one-endpoint table.
   that connection's endpoint. Returning a whole `ref` parameter samples
   its current designation. Its reader continues to receive publications
   from that target across later changes to the parameter's designation,
-  until the node writes the result again. Returning an ordinary input or
-  a child path such as `items[idx]` designates that logical endpoint,
-  valid or not. Readers follow its binding (FN-16). A `ref` result designates one
-  endpoint whole: an assignment to a part of its `out`, `out.bid = x` or
+  until the node writes the result again or the target expires.
+
+  A saved dictionary entry or growing-list position expires in a cycle
+  if it was present before the evaluation that writes the collection
+  and that evaluation ends without its key or with a size that leaves
+  the position out of bounds. A removal or a shrink that a later write
+  of the same evaluation undoes ends no target (END-5). For a saved
+  position 1, a shrink to size 1 and then an update at 1 leave the
+  reader following that position, with one publication.
+
+  An ordinary reader still following an expired target is invalid in
+  the cycle of expiry. Its `last_modified` is null (END-6). If it was
+  valid, an active reader wakes once without a tick (END-4). Expiry
+  alone leaves a reference follower quiet. An entry added at the same
+  key in a later cycle, or a position restored by growth in one, is a
+  new target. The saved designation cannot reach it. Clearing a position
+  that stays in bounds leaves the target in place, so the reader can
+  receive its next publication.
+
+  Returning an ordinary input or a child path such as `items[idx]`
+  designates that logical endpoint, valid or not. Readers follow its
+  binding (FN-16). A `ref` result designates one endpoint whole: an assignment to a part of its `out`, `out.bid = x` or
   `out[0] = x`, is rejected. So is `ref` on a `signal` parameter, which
   has no payload to designate (the language's FN-16, TYPE-12), and so is
   `ref` on a parameter or a result whose type is a window. The code of
@@ -401,7 +449,7 @@ selectors follow the language contract rather than this one-endpoint table.
   while its target holds no value; a node
   woken by its `ref` parameter and not by its target; a relay that
   follows its `ref` parameter; a follower's wake on the first write
-  after expiry; an ordinary reader's silence after expiry; and a
+  after expiry, the absence of price ticks after expiry and a
   follower's silence on a repeat. The
   [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/references.hgl)
   cover a read of a `ref` parameter's value and of its `delta_value`, an
@@ -551,6 +599,24 @@ The `false` tick shows that invalidation wakes `watch`. The `_` shows
 silence on repeated invalidation. The
 [core eval case](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/scalar_endpoints.hgl)
 checks the `W` trace.
+
+### Losing a saved price
+
+An ordinary reader follows a saved dictionary entry (END-10).
+One observer reads the price every cycle. Another subscribes only to
+the price and checks its validity on each wake (END-4). Both report
+`-1` for an invalid price. A dash means the subscriber did not run.
+
+| Time | Event | Clocked read | Subscriber reports |
+| --- | --- | --- | --- |
+| 0us | Save the entry at key 1 holding 7 | 7 | 7 |
+| 1us | Remove key 1 | -1 | -1 |
+| 2us | No change | -1 | — |
+| 3us | A new entry at key 1 publishes 8 | -1 | — |
+| 4us | Save the new entry | 8 | 8 |
+
+At 1us the subscriber reports the loss. The price itself has no tick.
+Conformance for the two observers is planned.
 
 ## Multiple writes in one cycle
 

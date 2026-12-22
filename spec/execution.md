@@ -16,18 +16,22 @@ ends, and what it gives back.
 | `smallest_step`, `never`, `earliest_start`, `forever`, `latest_end` | Constants: the least step between two cycles, a `duration`, and four instants, each a `datetime` (CRUN-3) |
 | `RunConfig` | The type of the capability `run_config` (CAP-7): `start: datetime?`, `end: datetime?`, `length: duration?`, each null where the configuration leaves it out. No call constructs one |
 | `replay<T>(const items: list<tuple<datetime, delta<T>>>) -> T` | A source of the publications `items` holds |
-| `record<T>(input: T, const key: str)` | A sink that retains each publication of `input` and puts them in the store under `key` at stop |
+| `record<T>(input: T, const key: str)` | A sink that retains the timed deltas of `input` and puts them in the store under `key` at stop |
 
 ## Rules
 
 - **CRUN-1.** A run takes one entry, its `const` arguments, and one
   configuration, a `RunConfig`, which the run is given and the program
-  does not make (the language's RUN-6). It builds the entry's graph, starts
-  it, evaluates zero or more cycles, and stops it, once each. To run an
-  entry again is another run, with its own state, store and recording. A
-  run is a simulation or in real time, as the word it is written with says
-  (the language's RUN-3): an `eval` is a simulation and a `run` is in real
-  time.
+  does not make (the language's RUN-6). For both `eval` and an application's
+  `run`, the configuration and its bounds are checked first (CRUN-2,
+  CRUN-3). The entry's `const` arguments are evaluated next, the
+  defaults of omitted ones included, even when the run has zero length.
+  The run then wires the entry's body and makes its nodes (the
+  language's RUN-4). It starts the graph, evaluates zero or more
+  cycles, and stops it, once each. To run an entry again is another run,
+  with its own state, store and recording. A run is a simulation or in
+  real time, as the word it is written with says (the language's RUN-3):
+  an `eval` is a simulation and a `run` is in real time.
 - **CRUN-2.** A run's configuration is fixed for the run. `start` is
   inclusive and `end` exclusive: no cycle runs before `start`, and none at
   or after `end`. A `start` left out is the earliest start in simulation
@@ -67,9 +71,20 @@ ends, and what it gives back.
   scheduled time, and at once when that time has passed. An arrival from
   outside makes a cycle due as well, at the time CSVC-1 gives.
 - **CRUN-6.** However a run ends, every node that started is stopped, in the
-  reverse of the order they started in. A failure names its node and its
-  phase: construction, start, evaluation or stop. A run that failed has no
-  output.
+  reverse of the order they started in. A failure in constructing,
+  starting, evaluating or stopping a node names that node and the phase.
+  A failure in evaluating an entry argument or its default (CRUN-1) is
+  reported as construction, at the resolved start of the run. One in
+  wiring is reported as construction too (the language's RUN-4). A run
+  that failed has no output.
+
+  For example, suppose evaluating an entry argument would divide by
+  zero. With both an `end` and a `length`, the run fails with
+  `run.end_and_length` (CRUN-2). With a start at `latest_end` and a
+  length of 1us it fails with `run.bounds` (CRUN-3). With valid bounds
+  and a length of 0us the division is reported as a construction failure
+  at the start time. The same order applies when an omitted argument's
+  default would fail. Conformance planned.
 - **CRUN-7.** A run has one store (CAP-6). Before its graph is built the
   store holds what the run's application put there before its run statement
   (the language's UNIT-14), and nothing else: the store of a test's eval is
@@ -79,11 +94,13 @@ ends, and what it gives back.
   program puts a value there.
 - **CRUN-8.** The output of a run of an entry whose result type is T is a
   `list<tuple<datetime, delta<T>>>` (the language's TST-16): one tuple for
-  each publication of the result, in time order, holding the evaluation time
-  and what was published. An entry with no result has no output. The run
-  wires `record` to the entry's result under the key `"run.output"`, and its
-  output is the value under that key once the run has stopped. That key is
-  the run's: a program that names it is rejected (CAP-6).
+  each tick of the result that has a delta, in time order, holding the
+  evaluation time and that delta (CEVAL-4 in
+  [testing and eval](testing-and-eval.md)). An entry with no result has
+  no output. The run wires `record` to the entry's result under the key
+  `"run.output"`, and its output is the value under that key once the run
+  has stopped. That key is the run's: a program that names it is rejected
+  (CAP-6).
 
 ## Replay and record
 
@@ -113,9 +130,10 @@ fn record<T>(input: T, const key: str) {
 `replay` is a source that yields each entry at its time. `record` starts
 with an empty list on a fresh run. On a target that supports checkpoints,
 restoring the run restores the list from node `state` (TIME-6).
-Each publication [appends](list-operations.md) one tuple to that list.
-`record` reads the delta where a `result` is taken (END-3). A cycle in
-which a value only leaves a duration window has no delta and adds no tuple.
+On a tick, `record` reads the delta where a `result` is taken (END-3).
+It [appends](list-operations.md) one tuple where that read succeeds.
+So a window adds none when a value only leaves it, or when a reader
+receives its held values without a delta.
 
 Illustration, complete module:
 

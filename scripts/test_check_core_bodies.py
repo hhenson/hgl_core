@@ -65,6 +65,10 @@ Covers:
     symbolic structural candidates and returns, fixed-list admission, positive
     requirements, inferred/inherited generic member access, and named-pack graph
     format probes, with native overrides and safe controls.
+  - Calls outside bodies (#704): `expect` clauses, defaults, constants, fields,
+    enum values and operator properties, with module constants typed by scope.
+  - Exported operators given as functions (#705) and tuple indices written in
+    any constant form (#706).
   - Stale baseline entries fail validation.
   - `--verify-probes` confirms with `hgl check` that concrete program
     candidates for pre-existing generic-backed sites are accepted alongside core.
@@ -333,6 +337,15 @@ class CheckCoreBodiesTests(unittest.TestCase):
         self.assertEqual(data["stale_baseline"], [])
         self.assertEqual(data["unresolved_calls"], [])
 
+    def test_current_core_has_no_redirectable_switch(self) -> None:
+        code, data = run_checker(
+            self.hgl_bin, CORE_DIR, "--baseline", str(BASELINE), "--check-switch-eq"
+        )
+        self.assertEqual(data["unexpected"], [], msg=json.dumps(data["unexpected"], indent=2))
+        self.assertEqual(data["stale_baseline"], [])
+        self.assertEqual(data["unresolved_calls"], [])
+        self.assertEqual(code, 0)
+
     def test_landed_ops12_defaults_clean_in_both_modes(self) -> None:
         code, data = run_checker(
             self.hgl_bin, CORE_DIR, "--no-baseline", "--check-switch-eq"
@@ -472,8 +485,7 @@ class CheckCoreBodiesTests(unittest.TestCase):
             self.assertEqual(data["unexpected"], [])
             self.assertEqual(data["stale_baseline"], [])
 
-            # CTRL-6 mode (`--check-switch-eq`): flags all 10 `switch compare_(lhs, rhs)` sites
-            # (plus calendar.hgl's `switch rolling_rule`).
+            # CTRL-6 mode (`--check-switch-eq`): flags all 10 `switch compare_(lhs, rhs)` sites.
             code_sw, data_sw = run_checker(
                 self.hgl_bin, mut_core, "--baseline", str(BASELINE), "--check-switch-eq"
             )
@@ -6562,6 +6574,321 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
             )
             self.assertEqual(proc.returncode, 2, msg=proc.stdout + proc.stderr)
             self.assertIn("error:", proc.stderr)
+
+    def check_probe(self, source: str) -> dict:
+        """Check core with `source` added as the part `zz_probe`, which `hgl check` must accept."""
+        with tempfile.TemporaryDirectory() as td:
+            core_dir = copy_core_tree(Path(td))
+            probe = core_dir / "core" / "zz_probe.hgl"
+            probe.write_text(f"module core part zz_probe\n\n{source}", encoding="utf-8")
+            proc = subprocess.run(
+                [self.hgl_bin, "check", str(core_dir)], capture_output=True, text=True, check=False
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stdout + proc.stderr)
+            code, data = run_checker(self.hgl_bin, core_dir, "--baseline", str(BASELINE))
+        self.assertEqual(data["stale_baseline"], [])
+        self.assertEqual(code, 1 if data["unexpected"] or data["unresolved_calls"] else 0)
+        return data
+
+    def assert_probe_reports(self, source: str, *expected: tuple[str, str, tuple[str, ...]]) -> None:
+        """The calls reported in `source` are exactly `expected`: body, call, operand types."""
+        data = self.check_probe(source)
+        self.assertEqual(data["unresolved_calls"], [])
+        self.assertEqual(
+            sorted((f["body"], f["call"], tuple(f["operand_types"])) for f in data["unexpected"]),
+            sorted(expected),
+        )
+
+    def assert_probe_unresolved(self, source: str, *expected: str) -> None:
+        """`source` has one unresolved message for each of `expected`, which it contains."""
+        data = self.check_probe(source)
+        self.assertEqual(data["unexpected"], [])
+        messages = data["unresolved_calls"]
+        self.assertEqual(len(messages), len(expected), msg=json.dumps(messages, indent=2))
+        for message, text in zip(messages, expected):
+            self.assertIn(text, message)
+
+    def test_704_current_core_counts(self) -> None:
+        code, data = run_checker(self.hgl_bin, CORE_DIR)
+        self.assertEqual(code, 0)
+        known = sum(e["count"] for e in json.loads(BASELINE.read_text(encoding="utf-8"))["entries"])
+        self.assertEqual(
+            (len(data["unexpected"]), data["baselined_count"], len(data["unresolved_calls"])),
+            (0, known, 0),
+        )
+        # The values of `earliest_start` and `latest_end` are among the calls checked.
+        with tempfile.TemporaryDirectory() as td:
+            core_dir = copy_core_tree(Path(td))
+            core_hgl = core_dir / "core" / "core.hgl"
+            text = core_hgl.read_text(encoding="utf-8")
+            self.assertIn("= never + smallest_step\n", text)
+            core_hgl.write_text(
+                text.replace("= never + smallest_step\n", "= never\n"), encoding="utf-8"
+            )
+            _, fewer = run_checker(self.hgl_bin, core_dir, "--baseline", str(BASELINE))
+        self.assertEqual(data["operator_calls_checked"] - 1, fewer["operator_calls_checked"])
+
+    def test_704_calls_outside_bodies_are_reported(self) -> None:
+        call = "convert<i64>(CmpResult.greater)"
+        greater = ("CmpResult",)
+        plain = "export const fn zz_plain(o: CmpResult) -> i64"
+        cases = {
+            "control": (f"{plain} => convert<i64>(o)\n", plain, "convert<i64>(o)"),
+            "body comparison": (
+                "export const fn zz_compared(o: CmpResult) -> bool => convert<i64>(o) >= 0\n",
+                "export const fn zz_compared(o: CmpResult) -> bool",
+                "convert<i64>(o)",
+            ),
+            "expect": (
+                "export const fn zz_expect(o: CmpResult) -> i64\n"
+                '    expect convert<i64>(o) >= 0 raises "numeric.out_of_range"\n    => 1\n',
+                "export const fn zz_expect(o: CmpResult) -> i64",
+                "convert<i64>(o)",
+            ),
+            "temporal expect": (
+                "fn zz_node(const o: CmpResult, n: i64) -> i64\n"
+                '    expect convert<i64>(o) >= 0 raises "numeric.out_of_range"\n'
+                "{\n    when { return n }\n}\n",
+                "fn zz_node(const o: CmpResult, n: i64) -> i64",
+                "convert<i64>(o)",
+            ),
+            "parameter": (
+                f"export const fn zz_default(n: i64 = {call}) -> i64 => n\n",
+                f"export const fn zz_default(n: i64 = {call}) -> i64",
+                call,
+            ),
+            "constant": (f"export const zz_constant: i64 = {call}\n", "export const zz_constant: i64", call),
+            "configuration": (
+                f"export const fn zz_cfg{{const k: i64 = {call}}}(n: i64) -> i64 => n + k\n",
+                f"export const fn zz_cfg{{const k: i64 = {call}}}(n: i64) -> i64",
+                call,
+            ),
+            "generic": (
+                f"export const fn zz_gen<const k: i64 = {call}>(n: i64) -> i64 => n + k\n",
+                f"export const fn zz_gen<const k: i64 = {call}>(n: i64) -> i64",
+                call,
+            ),
+            "field": (f"export struct ZzS {{\n    x: i64 = {call}\n}}\n", "export struct ZzS", call),
+            "struct generic": (
+                f"struct ZzG<T, const k: i64 = {call}> {{\n    x: T\n}}\n",
+                f"struct ZzG<T, const k: i64 = {call}>",
+                call,
+            ),
+            "enum value": (f"enum ZzE {{ a = {call} }}\n", "enum ZzE", call),
+            "operator default": (
+                f"export operator zz_op(x: i64, y: i64 = {call}) -> i64\n",
+                f"export operator zz_op(x: i64, y: i64 = {call}) -> i64",
+                call,
+            ),
+            "operator property": (
+                "export operator zz_law<T>(x: T, y: T) -> T\n"
+                f"    properties<i64> {{ associative, identity = {call} }}\n"
+                "    properties<f64, str> { associative }\n",
+                "export operator zz_law<T>(x: T, y: T) -> T",
+                call,
+            ),
+        }
+        for name, (source, body, text) in cases.items():
+            with self.subTest(name):
+                expected = [(body, text, greater)]
+                if ">= 0" in source:
+                    # Core's `ge_` for `i64` is generic, in a condition as in a body.
+                    expected.append((body, "convert<i64>(o) >= 0", ("i64", "i64")))
+                self.assert_probe_reports(source, *expected)
+
+    def test_704_declared_type_is_the_expected_type(self) -> None:
+        # `zz_get` has a concrete candidate for `str` alone, so the place decides.
+        operator = (
+            "export operator zz_get<O>(o: CmpResult) -> O\n"
+            'impl const fn zz_get(o: CmpResult) -> str => "text"\n'
+            "impl const fn zz_get<O>(o: CmpResult) -> O requires O == i64 => 1\n"
+        )
+        call = "zz_get(CmpResult.greater)"
+        greater = ("CmpResult",)
+        self.assert_probe_reports(
+            operator
+            + f"const zz_text: str = {call}\nconst zz_number: i64 = {call}\n"
+            + f"struct ZzF {{\n    a: str = {call}\n    b: i64 = {call}\n}}\n"
+            + "abstract struct ZzP {\n    c: i64\n    d: str\n}\n"
+            + f"struct ZzC : ZzP {{\n    c = {call}\n    d = {call}\n}}\n",
+            ("const zz_number: i64", call, greater),
+            ("struct ZzF", call, greater),
+            ("struct ZzC: ZzP", call, greater),
+        )
+
+    def test_704_module_constants_have_their_types_where_not_shadowed(self) -> None:
+        self.assert_probe_reports(
+            "export const fn zz_step() -> datetime => never + smallest_step\n"
+            "const zz_later: datetime = zz_first + smallest_step\n"
+            "const zz_first: datetime = never\n"
+            "const zz_side: CmpResult = CmpResult.greater\n"
+            "const fn zz_const() -> str => convert<str>(zz_side)\n"
+            "const fn zz_param(zz_side: i64) -> str => convert<str>(zz_side)\n"
+            "const fn zz_let(n: i64) -> str {\n"
+            "    let zz_side = n\n    return convert<str>(zz_side)\n}\n"
+            "const fn zz_loop(all: list<i64>) -> str {\n"
+            "    for zz_side in all { return convert<str>(zz_side) }\n"
+            '    return ""\n}\n',
+            ("const fn zz_const() -> str", "convert<str>(zz_side)", ("CmpResult",)),
+        )
+        # A lambda's parameter hides the constant, and its type is not inferred.
+        self.assert_probe_unresolved(
+            "const zz_side: i64 = 1\n"
+            "const fn zz_apply(f: const fn(CmpResult) -> str, o: CmpResult) -> str => f(o)\n"
+            "const fn zz_lambda(o: CmpResult) -> str =>\n"
+            "    zz_apply(fn(zz_side) => convert<str>(zz_side), o)\n",
+            "for `convert` in `const fn zz_lambda",
+        )
+
+    def test_704_unknown_item_with_an_expression_is_unresolved(self) -> None:
+        import check_core_bodies as ccb
+
+        def tree(*nodes: ccb.Node) -> ccb.SourceFileInfo:
+            source = b"instantiate f<1 + 2>\n"
+            root = ccb.Node("SourceFile", 0, len(source), list(nodes))
+            return ccb.SourceFileInfo("hgl/x.hgl", Path("x.hgl"), source, (0,), root)
+
+        literal = ccb.Node("Literal", 14, 15)
+        total = ccb.Node("BinaryExpr", 14, 19, [literal])
+        for kind in ("InstantiateDecl", "SomeNewDecl"):
+            with self.subTest(kind):
+                sf = tree(ccb.Node(kind, 0, 20, [ccb.Node("GenericArgs", 13, 20, [total])]))
+                self.assertEqual(
+                    ccb.unaudited_expressions(sf, sf.root.children[0]),
+                    [f"hgl/x.hgl:1:15: expression `1 + 2` in a `{kind}`, which this script does not audit"],
+                )
+                quiet = tree(ccb.Node(kind, 0, 20, [ccb.Node("GenericArgs", 13, 20, [literal])]))
+                self.assertEqual(ccb.unaudited_expressions(quiet, quiet.root.children[0]), [])
+
+        # End to end: core declares no `instantiate`, and one with a computed argument fails.
+        self.assert_probe_unresolved(
+            "const fn zz_sized<const k: i64>() -> i64 => k\ninstantiate zz_sized<1 + 2>\n",
+            "in a `InstantiateDecl`",
+        )
+
+    def test_705_exported_operator_given_as_a_function(self) -> None:
+        apply = "const fn zz_apply(f: const fn(CmpResult) -> i64, o: CmpResult) -> i64 => f(o)\n"
+        header = "export const fn zz_given(o: CmpResult) -> i64"
+        for argument, call in (
+            ("zz_apply(convert, o)", "convert"),
+            ("zz_apply(convert<i64>, o)", "convert<i64>"),
+            ("zz_apply((convert), o)", "convert"),
+            ("zz_apply(o: o, f: convert)", "convert"),
+        ):
+            with self.subTest(argument):
+                self.assert_probe_reports(
+                    f"{apply}{header} => {argument}\n", (header, call, ("CmpResult",))
+                )
+
+    def test_705_closed_operators_and_functions_are_quiet(self) -> None:
+        self.assert_probe_reports(
+            "const fn zz_apply(f: const fn(i64, i64) -> i64, o: i64) -> i64 => f(o, o)\n"
+            "const fn zz_sum(a: i64, b: i64) -> i64 => a + b\n"
+            "const fn zz_operator(o: i64) -> i64 => zz_apply(add_, o)\n"
+            "const fn zz_declared(o: i64) -> i64 => zz_apply(zz_sum, o)\n"
+            "const fn zz_passed(f: const fn(i64, i64) -> i64, o: i64) -> i64 => zz_apply(f, o)\n"
+            # A parameter hides the operator of its name.
+            "const fn zz_hidden(add_: const fn(i64, i64) -> i64, o: i64) -> i64 => zz_apply(add_, o)\n"
+            "const fn zz_value(convert: i64) -> i64 => convert\n"
+            # The result of a `const fn(...)` parameter has its declared type.
+            "const fn zz_result(f: const fn(i64, i64) -> i64) -> str => convert<str>(f(1, 2))\n"
+        )
+
+    def test_705_kind_of_the_function_type_decides_the_phase(self) -> None:
+        operator = (
+            "export operator zz_op(x: i64) -> i64\n"
+            "impl const fn zz_op(x: i64) -> i64 => x\n"
+        )
+        temporal = "fn zz_graph(f: fn(i64) -> i64, x: i64) -> i64 => f(x)\n"
+        value = "fn zz_lifted(const f: i64, g: const fn(i64) -> i64, x: i64) -> i64 => x\n"
+        self.assert_probe_reports(
+            operator
+            + temporal
+            + value
+            + "fn zz_composed(x: i64) -> i64 => zz_graph(zz_op, x)\n"
+            + "fn zz_computed(x: i64) -> i64 => zz_lifted(1, zz_op, x)\n",
+            ("fn zz_composed(x: i64) -> i64", "zz_op", ("i64",)),
+        )
+
+    def test_705_temporal_function_type_in_value_code(self) -> None:
+        # The concrete value candidate closes no `fn(...)`: the temporal one is generic.
+        prelude = (
+            "export operator zz_op<T>(x: T) -> T\n"
+            "impl const fn zz_op(x: i64) -> i64 => x\n"
+            "impl fn zz_op<T>(x: T) -> T { when { return x } }\n"
+            "const fn zz_graph(f: fn(i64) -> i64, x: i64) -> i64 => x\n"
+            "const fn zz_value(f: const fn(i64) -> i64, x: i64) -> i64 => f(x)\n"
+        )
+        cases = {
+            "body": ("const fn zz(x: i64) -> i64", " => {}(zz_op, x)"),
+            "hook": ("fn zz(x: i64) -> i64", " {{ when {{ return {}(zz_op, x) }} }}"),
+            "constant": ("const zz: i64", " = {}(zz_op, 1)"),
+            "field": ("struct Zz", " {{\n    x: i64 = {}(zz_op, 1)\n}}"),
+            "configuration": ("const fn zz{{const k: i64 = {}(zz_op, 1)}}(x: i64) -> i64", " => x"),
+            "expect": (
+                "const fn zz(x: i64) -> i64",
+                '\n    expect {}(zz_op, x) != 1 || true raises "numeric.out_of_range"\n    => x',
+            ),
+        }
+        for name, (header, rest) in cases.items():
+            with self.subTest(name):
+                data = self.check_probe(prelude + (header + rest).format("zz_graph") + "\n")
+                self.assertEqual(data["unresolved_calls"], [])
+                self.assertIn(
+                    (header.format("zz_graph"), "zz_op", ["i64"]),
+                    [(f["body"], f["call"], f["operand_types"]) for f in data["unexpected"]],
+                )
+                quiet = self.check_probe(prelude + (header + rest).format("zz_value") + "\n")
+                self.assertEqual([f for f in quiet["unexpected"] if f["operator"] == "zz_op"], [])
+
+    def test_705_generic_function_type_is_unresolved(self) -> None:
+        self.assert_probe_unresolved(
+            "const fn zz_apply<V>(f: const fn(V, V) -> V, x: V) -> V => f(x, x)\n"
+            "const fn zz_generic(o: f64) -> f64 => zz_apply(add_, o)\n",
+            "operator `add_` given as a function",
+        )
+
+    def test_706_tuple_index_forms(self) -> None:
+        head = "const zz_at: i64 = 1\nconst zz_alias: i64 = zz_at\nconst zz_first: i64 = 0x0\n"
+        signature = "const fn zz_o(p: tuple<i64, CmpResult>) -> str"
+        for index in ("1", "0x1", "0b1", "0_1", "(1)", "((0x1))", "zz_at", "(zz_alias)", "0 + 1"):
+            with self.subTest(index):
+                call = f"convert<str>(p[{index}])"
+                self.assert_probe_reports(
+                    f"{head}{signature} => {call}\n", (signature, call, ("CmpResult",))
+                )
+        self.assert_probe_reports(
+            head
+            + "".join(
+                f"const fn zz_{n}(p: tuple<i64, CmpResult>) -> str => convert<str>(p[{index}])\n"
+                for n, index in enumerate(("0", "0x0", "0_0", "(0)", "zz_first"))
+            )
+        )
+
+    def test_706_unknown_tuple_index(self) -> None:
+        self.assert_probe_unresolved(
+            "const fn zz_o<const at: i64>(p: tuple<i64, CmpResult>) -> str => convert<str>(p[at])\n",
+            "for `convert` in `const fn zz_o",
+        )
+        # The generic parameter hides the constant of its name.
+        self.assert_probe_unresolved(
+            "const zz_at: i64 = 0\n"
+            "const fn zz_o<const zz_at: i64>(p: tuple<i64, CmpResult>) -> str =>\n"
+            "    convert<str>(p[zz_at])\n",
+            "for `convert` in `const fn zz_o",
+        )
+        # A pack before the position leaves its member unknown; the one ahead of it is known.
+        self.assert_probe_unresolved(
+            "export operator zz_text<T>(value: T) -> str\n"
+            'impl const fn zz_text(value: i64) -> str => ""\n'
+            'impl const fn zz_text<T>(value: T) -> str => ""\n'
+            "const fn zz_ahead<...Ts{2:*}>(p: tuple<i64, ...Ts>) -> str => zz_text(p[0])\n"
+            "const fn zz_after<...Ts{2:*}>(p: tuple<...Ts, i64>) -> str => zz_text(p[1])\n",
+            "for `zz_text` in `const fn zz_after",
+        )
+        self.assert_probe_reports(
+            "const fn zz_same<const at: i64>(p: tuple<i64, i64>) -> str => convert<str>(p[at])\n"
+        )
 
 
 if __name__ == "__main__":
