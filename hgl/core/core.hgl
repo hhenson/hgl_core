@@ -1295,6 +1295,10 @@ Validity:
     is enough. A `calendar` given a connection needs a value too: there is
     no tick until it has one. An operand that is silent in a cycle gives
     its last value.
+    Proposed (OPS-9): with `.identity` a struct, a tuple or a fixed-size list
+    counts as having a value only if it is valid and TIME-1 gives it a whole
+    value at every depth, with null for an unset optional part and the table
+    in TIME-1 for a gap in a growing list.
     A zero, an empty text, a null or a NaN is a value.
 
 Examples:
@@ -1388,6 +1392,45 @@ Examples:
         probe: [true, true, true, true],
         left: [7, _, null, _], right: [_, 2, _, null]) ==
         [[false, true], [true, true], [true, true], [true, false]]
+    ~~~
+
+    With `.identity`, a struct whose `sold` has not arrived is left out of
+    the sum until it does.
+
+    ~~~hgl
+    struct Fill {
+        bought: i64
+        sold: i64
+    }
+    impl const fn add_(lhs: Fill, rhs: Fill) -> Fill =>
+        Fill(bought: lhs.bought + rhs.bought, sold: lhs.sold + rhs.sold)
+
+    fn filled(left: Fill, right: Fill) -> Fill => left +{invalid: .identity} right
+
+    assert eval filled(
+        left: [Fill(bought: 1, sold: 2), _],
+        right: [delta<Fill>(bought: 5), delta<Fill>(sold: 7)]) ==
+        [Fill(bought: 1, sold: 2), Fill(bought: 6, sold: 9)]
+    ~~~
+
+    A tuple and a fixed-size list do the same:
+
+    ~~~hgl
+    impl const fn add_(lhs: tuple<i64, i64>, rhs: tuple<i64, i64>) -> tuple<i64, i64> =>
+        (lhs[0] + rhs[0], lhs[1] + rhs[1])
+    impl const fn add_(lhs: list<i64, 2>, rhs: list<i64, 2>) -> list<i64, 2> =>
+        [lhs[0] + rhs[0], lhs[1] + rhs[1]]
+
+    fn pair_sum(left: tuple<i64, i64>, right: tuple<i64, i64>) -> tuple<i64, i64> =>
+        left +{invalid: .identity} right
+    fn list_sum(left: list<i64, 2>, right: list<i64, 2>) -> list<i64, 2> =>
+        left +{invalid: .identity} right
+
+    assert eval pair_sum(left: [(1, 2), _], right: [(5, null), (null, 7)]) == [(1, 2), (6, 9)]
+    assert eval list_sum(
+        left: [[1, 2], _],
+        right: [delta<list<i64, 2>>(updated: {0: 5}), delta<list<i64, 2>>(updated: {1: 7})]) ==
+        [[1, 2], [6, 9]]
     ~~~
 
     Out of range, and mixed tenors:
@@ -1494,6 +1537,10 @@ Validity:
     is enough. A `calendar` given a connection needs a value too: there is
     no tick until it has one. An operand that is silent in a cycle gives
     its last value.
+    Proposed (OPS-9): with `.identity` a struct, a tuple or a fixed-size list
+    counts as having a value only if it is valid and TIME-1 gives it a whole
+    value at every depth, with null for an unset optional part and the table
+    in TIME-1 for a gap in a growing list.
     A zero, an empty text, a null or a NaN is a value.
 
 Examples:
@@ -1587,6 +1634,48 @@ Examples:
         probe: [true, true, true, true],
         left: [7, _, null, _], right: [_, 2, _, null]) ==
         [[false, true], [true, true], [true, true], [true, false]]
+    ~~~
+
+    With `.identity`, a struct whose `sold` has not arrived is left out of
+    the difference until it does.
+
+    ~~~hgl
+    struct Fill {
+        bought: i64
+        sold: i64
+    }
+    impl const fn sub_(lhs: Fill, rhs: Fill) -> Fill =>
+        Fill(bought: lhs.bought - rhs.bought, sold: lhs.sold - rhs.sold)
+    impl const fn neg_(value: Fill) -> Fill => Fill(bought: -value.bought, sold: -value.sold)
+
+    fn remaining(left: Fill, right: Fill) -> Fill => left -{invalid: .identity} right
+
+    assert eval remaining(
+        left: [delta<Fill>(bought: 5), delta<Fill>(sold: 7)],
+        right: [Fill(bought: 1, sold: 2), _]) ==
+        [Fill(bought: -1, sold: -2), Fill(bought: 4, sold: 5)]
+    ~~~
+
+    A tuple and a fixed-size list do the same:
+
+    ~~~hgl
+    impl const fn sub_(lhs: tuple<i64, i64>, rhs: tuple<i64, i64>) -> tuple<i64, i64> =>
+        (lhs[0] - rhs[0], lhs[1] - rhs[1])
+    impl const fn neg_(value: tuple<i64, i64>) -> tuple<i64, i64> => (-value[0], -value[1])
+    impl const fn sub_(lhs: list<i64, 2>, rhs: list<i64, 2>) -> list<i64, 2> =>
+        [lhs[0] - rhs[0], lhs[1] - rhs[1]]
+    impl const fn neg_(value: list<i64, 2>) -> list<i64, 2> => [-value[0], -value[1]]
+
+    fn pair_difference(left: tuple<i64, i64>, right: tuple<i64, i64>) -> tuple<i64, i64> =>
+        left -{invalid: .identity} right
+    fn list_difference(left: list<i64, 2>, right: list<i64, 2>) -> list<i64, 2> =>
+        left -{invalid: .identity} right
+
+    assert eval pair_difference(left: [(5, null), (null, 7)], right: [(1, 2), _]) ==
+        [(-1, -2), (4, 5)]
+    assert eval list_difference(
+        left: [delta<list<i64, 2>>(updated: {0: 5}), delta<list<i64, 2>>(updated: {1: 7})],
+        right: [[1, 2], _]) == [[-1, -2], [4, 5]]
     ~~~
 
     Out of range, and mixed tenors:
@@ -3441,8 +3530,82 @@ impl const fn ne_(lhs: zoned_datetime, rhs: zoned_datetime, utc: bool = false) -
 
 # OPS-9: the required option keeps these candidates out of unconfigured calls.
 # The requirements name value operations; a runtime body calls those candidates.
+# Each operand binds its own type and the two must be equal. One `T` for both
+# would take a `P` beside a `P?`, or a struct beside one it inherits from,
+# widened to it (TYPE-14, TYPE-3).
+#
+# A literal takes its type from the other operand only through one `T`, as in
+# `price +{invalid: .identity} 1` and `prices +{invalid: .identity} [1]`. So the
+# types `literal_operand` names have a candidate with one. None is a type
+# another widens to.
+#
+# `.identity` is the only `InvalidInputPolicy`, so no condition tests it.
+impl fn add_<L, R, const invalid: InvalidInputPolicy>(lhs: L, rhs: R) -> L
+    requires L == R && same_operand(R) -> L && add_(L, L) -> L =>
+    sum_of_present(lhs, rhs)
 impl fn add_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
-    requires invalid == .identity && add_(T, T) -> T {
+    requires literal_operand(T) && add_(T, T) -> T =>
+    sum_of_present(lhs, rhs)
+
+impl fn sub_<L, R, const invalid: InvalidInputPolicy>(lhs: L, rhs: R) -> L
+    requires L == R && same_operand(R) -> L && sub_(L, L) -> L && neg_(L) -> L =>
+    difference_of_present(lhs, rhs)
+impl fn sub_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
+    requires literal_operand(T) && sub_(T, T) -> T && neg_(T) -> T =>
+    difference_of_present(lhs, rhs)
+
+# Named only in the requirements above: the types whose literals can need the
+# other operand's type.
+operator literal_operand<T>(value: T) -> bool
+
+impl const fn literal_operand(value: f64) -> bool => true
+impl const fn literal_operand<T>(value: list<T>) -> bool => true
+impl const fn literal_operand<K, V>(value: dict<K, V>) -> bool => true
+impl const fn literal_operand<...Ts>(value: tuple<...Ts>) -> bool => true
+
+# Gives a value of the right operand's type as the left's. The two are equal
+# wherever these candidates are selected, but a generic body has two names.
+operator same_operand<A, B>(value: A) -> B
+
+impl const fn same_operand<T>(value: T) -> T => value
+
+# A struct, a tuple or a fixed-size list is read whole only while it is all
+# valid, and a `T` can be one. A list's position read at an index worked out at
+# run time is checked there (TIME-1), and gives an `err` where it cannot be
+# read (ERR-14). So the first candidate takes every type, and an operand that
+# cannot be read whole is left out.
+#
+# `valid` admits the whole read of the other candidates' types, but for a
+# nullable struct (hgl-compiler#1605). A growing list with a gap, or a
+# dictionary with a partly valid entry, still fails that read (TIME-1). The
+# hgraph target writes no list of sets, dictionaries, nullable structs or
+# results yet (hgl-compiler#1604, #2320).
+operator sum_of_present<L, R>(lhs: L, rhs: R) -> L
+
+impl fn sum_of_present<L, R>(lhs: L, rhs: R) -> L
+    requires same_operand(R) -> L && add_(L, L) -> L {
+    let left: list<L, 1> = [lhs]
+    let right: list<R, 1> = [rhs]
+    return sum_of_readable(left, right, 0)
+}
+impl fn sum_of_present<T>(lhs: set<T>, rhs: set<T>) -> set<T>
+    requires add_(set<T>, set<T>) -> set<T> =>
+    sum_of_valid(lhs, rhs)
+impl fn sum_of_present<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
+    requires add_(dict<K, V>, dict<K, V>) -> dict<K, V> =>
+    sum_of_valid(lhs, rhs)
+impl fn sum_of_present<T>(lhs: list<T>, rhs: list<T>) -> list<T>
+    requires add_(list<T>, list<T>) -> list<T> =>
+    sum_of_valid(lhs, rhs)
+impl fn sum_of_present<T>(lhs: T?, rhs: T?) -> T?
+    requires add_(T?, T?) -> T? =>
+    sum_of_valid(lhs, rhs)
+impl fn sum_of_present<T, E>(lhs: result<T, E>, rhs: result<T, E>) -> result<T, E>
+    requires add_(result<T, E>, result<T, E>) -> result<T, E> =>
+    sum_of_valid(lhs, rhs)
+
+fn sum_of_valid<T>(lhs: T, rhs: T) -> T
+    requires add_(T, T) -> T {
     inject out
     when valid(lhs, rhs) { return add_(lhs, rhs) }
     when valid(lhs) { return lhs }
@@ -3450,13 +3613,63 @@ impl fn add_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
     when valid([]) { invalidate(out) }
 }
 
-impl fn sub_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
-    requires invalid == .identity && sub_(T, T) -> T && neg_(T) -> T {
+fn sum_of_readable<L, R>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> L
+    requires same_operand(R) -> L && add_(L, L) -> L {
+    inject out
+    when valid([]) {
+        let lhs: result<L, error> = left[position]
+        let rhs: result<R, error> = right[position]
+        if is_ok(lhs) && is_ok(rhs) { return add_(lhs.value, same_operand(rhs.value)) }
+        if is_ok(lhs) { return lhs.value }
+        if is_ok(rhs) { return same_operand(rhs.value) }
+        invalidate(out)
+    }
+}
+
+operator difference_of_present<L, R>(lhs: L, rhs: R) -> L
+
+impl fn difference_of_present<L, R>(lhs: L, rhs: R) -> L
+    requires same_operand(R) -> L && sub_(L, L) -> L && neg_(L) -> L {
+    let left: list<L, 1> = [lhs]
+    let right: list<R, 1> = [rhs]
+    return difference_of_readable(left, right, 0)
+}
+impl fn difference_of_present<T>(lhs: set<T>, rhs: set<T>) -> set<T>
+    requires sub_(set<T>, set<T>) -> set<T> && neg_(set<T>) -> set<T> =>
+    difference_of_valid(lhs, rhs)
+impl fn difference_of_present<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
+    requires sub_(dict<K, V>, dict<K, V>) -> dict<K, V> && neg_(dict<K, V>) -> dict<K, V> =>
+    difference_of_valid(lhs, rhs)
+impl fn difference_of_present<T>(lhs: list<T>, rhs: list<T>) -> list<T>
+    requires sub_(list<T>, list<T>) -> list<T> && neg_(list<T>) -> list<T> =>
+    difference_of_valid(lhs, rhs)
+impl fn difference_of_present<T>(lhs: T?, rhs: T?) -> T?
+    requires sub_(T?, T?) -> T? && neg_(T?) -> T? =>
+    difference_of_valid(lhs, rhs)
+impl fn difference_of_present<T, E>(lhs: result<T, E>, rhs: result<T, E>) -> result<T, E>
+    requires sub_(result<T, E>, result<T, E>) -> result<T, E> && neg_(result<T, E>) -> result<T, E> =>
+    difference_of_valid(lhs, rhs)
+
+fn difference_of_valid<T>(lhs: T, rhs: T) -> T
+    requires sub_(T, T) -> T && neg_(T) -> T {
     inject out
     when valid(lhs, rhs) { return sub_(lhs, rhs) }
     when valid(lhs) { return lhs }
     when valid(rhs) { return neg_(rhs) }
     when valid([]) { invalidate(out) }
+}
+
+fn difference_of_readable<L, R>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> L
+    requires same_operand(R) -> L && sub_(L, L) -> L && neg_(L) -> L {
+    inject out
+    when valid([]) {
+        let lhs: result<L, error> = left[position]
+        let rhs: result<R, error> = right[position]
+        if is_ok(lhs) && is_ok(rhs) { return sub_(lhs.value, same_operand(rhs.value)) }
+        if is_ok(lhs) { return lhs.value }
+        if is_ok(rhs) { return neg_(same_operand(rhs.value)) }
+        invalidate(out)
+    }
 }
 
 /**

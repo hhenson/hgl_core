@@ -315,6 +315,11 @@ Validity:
     is skipped. The nullable tree starts on the list's first publication
     and takes no part of `zero`.
 
+    Proposed (RED-2): where the combiner takes the member type as nullable, a
+    struct, a tuple or a fixed-size list is given as null unless it is valid
+    and TIME-1 gives it a whole value at every depth, with null for an unset
+    optional part and the table in TIME-1 for a gap in a growing list.
+
 Raises:
     - `operator.no_candidate`: An ordered reduction omits its zero or a set or dictionary lacks the required tree laws.
 
@@ -355,6 +360,53 @@ Examples:
         delta<list<i64, 2>>(updated: {1: 7}),
         delta<list<i64, 2>>(updated: {0: 2}),
     ]) == [157, 127]
+    ~~~
+
+    It receives null for a struct or a tuple with a part that has not
+    arrived. Here a missing member counts as a hundred.
+
+    ~~~hgl
+    struct Fill {
+        bought: i64
+        sold: i64
+    }
+    const fn add_fill(total: i64, fill: Fill?) -> i64 =>
+        if fill == null { total + 100 } else { total + fill.bought + fill.sold }
+    fn fills(items: list<Fill, 2>) -> i64 => reduce(add_fill, items, 0)
+    assert eval fills(items: [
+        delta<list<Fill, 2>>(updated: {
+            0: delta<Fill>(bought: 1, sold: 2),
+            1: delta<Fill>(bought: 5),
+        }),
+        delta<list<Fill, 2>>(updated: {1: delta<Fill>(sold: 7)}),
+    ]) == [103, 15]
+    ~~~
+
+    ~~~hgl
+    const fn add_pair(total: i64, pair: tuple<i64, i64>?) -> i64 =>
+        if pair == null { total + 100 } else { total + pair[0] + pair[1] }
+    fn pairs(items: list<tuple<i64, i64>, 2>) -> i64 => reduce(add_pair, items, 0)
+    assert eval pairs(items: [
+        delta<list<tuple<i64, i64>, 2>>(updated: {0: (1, 2), 1: (5, null)}),
+        delta<list<tuple<i64, i64>, 2>>(updated: {1: (null, 7)}),
+    ]) == [103, 15]
+    ~~~
+
+    A fixed-size list is a member in the same way. The hgraph target does
+    not yet write the nullable list the combiner takes
+    (hgl-compiler#2351).
+
+    ~~~hgl no-run
+    const fn add_row(total: i64, row: list<i64, 2>?) -> i64 =>
+        if row == null { total + 100 } else { total + row[0] + row[1] }
+    fn rows(items: list<list<i64, 2>, 2>) -> i64 => reduce(add_row, items, 0)
+    assert eval rows(items: [
+        delta<list<list<i64, 2>, 2>>(updated: {
+            0: delta<list<i64, 2>>(updated: {0: 1, 1: 2}),
+            1: delta<list<i64, 2>>(updated: {0: 5}),
+        }),
+        delta<list<list<i64, 2>, 2>>(updated: {1: delta<list<i64, 2>>(updated: {1: 7})}),
+    ]) == [103, 15]
     ~~~
 
     The ordered form skips positions that are not valid, and an empty
@@ -478,16 +530,52 @@ impl fn reduce<L, R, N, const associative: bool = associative(f)>(
     return accumulated
 }
 
-fn nullable_reduction_member<V>(member: V, wake: signal) -> V? {
-    state was_valid: bool = false
+# The member, or null while it is not valid. `wake` is another input that can
+# wake the position for its first publication.
+operator nullable_reduction_member<V>(member: V, wake: signal) -> V?
+
+# A struct, a tuple or a fixed-size list is read whole only while it is all
+# valid, and a `V` can be one. A list's position read at an index worked out at
+# run time is checked there (TIME-1), and gives an `err` where it cannot be
+# read (ERR-14). So this candidate takes every `V`, and one that cannot be read
+# whole gives null.
+impl fn nullable_reduction_member<V>(member: V, wake: signal) -> V? {
+    let position: list<V, 1> = [member]
+    return readable_reduction_member(position, 0, wake)
+}
+# A growing list with a gap, or a dictionary with a partly valid entry, is
+# valid, and its whole read fails (TIME-1).
+impl fn nullable_reduction_member<T>(member: list<T>, wake: signal) -> list<T>? =>
+    valid_reduction_member(member, wake)
+impl fn nullable_reduction_member<K, T>(member: dict<K, T>, wake: signal) -> dict<K, T>? =>
+    valid_reduction_member(member, wake)
+
+# A later tick of `wake` alone leaves the member idle.
+const fn publishes_reduction_member(
+    published: bool, was_present: bool, present: bool, ticked: bool) -> bool =>
+    !published || (present && !was_present) || (!present && was_present) || (present && ticked)
+
+fn readable_reduction_member<V>(position: list<V, 1>, const at: i64, wake: signal) -> V? {
+    state was_present: bool = false
+    inject out
+    when valid([]) {
+        let member: result<V, error> = position[at]
+        let present = is_ok(member)
+        if publishes_reduction_member(valid(out), was_present, present, modified(position)) {
+            was_present = present
+            if is_ok(member) { return member.value }
+            return null
+        }
+    }
+}
+
+fn valid_reduction_member<V>(member: V, wake: signal) -> V? {
+    state was_present: bool = false
     inject out
     when valid([]) {
         let present = valid(member)
-        # The other input can wake a position for its first publication.
-        # A later tick of that input alone leaves the member idle.
-        if !valid(out) || (present && !was_valid) || (!present && was_valid)
-                || (present && modified(member)) {
-            was_valid = present
+        if publishes_reduction_member(valid(out), was_present, present, modified(member)) {
+            was_present = present
             if valid(member) { return member }
             return null
         }
