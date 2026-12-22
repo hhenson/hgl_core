@@ -1,15 +1,15 @@
 # Services and outside events
 
-Status: CSVC-1 to CSVC-36, CSVC-38 to CSVC-40 and CSVC-42 to CSVC-47
-are agreed.
+Status: CSVC-1 to CSVC-27, CSVC-29 to CSVC-36, CSVC-38 to CSVC-40
+and CSVC-42 to CSVC-47 are agreed.
 CSVC-1 to CSVC-9 state decisions of the owner-reviewed
 [design note](https://github.com/hhenson/hgl_spec/blob/main/explanations/services-and-adaptors.md)
 and name its items, and the note's item SVC-n is the language's rule
 SVC-n. The other agreed rules state the owner's decisions of
 2026-12-13 and of 2026-12-20 (hgl_core#566), which the note lists.
-No rule has the ID CSVC-37 or CSVC-41. CSVC-9 gives the shape of a
-native adaptor for C++ alone (hgl_core#564). No compiler implements the
-language's forms yet, so no example here is compiled or run.
+No rule has the ID CSVC-28, CSVC-37 or CSVC-41. CSVC-9 gives the shape
+of a native adaptor for C++ alone (hgl_core#564). No compiler implements
+the language's forms yet, so no example here is compiled or run.
 
 ## Scope and API
 
@@ -72,8 +72,8 @@ language gives (SVC-3, SVC-7, SVC-47, SVC-20, SVC-16, SVC-44).
 | Fed-back value | A value published into a feedback (the language's TIME-2) | CSVC-5 |
 | Client | One call of a service, in one graph | SVC-3 |
 | Key | Of a request: the tuple of its client's `requestor_id` and its own `request_id` | CSVC-6 |
-| Outstanding | Of a request: sent, and not yet answered or timed out, with its client not removed | CSVC-6 |
-| Taken | Of a response: its entry ticked in what the adaptor assigns, or the run gave it as a time-out | CSVC-6, CSVC-7 |
+| Outstanding | Of a request: sent and neither answered nor cancelled | CSVC-6, CSVC-26 |
+| Taken | Of a response: the run accepted the adaptor's reply or gave the error of a time-out | CSVC-26 |
 
 A time is scheduled, and something is due at it, as CRUN-4 uses the
 words.
@@ -261,8 +261,8 @@ flowchart LR
   4. The language says where a feedback stands (SVC-23, SVC-24). Core
      adds none.
   5. A response that crosses a feedback reaches its call in that next
-     cycle. The call then delivers it as CSVC-7 says, at most one in a
-     cycle.
+     cycle unless the client is removed (CSVC-36). The call then
+     delivers it as CSVC-7 says, at most one in a cycle.
   6. A `rolling_window`, alone or at any depth in what is published,
      crosses a feedback as a window of the same type, which stands at
      the far end in its place. The feedback's first delivery of a
@@ -316,9 +316,9 @@ flowchart LR
      another joins in one cycle stays: a set's delta does not both
      remove and add it.
   3. `requests`, which an adaptor reads of a `request`, is a
-     `dict<tuple<requestor_id, request_id>, Req>`. It has an entry for
-     each outstanding request: under the request's key, the request's
-     value. The request is the entry's value and part of no key, so Req
+     `dict<tuple<requestor_id, request_id>, Req>`. Each entry holds the
+     request's value under its key. Items 4 and 5 give the lifetime
+     of the entry. The request is part of no key, so Req
      is any type the language admits for a request (SVC-42), an `f64`
      and a type that no key is written with among them. `map` over
      `requests` gives the adaptor each request.
@@ -327,25 +327,23 @@ flowchart LR
      language delivers it through a feedback, in the cycle after (the
      note's SVC-23). CSVC-25 gives one exception: a request whose
      time-out is due in the cycle a feedback would deliver it.
-  5. A request is outstanding from when it is sent until it is
-     answered, it times out, or its client is removed, and then its
-     entry leaves `requests`. The adaptor learns of a time-out as that
-     removal. The cycle of each is another rule's: CSVC-15 and
-     CSVC-25 for the first two, and CSVC-36 for a removed client's
-     requests.
+  5. A request is outstanding from when it is sent until answered or
+     cancelled (CSVC-26). The cycle its entry leaves `requests` depends
+     on when the adaptor can see the change (CSVC-15, CSVC-25,
+     CSVC-36). The entry alone does not say whether the request is
+     outstanding.
   6. The adaptor assigns a
      `dict<tuple<requestor_id, request_id>, result<Resp, error>>`. The
-     run takes a response where an entry of it ticks, for the request
-     whose key the entry has, and the entry's `ok` or `err`
-     is the response's outcome as it stands. A removal of an entry is
-     no response, and a tick of an entry whose key is not outstanding
-     is dropped, and is no failure.
+     run takes a reply for an outstanding request when the entry
+     under its key ticks, subject to CSVC-26. The entry's `ok` or
+     `err` is the response's outcome as it stands. Removing an entry
+     gives no reply. A tick for a key that is no longer outstanding
+     is dropped without failure.
 - **CSVC-7.** `response<Req, Resp>` is core's struct of two fields:
   `request`, the request that was sent, and `outcome`, a
-  `result<Resp, error>`. The run answers a request that has no response
-  when its time-out has passed, with an `err`, and delivers a call at
-  most one response in a cycle: the others wait (the note's SVC-7, and
-  SVC-8 as decided on 2026-12-13).
+  `result<Resp, error>`. The run gives an `err` when a request times
+  out (CSVC-26) and delivers at most one response per call in a
+  cycle. The others wait (the note's SVC-7 and SVC-8).
 
   1. The run makes each response from the outcome it took (CSVC-6) and
      the request it kept. An adaptor assigns outcomes and never a
@@ -357,19 +355,18 @@ flowchart LR
      `request`, which is atomic (the language's SVC-42): every response
      is a tick. A `response<Req, Resp>` whose Req is an `atomic<V>` is
      no ordinary value type (TYPE-12), and is published so too.
-  3. A request has exactly one response, with two exceptions. One
-     whose client is removed first has none (the note's SVC-6). One
-     whose response is not delivered when the run ends has none
-     either, an outstanding request and a response that waits alike:
-     no cycle follows the end to deliver one (CRUN-2).
-  4. A response taken where its call has one to deliver already is
-     delivered in a later cycle, which the run schedules, however many
-     there are and however the adaptor assigned them.
-  5. The cycle and the code of a time-out, its tie with a response,
-     and the order of delivery are other rules' (CSVC-25, CSVC-16,
-     CSVC-26, CSVC-17), and so is when a request counts as answered
-     (CSVC-35). So are the cycles of delivery, and how a request's
-     entry is published (CSVC-27, CSVC-32).
+  3. A call receives one response per request unless the client is
+     removed (CSVC-36) or the run ends before delivery (CRUN-2,
+     CSVC-31). A response already taken then goes undelivered.
+  4. Subject to item 3, a response taken where its call has one to
+     deliver already is delivered in a later cycle, which the run
+     schedules, however many there are and however the adaptor
+     assigned them.
+  5. See CSVC-25 and CSVC-16 for the cycle and code of a time-out,
+     CSVC-26 for the priority of removal, reply and time-out, and
+     CSVC-17 for the order of delivery. CSVC-35 gives the cycle of the
+     answer, CSVC-27 the cycles of delivery and CSVC-32 the publication
+     of the request's entry.
 
 ### Simulation
 
@@ -492,7 +489,7 @@ owner's.
 | Arrivals and the bound | CSVC-10, CSVC-11, CSVC-12, CSVC-19, CSVC-20, CSVC-39, CSVC-33 |
 | Status | CSVC-21, CSVC-22, CSVC-13, CSVC-38, CSVC-34, CSVC-40, CSVC-42 |
 | Ids, keys and requests | CSVC-14, CSVC-23, CSVC-24, CSVC-29, CSVC-15, CSVC-32 |
-| Time-outs and responses | CSVC-25, CSVC-26, CSVC-35, CSVC-16, CSVC-17, CSVC-27, CSVC-28, CSVC-36 |
+| Time-outs and responses | CSVC-25, CSVC-26, CSVC-35, CSVC-16, CSVC-17, CSVC-27, CSVC-36 |
 | Publication | CSVC-43, CSVC-44, CSVC-45, CSVC-46, CSVC-47 |
 | The life of a native adaptor | CSVC-18, CSVC-30, CSVC-31 |
 
@@ -1050,9 +1047,9 @@ owner's.
   its adaptor assigns (CSVC-6) leaves `requests` in the cycle one
   smallest step after the one that response was taken in, which the
   run schedules. The adaptor has already read `requests` in the cycle
-  it answers. A request whose time-out is due leaves as CSVC-25 says,
-  in the time-out's own cycle, whichever answers it there, and
-  schedules no cycle after it.
+  it answers. Where the time-out is due in that cycle, the entry
+  has already left or was never added (CSVC-25). Its removal
+  schedules no further cycle.
 - **CSVC-32.** The value of a request's entry of `requests`
   is published once, where the entry is added, as a `return` of the
   request's value to an endpoint of Req is (the language's TIME-7), as
@@ -1063,12 +1060,13 @@ owner's.
 ### Time-outs and responses
 
 - **CSVC-25.** A request's time-out is due at the request's evaluation
-  time plus its `timeout`, and the run schedules that time. In that
-  cycle the request's entry leaves `requests`, as the cycle begins,
-  whether or not requests reach the adaptor through a feedback, and the
-  request is answered: by a response taken in that cycle from what the
-  adaptor assigns, where there is one, and otherwise by the time-out
-  (CSVC-26).
+  time plus its `timeout`. The run schedules that time unless the
+  request is answered or cancelled earlier (CSVC-35, CSVC-36).
+  As the due cycle begins, the entry leaves `requests`, with or
+  without a feedback. The adaptor does not read it in that cycle,
+  even if the client is removed or the adaptor replies in it.
+  The deadline is known when the cycle begins. What ends the
+  request in that cycle is decided by CSVC-26.
 
   1. A time-out runs on evaluation time, in simulation and in real time
      alike. In real time its cycle runs as CRUN-5 says.
@@ -1079,22 +1077,19 @@ owner's.
   3. A `timeout` is more than zero: the language rejects any other
      (SVC-7). So the time is always later than the request's own cycle
      (CRUN-3).
-- **CSVC-26.** In the cycle a request's time-out is due, a response
-  beats the time-out.
+- **CSVC-26.** For each outstanding request the first condition
+  that holds in a cycle decides its one outcome, whatever the ranks.
 
-  1. A response whose entry ticks in the time-out's own cycle, in what
-     the adaptor assigns, is taken, and is the request's response. The
-     time-out then gives none. The request counts as outstanding for
-     that take, though its entry has left `requests` (CSVC-25).
-  2. Where no such entry ticks in that cycle, the time-out's response
-     is taken in it. A time-out answers only a request that "has none
-     when its time-out has passed" (the language's SVC-7), and a
-     response taken and not yet delivered is one (CSVC-35).
-  3. A time-out due in the cycle its client is removed is CSVC-28's,
-     and so is a reply whose entry ticks in that cycle for its
-     request: item 1 is not for it. CSVC-35 gives the cycle from
-     which a request counts as answered, and CSVC-36 has every other
-     reply whose entry ticks in the cycle its client is removed.
+  1. The client is removed. The request is cancelled (CSVC-36).
+     The run drops any reply for it and gives no time-out response.
+  2. The entry for the request ticks in what the adaptor assigns.
+     The run takes that reply, even if the time-out is due and the
+     entry has already left `requests` (CSVC-25).
+  3. The time-out is due. The run takes the time-out response
+     (CSVC-16).
+
+  If none holds, the request stays outstanding. A response taken in
+  an earlier cycle already answered the request (CSVC-35).
 - **CSVC-35.** A request is answered in the cycle its response is
   taken, whenever that response is delivered (decided on 2026-12-13).
   So a request
@@ -1115,59 +1110,30 @@ owner's.
   1. A response, a time-out's among them, may be delivered from the
      cycle it is taken in, or, where responses reach the client through
      a feedback (SVC-24), from the cycle one smallest step later.
-  2. A cycle in which a call has a response that may be delivered
-     delivers one to it (CSVC-17). While another then waits, the run
-     schedules the cycle one smallest step later.
+  2. Unless the client is removed (CSVC-36), a cycle in which a call
+     has a response that may be delivered delivers one to it (CSVC-17).
+     While another then waits, the run schedules the cycle one
+     smallest step later.
   3. Only a response taken crosses the feedback: a cycle in which the
      adaptor's dictionary changes and no response is taken feeds nothing
      back and schedules nothing.
-- **CSVC-28.** A request whose time-out is due in the cycle its client
-  is removed (SVC-9) has timed out: the time-out wins over the removal.
+- **CSVC-36.** Removal of a client cancels every outstanding request
+  of that client for the whole cycle (the language's SVC-9, CSVC-26).
 
-  1. Its entry leaves `requests` in that cycle as the cycle begins,
-     feedback or not, and the adaptor does not read it there (CSVC-25).
-  2. No response is delivered to a removed client (the language's
-     SVC-9): the time-out's response is delivered to nothing.
-  3. Where a reply's entry for that request ticks in that cycle too,
-     the reply is not taken: a removal drops every reply of its
-     cycle, whatever the ranks (CSVC-36, item 4). This excepts
-     CSVC-26, item 1, for that reply. The time-out still answers the
-     request, and its response is delivered to nothing (item 2). So
-     nothing a program observes depends on the order of the three:
-     the request's entry has left `requests` as the cycle began, and
-     nothing is delivered.
-  4. A client built later in the same place, a `map`'s child for the
-     same key among them, is another client. It has a `requestor_id`
-     of its own (CSVC-14), and nothing of the removed client's reaches
-     it.
-  5. What the removal does to the client's other requests, and to the
-     responses that wait for it, is CSVC-36's.
-- **CSVC-36.** When a client is removed in a cycle (SVC-9),
-  each of its requests that is outstanding, and whose time-out is not
-  due in that cycle (CSVC-28), is cancelled in that cycle, and is
-  outstanding no longer.
-
-  1. A cancelled request has no time-out: its time-out schedules no
-     time. A response whose entry ticks in that cycle or a later one is
-     dropped.
-  2. The responses taken for the removed client and not yet delivered
-     are dropped with it, that of a time-out due in that cycle among
-     them (CSVC-28): none schedules a cycle.
-  3. The request's entry leaves `requests` in that cycle, or through a
-     feedback in the cycle after. Until then the adaptor still reads it,
-     and what the adaptor answers for it is dropped. An entry that a
-     feedback delivers in the cycle of the removal, for a request sent
-     the cycle before, is delivered, and leaves in the cycle after.
-  4. A cancellation is for the whole of the cycle of the removal,
-     whatever the ranks at which the adaptor's entry ticks and the
-     child is removed in it (the language's TIME-2). The request is not
-     outstanding in that cycle, so an entry for it that ticks there,
-     before the removal's rank included, is dropped (CSVC-6, item 6).
-     The request is not answered, CSVC-15 keeps its entry for no
-     further cycle and schedules none, and it leaves `requests` as
-     item 3 says. A reply for a request whose time-out is due in that
-     cycle is dropped so too, and its time-out stands (CSVC-28, item
-     3).
+  1. A reply is dropped even if its entry ticks before the rank at
+     which the client is removed (the language's TIME-2). Later replies
+     are dropped too. A cancelled request schedules no future time-out.
+  2. The run drops every response taken for that client and still
+     awaiting delivery. None schedules a further cycle.
+  3. If the time-out is due in the cycle of removal, CSVC-25 already
+     determines what the adaptor reads. Otherwise the entry leaves
+     `requests` in the cycle of removal, or one smallest step later
+     through a feedback. In the latter case the adaptor still reads
+     the entry in the cycle of removal, even if the feedback first
+     delivers it then. The client can leave after the cycle begins.
+  4. A client built later in the same place, even for the same key
+     of a `map`, has a fresh `requestor_id` (CSVC-14). Nothing of the
+     removed client reaches it.
 
 ### Publication
 
@@ -1937,8 +1903,9 @@ and another choice than the one shown is admitted.
 
 Expected observation (CSVC-36). A `map`'s child holds the client of a
 `request`, with one request, `r1`, outstanding and the response to
-another, `r2`, taken and due at T + 1us. The child is removed at T,
-and a child for the same key is built at T + 2us.
+another, `r2`, taken and due at T + 1us. The child is removed at T
+before the time-out of `r1`. A child for the same key is built at
+T + 2us.
 
 | What | Observed |
 | --- | --- |
@@ -1946,18 +1913,24 @@ and a child for the same key is built at T + 2us.
 | The response to `r2` | Dropped: nothing is delivered, and T + 1us is not scheduled on its account |
 | `r1` in `requests` | Leaves at T, or at T + 1us where the requests cross a feedback |
 | A reply for `r1` that the adaptor assigns at T or later | Dropped, at T whatever the adaptor's rank in that cycle |
-| The new child | Another client, with a `requestor_id` of its own (CSVC-28): its requests have other keys, and it is delivered nothing of `r1` or `r2` |
+| The new child | Another client, with a `requestor_id` of its own (CSVC-14): its requests have other keys, and it is delivered nothing of `r1` or `r2` |
 
-Expected observation (CSVC-28), for a `map`'s child that holds the
-client of a `request` and is removed at T, with one request, `r1`,
-outstanding: had `r1`'s time-out been due at T, the cycle of the
-removal, `r1` would have timed out: its entry leaves
-`requests` at T, where the requests cross a feedback too, the adaptor
-does not read it at T, and the time-out's response is delivered to
-nothing. T + 1us is not scheduled on its account (CSVC-36). Had the
-adaptor also assigned a reply for `r1` at T, the reply would not be
-taken: `r1` has still timed out, and nothing is delivered (CSVC-28,
-item 3).
+Expected observation (CSVC-25, CSVC-26, CSVC-36). A client in a
+`map` has one outstanding request. The adaptor has read its entry
+and kept its key. At T the time-out is due, the adaptor assigns a
+reply under that key and the client is removed. The entry leaves
+`requests` as T begins, even through a feedback. The request is
+cancelled. The run takes no reply, gives no time-out error and
+schedules no further cycle for the request.
+
+Expected observation (CSVC-25, CSVC-36). A client in a
+`map` sends one request at T. A feedback would first deliver its
+entry to the adaptor at T + 1us. The child is removed at T + 1us.
+
+| Time-out | What the adaptor reads at T + 1us | Outcome |
+| --- | --- | --- |
+| `1us` | No entry. The deadline was known at cycle start. | Cancelled. No time-out error is made and the request schedules no cycle at T + 2us. |
+| `2us` | The entry. The feedback delivers it before the removal is known. | Cancelled. The entry leaves at T + 2us and there is no time-out. |
 
 ### The end of a run
 
