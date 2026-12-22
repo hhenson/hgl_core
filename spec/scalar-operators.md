@@ -10,7 +10,10 @@ options, and generic temporal identity handling. No native ABI is
 specified. The [rule map](../tests/conformance/rule-map.json) lists each
 rule's cases. The sentences of OPS-2, OPS-7 and OPS-9 that begin "Proposed:" are
 proposed: OPS-2 admits, and `hgl/` declares, the comparison of two
-`civil_datetime` values; which of the two is below is proposed.
+`civil_datetime` values; which of the two is below is proposed. `hgl/` does
+not take a type part by part under `.identity` yet (OPS-9): it asks the type's
+own `add_`, or `sub_` and `neg_`, and leaves out a struct, a tuple or a
+fixed-size list that cannot be read whole.
 
 ## Contract
 
@@ -125,10 +128,23 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   Under `.identity`, use the table below. Input invalidation activates the
   node as END-4 specifies; silence retains input values and creates no work.
   Valid zero, empty text, null, and NaN remain values, not invalid inputs.
-  Proposed: under `.identity` a struct, a tuple or a fixed-size list counts
-  as valid only if it is valid and the language's TIME-1 gives it a whole
-  value at every depth, with null for an unset optional part and the table
-  in TIME-1 for a gap in a growing list.
+  Under `.identity` a struct, a tuple, a list and a dictionary are taken
+  part by part, to any depth, and the value operations above are asked of
+  the parts. Each field, position or entry of the result is
+  `+{invalid: .identity}`, or `-{invalid: .identity}`, of that part of the
+  two operands. So an operand with a part that has no value is valid. A part
+  that one operand alone has is that one's, negated where it is the right of
+  a difference. A part that neither has is not valid in the result. Where a
+  part's type has no such operation, the program declares it for that type
+  or for the whole type. Declared for the whole type, the table is of the
+  whole operands.
+  Proposed: a position or a key that one operand alone has is a part that
+  one alone has. Proposed: where the parts have the operation, one that the
+  whole type declares is not called; a type declares a candidate with the
+  option to give another result. Proposed: where the table is of the whole
+  operands and both are valid, they are taken as a lifted call takes them
+  (the language's FN-12): the result waits for a struct, a tuple or a
+  fixed-size list until it is whole.
 - **OPS-10.** A `duration` result is the exact result rounded to the nearest
   duration the type holds, a tie to the even one. The type's resolution is
   the language's (TYPE-2): a microsecond. A `duration` or an instant result

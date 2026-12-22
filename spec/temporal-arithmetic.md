@@ -14,7 +14,8 @@ arithmetic.
   both operands are valid, the left alone, the right alone, neither. In the
   first three cases the node returns what OPS-9's table gives. END-5 says when
   the result ticks. With neither operand valid the output is invalidated and
-  nothing is published (END-4).
+  nothing is published (END-4). Where OPS-9 takes the operands part by part,
+  this is said of each part.
 
 ## Wired example
 
