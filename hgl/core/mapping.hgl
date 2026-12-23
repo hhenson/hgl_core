@@ -309,7 +309,7 @@ Options:
 Returns:
     The reduction. With no members to combine, it gives `zero` when supplied
     and otherwise has no valid value; in value code the call then fails. The
-    fixed-size tree form rejects a list of size zero.
+    tree form with a nullable combiner rejects a list of size zero.
 
 Ticks:
     The result follows the publications of the inputs the reduction reads.
@@ -345,6 +345,14 @@ Examples:
     ~~~hgl
     fn pair_sum(items: list<i64, 2>) -> i64 => reduce(add_, items)
     assert eval pair_sum(items: [[2, 3], [4, 5]]) == [5, 9]
+    ~~~
+
+    A list of size zero has no member. The result is `zero`, before the
+    list ticks too.
+
+    ~~~hgl
+    fn none_sum(items: list<i64, 0>, zero: i64) -> i64 => reduce(add_, items, zero)
+    assert eval none_sum(items: [_], zero: [4]) == [4]
     ~~~
 
     An ordered fold starts from its seed. Here the seed supplies the
@@ -593,6 +601,12 @@ impl fn reduce<V, N, const associative: bool = associative(f)>(
     } else { tree_reduction_zero(zero) }
 }
 
+# A list of no positions has no member: its `zero`, where given (RED-2).
+impl fn reduce<V, N, const associative: bool = associative(f)>(
+    f: fn(V, V) -> V, items: list<V, N>, zero: V? = null) -> V
+    requires associative && N == 0
+=> tree_reduction_zero(zero)
+
 fn ordered_reduction_ready<L, R>(accumulated: L, member: R) -> bool {
     when valid([]) { return valid(accumulated) && valid(member) }
 }
@@ -725,12 +739,8 @@ impl const fn reduce<V, const associative: bool = associative(f)>(
 
 impl const fn reduce<V, N, const associative: bool = associative(f)>(
     f: const fn(V, V) -> V, items: list<V, N>, zero: V? = null) -> V
-    requires associative && N != 0
-{
-    var accumulated = items[0]
-    for i in 1..<N { accumulated = f(accumulated, items[i]) }
-    return accumulated
-}
+    requires associative
+=> reduce_values(f, items, zero)
 
 impl const fn reduce<V,
     const associative: bool = associative(f),

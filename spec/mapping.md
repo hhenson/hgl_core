@@ -204,6 +204,12 @@ impl fn reduce<V, N, const associative: bool = associative(f)>(
     } else { tree_reduction_zero(zero) }
 }
 
+# A list of no positions has no member: its `zero`, where given (RED-2).
+impl fn reduce<V, N, const associative: bool = associative(f)>(
+    f: fn(V, V) -> V, items: list<V, N>, zero: V? = null) -> V
+    requires associative && N == 0
+=> tree_reduction_zero(zero)
+
 fn ordered_reduction_ready<L, R>(accumulated: L, member: R) -> bool {
     when valid([]) { return valid(accumulated) && valid(member) }
 }
@@ -476,10 +482,11 @@ of `T?`.
   call says `{associative: true}` of a function that declares nothing, and
   `{associative: false}` to take the ordered form whatever `f` declares.
   Over a list of a fixed size the tree form folds in position order from
-  the first member that is valid, and does not combine a `zero` (RED-6);
-  a list of no positions has no first member, and its call rejects.
-  The nullable tree starts on the list's first publication and takes no
-  part of `zero`.
+  the first member that is valid, and does not combine a `zero` (RED-6). A
+  list of no positions has no member: the result is `zero`, where given, and
+  is otherwise not valid (RED-2). The nullable tree starts on the list's first
+  publication and takes no part of `zero`; its call over a list of no
+  positions rejects.
 - **RED-4.** Over a `set` or a `dict`, which have no order, the
   candidates require `commutative` too, which is `commutative(f)` unless
   the call gives it. A call that meets neither has no candidate, and
@@ -509,9 +516,7 @@ of `T?`.
   and RED-5, over the same collections. Each takes `f` as a `const fn` (the
   language's GEN-6j), and the laws select between the forms as they do in a
   graph. Every member of an ordinary collection is there to be reduced, so
-  nothing is passed over. With no member the result is `zero`, where given. The
-  tree form over a `list<V, 0>` has no candidate here either (RED-3), and the
-  ordered form over one gives `zero`.
+  nothing is passed over. With no member the result is `zero`, where given.
   Proposed: with no member and no `zero` the call fails, with the code
   `value.index_out_of_range` of a read of a list's first entry where there is
   none. Proposed: a `zero` of null counts as none given.

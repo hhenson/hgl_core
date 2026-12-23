@@ -1107,6 +1107,29 @@ fn observe_reduction_validity(value: i64, tick: i64) -> bool {
 fn fixed_sparse_tree_validity(items: list<i64, 3>, tick: i64) -> bool =>
     observe_reduction_validity(fixed_sparse_tree(items), tick)
 
+fn no_position_tree(items: list<i64, 0>, zero: i64) -> i64 => reduce(add_, items, zero)
+
+fn no_position_tree_validity(items: list<i64, 0>, tick: i64) -> bool =>
+    observe_reduction_validity(reduce(add_, items), tick)
+
+/**
+The tree form over a list of no positions gives its `zero`, and has no valid
+value without one.
+
+The list never ticks: the result follows `zero` alone.
+
+Rules:
+    RED-2, RED-3
+
+Status:
+    agreed
+*/
+test tree_of_no_positions_is_its_zero {
+    assert eval no_position_tree(items: [_, _, _], zero: [4, _, 6]) == [4, _, 6]
+    assert eval no_position_tree(items: [_, _], zero: [_, 5]) == [_, 5]
+    assert eval no_position_tree_validity(items: [_, _], tick: [1, 2]) == [false, false]
+}
+
 /**
 Fixed-size reductions skip invalid positions and recompute when a member is withdrawn.
 

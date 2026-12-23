@@ -166,18 +166,22 @@ fn growing_ordered_without_a_zero(values: list<i64>) -> i64 {
     return reduce(reduction_rejection_step, values)
 }
 
+const fn reduction_rejection_later(first: i64?, second: i64?) -> i64? =>
+    if second == null { first } else { second }
+
 /**
-A fixed-size tree reduction needs a first position even with a given identity.
+A tree reduction with a nullable combiner needs a first position, even with a
+`zero`.
 
 Rules:
-    RED-3, RED-6
+    RED-3, RED-2
 
 Status:
     agreed
 */
-fn tree_without_a_position(values: list<i64, 0>, supplied_zero: i64) -> i64 {
+fn nullable_tree_without_a_position(values: list<i64, 0>, supplied_zero: i64) -> i64? {
     # expect-error(operator, "operator.no_candidate")
-    return reduce(add_, values, supplied_zero)
+    return reduce{associative: true}(reduction_rejection_later, values, supplied_zero)
 }
 
 fn dictionary_with_both_laws(values: dict<str, i64>, supplied_zero: i64) -> i64 =>
@@ -271,8 +275,8 @@ const fn value_ordered_without_a_zero(values: list<i64>) -> i64 {
 }
 
 /**
-A fixed-size tree reduction in a value function needs a first position, even
-with an identity.
+In a value function too a tree reduction with a nullable combiner needs a first
+position.
 
 Rules:
     RED-8, RED-3
@@ -280,9 +284,9 @@ Rules:
 Status:
     agreed
 */
-const fn value_tree_without_a_position(values: list<i64, 0>) -> i64 {
+const fn value_nullable_tree_without_a_position(values: list<i64, 0>) -> i64? {
     # expect-error(operator, "operator.no_candidate")
-    return reduce(add_, values, 0)
+    return reduce{associative: true}(reduction_rejection_later, values, 0)
 }
 
 /**

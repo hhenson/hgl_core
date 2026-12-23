@@ -27,6 +27,8 @@ const fn list_total_without_zero(sizes: list<i64>) -> i64 => reduce(add_, sizes)
 const fn list_total_with_null(sizes: list<i64>) -> i64 => reduce(add_, sizes, null)
 const fn fixed_total(sizes: list<i64, 3>) -> i64 => reduce(add_, sizes)
 const fn single_total(sizes: list<i64, 1>) -> i64 => reduce(add_, sizes)
+const fn no_position_total(sizes: list<i64, 0>) -> i64 => reduce(add_, sizes, 4)
+const fn no_position_total_without_zero(sizes: list<i64, 0>) -> i64 => reduce(add_, sizes)
 const fn set_total(sizes: set<i64>) -> i64 => reduce(add_, sizes, 0)
 const fn set_total_without_zero(sizes: set<i64>) -> i64 => reduce(add_, sizes)
 const fn dictionary_total(sizes: dict<str, i64>) -> i64 => reduce(add_, sizes, 0)
@@ -64,6 +66,7 @@ Status:
 */
 test value_tree_of_no_member_is_its_zero {
     assert list_total([]) == 0
+    assert no_position_total([]) == 4
     assert set_total({,}) == 0
     assert dictionary_total({:}) == 0
 }
@@ -81,6 +84,7 @@ Status:
 test value_tree_of_nothing_fails {
     assert raises("value.index_out_of_range") { list_total_without_zero([]) }
     assert raises("value.index_out_of_range") { list_total_with_null([]) }
+    assert raises("value.index_out_of_range") { no_position_total_without_zero([]) }
     assert raises("value.index_out_of_range") { set_total_without_zero({,}) }
     assert raises("value.index_out_of_range") { dictionary_total_without_zero({:}) }
 }
@@ -184,4 +188,7 @@ test value_reduce_is_selected_in_a_test {
     let sizes: list<i64> = [1, 2, 4]
     assert reduce(add_, sizes) == 7
     assert reduce(reduced_digit, sizes, 0) == 124
+    let none: list<i64, 0> = []
+    assert reduce(add_, none, 4) == 4
+    assert raises("value.index_out_of_range") { reduce(add_, none) }
 }
