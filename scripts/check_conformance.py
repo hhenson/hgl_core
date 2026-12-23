@@ -57,14 +57,15 @@ RULE_ID = re.compile(r"^[A-Z][A-Z0-9]*-[0-9]+$")
 # Between two words of a header: spaces, a line break (LEX-5) or a `\`
 # continuation (LEX-26).
 GAP = r"(?:\s|\\(?=[ \t]*\n))+"
+# An item starts a line, or follows the `{` of an unnamed context on its line.
 DECLARATION = re.compile(
-    rf"(?m)^(?P<indent>[ \t]*)(?:export{GAP})?"
+    rf"(?m)(?:^|(?<=\{{))(?P<indent>[ \t]*)(?:export{GAP})?"
     rf"(?:(?P<named>(?:native{GAP})?(?:impl{GAP})?(?:const{GAP})?fn"
     rf"|test|integration_test|(?:abstract{GAP})?struct|enum|operator"
     rf"|native{GAP}type|const){GAP}(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
     r"|(?P<owner>instantiate|use)\b|(?P<errors>errors)(?=[ \t]*\{))"
 )
-UNNAMED_CONTEXT = re.compile(r"(?m)^test[ \t]*\{")
+UNNAMED_CONTEXT = re.compile(rf"(?m)^[ \t]*test(?:{GAP})?\{{")
 LEADING_ATTRIBUTES = re.compile(
     r"(?m)(?:^[ \t]*@[A-Za-z_][A-Za-z0-9_]*(?:\([^\n]*\))?[ \t]*\n\s*)+\Z"
 )
@@ -203,7 +204,8 @@ def trimmed_end(clean, start, end):
 
 
 def starts_item(before):
-    """Whether an item can start after `before`, a context's text up to there.
+    """Whether an item can start after `before`, the text of a file or of a
+    context up to there.
 
     It cannot inside a nested block, nor in a parameter or generic list, where
     `const N: i64` is a parameter.
@@ -228,8 +230,11 @@ def declarations(text, clean):
             ),
             None,
         )
+        line_start = match.start() == 0 or clean[match.start() - 1] == "\n"
+        if not line_start and (context is None or match.start() != context[2]):
+            continue
         if context is None:
-            if match.group("indent"):
+            if match.group("indent") and not starts_item(clean[: match.start()]):
                 continue
         elif not starts_item(clean[context[2] : match.start()]):
             continue
@@ -405,11 +410,16 @@ def skip_module_trivia(text, index):
     return index, breaks
 
 
+def module_keyword(text):
+    """The offset of the first token, which in a module file is `module`."""
+    index, _ = skip_module_trivia(text, 1 if text.startswith("\ufeff") else 0)
+    return index
+
+
 def module_name(text, path):
     """Parse and canonicalize the file's module header per UNIT-1 and LEX-5/15/16/17/21/26."""
-    index = 1 if text.startswith("\ufeff") else 0
     try:
-        index, _ = skip_module_trivia(text, index)
+        index = module_keyword(text)
     except ValueError as error:
         raise ValueError(f"{path}: {error}") from None
 
@@ -495,11 +505,20 @@ def program_for(relative):
     return None, None
 
 
-def preceding_annotations(text, doc):
+def preceding_annotations(text, offset):
     match = re.search(
-        r"(?m)(?:^[ \t]*# expect-error\([^\n]*\n)+[ \t]*\Z", text[: doc.start]
+        r"(?m)(?:^[ \t]*# expect-error\([^\n]*\n)+[ \t]*\Z", text[:offset]
     )
     return (match.start(), match.end()) if match else None
+
+
+def module_line_owner(text):
+    """The case a file is when an annotation applies to its module line (TST-18)."""
+    keyword = module_keyword(text)
+    if not preceding_annotations(text, text.rfind("\n", 0, keyword) + 1):
+        return None
+    line = line_at(text, keyword)
+    return Declaration("module", f"module@{line}", keyword, len(text), line)
 
 
 def read_cases(root):
@@ -548,6 +567,9 @@ def read_cases(root):
                 )
         allow_rejected = suite == "language_rejected" or program_kind == "rejected"
         all_declarations = declarations(text, clean)
+        file_owner = module_line_owner(text) if allow_rejected else None
+        if file_owner:
+            all_declarations.insert(0, file_owner)
         all_docs = docs(text, clean, all_declarations)
         by_declaration = {
             doc.declaration.start: doc
@@ -556,13 +578,18 @@ def read_cases(root):
         }
         file_cases = []
         prefix_spans = {}
-        for declaration in all_declarations:
+        # No item of a file that its module line owns is a case of its own.
+        for declaration in [file_owner] if file_owner else all_declarations:
             doc = by_declaration.get(declaration.start)
             is_test = declaration.kind in {"test", "integration_test"}
             declaration_text = text[declaration.start : declaration.end]
-            prefix = preceding_annotations(text, doc) if doc else None
+            prefix = preceding_annotations(text, doc.start) if doc else None
             prefix_spans[declaration.start] = prefix
-            rejected = bool(EXPECT_ERROR.search(declaration_text)) or bool(prefix)
+            rejected = (
+                declaration is file_owner
+                or bool(EXPECT_ERROR.search(declaration_text))
+                or bool(prefix)
+            )
             if doc and EXPECT_ERROR.search(text[doc.end : declaration.start]):
                 if not doc.line_comment:
                     for match in EXPECT_ERROR.finditer(
@@ -618,6 +645,9 @@ def read_cases(root):
                 )
 
         def owns_annotation(case, offset):
+            # Every annotation of a file that its module line owns is that case's.
+            if case.declaration is file_owner:
+                return True
             if case.declaration.start <= offset < case.declaration.end:
                 return True
             doc = by_declaration.get(case.declaration.start)
