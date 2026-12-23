@@ -9,14 +9,16 @@ arithmetic.
   lifting.
 - **TADD-2.** These temporal candidates require the explicit option and
   `add_(T, T) -> T`, or `sub_(T, T) -> T` and `neg_(T) -> T`. They invent no
-  identity value or conversion. Where OPS-9 takes the operands part by part,
-  the operations are asked of each part, and not of T.
+  identity value or conversion. For operands of type `T?` or `atomic<T>` the
+  operations are asked of `T`. Where OPS-9 takes the operands part by part,
+  they are asked of each part, and not of T.
 - **TADD-3.** Each evaluation takes the first case that holds, in this order:
-  both operands are valid, the left alone, the right alone, neither. In the
-  first three cases the node returns what OPS-9's table gives. END-5 says when
-  the result ticks. With neither operand valid the output is invalidated and
-  nothing is published (END-4). Where OPS-9 takes the operands part by part,
-  this is said of each part.
+  both operands have a value, the left alone, the right alone, neither. A null
+  operand has none. In the first three cases the node returns what OPS-9's
+  table of operands with a value gives. END-5 says when the result ticks. With
+  neither, the result is null where either operand is null. Otherwise the
+  output is invalidated and nothing is published (END-4). Where OPS-9 takes
+  the operands part by part, this is said of each part.
 
 ## Wired example
 
