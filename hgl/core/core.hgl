@@ -282,8 +282,9 @@ It is written `left +{invalid: .identity} right`, and `identity` is its
 only member. Without it a sum or a difference is lifted as any value
 operation is, and needs both operands valid. It takes two operands and a
 result of one type `T`, which has a value `add_(T, T) -> T`, or for `-` a
-value `sub_(T, T) -> T` and `neg_(T) -> T`; it converts nothing and
-invents no identity value. A call with the option whose operands and
+value `sub_(T, T) -> T` and `neg_(T) -> T`. Of a struct and a tuple these are
+asked of each part, and of `T` only where a part has none. It converts
+nothing and invents no identity value. A call with the option whose operands and
 result are not all of one type is admitted by no candidate, and is
 rejected with `operator.no_candidate`.
 
@@ -1267,7 +1268,9 @@ Options:
       lets the sum tick while only one operand has a value: that value
       is the sum, and the sum is invalidated when neither has one. With
       none given both need a value. It takes two operands of one type
-      `T` for which a value `T + T` gives a `T`. Written
+      `T` for which a value `T + T` gives a `T`. Of a struct and a tuple
+      that is asked of each part, and of `T` only where a part has none.
+      Written
       `left +{invalid: .identity} right`. Only temporal candidates
       declare it: a value function, a node's body and value code reject
       it.
@@ -1280,6 +1283,9 @@ Raises:
       outside its type's range, or a tenor's count outside the `i64` range.
     - `tenor.mixed_units`: a tenor of business days added to one of months
       and days.
+    - `value.unset_read`: in a graph, an operand that is a growing list with
+      a gap, where its element type has no value for one, as `i64` has none.
+      With `.identity`, also a part that is one.
 
 Ticks:
     In a graph the sum ticks each time an operand ticks while both have a
@@ -1289,17 +1295,30 @@ Ticks:
     one has a value: the sum of both, or the one value there is. When
     neither has a value any more, the sum is invalidated. A connection
     given to `calendar` ticks the sum as an operand does.
+    A set, as the sum or as a part of it, ticks only where its members
+    change, and an empty list or dictionary that stays empty does not tick
+    (END-5).
 
 Validity:
     Each operand that is a connection needs a value; with `.identity` one
     is enough. A `calendar` given a connection needs a value too: there is
     no tick until it has one. An operand that is silent in a cycle gives
     its last value.
-    Proposed (OPS-9): with `.identity` a struct, a tuple or a fixed-size list
-    counts as having a value only if it is valid and TIME-1 gives it a whole
-    value at every depth, with null for an unset optional part and the table
-    in TIME-1 for a gap in a growing list.
-    A zero, an empty text, a null or a NaN is a value.
+    With `.identity` a struct and a tuple are added part by part, to any
+    depth: a part that one operand alone has is that one's, and a part that
+    neither has has no value in the sum. A null part gives way to the other
+    operand's. Where a part's type has no `+`, declare one for it or for the
+    whole type. A list, a set and a dictionary are each added whole, with
+    their type's own `+`. A `list<i64>` with a gap then fails with
+    `value.unset_read`. An operand that has parts left and a value in none
+    of them, as a growing list that shrinks until only gaps are left, has no
+    value. An empty list or dictionary is a value, and is added as any other.
+    Proposed (OPS-9): a part that is null on one side, and null or without a
+    value on the other, is null in the sum. A `+` that the whole type
+    declares is called only where the parts have none, and then waits for a
+    struct, a tuple or a fixed-size list until it is whole.
+    A zero, an empty text or a NaN is a value, and so is a null that is the
+    whole operand.
 
 Examples:
     ~~~hgl
@@ -1394,43 +1413,23 @@ Examples:
         [[false, true], [true, true], [true, true], [true, false]]
     ~~~
 
-    With `.identity`, a struct whose `sold` has not arrived is left out of
-    the sum until it does.
+    With `.identity`, a part that has not arrived takes the other side's.
+    Core does not add part by part yet (hgl_core#747).
 
-    ~~~hgl
+    ~~~hgl no-run
     struct Fill {
         bought: i64
         sold: i64
     }
-    impl const fn add_(lhs: Fill, rhs: Fill) -> Fill =>
-        Fill(bought: lhs.bought + rhs.bought, sold: lhs.sold + rhs.sold)
-
     fn filled(left: Fill, right: Fill) -> Fill => left +{invalid: .identity} right
+    fn pair_sum(left: tuple<i64, i64>, right: tuple<i64, i64>) -> tuple<i64, i64> =>
+        left +{invalid: .identity} right
 
     assert eval filled(
         left: [Fill(bought: 1, sold: 2), _],
         right: [delta<Fill>(bought: 5), delta<Fill>(sold: 7)]) ==
-        [Fill(bought: 1, sold: 2), Fill(bought: 6, sold: 9)]
-    ~~~
-
-    A tuple and a fixed-size list do the same:
-
-    ~~~hgl
-    impl const fn add_(lhs: tuple<i64, i64>, rhs: tuple<i64, i64>) -> tuple<i64, i64> =>
-        (lhs[0] + rhs[0], lhs[1] + rhs[1])
-    impl const fn add_(lhs: list<i64, 2>, rhs: list<i64, 2>) -> list<i64, 2> =>
-        [lhs[0] + rhs[0], lhs[1] + rhs[1]]
-
-    fn pair_sum(left: tuple<i64, i64>, right: tuple<i64, i64>) -> tuple<i64, i64> =>
-        left +{invalid: .identity} right
-    fn list_sum(left: list<i64, 2>, right: list<i64, 2>) -> list<i64, 2> =>
-        left +{invalid: .identity} right
-
-    assert eval pair_sum(left: [(1, 2), _], right: [(5, null), (null, 7)]) == [(1, 2), (6, 9)]
-    assert eval list_sum(
-        left: [[1, 2], _],
-        right: [delta<list<i64, 2>>(updated: {0: 5}), delta<list<i64, 2>>(updated: {1: 7})]) ==
-        [[1, 2], [6, 9]]
+        [Fill(bought: 6, sold: 2), delta<Fill>(sold: 9)]
+    assert eval pair_sum(left: [(1, 2), _], right: [(5, null), (null, 7)]) == [(6, 2), (null, 9)]
     ~~~
 
     Out of range, and mixed tenors:
@@ -1443,7 +1442,7 @@ Examples:
 
 Rules:
     RED-7, GEN-9, NUM-1, NUM-2, NUM-8, OPS-1, OPS-9, OPS-10, TEN-1, TEN-2, TEN-4, TEN-5,
-    TEN-6, TEN-7, END-1, END-4, EXPR-10, FN-3, FN-6, FN-11, GEN-5, GEN-6
+    TEN-6, TEN-7, END-1, END-4, END-5, EXPR-10, FN-3, FN-6, FN-11, GEN-5, GEN-6
 */
 export operator add_<L, R, O>(lhs: L, rhs: R) -> O
     properties<i64> { associative, commutative, identity = 0 }
@@ -1508,7 +1507,8 @@ Options:
       left value as it is, or the right value negated; the difference is
       invalidated when neither has one. With none given both need a
       value. It takes two operands of one type `T` for which a value
-      `T - T` and a value `-T` give a `T`. Written
+      `T - T` and a value `-T` give a `T`. Of a struct and a tuple these are
+      asked of each part, and of `T` only where a part has none. Written
       `left -{invalid: .identity} right`. Only temporal candidates
       declare it: a value function, a node's body and value code reject
       it.
@@ -1521,6 +1521,9 @@ Raises:
       outside its type's range, or a tenor's count outside the `i64` range.
     - `tenor.mixed_units`: a tenor of business days and one of months and
       days.
+    - `value.unset_read`: in a graph, an operand that is a growing list with
+      a gap, where its element type has no value for one, as `i64` has none.
+      With `.identity`, also a part that is one.
 
 Ticks:
     In a graph the difference ticks each time an operand ticks while both
@@ -1531,17 +1534,32 @@ Ticks:
     the left value, or the right value negated. When neither has a value
     any more, the difference is invalidated. A connection given to
     `calendar` ticks the difference as an operand does.
+    A set, as the difference or as a part of it, ticks only where its members
+    change, and an empty list or dictionary that stays empty does not tick
+    (END-5).
 
 Validity:
     Each operand that is a connection needs a value; with `.identity` one
     is enough. A `calendar` given a connection needs a value too: there is
     no tick until it has one. An operand that is silent in a cycle gives
     its last value.
-    Proposed (OPS-9): with `.identity` a struct, a tuple or a fixed-size list
-    counts as having a value only if it is valid and TIME-1 gives it a whole
-    value at every depth, with null for an unset optional part and the table
-    in TIME-1 for a gap in a growing list.
-    A zero, an empty text, a null or a NaN is a value.
+    With `.identity` a struct and a tuple are subtracted part by part, to any
+    depth: a part that the left alone has is the left's, one that the right
+    alone has is the right's negated, and a part that neither has has no
+    value in the difference. A null part gives way to the other operand's,
+    negated where that is the right's. Where a part's type has no `-` or no
+    unary `-`, declare them for it or for the whole type. A list, a set and a
+    dictionary are each subtracted whole, with their type's own `-` and unary
+    `-`. A `list<i64>` with a gap then fails with `value.unset_read`. An
+    operand that has parts left and a value in none of them, as a growing list
+    that shrinks until only gaps are left, has no value. An empty list or
+    dictionary is a value, and is subtracted as any other.
+    Proposed (OPS-9): a part that is null on one side, and null or without a
+    value on the other, is null in the difference. The operators that the
+    whole type declares are called only where the parts have none, and then
+    wait for a struct, a tuple or a fixed-size list until it is whole.
+    A zero, an empty text or a NaN is a value, and so is a null that is the
+    whole operand.
 
 Examples:
     ~~~hgl
@@ -1636,46 +1654,25 @@ Examples:
         [[false, true], [true, true], [true, true], [true, false]]
     ~~~
 
-    With `.identity`, a struct whose `sold` has not arrived is left out of
-    the difference until it does.
+    With `.identity`, a part that has not arrived on the right leaves the
+    left's, and one that has not arrived on the left gives the right's
+    negated. Core does not subtract part by part yet (hgl_core#747).
 
-    ~~~hgl
+    ~~~hgl no-run
     struct Fill {
         bought: i64
         sold: i64
     }
-    impl const fn sub_(lhs: Fill, rhs: Fill) -> Fill =>
-        Fill(bought: lhs.bought - rhs.bought, sold: lhs.sold - rhs.sold)
-    impl const fn neg_(value: Fill) -> Fill => Fill(bought: -value.bought, sold: -value.sold)
-
     fn remaining(left: Fill, right: Fill) -> Fill => left -{invalid: .identity} right
+    fn pair_difference(left: tuple<i64, i64>, right: tuple<i64, i64>) -> tuple<i64, i64> =>
+        left -{invalid: .identity} right
 
     assert eval remaining(
         left: [delta<Fill>(bought: 5), delta<Fill>(sold: 7)],
         right: [Fill(bought: 1, sold: 2), _]) ==
-        [Fill(bought: -1, sold: -2), Fill(bought: 4, sold: 5)]
-    ~~~
-
-    A tuple and a fixed-size list do the same:
-
-    ~~~hgl
-    impl const fn sub_(lhs: tuple<i64, i64>, rhs: tuple<i64, i64>) -> tuple<i64, i64> =>
-        (lhs[0] - rhs[0], lhs[1] - rhs[1])
-    impl const fn neg_(value: tuple<i64, i64>) -> tuple<i64, i64> => (-value[0], -value[1])
-    impl const fn sub_(lhs: list<i64, 2>, rhs: list<i64, 2>) -> list<i64, 2> =>
-        [lhs[0] - rhs[0], lhs[1] - rhs[1]]
-    impl const fn neg_(value: list<i64, 2>) -> list<i64, 2> => [-value[0], -value[1]]
-
-    fn pair_difference(left: tuple<i64, i64>, right: tuple<i64, i64>) -> tuple<i64, i64> =>
-        left -{invalid: .identity} right
-    fn list_difference(left: list<i64, 2>, right: list<i64, 2>) -> list<i64, 2> =>
-        left -{invalid: .identity} right
-
+        [Fill(bought: 4, sold: -2), delta<Fill>(sold: 5)]
     assert eval pair_difference(left: [(5, null), (null, 7)], right: [(1, 2), _]) ==
-        [(-1, -2), (4, 5)]
-    assert eval list_difference(
-        left: [delta<list<i64, 2>>(updated: {0: 5}), delta<list<i64, 2>>(updated: {1: 7})],
-        right: [[1, 2], _]) == [[-1, -2], [4, 5]]
+        [(4, -2), (null, 5)]
     ~~~
 
     Out of range, and mixed tenors:
@@ -1688,7 +1685,7 @@ Examples:
 
 Rules:
     NUM-1, NUM-2, NUM-8, OPS-1, OPS-9, OPS-10, TEN-1, TEN-2, TEN-4, TEN-5,
-    TEN-6, TEN-7, END-1, END-4, EXPR-10, FN-3, FN-6, FN-11, GEN-5, GEN-6
+    TEN-6, TEN-7, END-1, END-4, END-5, EXPR-10, FN-3, FN-6, FN-11, GEN-5, GEN-6
 */
 export operator sub_<L, R, O>(lhs: L, rhs: R) -> O
 
@@ -3576,7 +3573,8 @@ impl const fn same_operand<T>(value: T) -> T => value
 # valid, and a `T` can be one. A list's position read at an index worked out at
 # run time is checked there (TIME-1), and gives an `err` where it cannot be
 # read (ERR-14). So the first candidate takes every type, and an operand that
-# cannot be read whole is left out.
+# cannot be read whole is left out. OPS-9 takes a struct and a tuple part by
+# part, and these bodies do not yet (hgl_core#747).
 #
 # `valid` admits the whole read of the other candidates' types, but for a
 # nullable struct (hgl-compiler#1605). A growing list with a gap, or a

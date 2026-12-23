@@ -226,7 +226,7 @@ Status:
 test the_first_cycle_distinguishes_samples_from_arrivals {
     assert eval selected_delta(open: [true, _], w: [4, 5]) == [null, 5]
     assert eval member_delta(members: [{1: 7}, _], w: [4, 5]) == [null, 5]
-    assert eval outer_in_map(members: [{1: 7}, _, _], w: [_, 4, 5]) == [null, 4, 5]
+    assert eval outer_in_map(members: [{1: 7}, _, _], w: [_, 4, 5]) == [_, 4, 5]
     assert eval first_in_map(ticks: [{1: 4}, {1: 5}]) == [4, 5]
     assert eval first_at_fixed_key(ticks: [{1: 4}, {1: 5}]) == [null, 5]
 }

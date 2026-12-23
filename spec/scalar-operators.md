@@ -1,6 +1,8 @@
 # Scalar operators and conversion
 
-Status: OPS-12, OPS-13 and OPS-14 are agreed; `hgl/` declares OPS-12's
+Status: OPS-12, OPS-13 and OPS-14 are agreed, and OPS-15 but for its
+sentences that begin "Proposed:". `hgl/` declares none of OPS-15's
+candidates yet. It declares OPS-12's
 default candidates and OPS-14's candidate for two values typed as one abstract
 struct; it does not yet declare OPS-14's other candidates. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
@@ -10,7 +12,10 @@ options, and generic temporal identity handling. No native ABI is
 specified. The [rule map](../tests/conformance/rule-map.json) lists each
 rule's cases. The sentences of OPS-2, OPS-7 and OPS-9 that begin "Proposed:" are
 proposed: OPS-2 admits, and `hgl/` declares, the comparison of two
-`civil_datetime` values; which of the two is below is proposed.
+`civil_datetime` values; which of the two is below is proposed. `hgl/` does
+not take a type part by part under `.identity` yet (OPS-9): it asks the type's
+own `add_`, or `sub_` and `neg_`, and leaves out a struct, a tuple or a
+fixed-size list that cannot be read whole.
 
 ## Contract
 
@@ -22,7 +27,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 
 - **OPS-1.** The symbol operators admit the operand types of the first table
   below, beside those of the numeric contract and of the
-  [tenor contract](tenor-operations.md), and those a candidate a program
+  [tenor contract](tenor-operations.md), two collections, or one and an
+  entry ([collection operations](collection-operations.md), COLL-8, COLL-9),
+  the structs and tuples of OPS-15, and those a candidate a program
   declares takes, with the comparisons OPS-12 derives from it. Every other
   pairing is a source rejection, `operator.no_candidate`. An operation that commutes admits
   its operands in either order; one that does not admits the order shown. A
@@ -125,10 +132,35 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   Under `.identity`, use the table below. Input invalidation activates the
   node as END-4 specifies; silence retains input values and creates no work.
   Valid zero, empty text, null, and NaN remain values, not invalid inputs.
-  Proposed: under `.identity` a struct, a tuple or a fixed-size list counts
-  as valid only if it is valid and the language's TIME-1 gives it a whole
-  value at every depth, with null for an unset optional part and the table
-  in TIME-1 for a gap in a growing list.
+  Under `.identity` a struct and a tuple are taken part by part, to any
+  depth, and the value operations above are asked of the parts. Each field
+  or position of the result is `+{invalid: .identity}`, or
+  `-{invalid: .identity}`, of that part of the two operands. So an operand
+  with a part that has no value is valid while another part of it has one
+  (the language's TIME-9). One that loses its last part is not valid, and
+  the result is what the other operand alone gives. A part that one operand
+  alone has is that one's, negated where it is the right of a difference. A
+  part that neither has is not valid in the result. A part of type `T?` is
+  taken as its `T`: one that is null gives way to the other operand's, negated where
+  that is the right of a difference. Where a part's type has no such
+  operation, the program declares it for that type or for the whole type.
+  Declared for the whole type, the table is of the whole operands.
+  A list, a set and a dictionary are operands of the table whole, and so is
+  a part that is one: two that are valid give what the type's own operation
+  gives. A growing list with a gap is valid while a position of it has a
+  value, and is read whole as the language's TIME-1 has it, so a `list<i64>`
+  with one fails with `value.unset_read`. One that shrinks until only gaps
+  are left is not valid: it is not read, and the result is what the other
+  operand alone gives.
+  Proposed: a part that is null on one side, and null or without a value on
+  the other, is null in the result. Proposed: this is said of parts alone,
+  and an operand that is itself null is a value, as above.
+  Proposed: where the parts have the operation, one that the
+  whole type declares is not called; a type declares a candidate with the
+  option to give another result. Proposed: where the table is of the whole
+  operands and both are valid, they are taken as a lifted call takes them
+  (the language's FN-12): the result waits for a struct, a tuple or a
+  fixed-size list until it is whole.
 - **OPS-10.** A `duration` result is the exact result rounded to the nearest
   duration the type holds, a tie to the even one. The type's resolution is
   the language's (TYPE-2): a microsecond. A `duration` or an instant result
@@ -245,6 +277,27 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   language's GEN-5). In a graph the result is that of the lifted value
   candidate (FN-6), in each cycle and for each tick, whatever temporal
   candidate core declares for a collection's temporal form.
+- **OPS-15.** `+`, `-`, `*`, `/`, `//` and `%` of two values of one concrete
+  struct, or of one tuple type, give a value of that type. Each field, or
+  position, is what the operator gives for that part of the two. Unary `-`
+  gives each part negated. With one other value on either side, `price * 2.0`
+  or `2.0 * price`, each part takes that value. A part that is itself a struct
+  or a tuple is taken the same way, and one that is a list, a set or a
+  dictionary as COLL-8 and COLL-9 say: a list field is joined by `+`.
+  Core declares these as value candidates, each of which requires of every
+  part a value candidate of the operator that gives the part's own type (the
+  language's GEN-16). So `/` rejects for a struct with an `i64` field, as it
+  gives an `f64`, and `*` rejects for one with a list field
+  (`operator.no_candidate`). The program then declares the operator for that
+  part's type, or for the whole type. One declared for the whole type is more
+  specific than core's and is the one selected (the language's GEN-5).
+  A part of type `T?` that is null in either operand is null in the result. In
+  a graph the call is lifted, and waits until each operand is whole (the
+  language's FN-12). OPS-9 says what a null part, and one with no value, give
+  under `invalid: .identity`. The comparisons are OPS-12's and OPS-14's, not
+  this rule's. Proposed: core's candidates declare no option, and each part
+  takes its operator's defaults. Proposed: two values typed as one abstract
+  struct have no candidate of core's.
 
 | Operator | Operands | Result |
 | --- | --- | --- |
@@ -536,3 +589,27 @@ Their types are `result<i64, error>` for the first three, `i64`, and
 `result<f64, error>`. With `nan: 0` a NaN converts to 0; an infinity still
 fails. Deliberate source rejection: `convert<i64>(price, invalid: policy)`
 with `policy` no constant, which leaves the result type unresolved.
+
+Accepted illustration of OPS-15, a fragment; conformance planned:
+
+```hgl
+struct Quote {
+    bid: f64
+    ask: f64
+}
+
+test part_by_part {
+    let quote = Quote(bid: 1.0, ask: 2.0)
+    let move = Quote(bid: 0.5, ask: 0.5)
+    assert quote + move == Quote(bid: 1.5, ask: 2.5)
+    assert quote * 2.0 == Quote(bid: 2.0, ask: 4.0)
+    assert -move == Quote(bid: -0.5, ask: -0.5)
+
+    let count: tuple<i64, str> = (1, "a")
+    assert count + count == (2, "aa")
+}
+```
+
+Deliberate source rejections under OPS-15 (`operator.no_candidate`):
+`sizes / 2` for a struct `sizes` whose fields are each an `i64`, and
+`count - count`, since two `str` have no `-`.

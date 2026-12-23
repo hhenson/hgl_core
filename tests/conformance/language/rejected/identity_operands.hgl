@@ -1,7 +1,7 @@
 module conformance.language.rejected part identity_operands
 
 struct Unsummed {
-    amount: i64
+    settled: bool
 }
 
 /**
@@ -23,8 +23,9 @@ fn identity_sum_of_two_types(left: i64, right: f64) -> f64 {
 
 /**
 The `invalid` option invents no identity value: a type with no `add_` has no candidate.
-`Unsummed` declares no `add_(Unsummed, Unsummed) -> Unsummed`, so the sum with
-the option is rejected with `operator.no_candidate`.
+`Unsummed` declares no `add_(Unsummed, Unsummed) -> Unsummed`, and its one
+field is a `bool`, which has no `add_` either. So the sum with the option is
+rejected with `operator.no_candidate`.
 
 Rules:
     TADD-2, OPS-9
