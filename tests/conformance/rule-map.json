@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 252,
+  "cases_with_more_than_three_rules": 254,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "51075fb6883564c88cbf2a044bd9c177db6334a9",
   "rules": {
@@ -3369,7 +3369,8 @@
     "EXPR-9": {
       "cases": {
         "core_conformance": [
-          "core_conformance::empty_and_nested_collection_text"
+          "core_conformance::empty_and_nested_collection_text",
+          "core_conformance::identity_arithmetic_reads_a_literal_as_a_set"
         ],
         "language_accepted": [
           "conformance.language.accepted::a_dictionary_delta_with_distinct_keys_is_accepted",
@@ -5351,6 +5352,8 @@
           "conformance.language.rejected::manifest_ref_operator",
           "conformance.language.rejected::morning",
           "conformance.language.rejected::noon",
+          "conformance.language.rejected::outer_map_in_a_value_function",
+          "conformance.language.rejected::outer_map_in_value_code_of_a_test",
           "conformance.language.rejected::station",
           "conformance.language.rejected::unwritten_part_nullable_text",
           "conformance.language.rejected::unwritten_part_text",
@@ -5393,7 +5396,8 @@
           "conformance.language.rejected::configured_rounding",
           "conformance.language.rejected::custom_eq_option_does_not_configure_ne",
           "conformance.language.rejected::empty_tuple_with_invalid_policy",
-          "conformance.language.rejected::option_membership_rejects_a_missing_string_front_candidate"
+          "conformance.language.rejected::option_membership_rejects_a_missing_string_front_candidate",
+          "conformance.language.rejected::outer_map_in_value_code_of_a_test"
         ],
         "runtime": [
           "conformance.runtime::a_function_that_gives_no_result_selects_the_outputless_candidate",
@@ -6711,7 +6715,10 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::outer_map_in_a_value_function",
+          "conformance.language.rejected::outer_map_in_value_code_of_a_test"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -7706,6 +7713,7 @@
           "core_conformance::identity_arithmetic_of_structs",
           "core_conformance::identity_arithmetic_publications",
           "core_conformance::identity_arithmetic_reads_a_gap_in_a_list_of_floats",
+          "core_conformance::identity_arithmetic_reads_a_literal_as_a_set",
           "core_conformance::identity_arithmetic_takes_an_integer_literal_as_a_price",
           "core_conformance::identity_arithmetic_tells_a_null_from_an_invalid_operand",
           "core_conformance::repeated_invalidation_is_silent",
@@ -7837,6 +7845,7 @@
         ],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::row_reduction_without_a_zero",
           "conformance.language.rejected::tree_without_a_position",
           "conformance.language.rejected::unordered_without_laws"
         ],
@@ -7884,7 +7893,8 @@
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::growing_ordered_without_a_zero",
-          "conformance.language.rejected::ordered_without_a_zero"
+          "conformance.language.rejected::ordered_without_a_zero",
+          "conformance.language.rejected::row_reduction_without_a_zero"
         ],
         "runtime": [
           "conformance.runtime::a_callback_can_return_its_capture",
@@ -7922,7 +7932,8 @@
         ],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::reduction_with_an_untyped_zero"
+          "conformance.language.rejected::reduction_with_an_untyped_zero",
+          "conformance.language.rejected::row_reduction_without_a_zero"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -8869,6 +8880,7 @@
       "cases": {
         "core_conformance": [
           "core_conformance::identity_arithmetic_publications",
+          "core_conformance::identity_arithmetic_reads_a_literal_as_a_set",
           "core_conformance::identity_arithmetic_takes_an_integer_literal_as_a_price",
           "core_conformance::unconfigured_arithmetic_uses_lifting"
         ],
@@ -9657,7 +9669,8 @@
           "core_conformance::identity_arithmetic_fails_for_a_growing_list_with_a_gap",
           "core_conformance::identity_arithmetic_leaves_out_an_operand_that_loses_its_last_part",
           "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
-          "core_conformance::identity_arithmetic_of_other_whole_values"
+          "core_conformance::identity_arithmetic_of_other_whole_values",
+          "core_conformance::identity_arithmetic_reads_a_literal_as_a_set"
         ],
         "language_accepted": [
           "cold.register::proof",
@@ -9899,6 +9912,7 @@
           "conformance.language.rejected::an_operator_with_a_temporal_candidate_outside_an_eval",
           "conformance.language.rejected::dense_trace_cell_rejects_engine_time",
           "conformance.language.rejected::eval_const_argument_rejects_engine_time",
+          "conformance.language.rejected::outer_map_in_value_code_of_a_test",
           "conformance.language.rejected::timed_trace_cells_reject_engine_time"
         ],
         "runtime": [
@@ -11136,7 +11150,6 @@
     "CORE-9",
     "CORE-10",
     "IDX-7",
-    "MAP-11",
     "RED-8",
     "SET-2",
     "SET-3",
@@ -11211,9 +11224,9 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 344,
+    "core_conformance": 345,
     "language_accepted": 302,
-    "language_rejected": 658,
+    "language_rejected": 661,
     "runtime": 565,
     "runtime_realtime": 2
   }

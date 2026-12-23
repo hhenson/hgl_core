@@ -365,19 +365,39 @@
       "diagnostics": [
         {
           "code": "operator.no_candidate",
-          "line": 9
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 10
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 11
-        },
-        {
-          "code": "operator.no_candidate",
           "line": 14
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 15
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 16
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 19
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 23
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 24
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 25
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 26
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 27
         }
       ]
     },
