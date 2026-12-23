@@ -339,7 +339,7 @@ Validity:
 
 Raises:
     - `operator.no_candidate`: An ordered reduction omits its zero or a set or dictionary lacks the required tree laws.
-    - `value.index_out_of_range`: Proposed (RED-8): in value code, there is no member and no `zero`, or a `zero` of null.
+    - `value.index_out_of_range`: Proposed (RED-8): in value code, the tree form has no member, and its `zero` is left out or null.
 
 Examples:
     ~~~hgl

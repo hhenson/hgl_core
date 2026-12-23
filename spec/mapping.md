@@ -5,8 +5,8 @@ are agreed, but for the sentences of MAP-2, MAP-5, MAP-11, RED-2 and
 RED-8 that begin "Proposed:". `hgl/` declares the value candidates of RED-8,
 and not yet those of MAP-11. MAP-2's two, the selection of a function given
 bare, stay proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
-`reduce` and defines their fixed-size candidates. The other candidates
-declare native implementation obligations. `hgl/` declares `keys`, and
+`reduce` and defines their fixed-size candidates and the value candidates. The
+other candidates declare native implementation obligations. `hgl/` declares `keys`, and
 not yet `union`, `intersection` or `difference`. The properties of `add_`
 and `mul_` are declared under RED-7. The fixed-size bodies follow RED-2 for
 invalid positions and nullable combiners, but that they still give a
@@ -524,7 +524,9 @@ of `T?`.
   nothing is passed over. With no member the result is `zero`, where given.
   Proposed: with no member and no `zero` the call fails, with the code
   `value.index_out_of_range` of a read of a list's first entry where there is
-  none. Proposed: a `zero` of null counts as none given.
+  none. A `zero` of null given to the tree form counts as none given, in a
+  graph too. The ordered form starts from the `zero` it is given, null where
+  `L` takes null.
 
 ### Key sets
 

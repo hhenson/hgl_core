@@ -116,6 +116,25 @@ test value_ordered_fold_starts_at_its_zero {
     assert ordered_total([1, 2]) == 8
 }
 
+const fn reduced_first(accumulated: i64?, digit: i64 = 0) -> i64? =>
+    if accumulated == null { digit } else { accumulated }
+
+const fn first_digit(digits: list<i64>) -> i64? => reduce(reduced_first, digits, null)
+
+/**
+The ordered form starts from a `zero` of null where its accumulator takes null.
+
+Rules:
+    RED-8, RED-5
+
+Status:
+    agreed
+*/
+test value_ordered_fold_starts_at_a_null_zero {
+    assert first_digit([3, 4]) == 3
+    assert first_digit([]) == null
+}
+
 const fn rows_from_empty(rows: list<list<i64>>) -> list<i64> => reduce(reduced_rows, rows, [])
 const fn rows_as_tree(rows: list<list<i64>>) -> list<i64> =>
     reduce{associative: true}(reduced_rows, rows)

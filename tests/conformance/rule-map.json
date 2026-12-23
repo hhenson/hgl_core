@@ -7899,6 +7899,7 @@
           "core_conformance::growing_ordered_fold_skips_invalid_positions",
           "core_conformance::growing_ordered_fold_waits_for_its_seed",
           "core_conformance::growing_ordered_fold_wires_the_selected_temporal_instance",
+          "core_conformance::value_ordered_fold_starts_at_a_null_zero",
           "core_conformance::value_ordered_fold_starts_at_its_zero"
         ],
         "language_accepted": [],
@@ -7956,6 +7957,7 @@
     "RED-8": {
       "cases": {
         "core_conformance": [
+          "core_conformance::value_ordered_fold_starts_at_a_null_zero",
           "core_conformance::value_ordered_fold_starts_at_its_zero",
           "core_conformance::value_reduce_fails_where_its_combiner_does",
           "core_conformance::value_reduce_is_selected_in_a_test",
@@ -11249,7 +11251,7 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 354,
+    "core_conformance": 355,
     "language_accepted": 302,
     "language_rejected": 663,
     "runtime": 565,
