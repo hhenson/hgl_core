@@ -78,7 +78,7 @@ a member is never narrowed from `T?` to `T`.
 
 In value code it maps ordinary collections by the same forms, and `f` is a value
 function that gives a result. A split argument that lacks a key or a position
-gives null.
+gives null to a parameter of `T?`, and fails the call at any other.
 
 Type Args:
     R: The child's result type.
@@ -94,7 +94,7 @@ Args:
 
 Options:
     - `join`: Which keys or positions to take, `.inner` by default. For lists of one fixed size the joins give the same positions.
-    - `keys`: The keys to use for a dictionary map. When omitted the join chooses them. Proposed (MAP-11): in value code it is a set, and not null.
+    - `keys`: The keys to use for a dictionary map. When omitted the join chooses them.
 
 Returns:
     One entry for each child from the cycle it starts. A failure leaving a
@@ -125,8 +125,8 @@ Validity:
     input from a published null with `valid`.
 
 Raises:
-    - `operator.no_candidate`: No argument splits, or the split arguments have incompatible collection types. Proposed (MAP-11): or, in a value function, a split argument can lack a key or a position and its parameter takes no null. Until hgl_core#804 is done, a call that names `.inner` or `.left` counts each of two split dictionaries or growing lists as one that can lack an entry.
-    - `call.role`: Proposed (MAP-11): that last call in the value code of a test or an application.
+    - `operator.no_candidate`: No argument splits, or the split arguments have incompatible collection types.
+    - `value.missing_key`, `value.index_out_of_range`: Proposed (MAP-11): in value code, or in a graph call with no connection, a split argument lacks a key, or a position, and its parameter takes no null.
 
 Examples:
     ~~~hgl
@@ -204,8 +204,9 @@ Examples:
 Rules:
     MAP-1, MAP-2, MAP-3, MAP-4, MAP-5, MAP-6, MAP-7, MAP-8, MAP-9, MAP-10, MAP-11, SET-1
 */
-export operator map<R, C, ...Ps, ...As, const key: str = "key">(
-    f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> C
+export operator map<R, C, ...Ps, ...As, const key: str = "key">{
+    const join: Join = .inner,
+}(f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> C
 
 # By position, over lists of one fixed size: written in HGL. One call of
 # `f` for each position, each given a pack made from `f`'s own parameters.
@@ -819,11 +820,10 @@ impl const fn reduce<V, N, const associative: bool = associative(f)>(
 
 # The value forms of `map`, one beside each form that gives a result (MAP-11).
 #
-# Whether a split argument can lack a key or a position is known from the
-# options a call names. `join` is a parameter, which no `requires` reads
-# (GEN-3, GEN-6e), so one candidate has no `join` and takes the calls that leave
-# it out, and one needs it. A call that gives `keys` has a candidate of its own.
-# hgl_core#804 has what this leaves out.
+# `join` and `keys` are read as the value they are. Where the keys, or the
+# positions, that they give are more than a split argument has, the read of the
+# missing entry is null for a parameter of `T?` and fails for one of `T`.
+# hgl_core#804 has what this leaves out, a function given whole.
 
 # An empty list of a parameter's type. An argument is whole where it has that
 # type, and split where it is a collection of it, so the readers below take one.
@@ -902,27 +902,14 @@ const fn map_positions<R, ...Ps, ...As, const key: str>(
             }})]
 }
 
-# By position. The shortest list gives the length, so each has every position.
-impl const fn map<R, ...Ps, ...As, const key: str = "key">(
-    f: const fn(...{Ps}) -> R, args: ...{As for f without key}) -> list<R>
-    requires any arg in arg_keys(As) { As[arg] in {list<Ps[arg]>, list<strip_null(Ps[arg])>} }
-          && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
-                                                   list<Ps[arg]>, list<strip_null(Ps[arg])>} }
-          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
-=> map_positions{key: key}(.inner, f, ...args)
-
-# By position, with a join named. A position that a list can lack is null, so
-# where another list splits too, each parameter that splits takes null.
+# By position. A position that the join takes and a list lacks is null for a
+# parameter of `T?`, and a failed read for one of `T`.
 impl const fn map<R, ...Ps, ...As, const key: str = "key">{
-    const join: Join,
+    const join: Join = .inner,
 }(f: const fn(...{Ps}) -> R, args: ...{As for f without key}) -> list<R>
     requires any arg in arg_keys(As) { As[arg] in {list<Ps[arg]>, list<strip_null(Ps[arg])>} }
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
                                                    list<Ps[arg]>, list<strip_null(Ps[arg])>} }
-          && !any arg in arg_keys(As) {
-              As[arg] == list<Ps[arg]> && strip_null(Ps[arg]) == Ps[arg]
-                  && any other in arg_keys(As) {
-                      other != arg && As[other] in {list<Ps[other]>, list<strip_null(Ps[other])>} } }
           && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 => map_positions{key: key}(join, f, ...args)
 
@@ -1028,41 +1015,21 @@ const fn map_under<K, R, ...Ps, ...As, const key: str>(
     return out
 }
 
-# Keyed. The keys are those every split dictionary has.
-impl const fn map<K, R, ...Ps, ...As, const key: str = "key">(
-    f: const fn(...{Ps}) -> R, args: ...{As for f without key}) -> dict<K, R>
-    requires any arg in arg_keys(As) { As[arg] in {dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
-          && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
-                                                   dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
-          && (!(key in arg_keys(Ps)) || Ps[key] == K)
-=> map_under{key: key}(map_joined_keys{key: key}(.inner, none_like<K>(), f, ...args), f, ...args)
-
-# Keyed, with a join named. A key that a dictionary can lack is null, so where
-# another one splits too, each parameter that splits takes null.
-impl const fn map<K, R, ...Ps, ...As, const key: str = "key">{
-    const join: Join,
-}(f: const fn(...{Ps}) -> R, args: ...{As for f without key}) -> dict<K, R>
-    requires any arg in arg_keys(As) { As[arg] in {dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
-          && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
-                                                   dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
-          && !any arg in arg_keys(As) {
-              As[arg] == dict<K, Ps[arg]> && strip_null(Ps[arg]) == Ps[arg]
-                  && any other in arg_keys(As) {
-                      other != arg && As[other] in {dict<K, Ps[other]>, dict<K, strip_null(Ps[other])>} } }
-          && (!(key in arg_keys(Ps)) || Ps[key] == K)
-=> map_under{key: key}(map_joined_keys{key: key}(join, none_like<K>(), f, ...args), f, ...args)
-
-# Keyed, with `keys` given. Each split dictionary can lack one of them.
+# Keyed. The keys are the set given, or else those of the join. A key that a
+# dictionary lacks is null for a parameter of `T?`, and a failed read for `T`.
 impl const fn map<K, R, ...Ps, ...As, const key: str = "key">{
     const join: Join = .inner,
-    keys: set<K>,
+    keys: set<K>? = null,
 }(f: const fn(...{Ps}) -> R, args: ...{As for f without key}) -> dict<K, R>
     requires any arg in arg_keys(As) { As[arg] in {dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
                                                    dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
-          && !any arg in arg_keys(As) { As[arg] == dict<K, Ps[arg]> && strip_null(Ps[arg]) == Ps[arg] }
           && (!(key in arg_keys(Ps)) || Ps[key] == K)
 {
+    if keys == null {
+        return map_under{key: key}(
+            map_joined_keys{key: key}(join, none_like<K>(), f, ...args), f, ...args)
+    }
     var chosen: dict<K, bool> = {:}
     for member in keys { chosen[member] = true }
     return map_under{key: key}(chosen, f, ...args)
