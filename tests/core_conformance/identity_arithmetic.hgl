@@ -133,10 +133,11 @@ test identity_arithmetic_takes_an_integer_literal_as_a_price {
 # operand's type, so its integers are `f64` here (EXPR-5, OPS-9). These graphs
 # are checked and no test runs them: the hgraph target does not write a
 # constant connection of these types yet (hgl-compiler#449).
-impl const fn add_(lhs: list<f64>, rhs: list<f64>) -> list<f64> => rhs
+# `+` of a list and of a dictionary is core's (COLL-8). A candidate declared
+# outside a test would replace it in every module of the program, so the cases
+# that need another `+` declare it in a test.
 impl const fn sub_(lhs: list<f64>, rhs: list<f64>) -> list<f64> => lhs
 impl const fn neg_(value: list<f64>) -> list<f64> => value
-impl const fn add_(lhs: dict<str, f64>, rhs: dict<str, f64>) -> dict<str, f64> => rhs
 impl const fn add_(lhs: tuple<f64, i64>, rhs: tuple<f64, i64>) -> tuple<f64, i64> =>
     (lhs[0] + rhs[0], lhs[1] + rhs[1])
 
@@ -618,6 +619,8 @@ Status:
     agreed
 */
 test identity_arithmetic_reads_a_gap_in_a_list_of_floats {
+    impl const fn add_(lhs: list<f64>, rhs: list<f64>) -> list<f64> => rhs
+
     assert eval list_prices_sum(
         lhs: [[1.0], _],
         rhs: [_, delta<list<f64>>(updated: {0: 5.0, 2: 3.0})]) == [1.0, 5.0]
@@ -680,7 +683,9 @@ test identity_arithmetic_leaves_out_a_growing_list_that_shrinks_to_a_gap {
 An empty list or dictionary is a value, so identity arithmetic combines it.
 
 The operand that shrinks to size zero, or loses its last key, is the one the
-value operation gives. The other operand is not the result alone.
+value operation gives. The other operand is not the result alone. The `+` of
+`list<f64>` is the one that `identity_arithmetic_reads_a_gap_in_a_list_of_floats`
+declares.
 
 Rules:
     OPS-9, TADD-3, TIME-7, TIME-9
@@ -689,6 +694,8 @@ Status:
     agreed
 */
 test identity_arithmetic_combines_an_operand_that_becomes_empty {
+    impl const fn add_(lhs: dict<str, f64>, rhs: dict<str, f64>) -> dict<str, f64> => rhs
+
     fn prices_total(lhs: list<f64>, rhs: list<f64>) -> list<f64> => lhs +{invalid: .identity} rhs
     fn prices_difference(lhs: list<f64>, rhs: list<f64>) -> list<f64> =>
         lhs -{invalid: .identity} rhs
