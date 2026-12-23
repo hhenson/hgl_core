@@ -89,8 +89,12 @@ proposed; `hgl/` does not declare its example's `_dict_get` yet
   and a candidate declared outside core of `getitem_` for the `T?` or
   `result` of a list, a dictionary or a tuple, or of `getattr_` for that
   of a struct, an `error` or a native type, rejects where declared
-  (GEN-19e, conditions 1 and 4-6). This covers reads only, not an
-  assignment into a place that holds a `T?` or a `result`.
+  (GEN-19e, conditions 1 and 4-6). An assignment through a place that
+  holds the `T?` of one of those is closed in the same way: it is the
+  assignment into the `T`, by brackets, by a dot, or by `setitem_` or
+  `setattr_` called by name, and no program's candidate is asked
+  (GEN-20g, condition 1). A `result` is not assigned through: the
+  assignment rejects (GEN-20g, condition 5).
 
   A generic body that needs core's own result of an exported operator,
   over types that name its parameters, has no concrete candidate to rely
