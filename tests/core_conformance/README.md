@@ -10,6 +10,9 @@ source is `hgl/`.
 | Part | What it checks |
 | --- | --- |
 | `scalar_operator_wrappers` | Operand order, numeric precision, tolerance options, special values and text repeated a count |
+| `absolute_value` | `abs` of the three types, their least values, signed zero, NaN and infinity, beside the option `abs`, lifted, and for a program's type |
+| `abs_always_less` | Isolated module (`core_conformance.abs_always_less`) checking `abs` with test-scoped `lt_` and `le_` for its three types returning true, and `compare_` for two `f64` and two durations returning `less` |
+| `abs_never_less` | Isolated module (`core_conformance.abs_never_less`) checking `abs` with test-scoped `lt_` and `le_` for its three types returning false, and `compare_` for two `f64` and two durations returning `greater` |
 | `numeric_constants` | Folded numeric constants against required constants and node evaluation, including special values and failures |
 | `read_identities` | Exported `getitem_` and `getattr_` identities with test-local value, temporal, lifted, failure, and growing-list cases |
 | `duration_remainder` | Remainder of two durations, signs, identity, least duration and `zero` policies |
@@ -35,6 +38,7 @@ source is `hgl/`.
 | `output` | Output to each process stream and publications from a writing handler |
 | `diagnostics` | Value-code diagnostic bytes, explicit marks, wall time, handler publications, the graph and trigger forms' sampling, validity and marks, and lines written during wiring or at start |
 | `tenors` | Tenor arithmetic, text, calendar extension and rolling rules |
+| `weekdays` | `day_of_week` of a date and of both types with a time in it, the numbers of `DayOfWeek`, lifted, and for a program's type |
 | `business_days_never_greater` | Isolated module (`core_conformance.business_days_never_greater`) checking business-day counts with a test-scoped `gt_(i64, i64)` returning false |
 | `business_days_always_less` | Isolated module (`core_conformance.business_days_always_less`) checking business-day counts with a test-scoped `lt_(i64, i64)` returning true |
 | `rolling_always_equal` | Isolated module (`core_conformance.rolling_always_equal`) checking the four rolling rules with a test-scoped `eq_(Rolling, Rolling)` returning true |

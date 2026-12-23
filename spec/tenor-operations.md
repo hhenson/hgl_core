@@ -1,7 +1,8 @@
 # Tenors and calendars
 
 Status: TEN-1 through TEN-12 are agreed. `hgl/` does not yet declare
-`end_of_month`, `day_of_week` or `DayOfWeek` (TEN-10 to TEN-12).
+`end_of_month` (TEN-10), nor the candidate of `day_of_week` for a
+`zoned_datetime` (TEN-11).
 
 ## Scope and API
 
@@ -21,9 +22,10 @@ a moved date is rolled onto one.
 | `Weekdays` | A struct with no field: the calendar on which every day but a Saturday and a Sunday is a business day |
 | `Rolling` | An enum: `following`, `modified_following`, `preceding`, `modified_preceding` |
 
-`business_day`, `roll`, `Weekdays` and `Rolling` are declared in
-`hgl/core/calendar.hgl`, with the candidates that move a date. A tenor's
-own arithmetic, order and text are native, in `hgl/native/tenors.hgl`.
+`business_day`, `roll`, `Weekdays`, `Rolling`, `day_of_week` and
+`DayOfWeek` are declared in `hgl/core/calendar.hgl`, with the candidates
+that move a date. A tenor's own arithmetic, order and text are native, in
+`hgl/native/tenors.hgl`.
 
 ## Rules
 
@@ -190,9 +192,9 @@ A tenor's own arithmetic, order, and text (TEN-2, TEN-3, TEN-9):
 | `convert<str>(13D)`; `convert<str>(18M)` | `"1W6D"`; `"1Y6M"` |
 | `convert<str>(-(13D))`; `convert<str>(1M - 1D)` | `"-1W6D"`; `"1M-1D"` |
 
-Month ends and weekdays (TEN-10 to TEN-12). Conformance planned.
-2026-02-28 is a Saturday. The two September values denote the same
-instant:
+Month ends and weekdays (TEN-10 to TEN-12). Conformance planned for
+`end_of_month` and for the weekday of a `zoned_datetime`. 2026-02-28 is a
+Saturday. The two September values denote the same instant:
 
 | Expression | Result |
 | --- | --- |
