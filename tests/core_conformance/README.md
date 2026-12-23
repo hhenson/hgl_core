@@ -47,7 +47,7 @@ source is `hgl/`.
 | `debug_print_format_candidate` | Isolated module (`core_conformance.debug_print_format_candidate`) checking `debug_print` in a graph, with and without `trigger`, under test-scoped temporal candidates of `format` that fail the run |
 | `logging_names` | Isolated module (`core_conformance.logging_names`) checking that a module can declare its own `log` beside `log_message` |
 | `value_filters` | `ok_value`, `err_value` and `not_null`: what each drops, a value kept through a drop, a withdrawn input, a null inside a success and errors of another type |
-| `zoned_datetimes` | A duration added to a zoned datetime, and equality by instant and zone or as UTC |
+| `zoned_datetimes` | A duration added to a zoned datetime, equality by instant and zone or as UTC, both ends of the instant range, an elapsed hour across London's repeated hour, and a skipped local time |
 
 Run `hgl test hgl tests/core_conformance --target hgraph --test-path tests/core_conformance`
 from the core checkout with that target installed; omitting `--test-path` also
