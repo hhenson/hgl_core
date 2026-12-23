@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 283,
+  "cases_with_more_than_three_rules": 282,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "51075fb6883564c88cbf2a044bd9c177db6334a9",
   "rules": {
@@ -5372,6 +5372,7 @@
           "core_conformance::collection_conversion_preserves_selection",
           "core_conformance::collection_conversions_compose",
           "core_conformance::collection_conversions_of_nullable_members",
+          "core_conformance::constant_map_reads_a_missing_entry",
           "core_conformance::contextual_literals_with_comparison_defaults",
           "core_conformance::day_of_week_takes_a_programs_own_type",
           "core_conformance::debug_print_plain_during_wiring",
@@ -5445,7 +5446,6 @@
           "conformance.language.rejected::automatic",
           "conformance.language.rejected::board",
           "conformance.language.rejected::bool_comparison_as_a_cmp_result",
-          "conformance.language.rejected::chosen_keys_in_a_value_function",
           "conformance.language.rejected::collection_without_part_conversion",
           "conformance.language.rejected::crossed_readings_in_the_reverse_declaration_order",
           "conformance.language.rejected::crossed_readings_of_concrete_candidates",
@@ -5466,8 +5466,6 @@
           "conformance.language.rejected::manifest_ref_operator",
           "conformance.language.rejected::morning",
           "conformance.language.rejected::noon",
-          "conformance.language.rejected::outer_map_in_a_value_function",
-          "conformance.language.rejected::outer_map_in_value_code_of_a_test",
           "conformance.language.rejected::resultless_map_in_a_value_function",
           "conformance.language.rejected::station",
           "conformance.language.rejected::unwritten_part_nullable_text",
@@ -5515,8 +5513,7 @@
           "conformance.language.rejected::configured_rounding",
           "conformance.language.rejected::custom_eq_option_does_not_configure_ne",
           "conformance.language.rejected::empty_tuple_with_invalid_policy",
-          "conformance.language.rejected::option_membership_rejects_a_missing_string_front_candidate",
-          "conformance.language.rejected::outer_map_in_value_code_of_a_test"
+          "conformance.language.rejected::option_membership_rejects_a_missing_string_front_candidate"
         ],
         "runtime": [
           "conformance.runtime::a_function_that_gives_no_result_selects_the_outputless_candidate",
@@ -6853,11 +6850,13 @@
     "MAP-11": {
       "cases": {
         "core_conformance": [
+          "core_conformance::constant_map_reads_a_missing_entry",
           "core_conformance::value_map_fails_where_its_function_does",
           "core_conformance::value_map_gives_an_argument_whole",
           "core_conformance::value_map_gives_its_key",
           "core_conformance::value_map_is_selected_in_a_test",
           "core_conformance::value_map_joins",
+          "core_conformance::value_map_reads_a_missing_entry",
           "core_conformance::value_map_takes_a_bare_operator",
           "core_conformance::value_map_takes_each_collection",
           "core_conformance::value_map_takes_given_keys",
@@ -6866,9 +6865,6 @@
         ],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::chosen_keys_in_a_value_function",
-          "conformance.language.rejected::outer_map_in_a_value_function",
-          "conformance.language.rejected::outer_map_in_value_code_of_a_test",
           "conformance.language.rejected::resultless_map_in_a_value_function",
           "conformance.language.rejected::value_fixed_map_with_a_text_key",
           "conformance.language.rejected::value_list_map_with_a_text_key",
@@ -6969,12 +6965,12 @@
           "core_conformance::keyed_map_waits_for_its_explicit_key_set",
           "core_conformance::keyed_outer_join_keeps_children_across_changes_to_one_input",
           "core_conformance::value_map_joins",
+          "core_conformance::value_map_reads_a_missing_entry",
           "core_conformance::value_map_takes_each_collection",
           "core_conformance::value_map_takes_given_keys"
         ],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::chosen_keys_in_a_value_function",
           "conformance.language.rejected::map_positional_with_keys"
         ],
         "runtime": [
@@ -6997,6 +6993,7 @@
         "core_conformance": [
           "core_conformance::fixed_lists_share_their_size_as_the_position_count",
           "core_conformance::value_map_joins",
+          "core_conformance::value_map_reads_a_missing_entry",
           "core_conformance::value_map_takes_each_collection"
         ],
         "language_accepted": [],
@@ -7071,6 +7068,7 @@
     "MAP-8": {
       "cases": {
         "core_conformance": [
+          "core_conformance::constant_map_reads_a_missing_entry",
           "core_conformance::fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position",
           "core_conformance::fixed_map_runs_resultless_children_for_a_nullable_parameter",
           "core_conformance::keyed_map_exposes_keys_before_the_first_tick",
@@ -10207,7 +10205,6 @@
           "conformance.language.rejected::an_operator_with_a_temporal_candidate_outside_an_eval",
           "conformance.language.rejected::dense_trace_cell_rejects_engine_time",
           "conformance.language.rejected::eval_const_argument_rejects_engine_time",
-          "conformance.language.rejected::outer_map_in_value_code_of_a_test",
           "conformance.language.rejected::timed_trace_cells_reject_engine_time"
         ],
         "runtime": [
@@ -11557,9 +11554,9 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 377,
+    "core_conformance": 379,
     "language_accepted": 306,
-    "language_rejected": 679,
+    "language_rejected": 676,
     "runtime": 618,
     "runtime_realtime": 2
   }
