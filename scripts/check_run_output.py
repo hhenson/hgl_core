@@ -51,9 +51,19 @@ def stream_bytes(lines):
     return "".join(line + "\n" for line in lines).encode("utf-8")
 
 
+def unique_keys(pairs):
+    """A JSON object, refusing the repeated key that `json` would resolve to its last value."""
+    data = {}
+    for key, value in pairs:
+        if key in data:
+            raise ValueError(f"repeated key {key!r}")
+        data[key] = value
+    return data
+
+
 def load_expectations(path):
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        data = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
     except (OSError, ValueError) as error:
         raise ExpectationError(f"cannot read {path}: {error}") from error
     if not isinstance(data, dict) or not data:
