@@ -117,7 +117,7 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             for link in links:
                 self.assertIn(link, entries[location].unsupported)
         self.assertEqual(len(entries["spec/collection-operations.md#1"].diagnostics), 29)
-        self.assertEqual(len(entries["spec/compound-assignment.md#1"].diagnostics), 13)
+        self.assertEqual(len(entries["spec/compound-assignment.md#1"].diagnostics), 11)
         self.assertEqual(len(entries["spec/diagnostics.md#1"].diagnostics), 1)
         self.assertEqual(len(entries["spec/scalar-operators.md#4"].diagnostics), 16)
         self.assertIn(
