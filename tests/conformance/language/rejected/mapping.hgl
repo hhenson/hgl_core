@@ -80,6 +80,49 @@ fn map_without_a_split(price: f64, factor: f64) -> list<f64, 2> {
     return map(mapping_rejection_scale, factor: factor, price: price)
 }
 
+const fn mapping_rejection_sum(left: i64, right: i64) -> i64 => left + right
+
+# In a graph a child waits where its list has no such position. This fixture
+# checks, in contrast to the two rejections below.
+fn outer_map_in_a_graph(xs: list<i64>, ys: list<i64>) -> list<i64> =>
+    map{join: .outer}(mapping_rejection_sum, xs, ys)
+
+/**
+In a value function no candidate gives a missing position to a parameter that
+takes no null.
+
+The sentence of MAP-11 on such a call is proposed.
+
+Rules:
+    MAP-11, GEN-5
+
+Status:
+    proposed
+*/
+const fn outer_map_in_a_value_function(xs: list<i64>, ys: list<i64>) -> list<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map{join: .outer}(mapping_rejection_sum, xs, ys)
+}
+
+/**
+In a test's value code the temporal candidate takes the same call, which
+rejects as a call of a temporal function.
+
+The sentence of MAP-11 on such a call is proposed.
+
+Rules:
+    MAP-11, GEN-5, GEN-6, TST-3
+
+Status:
+    proposed
+*/
+test outer_map_in_value_code_of_a_test {
+    let xs: list<i64> = [1, 2]
+    let ys: list<i64> = [10]
+    # expect-error(function-kind, "call.role")
+    assert map{join: .outer}(mapping_rejection_sum, xs, ys) == [11]
+}
+
 /**
 A map rejects when its split arguments mix a dictionary and a list.
 

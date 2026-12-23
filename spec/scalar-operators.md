@@ -308,18 +308,21 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   dictionary as COLL-8 and COLL-9 say: a list field is joined by `+`.
   Core declares these as value candidates, each of which requires of every
   part a value candidate of the operator that gives the part's own type (the
-  language's GEN-16). So `/` rejects for a struct with an `i64` field, as it
-  gives an `f64`, and `*` rejects for one with a list field
-  (`operator.no_candidate`). The program then declares the operator for that
-  part's type, or for the whole type. One declared for the whole type is more
-  specific than core's and is the one selected (the language's GEN-5).
-  A part of type `T?` that is null in either operand is null in the result. In
-  a graph the call is lifted, and waits until each operand is whole (the
-  language's FN-12). OPS-9 says what a null part, and one with no value, give
-  under `invalid: .identity`. The comparisons are OPS-12's and OPS-14's, not
-  this rule's. Proposed: core's candidates declare no option, and each part
-  takes its operator's defaults. Proposed: two values typed as one abstract
-  struct have no candidate of core's.
+  language's GEN-16). Of a part of type `T?` each requires the operator of `T`,
+  since a requirement reads no `T?` as its `T` (GEN-16c). So `/` rejects for a
+  struct with an `i64` field, as it gives an `f64`, and `*` rejects for one with
+  a list field (`operator.no_candidate`). The program then declares the operator
+  for that part's type, or for the whole type. One declared for the whole type is
+  more specific than core's and is the one selected (the language's GEN-5).
+  A part of type `T?` that is null in either operand is null in the result, and
+  unary `-` of a null part is null. The operator of `T` is never given the null,
+  and the program need declare none for `T?`. Proposed: one that it does declare
+  for `T?` is not called. In a graph the call is lifted, and waits until each
+  operand is whole (the language's FN-12). OPS-9 says what a null part, and one
+  with no value, give under `invalid: .identity`. The comparisons are OPS-12's
+  and OPS-14's, not this rule's. Proposed: core's candidates declare no option,
+  and each part takes its operator's defaults. Proposed: two values typed as one
+  abstract struct have no candidate of core's.
 
 | Operator | Operands | Result |
 | --- | --- | --- |
@@ -634,6 +637,11 @@ struct Quote {
     ask: f64
 }
 
+struct Order {
+    price: f64
+    size: i64?
+}
+
 test part_by_part {
     let quote = Quote(bid: 1.0, ask: 2.0)
     let move = Quote(bid: 0.5, ask: 0.5)
@@ -643,6 +651,14 @@ test part_by_part {
 
     let count: tuple<i64, str> = (1, "a")
     assert count + count == (2, "aa")
+
+    let sized = Order(price: 1.0, size: 2)
+    let unsized = Order(price: 1.0, size: null)
+    assert sized + sized == Order(price: 2.0, size: 4)         # `+` of `i64`
+    assert sized + unsized == Order(price: 2.0, size: null)
+    assert unsized + sized == Order(price: 2.0, size: null)
+    assert -sized == Order(price: -1.0, size: -2)
+    assert -unsized == Order(price: -1.0, size: null)
 }
 ```
 

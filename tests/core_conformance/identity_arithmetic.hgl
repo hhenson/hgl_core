@@ -370,6 +370,34 @@ test identity_arithmetic_of_other_whole_values {
         [ok(1), err(error(message: "no quote", code: "convert.invalid"))]
 }
 
+/**
+A bracketed literal beside a set is read as that set's type, so the two
+operands have one type. The literal is always valid: it is the result alone
+while the set has no value.
+
+The `+` is the one that `identity_arithmetic_of_other_whole_values` declares,
+which gives its right operand. The `-` here gives its left one.
+
+Rules:
+    OPS-9, EXPR-9, TADD-1, TST-1
+
+Status:
+    agreed
+*/
+test identity_arithmetic_reads_a_literal_as_a_set {
+    impl const fn sub_(lhs: set<i64>, rhs: set<i64>) -> set<i64> => lhs
+    impl const fn neg_(value: set<i64>) -> set<i64> => value
+
+    fn set_plus_literal(members: set<i64>) -> set<i64> => members +{invalid: .identity} [1]
+    fn set_less_literal(members: set<i64>) -> set<i64> => members -{invalid: .identity} [1]
+    fn literal_plus_set(members: set<i64>) -> set<i64> => [1] +{invalid: .identity} members
+
+    let change = delta<set<i64>>(added: {2,}, removed: {1,})
+    assert eval set_plus_literal(members: [_, {2,}]) == [{1,}, _]
+    assert eval set_less_literal(members: [_, {2,}]) == [{1,}, change]
+    assert eval literal_plus_set(members: [_, {2,}]) == [{1,}, change]
+}
+
 fn nullable_total(lhs: i64?, rhs: i64?) -> i64? => lhs +{invalid: .identity} rhs
 fn nullable_change(lhs: i64?, rhs: i64?) -> i64? => lhs -{invalid: .identity} rhs
 
