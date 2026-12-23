@@ -104,9 +104,87 @@ const fn outer_map_in_a_value_function(xs: list<i64>, ys: list<i64>) -> list<i64
     return map{join: .outer}(mapping_rejection_sum, xs, ys)
 }
 
+const fn mapping_rejection_same(member: i64) -> i64 => member
+
 /**
-In a test's value code the temporal candidate takes the same call, which
-rejects as a call of a temporal function.
+A key that the call gives is one a dictionary can lack.
+
+The sentence of MAP-11 on such a call is proposed.
+
+Rules:
+    MAP-11, MAP-5, GEN-5
+
+Status:
+    proposed
+*/
+const fn chosen_keys_in_a_value_function(xs: dict<str, i64>) -> dict<str, i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map{keys: {"a",}}(mapping_rejection_same, xs)
+}
+
+/**
+The injected key of a list is its position, an `i64`, in a value function too.
+
+Rules:
+    MAP-11, MAP-9
+
+Status:
+    agreed
+*/
+const fn value_list_map_with_a_text_key(xs: list<i64>) -> list<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(keyed_callback_with_text_key, xs)
+}
+
+/**
+The same holds of a list of a fixed size.
+
+Rules:
+    MAP-11, MAP-9
+
+Status:
+    agreed
+*/
+const fn value_fixed_map_with_a_text_key(xs: list<i64, 2>) -> list<i64, 2> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(keyed_callback_with_text_key, xs)
+}
+
+const fn mapping_rejection_ignored(member: i64) { }
+
+/**
+Value code writes a loop where the function gives no result.
+
+The sentence of MAP-11 on such a function is proposed.
+
+Rules:
+    MAP-11, GEN-5
+
+Status:
+    proposed
+*/
+const fn resultless_map_in_a_value_function(xs: list<i64>) {
+    # expect-error(operator, "operator.no_candidate")
+    map(mapping_rejection_ignored, xs)
+}
+
+/**
+In a value function too a map needs an argument that splits.
+
+Rules:
+    MAP-11, MAP-3
+
+Status:
+    agreed
+*/
+const fn value_map_without_a_split(x: i64) -> list<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(mapping_rejection_same, x)
+}
+
+/**
+In a test's value code the temporal candidate takes the call of
+`outer_map_in_a_value_function`, which rejects as a call of a temporal function.
 
 The sentence of MAP-11 on such a call is proposed.
 

@@ -1,17 +1,21 @@
 # Mapping and reduction
 
 Status: MAP-1 through MAP-11, RED-1 through RED-8 and SET-1 through SET-3
-are agreed, but for the sentences of MAP-2, MAP-5, MAP-11, RED-2 and
-RED-8 that begin "Proposed:". `hgl/` declares the value candidates of RED-8,
-and not yet those of MAP-11. MAP-2's two, the selection of a function given
-bare, stay proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
-`reduce` and defines their fixed-size candidates and the value candidates. The
-other candidates declare native implementation obligations. `hgl/` declares `keys`, and
-not yet `union`, `intersection` or `difference`. The properties of `add_`
-and `mul_` are declared under RED-7. The fixed-size bodies follow RED-2 for
-invalid positions and nullable combiners, but that they still give a
-nullable combiner null for a struct, a tuple or a fixed-size list that
-cannot be read whole.
+are agreed, but for the sentences of MAP-2, MAP-5, MAP-11, RED-2 and RED-8
+that begin "Proposed:". `hgl/` declares the value candidates of RED-8 and
+MAP-11. Those of MAP-11 do not yet take three calls (hgl_core#804). Two are
+over dictionaries or growing lists, where two arguments split: one that
+names `.inner`, where a split parameter takes no null, and one that names
+`.left`, where the first split parameter alone takes none. The third gives a
+function whole. MAP-2's two, the selection of a function given bare, stay
+proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
+`reduce` and defines their fixed-size candidates and the value candidates.
+The other candidates declare native implementation obligations. `hgl/`
+declares `keys`, and not yet `union`, `intersection` or `difference`. The
+properties of `add_` and `mul_` are declared under RED-7. The fixed-size
+bodies follow RED-2 for invalid positions and nullable combiners, but that
+they still give a nullable combiner null for a struct, a tuple or a
+fixed-size list that cannot be read whole.
 
 ## Scope and API
 
@@ -36,10 +40,10 @@ while the program runs (CTRL-7): these operators do.
 ```hgl
 export enum Join { inner, outer, left }
 
-# The operator: a function, then that function's own arguments.
-export operator map<R, C, ...Ps, ...As, const key: str = "key">{
-    const join: Join = .inner,
-}(f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> C
+# The operator: a function, then that function's own arguments. `join` and
+# `keys` are options of its candidates (the language's GEN-6).
+export operator map<R, C, ...Ps, ...As, const key: str = "key">(
+    f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> C
 
 # Keyed: at least one argument is a dictionary of its parameter's type,
 # and every argument is that or its parameter's own type.
@@ -431,8 +435,9 @@ of `T?`.
   The result holds `f`'s result for each key, or each position, of the join
   that MAP-5 and MAP-6 give. `key`, `join` and `keys` mean what they do in a
   graph, and the parameter that `key` names takes the key, or the position, as
-  a value (MAP-9). A split argument that lacks the key or the position gives
-  null to a parameter of `T?`. Proposed: where the join lets a split argument
+  a value (MAP-9). Proposed: `keys` is a set there, and not null. A split
+  argument that lacks the key or the position gives null to a parameter of
+  `T?`. Proposed: where the join lets a split argument
   lack one, under `.outer`, `.left` or a given `keys`, its parameter is a
   `T?`, and no value candidate takes the call otherwise: it rejects with
   `operator.no_candidate` in a value function or a runtime body, and with
@@ -651,13 +656,18 @@ members `scaled` would have to narrow (MAP-2);
 `reduce(spread, prices, 0.0)`, where `spread` is not known to be
 associative and `prices` is a dictionary (RED-4). No execution is claimed.
 
-Accepted illustration of MAP-11, a fragment; conformance planned:
+Accepted illustration of MAP-11, a fragment:
 
 ```hgl
 const fn doubled(prices: list<f64>) -> list<f64> => map(mul_, prices, 2.0)
 
+const fn scaled(price: f64, factor: f64) -> f64 => price * factor
+
+const fn halved(prices: dict<str, f64>) -> dict<str, f64> => map(scaled, prices, 0.5)
+
 test in_value_code {
     assert doubled([1.0, 2.0]) == [2.0, 4.0]
+    assert halved({"a": 3.0}) == {"a": 1.5}
     let left: list<i64> = [1, 2, 3]
     let right: list<i64> = [10, 20]
     assert map(add_, left, right) == [11, 22]       # the shorter (MAP-6)
@@ -665,6 +675,7 @@ test in_value_code {
 ```
 
 `mul_` and `add_` are given bare, which rests on MAP-2's proposed selection.
+`scaled`, whose types are written, does not.
 
 Accepted illustration of RED-8, a fragment:
 

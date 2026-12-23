@@ -219,19 +219,6 @@
         28
       ]
     },
-    "spec/mapping.md#2": {
-      "unsupported": "The forms of `map` for value code are slice 2 of hgl_core#752.",
-      "diagnostics": [
-        {
-          "code": "type.mismatch",
-          "line": 1
-        },
-        {
-          "code": "call.role",
-          "line": 7
-        }
-      ]
-    },
     "spec/numeric-operators.md#1": {
       "scope": {
         "body": "expressions",
