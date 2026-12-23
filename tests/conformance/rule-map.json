@@ -4166,12 +4166,14 @@
           "core_conformance::conversion_options_are_lifted_inputs",
           "core_conformance::debug_print_plain_during_wiring",
           "core_conformance::duration_remainder_in_graph",
+          "core_conformance::lifted_abs_ticks_with_its_operand",
           "core_conformance::lifted_comparison_defaults_in_a_graph",
           "core_conformance::lifted_empty_enum_conversion",
           "core_conformance::lifted_empty_enum_failure_escapes",
           "core_conformance::lifted_enum_conversions",
           "core_conformance::lifted_nullable_empty_enum_publishes_null",
           "core_conformance::lifted_value_getitem_reads_lookup_and_repeat",
+          "core_conformance::lifted_weekday_ticks_with_its_operand",
           "core_conformance::unconfigured_arithmetic_uses_lifting"
         ],
         "language_accepted": [],
@@ -5054,6 +5056,8 @@
     "GEN-4": {
       "cases": {
         "core_conformance": [
+          "core_conformance::abs_takes_a_programs_own_type",
+          "core_conformance::day_of_week_takes_a_programs_own_type",
           "core_conformance::explicit_getitem_selects_temporal_candidate_in_graph"
         ],
         "language_accepted": [
@@ -5083,16 +5087,20 @@
     "GEN-5": {
       "cases": {
         "core_conformance": [
+          "core_conformance.abs_always_less::abs_ignores_an_order_that_always_holds",
+          "core_conformance.abs_never_less::abs_ignores_an_order_that_never_holds",
           "core_conformance.business_days_always_less::business_days_always_less_does_not_affect_counts",
           "core_conformance.business_days_never_greater::business_days_never_greater_does_not_affect_counts",
           "core_conformance.rolling_always_equal::rolling_always_equal_does_not_affect_rules",
           "core_conformance::a_program_compare_for_the_parent_is_selected",
           "core_conformance::a_struct_own_compare_is_not_used_through_the_parent",
+          "core_conformance::abs_takes_a_programs_own_type",
           "core_conformance::accepted_cases_run_on_cpp",
           "core_conformance::collection_conversion_preserves_selection",
           "core_conformance::collection_conversions_compose",
           "core_conformance::collection_conversions_of_nullable_members",
           "core_conformance::contextual_literals_with_comparison_defaults",
+          "core_conformance::day_of_week_takes_a_programs_own_type",
           "core_conformance::debug_print_plain_during_wiring",
           "core_conformance::delta_atomic_nullable_member_text",
           "core_conformance::delta_nested_and_custom_text",
@@ -5150,6 +5158,7 @@
         ],
         "language_rejected": [
           "cold.bell::ring",
+          "conformance.language.rejected::abs_rejects_a_tenor",
           "conformance.language.rejected::afternoon",
           "conformance.language.rejected::an_instance_returns_the_type_its_candidate_gives",
           "conformance.language.rejected::an_instance_selects_a_var_candidate_its_argument_cannot_take",
@@ -5165,6 +5174,7 @@
           "conformance.language.rejected::crossed_readings_with_a_generic_first_candidate",
           "conformance.language.rejected::crossed_specificity_is_ambiguous_at_r6",
           "conformance.language.rejected::crossed_widenings_are_ambiguous_at_r5",
+          "conformance.language.rejected::day_of_week_rejects_a_time",
           "conformance.language.rejected::delta_member_without_text",
           "conformance.language.rejected::delta_nullable_dict_member_without_text",
           "conformance.language.rejected::delta_nullable_list_member_without_text",
@@ -5495,7 +5505,9 @@
     },
     "IDX-8": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::a_date_with_a_time_has_its_weekday"
+        ],
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [],
@@ -6870,6 +6882,7 @@
     "NUM-11": {
       "cases": {
         "core_conformance": [
+          "core_conformance::abs_stands_beside_the_option_abs",
           "core_conformance::const_equality_matches_runtime",
           "core_conformance::const_inequality_matches_runtime"
         ],
@@ -6917,9 +6930,20 @@
     },
     "NUM-13": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance.abs_always_less::abs_ignores_an_order_that_always_holds",
+          "core_conformance.abs_never_less::abs_ignores_an_order_that_never_holds",
+          "core_conformance::abs_drops_the_sign",
+          "core_conformance::abs_of_a_least_value_is_out_of_range",
+          "core_conformance::abs_of_special_values",
+          "core_conformance::abs_stands_beside_the_option_abs",
+          "core_conformance::abs_takes_a_programs_own_type",
+          "core_conformance::lifted_abs_ticks_with_its_operand"
+        ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::abs_rejects_a_tenor"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -6940,6 +6964,8 @@
     "NUM-2": {
       "cases": {
         "core_conformance": [
+          "core_conformance::abs_of_a_least_value_is_out_of_range",
+          "core_conformance::abs_of_special_values",
           "core_conformance::const_addition_matches_runtime",
           "core_conformance::const_division_matches_runtime",
           "core_conformance::const_equality_matches_runtime",
@@ -7165,6 +7191,7 @@
       "cases": {
         "core_conformance": [
           "core_conformance::a_duration_moves_a_zoned_instant",
+          "core_conformance::abs_of_a_least_value_is_out_of_range",
           "core_conformance::reverse_instant_addition"
         ],
         "language_accepted": [],
@@ -8750,9 +8777,16 @@
     },
     "TEN-11": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::a_date_has_its_weekday",
+          "core_conformance::a_date_with_a_time_has_its_weekday",
+          "core_conformance::day_of_week_takes_a_programs_own_type",
+          "core_conformance::lifted_weekday_ticks_with_its_operand"
+        ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::day_of_week_rejects_a_time"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -8761,7 +8795,9 @@
     },
     "TEN-12": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::weekdays_are_numbered_from_monday"
+        ],
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [],
@@ -9412,6 +9448,8 @@
     "TST-1": {
       "cases": {
         "core_conformance": [
+          "core_conformance.abs_always_less::abs_ignores_an_order_that_always_holds",
+          "core_conformance.abs_never_less::abs_ignores_an_order_that_never_holds",
           "core_conformance.business_days_always_less::business_days_always_less_does_not_affect_counts",
           "core_conformance.business_days_never_greater::business_days_never_greater_does_not_affect_counts",
           "core_conformance.cmp_result_always_equal::cmp_result_always_equal_does_not_affect_defaults",
@@ -10389,7 +10427,8 @@
           "core_conformance::lifted_empty_enum_failure_escapes",
           "core_conformance::lifted_enum_conversions",
           "core_conformance::lifted_nullable_empty_enum_publishes_null",
-          "core_conformance::runtime_owned_enum_conversions"
+          "core_conformance::runtime_owned_enum_conversions",
+          "core_conformance::weekdays_are_numbered_from_monday"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -10890,12 +10929,10 @@
     "CORE-9",
     "CORE-10",
     "IDX-7",
-    "IDX-8",
     "MAP-11",
     "RED-8",
     "SET-2",
     "SET-3",
-    "NUM-13",
     "NUM-14",
     "OPS-15",
     "CSVC-1",
@@ -10943,8 +10980,6 @@
     "CSVC-30",
     "CSVC-31",
     "TEN-10",
-    "TEN-11",
-    "TEN-12",
     "CONF-1",
     "CONF-2",
     "CONF-3",
@@ -10968,9 +11003,9 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 303,
+    "core_conformance": 316,
     "language_accepted": 302,
-    "language_rejected": 639,
+    "language_rejected": 641,
     "runtime": 560,
     "runtime_realtime": 2
   }

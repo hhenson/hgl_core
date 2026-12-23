@@ -8,8 +8,9 @@ module core
 # are in hgl/native/scalar_operators.hgl, the capabilities in
 # hgl/native/capabilities.hgl, the endpoint operations in
 # hgl/native/endpoints.hgl, the list operations in hgl/native/lists.hgl
-# and a tenor's in hgl/native/tenors.hgl. The calendar, the rolling rule
-# and the candidates that move a date are in hgl/core/calendar.hgl.
+# and a tenor's in hgl/native/tenors.hgl. The calendar, the rolling rule,
+# the candidates that move a date and the weekday are in
+# hgl/core/calendar.hgl.
 # The types in spec/services.md are in hgl/core/services.hgl and
 # hgl/native/services.hgl.
 
@@ -2310,6 +2311,84 @@ Rules:
 export operator neg_<T, O>(value: T) -> O
 
 /**
+The size of a value without its sign: `abs(-2.5)` is `2.5`.
+
+A value that is not below zero is given as it is, and one below zero is
+negated. The least `i64` and the least `duration` have no negation in
+range, so `abs` of either is an error; it never wraps.
+
+| Operand | Result |
+| --- | --- |
+| `i64` | `i64` |
+| `f64` | `f64`: `0.0` for `-0.0`, and NaN for NaN |
+| `duration` | `duration` |
+
+A `tenor` has no candidate. A program gives a type of its own one with
+`impl`. The option `abs` of `==` and `!=` is a tolerance written in
+braces and no call of this operator (`eq_`).
+
+Type Args:
+    T: The operand's type.
+    O: The result's type: for core's candidates, the operand's.
+
+Args:
+    value: The value whose size is asked.
+
+Returns:
+    The value, or its negation where it is below zero.
+
+Raises:
+    - `numeric.out_of_range`: the value is the least `i64` or the least
+      `duration`.
+
+Ticks:
+    In a graph the result ticks each time the operand ticks, even when
+    the result is unchanged.
+
+Validity:
+    The operand, where it is a connection, needs a value.
+
+Examples:
+    ~~~hgl
+    assert abs(-3) == 3
+    assert abs(-2.5) == 2.5
+    assert abs(-90s) == 90s
+    assert abs(4) == 4
+    ~~~
+
+    The least `i64` has no negation:
+
+    ~~~hgl
+    let smallest: i64 = -9223372036854775808
+    assert raises("numeric.out_of_range") { abs(smallest) }
+    ~~~
+
+    In a graph, where two values of one size give two ticks:
+
+    ~~~hgl
+    fn size(value: f64) -> f64 => abs(value)
+
+    assert eval size(value: [-1.5, _, 1.5]) == [1.5, _, 1.5]
+    ~~~
+
+    For a type of the program's own:
+
+    ~~~hgl no-run
+    struct Money {
+        amount: f64
+        currency: str
+    }
+
+    impl const fn abs(value: Money) -> Money =>
+        Money(amount: abs(value.amount), currency: value.currency)
+    ~~~
+
+Rules:
+    NUM-13, NUM-2, NUM-11, OPS-10, GEN-4, GEN-5, FN-6, FN-11
+*/
+export operator abs<T, O>(value: T) -> O
+
+/**
 Whether two values are equal: `a == b` is `eq_(a, b)`.
 
 Core's built-in candidates compare two values of one type, and an `i64`
@@ -3529,6 +3608,29 @@ impl const fn mul_(lhs: i64, rhs: str) -> str => mul_(rhs, lhs)
 # NUM-2, NUM-4, NUM-5, NUM-11: preserve the integer's type and tolerances.
 impl const fn eq_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: f64, rhs: i64) -> bool =>
     eq_{abs: abs, rel: rel}(rhs, lhs)
+
+# NUM-13: the sign is read from core's own `compare_` of numbers, not with `<`,
+# so no program candidate of `<` or `<=` redirects it (GEN-5).
+impl const fn abs(value: i64) -> i64 {
+    if below_zero(value) { return -value }
+    return value
+}
+# A zero is subtracted too, so `-0.0` gives `0.0`. A NaN is unordered. The
+# literal is an `i64`: core's `compare_` of an `f64` and an `i64` is concrete,
+# and that of two `f64` is generic, which a program's candidate outranks.
+impl const fn abs(value: f64) -> f64 {
+    let sign = cmp_outcome_number(compare_(value, 0))
+    if sign == cmp_outcome_number(CmpResult.less)
+        || sign == cmp_outcome_number(CmpResult.equivalent) {
+        return 0.0 - value
+    }
+    return value
+}
+# The sign is that of the count of microseconds.
+impl const fn abs(value: duration) -> duration {
+    if below_zero(value // 1us) { return -value }
+    return value
+}
 
 # OPS-12: `<=>` gives a type its order and its equality. Each Boolean
 # comparison of two types that have `<=>` reads its outcome, unless a more
