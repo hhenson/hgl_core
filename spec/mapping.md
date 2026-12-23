@@ -2,11 +2,11 @@
 
 Status: MAP-1 through MAP-11, RED-1 through RED-8 and SET-1 through SET-3
 are agreed, but for the sentences of MAP-2, MAP-5, MAP-11, RED-2 and
-RED-8 that begin "Proposed:". `hgl/` does not declare the value candidates of
-MAP-11 and RED-8 yet. MAP-2's two, the selection of a function given bare, stay
-proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
-`reduce` and defines their fixed-size candidates. The other candidates
-declare native implementation obligations. `hgl/` declares `keys`, and
+RED-8 that begin "Proposed:". `hgl/` declares the value candidates of RED-8,
+and not yet those of MAP-11. MAP-2's two, the selection of a function given
+bare, stay proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
+`reduce` and defines their fixed-size candidates and the value candidates. The
+other candidates declare native implementation obligations. `hgl/` declares `keys`, and
 not yet `union`, `intersection` or `difference`. The properties of `add_`
 and `mul_` are declared under RED-7. The fixed-size bodies follow RED-2 for
 invalid positions and nullable combiners, but that they still give a
@@ -203,6 +203,12 @@ impl fn reduce<V, N, const associative: bool = associative(f)>(
         accumulated
     } else { tree_reduction_zero(zero) }
 }
+
+# A list of no positions has no member: its `zero`, where given (RED-2).
+impl fn reduce<V, N, const associative: bool = associative(f)>(
+    f: fn(V, V) -> V, items: list<V, N>, zero: V? = null) -> V
+    requires associative && N == 0
+=> tree_reduction_zero(zero)
 
 fn ordered_reduction_ready<L, R>(accumulated: L, member: R) -> bool {
     when valid([]) { return valid(accumulated) && valid(member) }
@@ -480,10 +486,11 @@ of `T?`.
   call says `{associative: true}` of a function that declares nothing, and
   `{associative: false}` to take the ordered form whatever `f` declares.
   Over a list of a fixed size the tree form folds in position order from
-  the first member that is valid, and does not combine a `zero` (RED-6);
-  a list of no positions has no first member, and its call rejects.
-  The nullable tree starts on the list's first publication and takes no
-  part of `zero`.
+  the first member that is valid, and does not combine a `zero` (RED-6). A
+  list of no positions has no member: the result is `zero`, where given, and
+  is otherwise not valid (RED-2). The nullable tree starts on the list's first
+  publication and takes no part of `zero`; its call over a list of no
+  positions rejects.
 - **RED-4.** Over a `set` or a `dict`, which have no order, the
   candidates require `commutative` too, which is `commutative(f)` unless
   the call gives it. A call that meets neither has no candidate, and
@@ -521,7 +528,9 @@ of `T?`.
   nothing is passed over. With no member the result is `zero`, where given.
   Proposed: with no member and no `zero` the call fails, with the code
   `value.index_out_of_range` of a read of a list's first entry where there is
-  none.
+  none. A `zero` of null given to the tree form counts as none given, in a
+  graph too. The ordered form starts from the `zero` it is given, null where
+  `L` takes null.
 
 ### Key sets
 
@@ -642,18 +651,33 @@ members `scaled` would have to narrow (MAP-2);
 `reduce(spread, prices, 0.0)`, where `spread` is not known to be
 associative and `prices` is a dictionary (RED-4). No execution is claimed.
 
-Accepted illustration of MAP-11 and RED-8, a fragment; conformance planned:
+Accepted illustration of MAP-11, a fragment; conformance planned:
 
 ```hgl
 const fn doubled(prices: list<f64>) -> list<f64> => map(mul_, prices, 2.0)
 
-const fn total(sizes: dict<str, i64>) -> i64 => reduce(add_, sizes, 0)
-
 test in_value_code {
     assert doubled([1.0, 2.0]) == [2.0, 4.0]
-    assert total({"a": 1, "b": 2}) == 3
     let left: list<i64> = [1, 2, 3]
     let right: list<i64> = [10, 20]
     assert map(add_, left, right) == [11, 22]       # the shorter (MAP-6)
+}
+```
+
+`mul_` and `add_` are given bare, which rests on MAP-2's proposed selection.
+
+Accepted illustration of RED-8, a fragment:
+
+```hgl
+const fn total(sizes: dict<str, i64>) -> i64 => reduce(add_, sizes, 0)
+
+const fn appended(accumulated: i64, digit: i64) -> i64 => accumulated * 10 + digit
+
+const fn number(digits: list<i64>) -> i64 => reduce(appended, digits, 0)
+
+test reduced_in_value_code {
+    assert total({"a": 1, "b": 2}) == 3
+    assert total({:}) == 0
+    assert number([4, 0, 2]) == 402                 # in order (RED-5)
 }
 ```
