@@ -1,0 +1,194 @@
+module conformance.language.rejected part collection_arithmetic
+
+/**
+A list and an entry are added with the list on the left.
+
+An entry has no `+` that takes a list on its right.
+
+Rules:
+    COLL-8
+
+Status:
+    agreed
+*/
+const fn entry_on_the_left(xs: list<i64>) -> list<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return 3 + xs
+}
+
+/**
+Two lists have no `-`.
+
+Rules:
+    COLL-9
+
+Status:
+    agreed
+*/
+const fn lists_have_no_difference(xs: list<i64>, ys: list<i64>) -> list<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return xs - ys
+}
+
+/**
+A dictionary and one key-value pair have no `+`.
+
+Rules:
+    COLL-8
+
+Status:
+    agreed
+*/
+const fn dictionary_and_a_pair(limits: dict<str, i64>) -> dict<str, i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return limits + ("a", 1)
+}
+
+/**
+A dictionary and a key have no `-`: it goes by the keys of a dictionary.
+
+Rules:
+    COLL-9
+
+Status:
+    agreed
+*/
+const fn dictionary_less_a_key(limits: dict<str, i64>) -> dict<str, i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return limits - "a"
+}
+
+/**
+Two lists are joined where they are of one type.
+
+Rules:
+    COLL-8
+
+Status:
+    agreed
+*/
+const fn lists_of_two_types(sizes: list<i64>, names: list<str>) {
+    # expect-error(operator, "operator.no_candidate")
+    let both = sizes + names
+}
+
+/**
+Two dictionaries are joined where they are of one type.
+
+Rules:
+    COLL-8
+
+Status:
+    agreed
+*/
+const fn dictionaries_of_two_types(sizes: dict<str, i64>, prices: dict<str, f64>) {
+    # expect-error(operator, "operator.no_candidate")
+    let both = sizes + prices
+}
+
+/**
+An empty literal added to a list of lists is ambiguous: it is a list to join
+and an entry to add, and neither reading is ranked first.
+
+Rules:
+    COLL-8, GEN-5, GEN-12
+
+Status:
+    agreed
+*/
+const fn empty_literal_and_rows(rows: list<list<i64>>) -> list<list<i64>> {
+    # expect-error(operator, "operator.ambiguous")
+    return rows + []
+}
+
+/**
+Where no type is asked of the sum, a literal added to a list of lists has the
+type it has alone, so rows of integers are not joined to rows of `f64`.
+
+The sentence of COLL-8 on such a literal is proposed.
+
+Rules:
+    COLL-8
+
+Status:
+    proposed
+*/
+const fn integer_rows_and_float_rows(grid: list<list<f64>>) {
+    # expect-error(operator, "operator.no_candidate")
+    let more = grid + [[2]]
+}
+
+/**
+A list and an entry are of two types, so their sum has no `.identity` form.
+
+Rules:
+    COLL-10, OPS-9
+
+Status:
+    agreed
+*/
+fn identity_of_a_list_and_an_entry(xs: list<i64>, x: i64) -> list<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return xs +{invalid: .identity} x
+}
+
+/**
+The sum of two lists of a fixed size is of another type than theirs, so it has
+no `.identity` form.
+
+Rules:
+    COLL-10, COLL-8, OPS-9
+
+Status:
+    agreed
+*/
+fn identity_of_fixed_lists(xs: list<i64, 2>, ys: list<i64, 2>) -> list<i64, 2> {
+    # expect-error(operator, "operator.no_candidate")
+    return xs +{invalid: .identity} ys
+}
+
+/**
+A dictionary has no unary `-`, so a difference of two has no `.identity` form.
+
+Rules:
+    COLL-10, TADD-2, OPS-9
+
+Status:
+    agreed
+*/
+fn identity_difference_of_dictionaries(
+    left: dict<str, i64>, right: dict<str, i64>) -> dict<str, i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return left -{invalid: .identity} right
+}
+
+/**
+A list of a fixed size does not grow: the sum is no list of its size.
+
+Rules:
+    COLL-10, COLL-8
+
+Status:
+    agreed
+*/
+const fn fixed_list_grows() {
+    var pair: list<i64, 2> = [1, 2]
+    # expect-error(operator, "operator.no_candidate")
+    pair += [3]
+}
+
+/**
+A reduction of rows with `[]` as its zero needs a type asked for.
+
+The zero alone does not say whether a row is joined or is an entry.
+
+Rules:
+    RED-7, COLL-8, EXPR-9
+
+Status:
+    agreed
+*/
+fn reduction_with_an_untyped_zero(rows: list<list<i64>>) {
+    # expect-error(operator, "operator.no_candidate")
+    let whole = reduce(add_, rows, [])
+}
