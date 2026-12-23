@@ -360,24 +360,40 @@
         ]
       }
     },
-    "spec/scalar-operators.md#7": {
-      "unsupported": "Core's operators on the parts of a struct or a tuple are hgl_core#753.",
+    "spec/scalar-operators.md#8": {
+      "unsupported": "Core's operators on the parts of a struct are hgl_core#753.",
       "diagnostics": [
         {
           "code": "operator.no_candidate",
-          "line": 9
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 10
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 11
-        },
-        {
-          "code": "operator.no_candidate",
           "line": 14
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 15
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 16
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 20
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 21
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 22
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 23
+        },
+        {
+          "code": "operator.no_candidate",
+          "line": 24
         }
       ]
     },

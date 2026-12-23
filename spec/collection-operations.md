@@ -387,15 +387,19 @@ test joined {
     assert marks - others == mine
 
     let limits: dict<str, i64> = {"ask": 1, "bid": 2}
-    let changes: dict<str, i64> = {"bid": 10}
-    let changed: dict<str, i64> = {"ask": 1, "bid": 10}
+    let changes: dict<str, i64> = {"bid": 10, "mid": 3}
+    let changed: dict<str, i64> = {"ask": 1, "bid": 10, "mid": 3}
     let kept: dict<str, i64> = {"ask": 1}
+    let before: dict<str, i64> = {"ask": 1, "bid": 2}
     assert limits + changes == changed          # the right side's value
     assert limits - changes == kept             # by key alone
 
     var book = limits
     book += changes
     assert book == changed
+    book -= changes
+    assert book == kept
+    assert limits == before                     # neither operand changes
 }
 
 fn with_changes(limits: dict<str, i64>, changes: dict<str, i64>) -> dict<str, i64> =>

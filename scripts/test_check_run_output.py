@@ -148,6 +148,24 @@ class RunOutputTest(unittest.TestCase):
                 status, out = self.run_check(CONFORMING, expected)
                 self.assertEqual(status, 2, out)
 
+    def test_a_case_listed_twice_is_rejected(self):
+        path = self.root / "expected.json"
+        first = json.dumps({"stdout": ["first"], "stderr": []})
+        second = json.dumps({"stdout": [], "stderr": []})
+        for text, key in (
+            (f'{{"m::a": {first}, "m::a": {second}}}', "m::a"),
+            ('{"m::a": {"stdout": ["first"], "stdout": [], "stderr": []}}', "stdout"),
+        ):
+            with self.subTest(key=key):
+                path.write_text(text)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                    status = check_run_output.main(
+                        ["--no-build", "--keep", str(self.keep), "--expectations", str(path)]
+                    )
+                self.assertEqual(status, 2, out.getvalue())
+                self.assertIn(f"repeated key '{key}'", out.getvalue())
+
     def test_failing_build_fails(self):
         hgl = self.root / "hgl"
         hgl.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(1)\n")

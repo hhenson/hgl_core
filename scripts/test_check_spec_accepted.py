@@ -87,7 +87,7 @@ class AcceptedSpecCheckTest(unittest.TestCase):
     def test_repository_discovers_every_accepted_fragment_and_manifest_is_current(self):
         fragments = check_spec_accepted.find_fragments(REPO_ROOT)
         entries = check_spec_accepted.load_manifest(SCRIPTS / "spec_accepted_fragments.json")
-        self.assertEqual(len(fragments), 50)
+        self.assertEqual(len(fragments), 51)
         self.assertEqual(
             {fragment.key for fragment in fragments} & entries.keys(),
             set(entries),
@@ -152,17 +152,6 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             "```hgl\nconst fn adjacent_heading() -> i64 => 4\n```\n\n"
             "Previously Accepted; deliberate rejection:\n\n"
             "```hgl\nREJECT\n```\n\n"
-            "Accepted calls are shown above. This example is deliberately rejected:\n\n"
-            "```hgl\nREJECT\n```\n\n"
-            "Accepted illustrations are shown above. This example is deliberately rejected:\n\n"
-            "```hgl\nREJECT\n```\n\n"
-            "Accepted illustration is deliberately rejected:\n\n"
-            "```hgl\nREJECT\n```\n\n"
-            "Accepted expression fragments for OPS-8 are shown above. "
-            "The next fragment is deliberately rejected:\n\n"
-            "```hgl\nREJECT\n```\n\n"
-            "Accepted fragments. The next fragment is deliberately rejected:\n\n"
-            "```hgl\nREJECT\n```\n\n"
             "Accepted illustration:\n\n"
             "## Rejected examples\n\n"
             "```hgl\nREJECT\n```\n\n"
@@ -185,6 +174,73 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             ],
         )
         self.assertEqual(fragments[1].source_line, 19)
+
+    def assert_not_read(self, fence, message):
+        """A page holding `fence` fails the run, beside a page whose fragment is good."""
+        self.write_spec("Accepted fragment:\n\n```hgl\nconst fn good() -> i64 => 1\n```\n", "good.md")
+        self.write_spec(fence)
+        result = self.invoke()
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn(f"spec/example.md:{message}", result.stderr)
+
+    def test_an_accepted_label_in_other_words_fails(self):
+        for label in (
+            "Accepted example:",
+            "Accepted declarations:",
+            "Accepted, complete function:",
+            "**Accepted fragment:**",
+            "- Accepted:",
+            "## Accepted behaviour",
+            "Accepted calls are shown above. This example is deliberately rejected:",
+            "Accepted illustrations are shown above. This example is deliberately rejected:",
+            "Accepted illustration is deliberately rejected:",
+            "Accepted expression fragments for OPS-8 are shown above. The next is rejected:",
+            "Accepted fragments. The next fragment is deliberately rejected:",
+        ):
+            with self.subTest(label):
+                self.assert_not_read(
+                    f"{label}\n\n```hgl\nREJECT\n```\n",
+                    "3: HGL fence has an `Accepted` label in a form that is not read",
+                )
+        self.assert_not_read(
+            "## Examples\nAccepted fragment:\n\n```hgl\nREJECT\n```\n",
+            "4: HGL fence has an `Accepted` label",
+        )
+
+    def test_an_hgl_fence_opened_in_another_form_fails(self):
+        for opening, closing in (
+            ("```hgl title=x", "```"),
+            ("````hgl", "````"),
+            ("~~~hgl", "~~~"),
+            ("``` hgl", "```"),
+            ("```HGL", "```"),
+            ("```{.hgl}", "```"),
+            ("> ```hgl", "> ```"),
+            ("- ```hgl", "  ```"),
+        ):
+            with self.subTest(opening):
+                self.assert_not_read(
+                    f"Accepted fragment:\n\n{opening}\nREJECT\n{closing}\n",
+                    "3: HGL fence is not read",
+                )
+
+    def test_other_fences_and_inline_code_are_not_hgl_fences(self):
+        self.write_spec(
+            "```hgl``` names the language of a fence.\n\n"
+            "```hgl-ir\nREJECT\n```\n\n"
+            "~~~text\nREJECT\n~~~\n"
+        )
+        self.assertEqual(check_spec_accepted.find_fragments(self.root), [])
+
+    def test_a_manifest_key_given_twice_is_rejected(self):
+        self.write_spec("Accepted fragment:\n\n```hgl\nREJECT\n```\n")
+        entry = json.dumps(
+            {"unsupported": "Gone.", "diagnostics": [{"code": "operator.no_candidate", "line": 1}]}
+        )
+        path = self.root / "manifest.json"
+        path.write_text(f'{{"fragments": {{"spec/example.md#1": {entry}, "spec/example.md#1": {{}}}}}}')
+        with self.assertRaisesRegex(ValueError, "repeated key 'spec/example.md#1'"):
+            check_spec_accepted.load_manifest(path)
 
     def test_unlabelled_complete_modules_are_selected_in_page_order(self):
         self.write_spec(

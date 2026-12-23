@@ -1244,6 +1244,7 @@ with the zone's wall clock and offset at the new instant.
 | `list<T>` | `list<T>` | `list<T>`: the right's entries after the left's |
 | `list<T>` | `T` | `list<T>`: the left's entries, then that one |
 | `dict<K, V>` | `dict<K, V>` | `dict<K, V>`: the keys either has, with the right's value for a key of both |
+| `tuple<...>` | One of the same type, or on either side a value for every part | That tuple type, part by part |
 
 A tenor of months and days moves a date by its months first, to the same
 day of the month or the last day of a shorter month, and then by its days.
@@ -1259,6 +1260,11 @@ always on the left of an entry. An empty literal added to a list of lists,
 `rows + []`, is ambiguous (`operator.ambiguous`), since it is a list to join
 and an entry to add: give it a name with a type. To grow a list in place, use
 `append` or `extend`.
+
+A tuple is added part by part, to any depth: with another of its type, or with
+one value, on either side, that every part takes. Each part needs a `+` that
+gives the part's own type, and the call takes no option. A part of type `T?` is
+null where it is null on either side, and otherwise takes the `+` of `T`.
 
 Over `i64` and `f64`, this operator declares associativity, commutativity
 and an identity of `0` and `0.0`, respectively. These are contracts
@@ -1384,6 +1390,16 @@ Examples:
     assert limits + changes == changed
     ~~~
 
+    A tuple, part by part:
+
+    ~~~hgl
+    let price: tuple<f64, f64?> = (1.0, 2.0)
+    let unknown: tuple<f64, f64?> = (0.5, null)
+    assert price + price == (2.0, 4.0)
+    assert price + 1.0 == (2.0, 3.0)
+    assert price + unknown == (1.5, null)
+    ~~~
+
     In a graph the sum of two lists waits for both.
 
     ~~~hgl
@@ -1487,7 +1503,8 @@ Examples:
     ~~~
 
     With `.identity`, a part that has not arrived takes the other side's.
-    Core does not add part by part yet (hgl_core#747).
+    Core does not add part by part under `.identity` yet (hgl_core#747): it
+    rejects a tuple whose parts each have a `+`.
 
     ~~~hgl no-run
     struct Fill {
@@ -1514,8 +1531,8 @@ Examples:
     ~~~
 
 Rules:
-    RED-7, GEN-9, NUM-1, NUM-2, NUM-8, OPS-1, OPS-9, OPS-10, TEN-1, TEN-2, TEN-4, TEN-5,
-    TEN-6, TEN-7, COLL-8, COLL-10, LIFT-5, END-1, END-4, END-5, EXPR-10, FN-3,
+    RED-7, GEN-9, NUM-1, NUM-2, NUM-8, OPS-1, OPS-9, OPS-10, OPS-15, TEN-1, TEN-2, TEN-4,
+    TEN-5, TEN-6, TEN-7, COLL-8, COLL-10, LIFT-5, END-1, END-4, END-5, EXPR-10, FN-3,
     FN-6, FN-11, GEN-5, GEN-6
 */
 export operator add_<L, R, O>(lhs: L, rhs: R) -> O
@@ -1545,6 +1562,7 @@ To negate one operand, use `neg_`.
 | `tenor` | `tenor` of the same form | `tenor`, count by count |
 | `date` | `tenor` | `date` |
 | `dict<K, V>` | `dict<K, V>` | `dict<K, V>`: the left's entries whose key the right has not |
+| `tuple<...>` | One of the same type, or on either side a value for every part | That tuple type, part by part |
 
 A date less a tenor of months and days is the date plus its negation:
 back by the months first, to the same day of the month or the last day
@@ -1558,6 +1576,11 @@ A difference of two dictionaries goes by key alone, whatever value the right
 holds for one, and is a new dictionary: neither operand changes. It has no
 form with `.identity`, as a dictionary has no unary `-`. Two lists have no
 `-` (`operator.no_candidate`).
+
+A tuple is subtracted part by part, to any depth: with another of its type, or with
+one value, on either side, that every part takes. Each part needs a `-` that
+gives the part's own type, and the call takes no option. A part of type `T?` is
+null where it is null on either side, and otherwise takes the `-` of `T`.
 
 Type Args:
     L: The left operand's type.
@@ -1685,6 +1708,15 @@ Examples:
     assert @2026-03-31 -{rolling_rule: Rolling.preceding} 1M == @2026-02-27
     ~~~
 
+    A tuple, part by part:
+
+    ~~~hgl
+    let price: tuple<f64, f64?> = (1.0, 2.0)
+    let unknown: tuple<f64, f64?> = (0.5, null)
+    assert price - 1.0 == (0.0, 1.0)
+    assert price - unknown == (0.5, null)
+    ~~~
+
     A calendar of the caller's own, closed on one day, then in a graph
     given a connection: nothing until the calendar has a value, then a
     new date each time it ticks.
@@ -1776,7 +1808,8 @@ Examples:
 
     With `.identity`, a part that has not arrived on the right leaves the
     left's, and one that has not arrived on the left gives the right's
-    negated. Core does not subtract part by part yet (hgl_core#747).
+    negated. Core does not subtract part by part under `.identity` yet
+    (hgl_core#747): it rejects a tuple whose parts each have a `-`.
 
     ~~~hgl no-run
     struct Fill {
@@ -1804,8 +1837,8 @@ Examples:
     ~~~
 
 Rules:
-    NUM-1, NUM-2, NUM-8, OPS-1, OPS-9, OPS-10, TEN-1, TEN-2, TEN-4, TEN-5,
-    TEN-6, TEN-7, COLL-9, COLL-10, END-1, END-4, END-5, EXPR-10, FN-3, FN-6,
+    NUM-1, NUM-2, NUM-8, OPS-1, OPS-9, OPS-10, OPS-15, TEN-1, TEN-2, TEN-4,
+    TEN-5, TEN-6, TEN-7, COLL-9, COLL-10, END-1, END-4, END-5, EXPR-10, FN-3, FN-6,
     FN-11, GEN-5, GEN-6
 */
 export operator sub_<L, R, O>(lhs: L, rhs: R) -> O
@@ -1829,6 +1862,12 @@ quotient, use `div_`.
 | `duration` | `i64` or `f64`, in either order | `duration` |
 | `tenor` | `i64`, in either order | `tenor` |
 | `str` | `i64`, in either order | `str` |
+| `tuple<...>` | One of the same type, or on either side a value for every part | That tuple type, part by part |
+
+A tuple is multiplied part by part, to any depth: with another of its type, or with
+one value, on either side, that every part takes. Each part needs a `*` that
+gives the part's own type, and the call takes no option. A part of type `T?` is
+null where it is null on either side, and otherwise takes the `*` of `T`.
 
 Over `i64` and `f64`, this operator declares associativity, commutativity
 and an identity of `1` and `1.0`, respectively. These are contracts
@@ -1880,6 +1919,15 @@ Examples:
     assert "ab" * 0 == ""
     ~~~
 
+    A tuple, part by part:
+
+    ~~~hgl
+    let price: tuple<f64, f64?> = (1.5, null)
+    assert price * 2.0 == (3.0, null)
+    assert 2 * (3, "ab") == (6, "abab")
+    assert (2, 3) * (4, 5) == (8, 15)
+    ~~~
+
     The errors:
 
     ~~~hgl
@@ -1900,8 +1948,8 @@ Examples:
     ~~~
 
 Rules:
-    RED-7, GEN-9, NUM-1, NUM-2, NUM-8, OPS-1, OPS-10, TEN-1, TEN-2, END-1, END-4, FN-3,
-    FN-6, FN-11, GEN-5
+    RED-7, GEN-9, NUM-1, NUM-2, NUM-8, OPS-1, OPS-10, OPS-15, TEN-1, TEN-2, END-1,
+    END-4, FN-3, FN-6, FN-11, GEN-5
 */
 export operator mul_<L, R, O>(lhs: L, rhs: R) -> O
     properties<i64> { associative, commutative, identity = 1 }
@@ -1922,6 +1970,13 @@ infinity is an error. For a quotient rounded down, use `floordiv_`.
 | `i64` or `f64` | `i64` or `f64` | `f64` |
 | `duration` | `duration` | `f64` |
 | `duration` | `i64` or `f64` | `duration` |
+| `tuple<...>` | One of the same type, or on either side a value for every part | That tuple type, part by part |
+
+A tuple is divided part by part, to any depth: with another of its type, or with
+one value, on either side, that every part takes. Each part needs a `/` that
+gives the part's own type, and the call takes no option. A part of type `T?` is
+null where it is null on either side, and otherwise takes the `/` of `T`. So a
+tuple with an `i64` part has no `/`, which would give an `f64`.
 
 Type Args:
     L: The left operand's type.
@@ -1991,6 +2046,14 @@ Examples:
     assert 3us / 2.0 == 2us
     ~~~
 
+    A tuple, part by part:
+
+    ~~~hgl
+    let price: tuple<f64, f64> = (1.0, 2.0)
+    assert price / 2 == (0.5, 1.0)
+    assert 1.0 / price == (1.0, 0.5)
+    ~~~
+
     A zero divisor, under each policy, and an infinity:
 
     ~~~hgl
@@ -2027,7 +2090,7 @@ Examples:
 
 Rules:
     NUM-1, NUM-2, NUM-3, NUM-8, NUM-9, NUM-10, NUM-12, OPS-1, OPS-10,
-    END-1, END-4, EXPR-10, EXPR-12, FN-3, FN-6, FN-11, GEN-5, GEN-6
+    OPS-15, END-1, END-4, EXPR-10, EXPR-12, FN-3, FN-6, FN-11, GEN-5, GEN-6
 */
 export operator div_<L, R, O>(lhs: L, rhs: R) -> O
 
@@ -2045,6 +2108,12 @@ quotient. To keep the fraction, use `div_`; for the remainder, `mod_`.
 | `i64` | `i64` | `i64` |
 | `i64` or `f64` | `i64` or `f64`, one of them `f64` | `f64` |
 | `duration` | `duration` | `i64` |
+| `tuple<...>` | One of the same type, or on either side a value for every part | That tuple type, part by part |
+
+A tuple is divided part by part, to any depth: with another of its type, or with
+one value, on either side, that every part takes. Each part needs a `//` that
+gives the part's own type, and the call takes no option. A part of type `T?` is
+null where it is null on either side, and otherwise takes the `//` of `T`.
 
 Type Args:
     L: The left operand's type.
@@ -2111,6 +2180,13 @@ Examples:
     assert 7s // 3s == 2
     ~~~
 
+    A tuple, part by part:
+
+    ~~~hgl
+    assert (7, 8) // 2 == (3, 4)
+    assert (7, 8) // (2, 3) == (3, 2)
+    ~~~
+
     A zero divisor, under each policy, and an infinity:
 
     ~~~hgl
@@ -2146,8 +2222,8 @@ Examples:
     ~~~
 
 Rules:
-    NUM-1, NUM-2, NUM-3, NUM-8, NUM-9, NUM-10, NUM-12, OPS-1, END-1,
-    END-4, EXPR-10, EXPR-12, FN-3, FN-6, FN-11, GEN-5, GEN-6
+    NUM-1, NUM-2, NUM-3, NUM-8, NUM-9, NUM-10, NUM-12, OPS-1, OPS-15,
+    END-1, END-4, EXPR-10, EXPR-12, FN-3, FN-6, FN-11, GEN-5, GEN-6
 */
 export operator floordiv_<L, R, O>(lhs: L, rhs: R) -> O
 
@@ -2170,6 +2246,12 @@ For the floored quotient, use `floordiv_`.
 | `i64` | `i64` | `i64` |
 | `i64` or `f64` | `i64` or `f64`, one of them `f64` | `f64` |
 | `duration` | `duration` | `duration` |
+| `tuple<...>` | One of the same type, or on either side a value for every part | That tuple type, part by part |
+
+A tuple is taken part by part, to any depth: with another of its type, or with
+one value, on either side, that every part takes. Each part needs a `%` that
+gives the part's own type, and the call takes no option. A part of type `T?` is
+null where it is null on either side, and otherwise takes the `%` of `T`.
 
 Type Args:
     L: The left operand's type.
@@ -2235,6 +2317,13 @@ Examples:
     assert real % count == 1.0
     ~~~
 
+    A tuple, part by part:
+
+    ~~~hgl
+    assert (7, 8) % 3 == (1, 2)
+    assert (7, 8) % (2, 3) == (1, 2)
+    ~~~
+
     A zero divisor, under each policy, and an infinity:
 
     ~~~hgl
@@ -2284,7 +2373,7 @@ Examples:
 
 Rules:
     NUM-1, NUM-2, NUM-3, NUM-8, NUM-9, NUM-10, NUM-12, OPS-1, OPS-13,
-    END-1, END-4, EXPR-10, EXPR-12, FN-3, FN-6, FN-11, GEN-5, GEN-6
+    OPS-15, END-1, END-4, EXPR-10, EXPR-12, FN-3, FN-6, FN-11, GEN-5, GEN-6
 */
 export operator mod_<L, R, O>(lhs: L, rhs: R) -> O
 
@@ -2301,6 +2390,11 @@ difference of two operands, use `sub_`.
 | `f64` | `f64` |
 | `duration` | `duration` |
 | `tenor` | `tenor`, each count negated |
+| `tuple<...>` | That tuple type, each part negated |
+
+A tuple is negated part by part, to any depth. Each part needs a unary `-` that
+gives the part's own type. A part of type `T?` is null where it is null, and
+otherwise takes the unary `-` of `T`.
 
 Type Args:
     T: The operand's type.
@@ -2338,6 +2432,13 @@ Examples:
     assert convert<str>(-(2B)) == "-2B"
     ~~~
 
+    A tuple, part by part:
+
+    ~~~hgl
+    let move: tuple<i64, f64?> = (3, null)
+    assert -move == (-3, null)
+    ~~~
+
     Out of range:
 
     ~~~hgl
@@ -2354,7 +2455,7 @@ Examples:
     ~~~
 
 Rules:
-    NUM-1, NUM-2, NUM-8, OPS-1, OPS-10, TEN-1, TEN-2, TEN-9, END-1, END-4,
+    NUM-1, NUM-2, NUM-8, OPS-1, OPS-10, OPS-15, TEN-1, TEN-2, TEN-9, END-1, END-4,
     FN-3, FN-6, FN-11, GEN-5
 */
 export operator neg_<T, O>(value: T) -> O
@@ -3654,6 +3755,197 @@ impl const fn mul_(lhs: i64, rhs: duration) -> duration => mul_(rhs, lhs)
 impl const fn mul_(lhs: f64, rhs: duration) -> duration => mul_(rhs, lhs)
 impl const fn mul_(lhs: i64, rhs: str) -> str => mul_(rhs, lhs)
 
+# OPS-15: a tuple is added, subtracted, multiplied, divided and negated part by
+# part. A value of one of these types names the operation, so what a null part
+# gives, and how another value is taken, is written once for them all.
+struct SumOfParts {}
+struct DifferenceOfParts {}
+struct ProductOfParts {}
+struct QuotientOfParts {}
+struct FloorQuotientOfParts {}
+struct RemainderOfParts {}
+
+# A tuple with another value is a `T` that `parts_with_right` or
+# `parts_with_left` takes, not a `tuple<...Ts>` with a condition on each part.
+# Only a condition on a type keeps an integer literal from being settled by a
+# candidate that then takes no part (GEN-5i, GEN-5j): `prices + (1, 2)`, for two
+# `f64`, would have no candidate. Two of one type are the first candidate's.
+
+impl const fn add_<...Ts>(lhs: tuple<...Ts>, rhs: tuple<...Ts>) -> tuple<...Ts>
+    requires each T in types(Ts) { of_parts(SumOfParts, T, T) -> T } {
+    var out = lhs
+    for i in arg_keys(Ts) { out[i] = of_parts(SumOfParts(), lhs[i], rhs[i]) }
+    return out
+}
+impl const fn add_<T, R>(lhs: T, rhs: R) -> T
+    requires T != R && parts_with_right(SumOfParts, T, R) -> T =>
+    parts_with_right(SumOfParts(), lhs, rhs)
+impl const fn add_<L, T>(lhs: L, rhs: T) -> T
+    requires L != T && parts_with_left(SumOfParts, L, T) -> T =>
+    parts_with_left(SumOfParts(), lhs, rhs)
+
+impl const fn sub_<...Ts>(lhs: tuple<...Ts>, rhs: tuple<...Ts>) -> tuple<...Ts>
+    requires each T in types(Ts) { of_parts(DifferenceOfParts, T, T) -> T } {
+    var out = lhs
+    for i in arg_keys(Ts) { out[i] = of_parts(DifferenceOfParts(), lhs[i], rhs[i]) }
+    return out
+}
+impl const fn sub_<T, R>(lhs: T, rhs: R) -> T
+    requires T != R && parts_with_right(DifferenceOfParts, T, R) -> T =>
+    parts_with_right(DifferenceOfParts(), lhs, rhs)
+impl const fn sub_<L, T>(lhs: L, rhs: T) -> T
+    requires L != T && parts_with_left(DifferenceOfParts, L, T) -> T =>
+    parts_with_left(DifferenceOfParts(), lhs, rhs)
+
+impl const fn mul_<...Ts>(lhs: tuple<...Ts>, rhs: tuple<...Ts>) -> tuple<...Ts>
+    requires each T in types(Ts) { of_parts(ProductOfParts, T, T) -> T } {
+    var out = lhs
+    for i in arg_keys(Ts) { out[i] = of_parts(ProductOfParts(), lhs[i], rhs[i]) }
+    return out
+}
+impl const fn mul_<T, R>(lhs: T, rhs: R) -> T
+    requires T != R && parts_with_right(ProductOfParts, T, R) -> T =>
+    parts_with_right(ProductOfParts(), lhs, rhs)
+impl const fn mul_<L, T>(lhs: L, rhs: T) -> T
+    requires L != T && parts_with_left(ProductOfParts, L, T) -> T =>
+    parts_with_left(ProductOfParts(), lhs, rhs)
+
+impl const fn div_<...Ts>(lhs: tuple<...Ts>, rhs: tuple<...Ts>) -> tuple<...Ts>
+    requires each T in types(Ts) { of_parts(QuotientOfParts, T, T) -> T } {
+    var out = lhs
+    for i in arg_keys(Ts) { out[i] = of_parts(QuotientOfParts(), lhs[i], rhs[i]) }
+    return out
+}
+impl const fn div_<T, R>(lhs: T, rhs: R) -> T
+    requires T != R && parts_with_right(QuotientOfParts, T, R) -> T =>
+    parts_with_right(QuotientOfParts(), lhs, rhs)
+impl const fn div_<L, T>(lhs: L, rhs: T) -> T
+    requires L != T && parts_with_left(QuotientOfParts, L, T) -> T =>
+    parts_with_left(QuotientOfParts(), lhs, rhs)
+
+impl const fn floordiv_<...Ts>(lhs: tuple<...Ts>, rhs: tuple<...Ts>) -> tuple<...Ts>
+    requires each T in types(Ts) { of_parts(FloorQuotientOfParts, T, T) -> T } {
+    var out = lhs
+    for i in arg_keys(Ts) { out[i] = of_parts(FloorQuotientOfParts(), lhs[i], rhs[i]) }
+    return out
+}
+impl const fn floordiv_<T, R>(lhs: T, rhs: R) -> T
+    requires T != R && parts_with_right(FloorQuotientOfParts, T, R) -> T =>
+    parts_with_right(FloorQuotientOfParts(), lhs, rhs)
+impl const fn floordiv_<L, T>(lhs: L, rhs: T) -> T
+    requires L != T && parts_with_left(FloorQuotientOfParts, L, T) -> T =>
+    parts_with_left(FloorQuotientOfParts(), lhs, rhs)
+
+impl const fn mod_<...Ts>(lhs: tuple<...Ts>, rhs: tuple<...Ts>) -> tuple<...Ts>
+    requires each T in types(Ts) { of_parts(RemainderOfParts, T, T) -> T } {
+    var out = lhs
+    for i in arg_keys(Ts) { out[i] = of_parts(RemainderOfParts(), lhs[i], rhs[i]) }
+    return out
+}
+impl const fn mod_<T, R>(lhs: T, rhs: R) -> T
+    requires T != R && parts_with_right(RemainderOfParts, T, R) -> T =>
+    parts_with_right(RemainderOfParts(), lhs, rhs)
+impl const fn mod_<L, T>(lhs: L, rhs: T) -> T
+    requires L != T && parts_with_left(RemainderOfParts, L, T) -> T =>
+    parts_with_left(RemainderOfParts(), lhs, rhs)
+
+impl const fn neg_<...Ts>(value: tuple<...Ts>) -> tuple<...Ts>
+    requires each T in types(Ts) { negated_part(T) -> T } {
+    var out = value
+    for i in arg_keys(Ts) { out[i] = negated_part(value[i]) }
+    return out
+}
+
+# `tuple<>` has no part to take the other value, so it has no candidate here. It
+# would also tie with the entry of a `list<tuple<>>` (COLL-8).
+operator parts_with_right<Op, T, R>(op: Op, lhs: T, rhs: R) -> T
+
+impl const fn parts_with_right<Op, R, ...Ts{1:*}>(op: Op, lhs: tuple<...Ts>, rhs: R) -> tuple<...Ts>
+    requires each T in types(Ts) { of_right_and_part(Op, R, T) -> T } {
+    var out = lhs
+    for i in arg_keys(Ts) { out[i] = of_right_and_part(op, rhs, lhs[i]) }
+    return out
+}
+
+operator parts_with_left<Op, L, T>(op: Op, lhs: L, rhs: T) -> T
+
+impl const fn parts_with_left<Op, L, ...Ts{1:*}>(op: Op, lhs: L, rhs: tuple<...Ts>) -> tuple<...Ts>
+    requires each T in types(Ts) { of_left_and_part(Op, L, T) -> T } {
+    var out = rhs
+    for i in arg_keys(Ts) { out[i] = of_left_and_part(op, lhs, rhs[i]) }
+    return out
+}
+
+# What each operation does to two values. The result is the type of the part.
+operator of_two<Op, L, R, O>(op: Op, lhs: L, rhs: R) -> O
+
+impl const fn of_two<L, R, O>(op: SumOfParts, lhs: L, rhs: R) -> O
+    requires add_(L, R) -> O => add_(lhs, rhs)
+impl const fn of_two<L, R, O>(op: DifferenceOfParts, lhs: L, rhs: R) -> O
+    requires sub_(L, R) -> O => sub_(lhs, rhs)
+impl const fn of_two<L, R, O>(op: ProductOfParts, lhs: L, rhs: R) -> O
+    requires mul_(L, R) -> O => mul_(lhs, rhs)
+impl const fn of_two<L, R, O>(op: QuotientOfParts, lhs: L, rhs: R) -> O
+    requires div_(L, R) -> O => div_(lhs, rhs)
+impl const fn of_two<L, R, O>(op: FloorQuotientOfParts, lhs: L, rhs: R) -> O
+    requires floordiv_(L, R) -> O => floordiv_(lhs, rhs)
+impl const fn of_two<L, R, O>(op: RemainderOfParts, lhs: L, rhs: R) -> O
+    requires mod_(L, R) -> O => mod_(lhs, rhs)
+
+# A part of type `T?` takes the operation of `T`, which is never given a null. The
+# part is last in each, since a parameter of type `T?` may be omitted (UNIT-8).
+operator of_parts<Op, T>(op: Op, lhs: T, rhs: T) -> T
+
+impl const fn of_parts<Op, T>(op: Op, lhs: T, rhs: T) -> T
+    requires !nullable_operand(T) -> T && of_two(Op, T, T) -> T =>
+    of_two(op, lhs, rhs)
+impl const fn of_parts<Op, T>(op: Op, lhs: T?, rhs: T?) -> T?
+    requires of_two(Op, T, T) -> T {
+    if lhs == null || rhs == null { return null }
+    let left: T = lhs
+    let right: T = rhs
+    let out: T = of_two(op, left, right)
+    return out
+}
+
+operator of_right_and_part<Op, R, T>(op: Op, rhs: R, lhs: T) -> T
+
+impl const fn of_right_and_part<Op, R, T>(op: Op, rhs: R, lhs: T) -> T
+    requires !nullable_operand(T) -> T && of_two(Op, T, R) -> T =>
+    of_two(op, lhs, rhs)
+impl const fn of_right_and_part<Op, R, T>(op: Op, rhs: R, lhs: T?) -> T?
+    requires of_two(Op, T, R) -> T {
+    if lhs == null { return null }
+    let left: T = lhs
+    let out: T = of_two(op, left, rhs)
+    return out
+}
+
+operator of_left_and_part<Op, L, T>(op: Op, lhs: L, rhs: T) -> T
+
+impl const fn of_left_and_part<Op, L, T>(op: Op, lhs: L, rhs: T) -> T
+    requires !nullable_operand(T) -> T && of_two(Op, L, T) -> T =>
+    of_two(op, lhs, rhs)
+impl const fn of_left_and_part<Op, L, T>(op: Op, lhs: L, rhs: T?) -> T?
+    requires of_two(Op, L, T) -> T {
+    if rhs == null { return null }
+    let right: T = rhs
+    let out: T = of_two(op, lhs, right)
+    return out
+}
+
+operator negated_part<T>(value: T) -> T
+
+impl const fn negated_part<T>(value: T) -> T
+    requires !nullable_operand(T) -> T && neg_(T) -> T =>
+    neg_(value)
+impl const fn negated_part<T>(value: T?) -> T?
+    requires neg_(T) -> T {
+    if value == null { return null }
+    let present: T = value
+    return neg_(present)
+}
+
 # NUM-2, NUM-4, NUM-5, NUM-11: preserve the integer's type and tolerances.
 impl const fn eq_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: f64, rhs: i64) -> bool =>
     eq_{abs: abs, rel: rel}(rhs, lhs)
@@ -3758,24 +4050,30 @@ impl const fn ne_(lhs: zoned_datetime, rhs: zoned_datetime, utc: bool = false) -
 # `P?` as a P beside a P, whatever the condition (hgl-compiler#2157).
 #
 # A literal takes its type from the other operand only through one `T`, as in
-# `price +{invalid: .identity} 1` and `prices +{invalid: .identity} [1]`. So the
-# types `literal_operand` names have a candidate with one. None is a type
-# another widens to.
+# `price +{invalid: .identity} 1` and `prices +{invalid: .identity} [1]`, where
+# `prices` may be a list or a set. So the types `literal_operand` names have a
+# candidate with one. None is a type another widens to.
+#
+# OPS-9 takes a tuple part by part, which these bodies do not (hgl_core#747): one
+# that is not whole would be left out, and a null part would make a null. So a
+# tuple that core adds or subtracts part by part (OPS-15) has no candidate here.
 #
 # `.identity` is the only `InvalidInputPolicy`, so no condition tests it.
 impl fn add_<L, R, const invalid: InvalidInputPolicy>(lhs: L, rhs: R) -> L
-    requires L == R && same_operand(R) -> L && sum_unless_null(L, L) -> L =>
+    requires L == R && !taken_by_parts(SumOfParts, L) -> L
+        && same_operand(R) -> L && sum_unless_null(L, L) -> L =>
     sum_of_present(lhs, rhs)
 impl fn add_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
-    requires literal_operand(T) && sum_unless_null(T, T) -> T =>
+    requires literal_operand(T) && !taken_by_parts(SumOfParts, T) -> T
+        && sum_unless_null(T, T) -> T =>
     sum_of_present(lhs, rhs)
 
 impl fn sub_<L, R, const invalid: InvalidInputPolicy>(lhs: L, rhs: R) -> L
-    requires L == R && same_operand(R) -> L
+    requires L == R && !taken_by_parts(DifferenceOfParts, L) -> L && same_operand(R) -> L
         && difference_unless_null(L, L) -> L && negation_unless_null(L) -> L =>
     difference_of_present(lhs, rhs)
 impl fn sub_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
-    requires literal_operand(T)
+    requires literal_operand(T) && !taken_by_parts(DifferenceOfParts, T) -> T
         && difference_unless_null(T, T) -> T && negation_unless_null(T) -> T =>
     difference_of_present(lhs, rhs)
 
@@ -3848,12 +4146,22 @@ operator nullable_operand<T>(value: T) -> T
 
 impl const fn nullable_operand<T>(value: T?) -> T? => value
 
+# Named only in the requirements above. It holds for a tuple that core takes part
+# by part, and for a `T?` of one.
+operator taken_by_parts<Op, T>(op: Op, value: T) -> T
+
+impl const fn taken_by_parts<Op, ...Ts>(op: Op, value: tuple<...Ts>) -> tuple<...Ts>
+    requires each T in types(Ts) { of_parts(Op, T, T) -> T } => value
+impl const fn taken_by_parts<Op, T>(op: Op, value: T?) -> T?
+    requires taken_by_parts(Op, T) -> T => value
+
 # Named only in the requirements above: the types whose literals can need the
 # other operand's type.
 operator literal_operand<T>(value: T) -> bool
 
 impl const fn literal_operand(value: f64) -> bool => true
 impl const fn literal_operand<T>(value: list<T>) -> bool => true
+impl const fn literal_operand<T>(value: set<T>) -> bool => true
 impl const fn literal_operand<K, V>(value: dict<K, V>) -> bool => true
 impl const fn literal_operand<...Ts>(value: tuple<...Ts>) -> bool => true
 

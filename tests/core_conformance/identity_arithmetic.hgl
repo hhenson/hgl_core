@@ -129,24 +129,32 @@ test identity_arithmetic_takes_an_integer_literal_as_a_price {
     assert eval price_less_one([2.5, null, 4.0]) == [1.5, -1.0, 3.0]
 }
 
-# A list, a dictionary or a tuple written out beside an operand takes that
-# operand's type, so its integers are `f64` here (EXPR-5, OPS-9). These graphs
-# are checked and no test runs them: the hgraph target does not write a
-# constant connection of these types yet (hgl-compiler#449).
+# A list or a dictionary written out beside an operand takes that operand's
+# type, so its integers are `f64` here (EXPR-5, OPS-9). These graphs are checked
+# and no test runs them: the hgraph target does not write a constant connection
+# of these types yet (hgl-compiler#449).
 # `+` of a list and of a dictionary is core's (COLL-8). A candidate declared
 # outside a test would replace it in every module of the program, so the cases
 # that need another `+` declare it in a test.
 impl const fn sub_(lhs: list<f64>, rhs: list<f64>) -> list<f64> => lhs
 impl const fn neg_(value: list<f64>) -> list<f64> => value
-impl const fn add_(lhs: tuple<f64, i64>, rhs: tuple<f64, i64>) -> tuple<f64, i64> =>
-    (lhs[0] + rhs[0], lhs[1] + rhs[1])
 
 fn list_plus_literal(prices: list<f64>) -> list<f64> => prices +{invalid: .identity} [1]
 fn list_less_literal(prices: list<f64>) -> list<f64> => prices -{invalid: .identity} [1]
 fn dictionary_plus_literal(prices: dict<str, f64>) -> dict<str, f64> =>
     prices +{invalid: .identity} ["a": 1]
-fn tuple_plus_literal(price: tuple<f64, i64>) -> tuple<f64, i64> =>
-    price +{invalid: .identity} (1, 2)
+
+# An `atomic` of a tuple is added and subtracted whole, with core's operators of
+# the tuple (OPS-9, OPS-15). These are checked and not run too: the hgraph target
+# does not write a temporal value of that type yet.
+fn atomic_tuple_sum(
+    left: atomic<tuple<i64, i64>>,
+    right: atomic<tuple<i64, i64>>,
+) -> atomic<tuple<i64, i64>> => left +{invalid: .identity} right
+fn atomic_tuple_difference(
+    left: atomic<tuple<i64, i64>>,
+    right: atomic<tuple<i64, i64>>,
+) -> atomic<tuple<i64, i64>> => left -{invalid: .identity} right
 
 /**
 Arithmetic without `invalid: .identity` keeps ordinary candidate
@@ -268,8 +276,8 @@ test identity_arithmetic_of_structs {
 }
 
 /**
-Identity addition and subtraction apply to a fixed-size list and to a
-tuple: both operands, the left alone, the right alone, and neither.
+Identity addition and subtraction apply to a fixed-size list: both operands,
+the left alone, the right alone, and neither.
 
 The operations are declared inside the test. They are candidates for every
 test of this module (TST-1) and for nothing outside it. Adding two lists
@@ -281,25 +289,16 @@ Rules:
 Status:
     agreed
 */
-test identity_arithmetic_of_fixed_lists_and_tuples {
+test identity_arithmetic_of_fixed_lists {
     impl const fn add_(lhs: list<i64, 2>, rhs: list<i64, 2>) -> list<i64, 2> =>
         [lhs[0] + rhs[0], lhs[1] + rhs[1]]
     impl const fn sub_(lhs: list<i64, 2>, rhs: list<i64, 2>) -> list<i64, 2> =>
         [lhs[0] - rhs[0], lhs[1] - rhs[1]]
     impl const fn neg_(value: list<i64, 2>) -> list<i64, 2> => [-value[0], -value[1]]
-    impl const fn add_(lhs: tuple<i64, i64>, rhs: tuple<i64, i64>) -> tuple<i64, i64> =>
-        (lhs[0] + rhs[0], lhs[1] + rhs[1])
-    impl const fn sub_(lhs: tuple<i64, i64>, rhs: tuple<i64, i64>) -> tuple<i64, i64> =>
-        (lhs[0] - rhs[0], lhs[1] - rhs[1])
-    impl const fn neg_(value: tuple<i64, i64>) -> tuple<i64, i64> => (-value[0], -value[1])
 
     fn list_sum(operands: list<list<i64, 2>, 2>) -> list<i64, 2> =>
         operands[0] +{invalid: .identity} operands[1]
     fn list_difference(operands: list<list<i64, 2>, 2>) -> list<i64, 2> =>
-        operands[0] -{invalid: .identity} operands[1]
-    fn tuple_sum(operands: list<tuple<i64, i64>, 2>) -> tuple<i64, i64> =>
-        operands[0] +{invalid: .identity} operands[1]
-    fn tuple_difference(operands: list<tuple<i64, i64>, 2>) -> tuple<i64, i64> =>
         operands[0] -{invalid: .identity} operands[1]
 
     # Left alone, both, right alone, neither.
@@ -315,18 +314,6 @@ test identity_arithmetic_of_fixed_lists_and_tuples {
         delta<list<list<i64, 2>, 2>>(removed: {0,}),
         delta<list<list<i64, 2>, 2>>(removed: {1,}),
     ]) == [[1, 2], [-4, -5], [-5, -7], _]
-    assert eval tuple_sum(operands: [
-        delta<list<tuple<i64, i64>, 2>>(updated: {0: (1, 2)}),
-        delta<list<tuple<i64, i64>, 2>>(updated: {1: (5, 7)}),
-        delta<list<tuple<i64, i64>, 2>>(removed: {0,}),
-        delta<list<tuple<i64, i64>, 2>>(removed: {1,}),
-    ]) == [(1, 2), (6, 9), (5, 7), _]
-    assert eval tuple_difference(operands: [
-        delta<list<tuple<i64, i64>, 2>>(updated: {0: (1, 2)}),
-        delta<list<tuple<i64, i64>, 2>>(updated: {1: (5, 7)}),
-        delta<list<tuple<i64, i64>, 2>>(removed: {0,}),
-        delta<list<tuple<i64, i64>, 2>>(removed: {1,}),
-    ]) == [(1, 2), (-4, -5), (-5, -7), _]
 }
 
 /**
@@ -368,6 +355,34 @@ test identity_arithmetic_of_other_whole_values {
         lhs: [ok(1), _],
         rhs: [_, err(error(message: "no quote", code: "convert.invalid"))]) ==
         [ok(1), err(error(message: "no quote", code: "convert.invalid"))]
+}
+
+/**
+A bracketed literal beside a set is read as that set's type, so the two
+operands have one type. The literal is always valid: it is the result alone
+while the set has no value.
+
+The `+` is the one that `identity_arithmetic_of_other_whole_values` declares,
+which gives its right operand. The `-` here gives its left one.
+
+Rules:
+    OPS-9, EXPR-9, TADD-1, TST-1
+
+Status:
+    agreed
+*/
+test identity_arithmetic_reads_a_literal_as_a_set {
+    impl const fn sub_(lhs: set<i64>, rhs: set<i64>) -> set<i64> => lhs
+    impl const fn neg_(value: set<i64>) -> set<i64> => value
+
+    fn set_plus_literal(members: set<i64>) -> set<i64> => members +{invalid: .identity} [1]
+    fn set_less_literal(members: set<i64>) -> set<i64> => members -{invalid: .identity} [1]
+    fn literal_plus_set(members: set<i64>) -> set<i64> => [1] +{invalid: .identity} members
+
+    let change = delta<set<i64>>(added: {2,}, removed: {1,})
+    assert eval set_plus_literal(members: [_, {2,}]) == [{1,}, _]
+    assert eval set_less_literal(members: [_, {2,}]) == [{1,}, change]
+    assert eval literal_plus_set(members: [_, {2,}]) == [{1,}, change]
 }
 
 fn nullable_total(lhs: i64?, rhs: i64?) -> i64? => lhs +{invalid: .identity} rhs
@@ -718,7 +733,7 @@ An operand that loses its last part is not valid, so identity arithmetic takes
 the other operand alone. The result is invalid when neither has a part left.
 
 The operations of `list<i64, 2>` are those that
-`identity_arithmetic_of_fixed_lists_and_tuples` declares.
+`identity_arithmetic_of_fixed_lists` declares.
 
 Rules:
     OPS-9, END-4, TADD-3, TIME-9, TST-1
