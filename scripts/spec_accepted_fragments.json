@@ -279,23 +279,6 @@
         ]
       }
     },
-    "spec/numeric-operators.md#3": {
-      "unsupported": "NUM-13 / hgl_core#719: core does not yet declare the `abs` operator and its candidates.",
-      "diagnostics": [
-        {
-          "code": "impl.unknown_operator",
-          "line": 8
-        },
-        {
-          "code": "name.unknown",
-          "line": 9
-        },
-        {
-          "code": "name.unknown",
-          "line": 12
-        }
-      ]
-    },
     "spec/scalar-operators.md#2": {
       "scope": {
         "body": "expressions",
@@ -454,7 +437,7 @@
       }
     },
     "spec/tenor-operations.md#2": {
-      "unsupported": "TEN-10 to TEN-12 / hgl_core#719: core does not yet declare `end_of_month`, `day_of_week` or `DayOfWeek`.",
+      "unsupported": "TEN-10 / hgl_core#744: core does not yet declare `end_of_month`.",
       "diagnostics": [
         {
           "code": "impl.unknown_operator",
@@ -463,18 +446,6 @@
         {
           "code": "name.unknown",
           "line": 7
-        },
-        {
-          "code": "impl.unknown_operator",
-          "line": 9
-        },
-        {
-          "code": "name.unknown",
-          "line": 9
-        },
-        {
-          "code": "name.unknown",
-          "line": 9
         }
       ]
     },

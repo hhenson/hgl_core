@@ -3,7 +3,7 @@
 Status: agreed baseline, explicit operator configuration, approximate equality,
 full comparison, IEEE division default, the zero policy of every division,
 and checked-division result contract. NUM-13 and NUM-14, `abs` and `sqrt`,
-are agreed, and `hgl/` does not yet declare either. No native ABI is
+are agreed, and `hgl/` does not yet declare `sqrt`. No native ABI is
 specified. The
 [rule map](../tests/conformance/rule-map.json) lists each rule's cases.
 
@@ -166,7 +166,8 @@ option's enum, not new numeric literals:
 1.0 <=> 2.0
 ```
 
-Core owns the following expected observations. Executable cases are planned.
+Core owns the following expected observations. The rows of `abs` (NUM-13)
+have executable cases; others are planned.
 NaN/infinity names in the table describe outcomes, not source literal syntax.
 
 | Case | Expected observation |
@@ -238,7 +239,7 @@ planned; these fragments declare no native entry points.
 
 ## `abs` for a program's own type
 
-Accepted illustration, complete module (NUM-13). Conformance planned.
+Accepted illustration, complete module (NUM-13).
 
 ```hgl
 module examples.money

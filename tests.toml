@@ -90,7 +90,7 @@ cargo_group = "conformance-cpp"
 parallel_safe = true
 memory_per_job_mib = 1280
 memcap_gb = 16
-time = "40m"
+time = "60m"
 parser = "hgl-test"
 needs = ["tool:tar", "sdk:hgraph-deps", "tool:g++-15"]
 

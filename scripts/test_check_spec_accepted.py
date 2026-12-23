@@ -87,13 +87,13 @@ class AcceptedSpecCheckTest(unittest.TestCase):
     def test_repository_discovers_every_accepted_fragment_and_manifest_is_current(self):
         fragments = check_spec_accepted.find_fragments(REPO_ROOT)
         entries = check_spec_accepted.load_manifest(SCRIPTS / "spec_accepted_fragments.json")
-        self.assertEqual(len(fragments), 49)
+        self.assertEqual(len(fragments), 50)
         self.assertEqual(
             {fragment.key for fragment in fragments} & entries.keys(),
             set(entries),
         )
         self.assertEqual(check_spec_accepted.manifest_errors(fragments, entries), [])
-        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 12)
+        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 11)
         self.assertEqual(sum(entry.scope is not None for entry in entries.values()), 7)
         self.assertIn("hgl_core#185", entries["spec/indexing-and-members.md#3"].unsupported)
         self.assertEqual(

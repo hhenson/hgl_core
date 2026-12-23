@@ -36,9 +36,10 @@ judged: a read or an assignment through one binds core's candidate whatever a
 program declares, but for a read of a hook's child, which calls none (GEN-19c;
 GEN-19d; GEN-19, condition 6; GEN-20, condition 4; CORE-11).
 A bracket or a dot read whose operand is a `T?` or a `result` of one of those
-is closed in the same way (GEN-19e, conditions 1 and 4-6; CORE-11); an
-assignment into a place that holds a `T?` or a `result` is not covered by that
-rule and is not judged yet.
+is closed in the same way (GEN-19e, conditions 1 and 4-6; CORE-11). An
+assignment by brackets or a dot through a place that holds a `T?` is closed as
+the `T`'s is, and is not judged for that reason (GEN-20g, condition 1; CORE-11);
+one through a `result` rejects (GEN-20g, condition 5).
 
 Exit codes:
   0  No unexpected findings, stale baseline entries, or unresolved calls.

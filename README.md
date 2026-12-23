@@ -11,6 +11,7 @@ conformance.
 - [Temporal addition and subtraction](spec/temporal-arithmetic.md)
 - [Value-function lifting observations](spec/value-function-lifting.md)
 - [Scalar temporal endpoints](spec/temporal-endpoints.md)
+- [Filters of errors and nulls](spec/value-filters.md)
 - [Capabilities](spec/capabilities.md)
 - [List operations](spec/list-operations.md)
 - [Collection operations](spec/collection-operations.md)
@@ -57,6 +58,7 @@ scheduling, and the global store's candidates,
 `hgl/native/tenors.hgl` a tenor's arithmetic, order, and text.
 `hgl/core/collections.hgl` has `make_set_` and `make_dict_`, the calls a
 set and a dictionary written with connections are, as HGL.
+`hgl/core/filters.hgl` has `ok_value`, `err_value` and `not_null`, as HGL.
 `hgl/core/calendar.hgl` has the calendar and rolling-rule operators and, as
 HGL, the candidates that move a date by a tenor.
 Providers implement only those native declarations. `replay` and `record`,

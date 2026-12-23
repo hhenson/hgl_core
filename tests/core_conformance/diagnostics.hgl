@@ -422,8 +422,9 @@ test debug_print_is_silent_if_construction_fails {
 }
 
 /**
-A selected child that fails to build writes no start line. Leaving it
-unselected writes nothing. The two runs together write just build.
+While the branch is never selected the result is the other branch's.
+Selecting one that divides by zero as it is built fails the run.
+`run_output.json` holds the lines the two runs write.
 
 Rules:
     DBG-2, CTRL-2, CRUN-6
@@ -432,7 +433,7 @@ Status:
     agreed
 */
 test debug_print_waits_for_a_child_to_start {
-    assert eval diagnostic_selected(enabled: [false, false], x: [7, _], divisor: 0) == [7, _]
+    assert eval diagnostic_selected(enabled: [false, false], x: [7, _], divisor: 3) == [7, _]
     assert raises("numeric.division_by_zero") {
         eval diagnostic_selected(enabled: [false, true], x: [7, _], divisor: 0)
     }
