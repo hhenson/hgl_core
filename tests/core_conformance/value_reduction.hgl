@@ -234,5 +234,18 @@ test value_reduce_is_selected_in_a_test {
     assert reduce(reduced_digit, sizes, 0) == 124
     let none: list<i64, 0> = []
     assert reduce(add_, none, 4) == 4
+}
+
+/**
+In a test's value code too, the tree form of no member and no `zero` fails.
+
+Rules:
+    RED-8, GEN-5, GEN-6
+
+Status:
+    proposed
+*/
+test value_reduce_of_nothing_fails_in_a_test {
+    let none: list<i64, 0> = []
     assert raises("value.index_out_of_range") { reduce(add_, none) }
 }

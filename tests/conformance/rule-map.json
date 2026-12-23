@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 255,
+  "cases_with_more_than_three_rules": 256,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "51075fb6883564c88cbf2a044bd9c177db6334a9",
   "rules": {
@@ -5294,7 +5294,10 @@
           "core_conformance::nested_collection_text_composes_each_conversion",
           "core_conformance::result_from_a_call_writes_ok",
           "core_conformance::result_text_composes_in_collections",
-          "core_conformance::value_reduce_is_selected_in_a_test"
+          "core_conformance::value_map_is_selected_in_a_test",
+          "core_conformance::value_reduce_is_selected_in_a_test",
+          "core_conformance::value_reduce_of_nothing_fails_in_a_test",
+          "core_conformance::wired_map_keeps_its_children"
         ],
         "language_accepted": [
           "conformance.language.accepted::a_candidate_that_reads_fewer_results_outranks_one_that_reads_more",
@@ -5350,6 +5353,7 @@
           "conformance.language.rejected::automatic",
           "conformance.language.rejected::board",
           "conformance.language.rejected::bool_comparison_as_a_cmp_result",
+          "conformance.language.rejected::chosen_keys_in_a_value_function",
           "conformance.language.rejected::collection_without_part_conversion",
           "conformance.language.rejected::crossed_readings_in_the_reverse_declaration_order",
           "conformance.language.rejected::crossed_readings_of_concrete_candidates",
@@ -5372,6 +5376,7 @@
           "conformance.language.rejected::noon",
           "conformance.language.rejected::outer_map_in_a_value_function",
           "conformance.language.rejected::outer_map_in_value_code_of_a_test",
+          "conformance.language.rejected::resultless_map_in_a_value_function",
           "conformance.language.rejected::station",
           "conformance.language.rejected::unwritten_part_nullable_text",
           "conformance.language.rejected::unwritten_part_text",
@@ -5397,7 +5402,9 @@
     "GEN-6": {
       "cases": {
         "core_conformance": [
-          "core_conformance::value_reduce_is_selected_in_a_test"
+          "core_conformance::value_map_is_selected_in_a_test",
+          "core_conformance::value_reduce_is_selected_in_a_test",
+          "core_conformance::value_reduce_of_nothing_fails_in_a_test"
         ],
         "language_accepted": [
           "conformance.language.accepted::a_candidate_default_overrides_the_operator_default",
@@ -6673,7 +6680,8 @@
         "core_conformance": [
           "core_conformance::fixed_lists_share_their_size_as_the_position_count",
           "core_conformance::fixed_map_binds_positional_and_named_arguments",
-          "core_conformance::keyed_map_keeps_child_state_until_a_key_leaves"
+          "core_conformance::keyed_map_keeps_child_state_until_a_key_leaves",
+          "core_conformance::value_map_takes_each_collection"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -6741,11 +6749,25 @@
     },
     "MAP-11": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::value_map_fails_where_its_function_does",
+          "core_conformance::value_map_gives_an_argument_whole",
+          "core_conformance::value_map_gives_its_key",
+          "core_conformance::value_map_is_selected_in_a_test",
+          "core_conformance::value_map_joins",
+          "core_conformance::value_map_takes_a_bare_operator",
+          "core_conformance::value_map_takes_each_collection",
+          "core_conformance::value_map_takes_given_keys",
+          "core_conformance::value_map_takes_nullable_members",
+          "core_conformance::wired_map_keeps_its_children"
+        ],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::chosen_keys_in_a_value_function",
           "conformance.language.rejected::outer_map_in_a_value_function",
-          "conformance.language.rejected::outer_map_in_value_code_of_a_test"
+          "conformance.language.rejected::outer_map_in_value_code_of_a_test",
+          "conformance.language.rejected::resultless_map_in_a_value_function",
+          "conformance.language.rejected::value_map_without_a_split"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -6769,7 +6791,10 @@
           "core_conformance::keyed_map_keeps_child_state_until_a_key_leaves",
           "core_conformance::keyed_map_passes_a_whole_dictionary_to_each_child",
           "core_conformance::keyed_map_uses_explicit_keys_with_missing_entries",
-          "core_conformance::keyed_outer_join_keeps_children_across_changes_to_one_input"
+          "core_conformance::keyed_outer_join_keeps_children_across_changes_to_one_input",
+          "core_conformance::value_map_gives_an_argument_whole",
+          "core_conformance::value_map_takes_a_bare_operator",
+          "core_conformance::value_map_takes_nullable_members"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -6797,7 +6822,8 @@
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::map_resultless_without_a_split",
-          "conformance.language.rejected::map_without_a_split"
+          "conformance.language.rejected::map_without_a_split",
+          "conformance.language.rejected::value_map_without_a_split"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -6833,10 +6859,14 @@
           "core_conformance::keyed_map_starts_a_downstream_child_before_the_first_tick",
           "core_conformance::keyed_map_uses_explicit_keys_with_missing_entries",
           "core_conformance::keyed_map_waits_for_its_explicit_key_set",
-          "core_conformance::keyed_outer_join_keeps_children_across_changes_to_one_input"
+          "core_conformance::keyed_outer_join_keeps_children_across_changes_to_one_input",
+          "core_conformance::value_map_joins",
+          "core_conformance::value_map_takes_each_collection",
+          "core_conformance::value_map_takes_given_keys"
         ],
         "language_accepted": [],
         "language_rejected": [
+          "conformance.language.rejected::chosen_keys_in_a_value_function",
           "conformance.language.rejected::map_positional_with_keys"
         ],
         "runtime": [
@@ -6852,7 +6882,9 @@
     "MAP-6": {
       "cases": {
         "core_conformance": [
-          "core_conformance::fixed_lists_share_their_size_as_the_position_count"
+          "core_conformance::fixed_lists_share_their_size_as_the_position_count",
+          "core_conformance::value_map_joins",
+          "core_conformance::value_map_takes_each_collection"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -6923,7 +6955,8 @@
           "core_conformance::keyed_map_starts_a_downstream_child_before_the_first_tick",
           "core_conformance::keyed_map_uses_explicit_keys_with_missing_entries",
           "core_conformance::keyed_map_withdraws_a_pass_through_entry",
-          "core_conformance::keyed_outer_join_keeps_children_across_changes_to_one_input"
+          "core_conformance::keyed_outer_join_keeps_children_across_changes_to_one_input",
+          "core_conformance::wired_map_keeps_its_children"
         ],
         "language_accepted": [],
         "language_rejected": [],
@@ -6946,7 +6979,8 @@
           "core_conformance::keyed_map_infers_keys_from_a_written_null",
           "core_conformance::keyed_map_joins_three_split_dictionaries",
           "core_conformance::keyed_map_keeps_child_state_until_a_key_leaves",
-          "core_conformance::keyed_map_uses_explicit_keys_with_missing_entries"
+          "core_conformance::keyed_map_uses_explicit_keys_with_missing_entries",
+          "core_conformance::value_map_gives_its_key"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -7127,6 +7161,7 @@
           "core_conformance::fixed_map_propagates_child_failure",
           "core_conformance::fixed_map_propagates_resultless_child_failure",
           "core_conformance::keyed_map_propagates_a_child_failure",
+          "core_conformance::value_map_fails_where_its_function_does",
           "core_conformance::value_reduce_fails_where_its_combiner_does"
         ],
         "language_accepted": [],
@@ -8018,6 +8053,7 @@
           "core_conformance::value_reduce_fails_where_its_combiner_does",
           "core_conformance::value_reduce_is_selected_in_a_test",
           "core_conformance::value_reduce_joins_rows",
+          "core_conformance::value_reduce_of_nothing_fails_in_a_test",
           "core_conformance::value_reduce_selects_by_the_laws_given",
           "core_conformance::value_reduce_takes_a_nullable_combiner",
           "core_conformance::value_tree_of_no_member_is_its_zero",
@@ -11315,9 +11351,9 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 366,
+    "core_conformance": 377,
     "language_accepted": 306,
-    "language_rejected": 674,
+    "language_rejected": 677,
     "runtime": 568,
     "runtime_realtime": 2
   }
