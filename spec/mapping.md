@@ -3,18 +3,19 @@
 Status: MAP-1 through MAP-11, RED-1 through RED-8 and SET-1 through SET-3
 are agreed, but for the sentences of MAP-2, MAP-5, MAP-11, RED-2 and RED-8
 that begin "Proposed:". `hgl/` declares the value candidates of RED-8 and
-MAP-11. Those of MAP-11 do not yet take a call that names `.inner`, or
-`.left`, where two arguments split and a parameter of one takes no null, nor
-one that gives a function whole (hgl_core#804). MAP-2's two, the selection
-of a function given bare, stay proposed with the language's GEN-34 and
-GEN-35. `hgl/` declares `map` and `reduce` and defines their fixed-size
-candidates and the value candidates. The other candidates declare native
-implementation obligations. `hgl/` declares `keys`, and not yet `union`,
-`intersection` or `difference`. The properties of `add_` and `mul_` are
-declared under RED-7. The fixed-size bodies follow RED-2 for invalid
-positions and nullable combiners, but that they still give a nullable
-combiner null for a struct, a tuple or a fixed-size list that cannot be read
-whole.
+MAP-11. Those of MAP-11 do not yet take three calls (hgl_core#804). Two are
+over dictionaries or growing lists, where two arguments split: one that
+names `.inner`, where a split parameter takes no null, and one that names
+`.left`, where the first split parameter alone takes none. The third gives a
+function whole. MAP-2's two, the selection of a function given bare, stay
+proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
+`reduce` and defines their fixed-size candidates and the value candidates.
+The other candidates declare native implementation obligations. `hgl/`
+declares `keys`, and not yet `union`, `intersection` or `difference`. The
+properties of `add_` and `mul_` are declared under RED-7. The fixed-size
+bodies follow RED-2 for invalid positions and nullable combiners, but that
+they still give a nullable combiner null for a struct, a tuple or a
+fixed-size list that cannot be read whole.
 
 ## Scope and API
 

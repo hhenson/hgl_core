@@ -125,7 +125,7 @@ Validity:
     input from a published null with `valid`.
 
 Raises:
-    - `operator.no_candidate`: No argument splits, or the split arguments have incompatible collection types. Proposed (MAP-11): or, in a value function, a split argument can lack a key or a position and its parameter takes no null. Until hgl_core#804 is done a named `.inner` or `.left` over two split arguments counts as such a call.
+    - `operator.no_candidate`: No argument splits, or the split arguments have incompatible collection types. Proposed (MAP-11): or, in a value function, a split argument can lack a key or a position and its parameter takes no null. Until hgl_core#804 is done, a call that names `.inner` or `.left` counts each of two split dictionaries or growing lists as one that can lack an entry.
     - `call.role`: Proposed (MAP-11): that last call in the value code of a test or an application.
 
 Examples:
@@ -908,6 +908,7 @@ impl const fn map<R, ...Ps, ...As, const key: str = "key">(
     requires any arg in arg_keys(As) { As[arg] in {list<Ps[arg]>, list<strip_null(Ps[arg])>} }
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
                                                    list<Ps[arg]>, list<strip_null(Ps[arg])>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 => map_positions{key: key}(.inner, f, ...args)
 
 # By position, with a join named. A position that a list can lack is null, so
@@ -922,6 +923,7 @@ impl const fn map<R, ...Ps, ...As, const key: str = "key">{
               As[arg] == list<Ps[arg]> && strip_null(Ps[arg]) == Ps[arg]
                   && any other in arg_keys(As) {
                       other != arg && As[other] in {list<Ps[other]>, list<strip_null(Ps[other])>} } }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 => map_positions{key: key}(join, f, ...args)
 
 # By position, over lists of one fixed size: every join takes every position.
@@ -931,6 +933,7 @@ impl const fn map<R, N, ...Ps, ...As, const key: str = "key">{
     requires any arg in arg_keys(As) { As[arg] in {list<Ps[arg], N>, list<strip_null(Ps[arg]), N>} }
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
                                                    list<Ps[arg], N>, list<strip_null(Ps[arg]), N>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 {
     let ready = {for arg in arg_keys(As): with_positions(args[arg], N, none_like<Ps[arg]>())}
     return [for i in 0..<N:

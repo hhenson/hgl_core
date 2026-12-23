@@ -6767,6 +6767,8 @@
           "conformance.language.rejected::outer_map_in_a_value_function",
           "conformance.language.rejected::outer_map_in_value_code_of_a_test",
           "conformance.language.rejected::resultless_map_in_a_value_function",
+          "conformance.language.rejected::value_fixed_map_with_a_text_key",
+          "conformance.language.rejected::value_list_map_with_a_text_key",
           "conformance.language.rejected::value_map_without_a_split"
         ],
         "runtime": [],
@@ -6984,7 +6986,9 @@
         ],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::keyed_map_with_a_wrong_key_type"
+          "conformance.language.rejected::keyed_map_with_a_wrong_key_type",
+          "conformance.language.rejected::value_fixed_map_with_a_text_key",
+          "conformance.language.rejected::value_list_map_with_a_text_key"
         ],
         "runtime": [
           "conformance.runtime::a_vacant_list_position_gets_its_key_on_entry",
@@ -11353,7 +11357,7 @@
   "suite_counts": {
     "core_conformance": 377,
     "language_accepted": 306,
-    "language_rejected": 677,
+    "language_rejected": 679,
     "runtime": 568,
     "runtime_realtime": 2
   }
