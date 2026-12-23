@@ -10946,9 +10946,14 @@
     "UNIT-1": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "cold.second_unnamed::the_first_unnamed_file_survives",
+          "cold.shared_part::the_first_part_of_a_name_survives"
+        ],
         "language_rejected": [
-          "cold.booth::fee"
+          "cold.booth::fee",
+          "cold.second_unnamed::module@11",
+          "cold.shared_part::module@11"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -11143,9 +11148,11 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
+          "cold.shared_part::the_first_part_of_a_name_survives",
           "conformance.language.accepted::a_temporal_and_a_value_function_share_a_name"
         ],
         "language_rejected": [
+          "cold.shared_part::module@11",
           "conformance.language.rejected::counted_twice",
           "conformance.language.rejected::gauge_reading",
           "conformance.language.rejected::square_area",
@@ -11441,8 +11448,8 @@
   ],
   "suite_counts": {
     "core_conformance": 377,
-    "language_accepted": 306,
-    "language_rejected": 679,
+    "language_accepted": 308,
+    "language_rejected": 681,
     "runtime": 589,
     "runtime_realtime": 2
   }
