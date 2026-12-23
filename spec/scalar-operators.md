@@ -1,8 +1,8 @@
 # Scalar operators and conversion
 
 Status: OPS-12, OPS-13 and OPS-14 are agreed, and OPS-15 but for its
-sentences that begin "Proposed:". `hgl/` declares none of OPS-15's
-candidates yet. It declares OPS-12's
+sentences that begin "Proposed:". `hgl/` declares OPS-15's candidates for
+tuples, and none for structs yet (hgl_core#753). It declares OPS-12's
 default candidates and OPS-14's candidate for two values typed as one abstract
 struct; it does not yet declare OPS-14's other candidates. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
@@ -14,8 +14,10 @@ rule's cases. The sentences of OPS-2, OPS-7 and OPS-9 that begin "Proposed:" are
 proposed: OPS-2 admits, and `hgl/` declares, the comparison of two
 `civil_datetime` values; which of the two is below is proposed. `hgl/` does
 not take a struct or a tuple part by part under `.identity` yet (OPS-9,
-hgl_core#747): it asks the type's own `add_`, or `sub_` and `neg_`, and leaves
-out a struct, a tuple or a fixed-size list that cannot be read whole.
+hgl_core#747). It rejects a tuple that OPS-15 takes part by part without the
+option (`operator.no_candidate`). Of any other it asks the type's own `add_`, or
+`sub_` and `neg_`, and it leaves out a struct, a tuple or a fixed-size list that
+cannot be read whole.
 
 ## Contract
 
@@ -312,8 +314,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   since a requirement reads no `T?` as its `T` (GEN-16c). So `/` rejects for a
   struct with an `i64` field, as it gives an `f64`, and `*` rejects for one with
   a list field (`operator.no_candidate`). The program then declares the operator
-  for that part's type, or for the whole type. One declared for the whole type is
-  more specific than core's and is the one selected (the language's GEN-5).
+  for that part's type, for its `T` where the part is a `T?`, or for the whole
+  type. One declared for the whole type is more specific than core's and is the
+  one selected (the language's GEN-5).
   A part of type `T?` that is null in either operand is null in the result, and
   unary `-` of a null part is null. The operator of `T` is never given the null,
   and the program need declare none for `T?`. Proposed: one that it does declare
@@ -321,7 +324,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   operand is whole (the language's FN-12). OPS-9 says what a null part, and one
   with no value, give under `invalid: .identity`. The comparisons are OPS-12's
   and OPS-14's, not this rule's. Proposed: core's candidates declare no option,
-  and each part takes its operator's defaults. Proposed: two values typed as one
+  and each part takes its operator's defaults. Proposed: `tuple<>`, and a struct
+  with no field, have no part to take another value, and so no candidate of
+  core's with one. Proposed: two values typed as one
   abstract struct have no candidate of core's.
 
 | Operator | Operands | Result |
@@ -629,7 +634,24 @@ Their types are `result<i64, error>` for the first three, `i64`, and
 fails. Deliberate source rejection: `convert<i64>(price, invalid: policy)`
 with `policy` no constant, which leaves the result type unresolved.
 
-Accepted illustration of OPS-15, a fragment; conformance planned:
+Accepted illustration of OPS-15 for a tuple, a fragment
+(`core_conformance.tuple_arithmetic`):
+
+```hgl
+test tuple_part_by_part {
+    let count: tuple<i64, str> = (1, "a")
+    assert count + count == (2, "aa")
+    assert count * 2 == (2, "aa")
+
+    let sized: tuple<f64, i64?> = (1.0, 2)
+    let unsized: tuple<f64, i64?> = (1.0, null)
+    assert sized + sized == (2.0, 4)            # `+` of `i64`
+    assert sized + unsized == (2.0, null)
+    assert -unsized == (-1.0, null)
+}
+```
+
+Accepted illustration of OPS-15 for a struct, a fragment; conformance planned:
 
 ```hgl
 struct Quote {
@@ -649,9 +671,6 @@ test part_by_part {
     assert quote * 2.0 == Quote(bid: 2.0, ask: 4.0)
     assert -move == Quote(bid: -0.5, ask: -0.5)
 
-    let count: tuple<i64, str> = (1, "a")
-    assert count + count == (2, "aa")
-
     let sized = Order(price: 1.0, size: 2)
     let unsized = Order(price: 1.0, size: null)
     assert sized + sized == Order(price: 2.0, size: 4)         # `+` of `i64`
@@ -663,5 +682,11 @@ test part_by_part {
 ```
 
 Deliberate source rejections under OPS-15 (`operator.no_candidate`):
-`sizes / 2` for a struct `sizes` whose fields are each an `i64`, and
-`count - count`, since two `str` have no `-`.
+
+- `sizes / 2` for a struct or a tuple `sizes` whose parts are each an `i64`
+  (`conformance.language.rejected::tuple_quotient_of_integers`).
+- `count - count`, since two `str` have no `-`
+  (`conformance.language.rejected::tuple_difference_with_text`).
+- `flags + flags` for a `tuple<i64, bool?>`, in a program that declares `+` for
+  `bool?` alone. With `+` declared for `bool` it is accepted
+  (`conformance.language.rejected::tuple_sum_with_an_operator_of_the_nullable`).
