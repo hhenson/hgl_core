@@ -608,3 +608,21 @@ Status:
     agreed
 */
 const BINARY_ABOVE_THE_RANGE: i64 = 0b1111111111111111111111111111111111111111111111111111111111111111
+
+const fn stamped_opening<const opening: zoned_datetime>() -> zoned_datetime =>
+    opening
+
+/**
+A `zoned_datetime` written without an offset is not known where the program is
+compiled, so a generic value parameter cannot take it.
+
+Rules:
+    GEN-8, LEX-12
+
+Status:
+    agreed
+*/
+const fn opening_without_an_offset() -> zoned_datetime {
+    # expect-error(type, "generic.argument_constant")
+    return stamped_opening<@2026-09-03T09:30[Europe/London]>()
+}
