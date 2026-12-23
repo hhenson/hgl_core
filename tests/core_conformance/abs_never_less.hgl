@@ -29,7 +29,8 @@ test abs_ignores_an_order_that_never_holds {
     assert abs(-3) == 3
     assert abs(2.5) == 2.5
     assert abs(-2.5) == 2.5
-    assert abs(90s) == 90s
-    assert abs(-90s) == 90s
+    # `==` of two durations reads the `compare_` above, so counts are compared.
+    assert abs(90s) // 1us == 90000000
+    assert abs(-90s) // 1us == 90000000
     assert 1.0 / abs(-0.0) == 1.0 / 0.0
 }
