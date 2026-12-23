@@ -247,6 +247,21 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   `capture` bounds the graph the write stands in (ERR-7). Under
   the option GEN-20 gives, the write does not fail there, and the place
   holds what the original does.
+  A place in a structural connection of a `T?`, T a struct, a list, a
+  dictionary or a tuple, is written by the same candidates as one in a
+  connection of the T, and stays a connection of the `T?` (GEN-21c,
+  condition 7). A null that the original holds is no payload: nothing is
+  read, and no cycle fails with `value.null`. The place is what the
+  original and the value hold in the cycle, and holds nothing over from
+  an earlier one. While the original holds a null, a valid value leaves
+  the child written alone valid, and the place holds no null; while the
+  value is not valid, the place holds the null. A list or a dictionary
+  that holds a null is written as one that has published none: a list
+  that grows is extended as an empty one is, and an index below zero
+  fails as on an empty one. While a key or an index is not valid nothing
+  is written, and the place holds what the original does, its null too.
+  An index outside a `list<V, N>?` fails as one outside a `list<V, N>`
+  does.
   Core's candidates of `setitem_` for a list, the value one and the
   temporal ones, for a structural list and for an atomic one (GEN-21),
   each declare an option (GEN-6) under which an index that would fail the

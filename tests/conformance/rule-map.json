@@ -1,7 +1,7 @@
 {
   "cases_with_more_than_three_rules": 243,
   "generated_by": "python3 -B scripts/check_conformance.py",
-  "language_spec_revision": "9ffc161ad603b0b758cffccfaf959468ab3a0756",
+  "language_spec_revision": "51075fb6883564c88cbf2a044bd9c177db6334a9",
   "rules": {
     "ASG-1": {
       "cases": {
@@ -9643,6 +9643,17 @@
       "source": "spec/hgl_spec/spec/language/tests-and-eval.md",
       "status": "agreed"
     },
+    "TST-22": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/hgl_spec/spec/language/tests-and-eval.md",
+      "status": "proposed"
+    },
     "TST-3": {
       "cases": {
         "core_conformance": [],
@@ -10857,6 +10868,7 @@
     "SDOC-7",
     "SDOC-8",
     "SDOC-10",
+    "TST-22",
     "TST-15",
     "TST-18",
     "TST-19",
