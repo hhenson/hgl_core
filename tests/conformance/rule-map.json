@@ -1,7 +1,7 @@
 {
   "cases_with_more_than_three_rules": 243,
   "generated_by": "python3 -B scripts/check_conformance.py",
-  "language_spec_revision": "875ff131535af88b4418e6fcd1064627149ddb02",
+  "language_spec_revision": "9ffc161ad603b0b758cffccfaf959468ab3a0756",
   "rules": {
     "ASG-1": {
       "cases": {
@@ -2268,7 +2268,6 @@
           "conformance.runtime::contextual_returns",
           "conformance.runtime::contextual_yield_times",
           "conformance.runtime::forms",
-          "conformance.runtime::invalidation_clears_the_projected_payload",
           "conformance.runtime::lifted_null_before_admission",
           "conformance.runtime::mixed_guards",
           "conformance.runtime::negated_scalar_guards_run",
@@ -8926,7 +8925,6 @@
           "conformance.runtime::an_entry_past_a_gap_leaves_the_positions_between_not_valid",
           "conformance.runtime::guarded_dynamic_nested_dictionary_payload_read",
           "conformance.runtime::guarded_nested_dictionary_payload_read",
-          "conformance.runtime::invalidation_clears_the_projected_payload",
           "conformance.runtime::mixed_fields_and_positions_read_the_final_child",
           "conformance.runtime::mixed_replay",
           "conformance.runtime::nonfinite_values_are_valid_payloads",
@@ -10973,7 +10971,7 @@
     "core_conformance": 303,
     "language_accepted": 302,
     "language_rejected": 639,
-    "runtime": 561,
+    "runtime": 560,
     "runtime_realtime": 2
   }
 }
