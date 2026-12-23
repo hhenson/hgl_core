@@ -13,11 +13,9 @@ specified. The [rule map](../tests/conformance/rule-map.json) lists each
 rule's cases. The sentences of OPS-2, OPS-7 and OPS-9 that begin "Proposed:" are
 proposed: OPS-2 admits, and `hgl/` declares, the comparison of two
 `civil_datetime` values; which of the two is below is proposed. `hgl/` does
-not yet do all that OPS-9 says under `.identity`. It does not take a struct or
-a tuple part by part (hgl_core#747): it asks the type's own `add_`, or `sub_`
-and `neg_`, and leaves out a struct, a tuple or a fixed-size list that cannot
-be read whole. It gives a null operand to the operation, and has no candidate
-for `atomic<T>` (hgl_core#764).
+not take a struct or a tuple part by part under `.identity` yet (OPS-9,
+hgl_core#747): it asks the type's own `add_`, or `sub_` and `neg_`, and leaves
+out a struct, a tuple or a fixed-size list that cannot be read whole.
 
 ## Contract
 
