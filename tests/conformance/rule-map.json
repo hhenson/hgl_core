@@ -507,7 +507,8 @@
           "core_conformance.collection_arithmetic::a_reduction_joins_rows_in_order",
           "core_conformance.collection_arithmetic::an_entry_goes_last",
           "core_conformance.collection_arithmetic::lists_are_joined_in_order",
-          "core_conformance.collection_arithmetic::the_right_dictionary_value_is_kept"
+          "core_conformance.collection_arithmetic::the_right_dictionary_value_is_kept",
+          "core_conformance::value_reduce_joins_rows"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -7904,7 +7905,8 @@
         "language_rejected": [
           "conformance.language.rejected::growing_ordered_without_a_zero",
           "conformance.language.rejected::ordered_without_a_zero",
-          "conformance.language.rejected::value_ordered_without_a_zero"
+          "conformance.language.rejected::value_ordered_without_a_zero",
+          "conformance.language.rejected::value_rows_without_a_zero"
         ],
         "runtime": [
           "conformance.runtime::a_callback_can_return_its_capture",
@@ -7937,11 +7939,13 @@
         "core_conformance": [
           "core_conformance.collection_arithmetic::a_reduction_joins_rows_in_order",
           "core_conformance::add_and_mul_are_associative_tree_callbacks",
+          "core_conformance::value_reduce_joins_rows",
           "core_conformance::value_tree_reduces_each_collection"
         ],
         "language_accepted": [],
         "language_rejected": [
-          "conformance.language.rejected::reduction_with_an_untyped_zero"
+          "conformance.language.rejected::reduction_with_an_untyped_zero",
+          "conformance.language.rejected::value_rows_without_a_zero"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -7955,6 +7959,7 @@
           "core_conformance::value_ordered_fold_starts_at_its_zero",
           "core_conformance::value_reduce_fails_where_its_combiner_does",
           "core_conformance::value_reduce_is_selected_in_a_test",
+          "core_conformance::value_reduce_joins_rows",
           "core_conformance::value_reduce_selects_by_the_laws_given",
           "core_conformance::value_reduce_takes_a_nullable_combiner",
           "core_conformance::value_tree_of_no_member_is_its_zero",
@@ -7966,6 +7971,7 @@
           "conformance.language.rejected::value_dictionary_without_laws",
           "conformance.language.rejected::value_nullable_tree_without_a_position",
           "conformance.language.rejected::value_ordered_without_a_zero",
+          "conformance.language.rejected::value_rows_without_a_zero",
           "conformance.language.rejected::value_set_without_commutative"
         ],
         "runtime": [],
@@ -11243,9 +11249,9 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 353,
+    "core_conformance": 354,
     "language_accepted": 302,
-    "language_rejected": 662,
+    "language_rejected": 663,
     "runtime": 565,
     "runtime_realtime": 2
   }

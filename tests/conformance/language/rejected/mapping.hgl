@@ -317,6 +317,20 @@ const fn value_set_without_commutative(values: set<i64>) -> i64 {
     return reduce{commutative: false}(add_, values, 0)
 }
 
+/**
+Core declares no law for `+` of two lists, so rows need a `zero`.
+
+Rules:
+    RED-7, RED-8, RED-5
+
+Status:
+    agreed
+*/
+const fn value_rows_without_a_zero(rows: list<list<i64>>) -> list<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce(add_, rows)
+}
+
 const fn mapping_rejection_or_zero(member: i64?) -> i64 {
     if member != null { return member }
     return 0
