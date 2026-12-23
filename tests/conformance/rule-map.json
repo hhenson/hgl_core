@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 243,
+  "cases_with_more_than_three_rules": 250,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "51075fb6883564c88cbf2a044bd9c177db6334a9",
   "rules": {
@@ -147,6 +147,7 @@
         "runtime": [
           "conformance.runtime::a_branch_times_its_wake_from_each_start",
           "conformance.runtime::a_delivered_wake_is_no_longer_pending",
+          "conformance.runtime::a_failed_pass_keeps_its_last_write_and_its_next_wake",
           "conformance.runtime::a_later_wake_can_read_a_passive_input_that_was_invalid_at_the_first",
           "conformance.runtime::a_position_times_its_wake_from_entry_into_the_list",
           "conformance.runtime::a_reset_removes_all_wakes_from_an_inputless_node",
@@ -686,7 +687,8 @@
           "conformance.runtime::a_failed_run_leaves_no_store_for_the_next_run",
           "conformance.runtime::an_earlier_recording_survives_a_second_run",
           "conformance.runtime::start_failures_escape_an_empty_run",
-          "conformance.runtime::start_runs_after_initialization_and_before_ticks"
+          "conformance.runtime::start_runs_after_initialization_and_before_ticks",
+          "conformance.runtime::stop_runs_in_all_three_source_states"
         ],
         "runtime_realtime": []
       },
@@ -706,6 +708,7 @@
           "conformance.runtime::an_eval_runs_until_nothing_is_scheduled",
           "conformance.runtime::an_unbounded_source_publishes_until_the_run_ends",
           "conformance.runtime::conflicting_run_bounds_fail_before_evaluation",
+          "conformance.runtime::stop_runs_in_all_three_source_states",
           "conformance.runtime::the_evaluation_time_is_one_instant_for_a_cycle"
         ],
         "runtime_realtime": [
@@ -769,11 +772,14 @@
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
+          "conformance.runtime::a_start_failure_during_selection_escapes_capture",
           "conformance.runtime::a_start_failure_escapes_without_an_input_tick",
           "conformance.runtime::a_suspended_source_is_stopped_when_the_run_ends",
           "conformance.runtime::start_failures_escape_an_empty_run",
           "conformance.runtime::stop_failures_cross_a_capture_boundary",
           "conformance.runtime::stop_reads_the_final_input_of_an_outputless_node",
+          "conformance.runtime::stop_runs_in_all_three_source_states",
+          "conformance.runtime::the_active_hook_decides_whether_a_retained_error_escapes",
           "conformance.runtime::the_first_node_to_start_is_the_last_to_stop"
         ],
         "runtime_realtime": []
@@ -1524,10 +1530,12 @@
           "conformance.runtime::a_plain_branch_window_delta_read_fails",
           "conformance.runtime::a_plain_branch_window_delta_read_fails_even_on_an_arrival",
           "conformance.runtime::a_probe_reads_a_selected_producer_that_stayed_quiet",
+          "conformance.runtime::a_start_failure_during_selection_escapes_capture",
           "conformance.runtime::a_temporal_condition_selects_a_child_graph",
           "conformance.runtime::an_arrival_at_branch_entry_is_in_the_window_but_has_no_delta",
           "conformance.runtime::an_early_return_skips_the_continuation",
           "conformance.runtime::an_outer_producer_keeps_its_lifetime_across_branches",
+          "conformance.runtime::the_active_hook_decides_whether_a_retained_error_escapes",
           "conformance.runtime::the_first_cycle_distinguishes_samples_from_arrivals"
         ],
         "runtime_realtime": []
@@ -2186,6 +2194,7 @@
           "conformance.runtime::a_window_of_a_duration_has_no_delta_where_a_value_only_leaves",
           "conformance.runtime::a_zero_minimum_is_held_by_the_first_value",
           "conformance.runtime::an_arrival_at_a_full_window_of_ticks_pushes_out_its_oldest_value",
+          "conformance.runtime::an_arrival_before_a_captured_failure_still_leaves_by_age",
           "conformance.runtime::clearing_a_position_preserves_its_designation_but_shrinking_can_end_it",
           "conformance.runtime::reading_a_window_before_it_is_all_valid_fails",
           "conformance.runtime::returning_to_a_window_samples_it_again",
@@ -2544,7 +2553,8 @@
           "conformance.runtime::a_bound_outcome_can_feed_both_readers",
           "conformance.runtime::a_declared_code_stops_the_run",
           "conformance.runtime::only_the_captured_reader_reports_the_failed_read",
-          "conformance.runtime::propagating_a_retained_error_preserves_its_origin"
+          "conformance.runtime::propagating_a_retained_error_preserves_its_origin",
+          "conformance.runtime::the_active_hook_decides_whether_a_retained_error_escapes"
         ],
         "runtime_realtime": []
       },
@@ -2580,7 +2590,8 @@
           "conformance.runtime::forms",
           "conformance.runtime::phase_failures",
           "conformance.runtime::reads_in_the_consumer",
-          "conformance.runtime::store_result_forms"
+          "conformance.runtime::store_result_forms",
+          "conformance.runtime::the_active_hook_decides_whether_a_retained_error_escapes"
         ],
         "runtime_realtime": []
       },
@@ -2618,10 +2629,13 @@
           "conformance.runtime::a_capture_of_the_producer_does_not_protect_a_strict_reader",
           "conformance.runtime::a_captured_error_ticks_again_then_stays_valid",
           "conformance.runtime::a_captured_failure_keeps_the_child_live",
+          "conformance.runtime::a_failed_pass_keeps_its_last_write_and_its_next_wake",
           "conformance.runtime::a_raises_block_with_evals_goes_on_after_it",
           "conformance.runtime::a_returned_error_is_a_value_at_a_capture_boundary",
+          "conformance.runtime::a_start_failure_during_selection_escapes_capture",
           "conformance.runtime::a_start_failure_escapes_without_an_input_tick",
           "conformance.runtime::a_zero_duration_asked_of_the_scheduler_fails",
+          "conformance.runtime::an_arrival_before_a_captured_failure_still_leaves_by_age",
           "conformance.runtime::an_entry_at_or_past_the_size_written_with_it_fails",
           "conformance.runtime::an_entry_past_a_fixed_lists_end_fails",
           "conformance.runtime::captures_a_composition_candidate",
@@ -2631,6 +2645,7 @@
           "conformance.runtime::only_the_captured_reader_reports_the_failed_read",
           "conformance.runtime::propagating_a_retained_error_preserves_its_origin",
           "conformance.runtime::stop_failures_cross_a_capture_boundary",
+          "conformance.runtime::the_active_hook_decides_whether_a_retained_error_escapes",
           "conformance.runtime::unpublished_and_retained",
           "conformance.runtime::unread_pack_entries",
           "conformance.runtime::value_updates_leave_keys_silent",
@@ -2649,10 +2664,14 @@
         "runtime": [
           "conformance.runtime::a_captured_error_ticks_again_then_stays_valid",
           "conformance.runtime::a_captured_failure_keeps_the_child_live",
+          "conformance.runtime::a_failed_pass_keeps_its_last_write_and_its_next_wake",
+          "conformance.runtime::a_start_failure_during_selection_escapes_capture",
           "conformance.runtime::a_start_failure_escapes_without_an_input_tick",
+          "conformance.runtime::an_arrival_before_a_captured_failure_still_leaves_by_age",
           "conformance.runtime::captures_values_and_errors_from_a_candidate_node",
           "conformance.runtime::propagating_a_retained_error_preserves_its_origin",
-          "conformance.runtime::stop_failures_cross_a_capture_boundary"
+          "conformance.runtime::stop_failures_cross_a_capture_boundary",
+          "conformance.runtime::the_active_hook_decides_whether_a_retained_error_escapes"
         ],
         "runtime_realtime": []
       },
@@ -5647,7 +5666,9 @@
     },
     "LEX-11": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::an_offset_can_reach_either_end_of_the_instant_range"
+        ],
         "language_accepted": [
           "conformance.language.accepted::a_temporal_literal_has_the_type_of_the_parts_it_writes",
           "conformance.language.accepted::existing_calendar_and_clock_fields_are_accepted",
@@ -5669,7 +5690,8 @@
           "conformance.language.rejected::NO_MONTH_THIRTEEN",
           "conformance.language.rejected::NO_MONTH_ZERO",
           "conformance.language.rejected::NO_THIRTY_FIRST_OF_APRIL",
-          "conformance.language.rejected::NO_TIME_HOUR_TWENTY_FOUR"
+          "conformance.language.rejected::NO_TIME_HOUR_TWENTY_FOUR",
+          "conformance.language.rejected::SEVEN_DIGIT_FRACTION"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -5679,7 +5701,10 @@
     },
     "LEX-12": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::a_skipped_local_time_fails_with_either_written_offset",
+          "core_conformance::one_elapsed_hour_reaches_the_second_occurrence"
+        ],
         "language_accepted": [
           "conformance.language.accepted::well_formed_zone_names_are_accepted"
         ],
@@ -5770,6 +5795,7 @@
           "conformance.language.rejected::non_ascii_first_letter",
           "conformance.language.rejected::non_ascii_in_a_name",
           "conformance.language.rejected::stray_accent",
+          "conformance.language.rejected::stray_byte_order_mark",
           "conformance.language.rejected::stray_dollar",
           "conformance.language.rejected::stray_form_feed"
         ],
@@ -5820,6 +5846,7 @@
           "conformance.language.rejected::SEPARATED_FRACTIONAL_TENOR",
           "conformance.language.rejected::SEPARATOR_AFTER_HEXADECIMAL_PREFIX",
           "conformance.language.rejected::SEPARATOR_BEFORE_UNIT",
+          "conformance.language.rejected::SEVEN_DIGIT_FRACTION",
           "conformance.language.rejected::UNKNOWN_UNIT",
           "conformance.language.rejected::UPPERCASE_BINARY_PREFIX",
           "conformance.language.rejected::UPPERCASE_HEXADECIMAL_PREFIX"
@@ -5832,7 +5859,9 @@
     },
     "LEX-19": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::an_offset_can_reach_either_end_of_the_instant_range"
+        ],
         "language_accepted": [
           "conformance.language.accepted::offsets_inside_the_hour_and_minute_ranges_are_accepted"
         ],
@@ -7289,6 +7318,8 @@
         "core_conformance": [
           "core_conformance::a_duration_moves_a_zoned_instant",
           "core_conformance::abs_of_a_least_value_is_out_of_range",
+          "core_conformance::an_offset_can_reach_either_end_of_the_instant_range",
+          "core_conformance::one_elapsed_hour_reaches_the_second_occurrence",
           "core_conformance::reverse_instant_addition"
         ],
         "language_accepted": [],
@@ -7402,6 +7433,7 @@
           "core_conformance::a_concrete_struct_keeps_structural_equality",
           "core_conformance::bytes_use_unsigned_octet_order",
           "core_conformance::contextual_literals_with_comparison_defaults",
+          "core_conformance::one_elapsed_hour_reaches_the_second_occurrence",
           "core_conformance::text_boolean_and_duration_order",
           "core_conformance::zoned_datetimes_are_equal_by_instant_and_zone",
           "core_conformance::zoned_datetimes_compared_as_utc_are_equal_by_instant"
@@ -7905,6 +7937,7 @@
           "conformance.runtime::a_failed_run_leaves_no_store_for_the_next_run",
           "conformance.runtime::a_required_price_raises_even_beside_the_two_data_forms",
           "conformance.runtime::an_earlier_recording_survives_a_second_run",
+          "conformance.runtime::the_active_hook_decides_whether_a_retained_error_escapes",
           "conformance.runtime::the_first_node_to_start_is_the_last_to_stop"
         ],
         "runtime_realtime": []
@@ -8129,7 +8162,8 @@
           "conformance.runtime::a_source_evaluates_a_loop_let_again_after_each_yield",
           "conformance.runtime::a_source_for_holds_its_list_across_appends_and_yields",
           "conformance.runtime::a_suspended_source_is_stopped_when_the_run_ends",
-          "conformance.runtime::source_finishes_after_field_traversal"
+          "conformance.runtime::source_finishes_after_field_traversal",
+          "conformance.runtime::stop_runs_in_all_three_source_states"
         ],
         "runtime_realtime": []
       },
@@ -8172,8 +8206,10 @@
           "conformance.runtime::a_delayed_yield_keeps_its_payload_until_it_wakes",
           "conformance.runtime::a_resumed_source_keeps_its_locals_until_it_returns",
           "conformance.runtime::absolute_targets_before_at_and_after_start",
+          "conformance.runtime::an_arrival_before_a_captured_failure_still_leaves_by_age",
           "conformance.runtime::an_unbounded_source_publishes_until_the_run_ends",
-          "conformance.runtime::skipped_targets_still_establish_source_order"
+          "conformance.runtime::skipped_targets_still_establish_source_order",
+          "conformance.runtime::stop_runs_in_all_three_source_states"
         ],
         "runtime_realtime": []
       },
@@ -9311,6 +9347,7 @@
           "conformance.runtime::start_runs_after_initialization_and_before_ticks",
           "conformance.runtime::stop_can_distinguish_input_and_output_publication_times",
           "conformance.runtime::stop_reads_the_final_input_of_an_outputless_node",
+          "conformance.runtime::the_active_hook_decides_whether_a_retained_error_escapes",
           "conformance.runtime::the_first_node_to_start_is_the_last_to_stop"
         ],
         "runtime_realtime": []
@@ -9362,6 +9399,7 @@
         "runtime": [
           "conformance.runtime::a_boolean_dictionary_key_set",
           "conformance.runtime::a_boolean_set_result",
+          "conformance.runtime::a_failed_pass_keeps_its_last_write_and_its_next_wake",
           "conformance.runtime::a_growing_list_keeps_its_vacant_positions",
           "conformance.runtime::a_list_delta_reports_its_size_and_dropped_positions",
           "conformance.runtime::a_negative_size_reduces_the_list_by_that_count",
@@ -10057,6 +10095,7 @@
           "conformance.runtime::a_zero_minimum_is_held_by_the_first_value",
           "conformance.runtime::an_arrival_at_a_full_window_of_ticks_pushes_out_its_oldest_value",
           "conformance.runtime::an_arrival_at_branch_entry_is_in_the_window_but_has_no_delta",
+          "conformance.runtime::an_arrival_before_a_captured_failure_still_leaves_by_age",
           "conformance.runtime::generic_nullable_duration_delta",
           "conformance.runtime::reading_a_window_before_it_is_all_valid_fails",
           "conformance.runtime::returning_to_a_window_samples_it_again",
@@ -10377,6 +10416,9 @@
       "cases": {
         "core_conformance": [
           "core_conformance::a_duration_moves_a_zoned_instant",
+          "core_conformance::a_skipped_local_time_fails_with_either_written_offset",
+          "core_conformance::an_offset_can_reach_either_end_of_the_instant_range",
+          "core_conformance::one_elapsed_hour_reaches_the_second_occurrence",
           "core_conformance::text_boolean_and_duration_order",
           "core_conformance::zoned_datetimes_are_equal_by_instant_and_zone",
           "core_conformance::zoned_datetimes_compared_as_utc_are_equal_by_instant"
@@ -11113,10 +11155,10 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 327,
+    "core_conformance": 330,
     "language_accepted": 302,
-    "language_rejected": 643,
-    "runtime": 560,
+    "language_rejected": 645,
+    "runtime": 565,
     "runtime_realtime": 2
   }
 }
