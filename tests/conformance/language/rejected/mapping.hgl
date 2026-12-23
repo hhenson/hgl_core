@@ -256,6 +256,63 @@ fn unordered_without_laws(values: dict<str, i64>, supplied_zero: i64) -> i64 {
     return reduce(reduction_rejection_step, values, supplied_zero)
 }
 
+/**
+An ordered reduction in a value function requires its starting value too.
+
+Rules:
+    RED-8, RED-5
+
+Status:
+    agreed
+*/
+const fn value_ordered_without_a_zero(values: list<i64>) -> i64 {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce(reduction_rejection_step, values)
+}
+
+/**
+A fixed-size tree reduction in a value function needs a first position, even
+with an identity.
+
+Rules:
+    RED-8, RED-3
+
+Status:
+    agreed
+*/
+const fn value_tree_without_a_position(values: list<i64, 0>) -> i64 {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce(add_, values, 0)
+}
+
+/**
+In a value function a dictionary reduction needs both laws.
+
+Rules:
+    RED-8, RED-4
+
+Status:
+    agreed
+*/
+const fn value_dictionary_without_laws(values: dict<str, i64>) -> i64 {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce(reduction_rejection_step, values, 0)
+}
+
+/**
+In a value function a set reduction needs a commutative callback.
+
+Rules:
+    RED-8, RED-4
+
+Status:
+    agreed
+*/
+const fn value_set_without_commutative(values: set<i64>) -> i64 {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce{commutative: false}(add_, values, 0)
+}
+
 const fn mapping_rejection_or_zero(member: i64?) -> i64 {
     if member != null { return member }
     return 0

@@ -2,9 +2,9 @@
 
 Status: MAP-1 through MAP-11, RED-1 through RED-8 and SET-1 through SET-3
 are agreed, but for the sentences of MAP-2, MAP-5, MAP-11, RED-2 and
-RED-8 that begin "Proposed:". `hgl/` does not declare the value candidates of
-MAP-11 and RED-8 yet. MAP-2's two, the selection of a function given bare, stay
-proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
+RED-8 that begin "Proposed:". `hgl/` declares the value candidates of RED-8,
+and not yet those of MAP-11. MAP-2's two, the selection of a function given
+bare, stay proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
 `reduce` and defines their fixed-size candidates. The other candidates
 declare native implementation obligations. `hgl/` declares `keys`, and
 not yet `union`, `intersection` or `difference`. The properties of `add_`
@@ -509,10 +509,12 @@ of `T?`.
   and RED-5, over the same collections. Each takes `f` as a `const fn` (the
   language's GEN-6j), and the laws select between the forms as they do in a
   graph. Every member of an ordinary collection is there to be reduced, so
-  nothing is passed over. With no member the result is `zero`, where given.
+  nothing is passed over. With no member the result is `zero`, where given. The
+  tree form over a `list<V, 0>` has no candidate here either (RED-3), and the
+  ordered form over one gives `zero`.
   Proposed: with no member and no `zero` the call fails, with the code
   `value.index_out_of_range` of a read of a list's first entry where there is
-  none.
+  none. Proposed: a `zero` of null counts as none given.
 
 ### Key sets
 
@@ -633,18 +635,33 @@ members `scaled` would have to narrow (MAP-2);
 `reduce(spread, prices, 0.0)`, where `spread` is not known to be
 associative and `prices` is a dictionary (RED-4). No execution is claimed.
 
-Accepted illustration of MAP-11 and RED-8, a fragment; conformance planned:
+Accepted illustration of MAP-11, a fragment; conformance planned:
 
 ```hgl
 const fn doubled(prices: list<f64>) -> list<f64> => map(mul_, prices, 2.0)
 
-const fn total(sizes: dict<str, i64>) -> i64 => reduce(add_, sizes, 0)
-
 test in_value_code {
     assert doubled([1.0, 2.0]) == [2.0, 4.0]
-    assert total({"a": 1, "b": 2}) == 3
     let left: list<i64> = [1, 2, 3]
     let right: list<i64> = [10, 20]
     assert map(add_, left, right) == [11, 22]       # the shorter (MAP-6)
+}
+```
+
+`mul_` and `add_` are given bare, which rests on MAP-2's proposed selection.
+
+Accepted illustration of RED-8, a fragment:
+
+```hgl
+const fn total(sizes: dict<str, i64>) -> i64 => reduce(add_, sizes, 0)
+
+const fn appended(accumulated: i64, digit: i64) -> i64 => accumulated * 10 + digit
+
+const fn number(digits: list<i64>) -> i64 => reduce(appended, digits, 0)
+
+test reduced_in_value_code {
+    assert total({"a": 1, "b": 2}) == 3
+    assert total({:}) == 0
+    assert number([4, 0, 2]) == 402                 # in order (RED-5)
 }
 ```

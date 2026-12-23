@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 243,
+  "cases_with_more_than_three_rules": 244,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "51075fb6883564c88cbf2a044bd9c177db6334a9",
   "rules": {
@@ -5209,7 +5209,8 @@
           "core_conformance::list_text_uses_each_parts_conversion",
           "core_conformance::nested_collection_text_composes_each_conversion",
           "core_conformance::result_from_a_call_writes_ok",
-          "core_conformance::result_text_composes_in_collections"
+          "core_conformance::result_text_composes_in_collections",
+          "core_conformance::value_reduce_is_selected_in_a_test"
         ],
         "language_accepted": [
           "conformance.language.accepted::a_candidate_that_reads_fewer_results_outranks_one_that_reads_more",
@@ -5308,7 +5309,9 @@
     },
     "GEN-6": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::value_reduce_is_selected_in_a_test"
+        ],
         "language_accepted": [
           "conformance.language.accepted::a_candidate_default_overrides_the_operator_default",
           "conformance.language.accepted::a_given_option_admits_the_candidate_that_takes_the_integer_as_an_i64",
@@ -7011,7 +7014,8 @@
           "core_conformance::duration_remainder_zero_policies",
           "core_conformance::fixed_map_propagates_child_failure",
           "core_conformance::fixed_map_propagates_resultless_child_failure",
-          "core_conformance::keyed_map_propagates_a_child_failure"
+          "core_conformance::keyed_map_propagates_a_child_failure",
+          "core_conformance::value_reduce_fails_where_its_combiner_does"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -7684,7 +7688,8 @@
         "core_conformance": [
           "core_conformance::fixed_reduce_selects_tree_and_ordered_folds",
           "core_conformance::growing_ordered_fold_skips_invalid_positions",
-          "core_conformance::growing_ordered_fold_wires_the_selected_temporal_instance"
+          "core_conformance::growing_ordered_fold_wires_the_selected_temporal_instance",
+          "core_conformance::value_tree_reduces_each_collection"
         ],
         "language_accepted": [],
         "language_rejected": [],
@@ -7717,7 +7722,8 @@
           "core_conformance::fixed_tree_reduction_tells_an_invalidated_result_from_a_wait",
           "core_conformance::fixed_tree_reduction_uses_its_zero_when_no_member_is_valid",
           "core_conformance::fixed_tree_reduction_waits_for_a_partly_valid_member",
-          "core_conformance::growing_ordered_fold_skips_invalid_positions"
+          "core_conformance::growing_ordered_fold_skips_invalid_positions",
+          "core_conformance::value_reduce_takes_a_nullable_combiner"
         ],
         "language_accepted": [],
         "language_rejected": [],
@@ -7746,12 +7752,15 @@
           "core_conformance::fixed_tree_reduction_passes_over_a_result_its_callback_invalidates",
           "core_conformance::fixed_tree_reduction_tells_an_invalidated_result_from_a_wait",
           "core_conformance::fixed_tree_reduction_uses_its_zero_when_no_member_is_valid",
-          "core_conformance::fixed_tree_reduction_waits_for_a_partly_valid_member"
+          "core_conformance::fixed_tree_reduction_waits_for_a_partly_valid_member",
+          "core_conformance::value_reduce_selects_by_the_laws_given",
+          "core_conformance::value_tree_reduces_each_collection"
         ],
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::tree_without_a_position",
-          "conformance.language.rejected::unordered_without_laws"
+          "conformance.language.rejected::unordered_without_laws",
+          "conformance.language.rejected::value_tree_without_a_position"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -7761,14 +7770,19 @@
     },
     "RED-4": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::value_reduce_selects_by_the_laws_given",
+          "core_conformance::value_tree_reduces_each_collection"
+        ],
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::dictionary_without_associative",
           "conformance.language.rejected::dictionary_without_commutative",
           "conformance.language.rejected::set_without_associative",
           "conformance.language.rejected::set_without_commutative",
-          "conformance.language.rejected::unordered_without_laws"
+          "conformance.language.rejected::unordered_without_laws",
+          "conformance.language.rejected::value_dictionary_without_laws",
+          "conformance.language.rejected::value_set_without_commutative"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -7792,12 +7806,14 @@
           "core_conformance::fixed_reduction_passes_over_a_member_that_loses_its_last_part",
           "core_conformance::growing_ordered_fold_skips_invalid_positions",
           "core_conformance::growing_ordered_fold_waits_for_its_seed",
-          "core_conformance::growing_ordered_fold_wires_the_selected_temporal_instance"
+          "core_conformance::growing_ordered_fold_wires_the_selected_temporal_instance",
+          "core_conformance::value_ordered_fold_starts_at_its_zero"
         ],
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::growing_ordered_without_a_zero",
-          "conformance.language.rejected::ordered_without_a_zero"
+          "conformance.language.rejected::ordered_without_a_zero",
+          "conformance.language.rejected::value_ordered_without_a_zero"
         ],
         "runtime": [
           "conformance.runtime::a_callback_can_return_its_capture",
@@ -7830,7 +7846,8 @@
     "RED-7": {
       "cases": {
         "core_conformance": [
-          "core_conformance::add_and_mul_are_associative_tree_callbacks"
+          "core_conformance::add_and_mul_are_associative_tree_callbacks",
+          "core_conformance::value_tree_reduces_each_collection"
         ],
         "language_accepted": [],
         "language_rejected": [],
@@ -7842,9 +7859,23 @@
     },
     "RED-8": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::value_ordered_fold_starts_at_its_zero",
+          "core_conformance::value_reduce_fails_where_its_combiner_does",
+          "core_conformance::value_reduce_is_selected_in_a_test",
+          "core_conformance::value_reduce_selects_by_the_laws_given",
+          "core_conformance::value_reduce_takes_a_nullable_combiner",
+          "core_conformance::value_tree_of_no_member_is_its_zero",
+          "core_conformance::value_tree_of_nothing_fails",
+          "core_conformance::value_tree_reduces_each_collection"
+        ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::value_dictionary_without_laws",
+          "conformance.language.rejected::value_ordered_without_a_zero",
+          "conformance.language.rejected::value_set_without_commutative",
+          "conformance.language.rejected::value_tree_without_a_position"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -11039,7 +11070,6 @@
     "CORE-10",
     "IDX-7",
     "MAP-11",
-    "RED-8",
     "SET-2",
     "SET-3",
     "NUM-14",
@@ -11113,9 +11143,9 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 327,
+    "core_conformance": 335,
     "language_accepted": 302,
-    "language_rejected": 643,
+    "language_rejected": 647,
     "runtime": 560,
     "runtime_realtime": 2
   }
