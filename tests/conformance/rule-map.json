@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 244,
+  "cases_with_more_than_three_rules": 255,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "fb16dde626deb1af4f3621f66b6cc5c5cf710ab3",
   "rules": {
@@ -2030,7 +2030,11 @@
           "core_conformance::identity_arithmetic_of_structs",
           "core_conformance::identity_arithmetic_publications",
           "core_conformance::identity_arithmetic_tells_a_null_from_an_invalid_operand",
+          "core_conformance::keyed_map_distinguishes_losing_the_last_value_from_losing_its_key",
+          "core_conformance::keyed_map_keeps_a_downstream_counter_until_exit",
+          "core_conformance::keyed_map_keeps_a_window_reader_through_a_clear",
           "core_conformance::keyed_map_removes_a_child_result_on_invalidation",
+          "core_conformance::keyed_map_republishes_an_empty_child_dictionary",
           "core_conformance::repeated_invalidation_is_silent"
         ],
         "language_accepted": [],
@@ -2139,7 +2143,10 @@
     },
     "END-7": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::keyed_map_counts_the_invalid_entry_in_all_valid",
+          "core_conformance::keyed_map_distinguishes_a_whole_read_from_all_valid_after_a_clear"
+        ],
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
@@ -2190,7 +2197,11 @@
     },
     "END-9": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::keyed_map_keeps_a_window_reader_through_a_clear",
+          "core_conformance::keyed_map_preserves_the_first_arrival_at_a_selected_key",
+          "core_conformance::keyed_map_samples_a_window_that_starts_with_a_value"
+        ],
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::arrival_read_plainly",
@@ -6529,11 +6540,24 @@
           "core_conformance::fixed_map_runs_resultless_children",
           "core_conformance::fixed_map_runs_resultless_children_for_a_nullable_parameter",
           "core_conformance::keyed_inner_join_updates_members_and_removes_departing_keys",
-          "core_conformance::keyed_map_ignores_unpublished_children",
+          "core_conformance::keyed_map_can_start_with_only_invalid_entries",
+          "core_conformance::keyed_map_counts_the_invalid_entry_in_all_valid",
+          "core_conformance::keyed_map_distinguishes_a_whole_read_from_all_valid_after_a_clear",
+          "core_conformance::keyed_map_distinguishes_empty_from_all_entries_invalid",
+          "core_conformance::keyed_map_distinguishes_losing_the_last_value_from_losing_its_key",
+          "core_conformance::keyed_map_exposes_keys_before_the_first_tick",
+          "core_conformance::keyed_map_keeps_a_downstream_counter_until_exit",
+          "core_conformance::keyed_map_keeps_a_window_reader_through_a_clear",
           "core_conformance::keyed_map_keeps_nested_result_deltas",
+          "core_conformance::keyed_map_keeps_the_key_through_the_first_window_arrival",
+          "core_conformance::keyed_map_preserves_the_first_arrival_at_a_selected_key",
           "core_conformance::keyed_map_propagates_a_child_failure",
           "core_conformance::keyed_map_publishes_an_empty_child_dictionary",
           "core_conformance::keyed_map_removes_a_child_result_on_invalidation",
+          "core_conformance::keyed_map_republishes_an_empty_child_dictionary",
+          "core_conformance::keyed_map_samples_a_window_that_starts_with_a_value",
+          "core_conformance::keyed_map_starts_a_downstream_child_before_the_first_tick",
+          "core_conformance::keyed_map_whole_read_omits_an_invalid_entry",
           "core_conformance::keyed_map_withdraws_a_pass_through_entry",
           "core_conformance::keyed_outer_join_keeps_children_across_changes_to_one_input"
         ],
@@ -6554,7 +6578,7 @@
         "runtime_realtime": []
       },
       "source": "spec/mapping.md",
-      "status": "mixed"
+      "status": "agreed"
     },
     "MAP-11": {
       "cases": {
@@ -6641,8 +6665,10 @@
           "core_conformance::keyed_inner_join_updates_members_and_removes_departing_keys",
           "core_conformance::keyed_map_infers_keys_from_a_written_null",
           "core_conformance::keyed_map_joins_three_split_dictionaries",
+          "core_conformance::keyed_map_keeps_a_downstream_counter_until_exit",
           "core_conformance::keyed_map_keeps_child_state_until_a_key_leaves",
           "core_conformance::keyed_map_passes_a_whole_dictionary_to_each_child",
+          "core_conformance::keyed_map_starts_a_downstream_child_before_the_first_tick",
           "core_conformance::keyed_map_uses_explicit_keys_with_missing_entries",
           "core_conformance::keyed_map_waits_for_its_explicit_key_set",
           "core_conformance::keyed_outer_join_keeps_children_across_changes_to_one_input"
@@ -6690,11 +6716,15 @@
           "core_conformance::fixed_map_binds_positional_and_named_arguments",
           "core_conformance::fixed_map_runs_resultless_children",
           "core_conformance::keyed_inner_join_updates_members_and_removes_departing_keys",
-          "core_conformance::keyed_map_ignores_unpublished_children",
+          "core_conformance::keyed_map_exposes_keys_before_the_first_tick",
+          "core_conformance::keyed_map_keeps_a_downstream_counter_until_exit",
+          "core_conformance::keyed_map_keeps_a_window_reader_through_a_clear",
           "core_conformance::keyed_map_keeps_child_state_until_a_key_leaves",
           "core_conformance::keyed_map_keeps_state_after_replacement_within_one_cycle",
+          "core_conformance::keyed_map_keeps_the_key_through_the_first_window_arrival",
           "core_conformance::keyed_map_passes_lexical_captures",
           "core_conformance::keyed_map_removes_a_child_result_on_invalidation",
+          "core_conformance::keyed_map_starts_a_downstream_child_before_the_first_tick",
           "core_conformance::keyed_map_uses_explicit_keys_with_missing_entries",
           "core_conformance::keyed_map_waits_for_its_explicit_key_set",
           "core_conformance::keyed_map_withdraws_a_pass_through_entry",
@@ -6725,8 +6755,10 @@
         "core_conformance": [
           "core_conformance::fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position",
           "core_conformance::fixed_map_runs_resultless_children_for_a_nullable_parameter",
-          "core_conformance::keyed_map_ignores_unpublished_children",
+          "core_conformance::keyed_map_exposes_keys_before_the_first_tick",
           "core_conformance::keyed_map_joins_three_split_dictionaries",
+          "core_conformance::keyed_map_keeps_a_downstream_counter_until_exit",
+          "core_conformance::keyed_map_starts_a_downstream_child_before_the_first_tick",
           "core_conformance::keyed_map_uses_explicit_keys_with_missing_entries",
           "core_conformance::keyed_map_withdraws_a_pass_through_entry",
           "core_conformance::keyed_outer_join_keeps_children_across_changes_to_one_input"
@@ -7978,6 +8010,13 @@
       "cases": {
         "core_conformance": [
           "core_conformance::dictionary_keys_tick_with_membership",
+          "core_conformance::keyed_map_can_start_with_only_invalid_entries",
+          "core_conformance::keyed_map_distinguishes_losing_the_last_value_from_losing_its_key",
+          "core_conformance::keyed_map_exposes_keys_before_the_first_tick",
+          "core_conformance::keyed_map_keeps_the_key_through_the_first_window_arrival",
+          "core_conformance::keyed_map_removes_a_child_result_on_invalidation",
+          "core_conformance::keyed_map_whole_read_omits_an_invalid_entry",
+          "core_conformance::keyed_map_withdraws_a_pass_through_entry",
           "core_conformance::keys_of_an_ordinary_dictionary"
         ],
         "language_accepted": [],
@@ -8913,7 +8952,9 @@
           "core_conformance::identity_arithmetic_fails_for_a_growing_list_with_a_gap",
           "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
           "core_conformance::identity_arithmetic_of_structs",
-          "core_conformance::identity_arithmetic_reads_a_gap_in_a_list_of_floats"
+          "core_conformance::identity_arithmetic_reads_a_gap_in_a_list_of_floats",
+          "core_conformance::keyed_map_distinguishes_a_whole_read_from_all_valid_after_a_clear",
+          "core_conformance::keyed_map_whole_read_omits_an_invalid_entry"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -8962,7 +9003,10 @@
     "TIME-10": {
       "cases": {
         "core_conformance": [
-          "core_conformance::debug_print_dates_both_entries"
+          "core_conformance::debug_print_dates_both_entries",
+          "core_conformance::keyed_map_keeps_a_window_reader_through_a_clear",
+          "core_conformance::keyed_map_preserves_the_first_arrival_at_a_selected_key",
+          "core_conformance::keyed_map_samples_a_window_that_starts_with_a_value"
         ],
         "language_accepted": [],
         "language_rejected": [],
@@ -9098,7 +9142,9 @@
     "TIME-3": {
       "cases": {
         "core_conformance": [
-          "core_conformance::fixed_nullable_ordered_keeps_member_and_seed_ticks_separate"
+          "core_conformance::fixed_nullable_ordered_keeps_member_and_seed_ticks_separate",
+          "core_conformance::keyed_map_distinguishes_empty_from_all_entries_invalid",
+          "core_conformance::keyed_map_distinguishes_losing_the_last_value_from_losing_its_key"
         ],
         "language_accepted": [],
         "language_rejected": [],
@@ -9231,9 +9277,12 @@
           "core_conformance::fixed_reduction_counts_an_empty_member",
           "core_conformance::identity_arithmetic_combines_an_operand_that_becomes_empty",
           "core_conformance::identity_arithmetic_leaves_out_a_growing_list_that_shrinks_to_a_gap",
-          "core_conformance::keyed_map_ignores_unpublished_children",
+          "core_conformance::keyed_map_distinguishes_empty_from_all_entries_invalid",
+          "core_conformance::keyed_map_distinguishes_losing_the_last_value_from_losing_its_key",
           "core_conformance::keyed_map_keeps_nested_result_deltas",
           "core_conformance::keyed_map_publishes_an_empty_child_dictionary",
+          "core_conformance::keyed_map_removes_a_child_result_on_invalidation",
+          "core_conformance::keyed_map_republishes_an_empty_child_dictionary",
           "core_conformance::make_set_lifted"
         ],
         "language_accepted": [],
@@ -9359,7 +9408,12 @@
           "core_conformance::fixed_reduction_passes_over_a_member_that_loses_its_last_part",
           "core_conformance::identity_arithmetic_combines_an_operand_that_becomes_empty",
           "core_conformance::identity_arithmetic_leaves_out_a_growing_list_that_shrinks_to_a_gap",
-          "core_conformance::identity_arithmetic_leaves_out_an_operand_that_loses_its_last_part"
+          "core_conformance::identity_arithmetic_leaves_out_an_operand_that_loses_its_last_part",
+          "core_conformance::keyed_map_can_start_with_only_invalid_entries",
+          "core_conformance::keyed_map_distinguishes_a_whole_read_from_all_valid_after_a_clear",
+          "core_conformance::keyed_map_distinguishes_empty_from_all_entries_invalid",
+          "core_conformance::keyed_map_distinguishes_losing_the_last_value_from_losing_its_key",
+          "core_conformance::keyed_map_republishes_an_empty_child_dictionary"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -9876,7 +9930,11 @@
     },
     "TYPE-11": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance::keyed_map_keeps_a_window_reader_through_a_clear",
+          "core_conformance::keyed_map_preserves_the_first_arrival_at_a_selected_key",
+          "core_conformance::keyed_map_samples_a_window_that_starts_with_a_value"
+        ],
         "language_accepted": [
           "conformance.language.accepted::nullable_window_deltas_carry_scalar_and_composite_arrivals"
         ],
@@ -10979,7 +11037,7 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 290,
+    "core_conformance": 303,
     "language_accepted": 302,
     "language_rejected": 639,
     "runtime": 573,
