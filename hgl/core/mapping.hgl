@@ -1,6 +1,6 @@
 module core part mapping
 
-# Fixed-size mapping and reduction (spec/mapping.md).
+# Fixed-size mapping and reduction, and reduction in value code (spec/mapping.md).
 
 /**
 Choose which keys or positions a map takes from its split inputs.
@@ -286,6 +286,9 @@ list from `zero`, in position order, and can accumulate a different type.
 | List, including one of fixed size | Tree and ordered |
 | Set or dictionary | Tree, when the function is commutative as well |
 
+In value code it reduces ordinary collections by the same forms. Every
+member is there, so nothing is passed over, and `f` is a value function.
+
 Type Args:
     L: The accumulator and result type.
     R: The member type.
@@ -305,8 +308,8 @@ Options:
 
 Returns:
     The reduction. With no members to combine, it gives `zero` when supplied
-    and otherwise has no valid value. The fixed-size tree form rejects a
-    list of size zero.
+    and otherwise has no valid value; in value code the call then fails. The
+    tree form with a nullable combiner rejects a list of size zero.
 
 Ticks:
     The result follows the publications of the inputs the reduction reads.
@@ -336,11 +339,20 @@ Validity:
 
 Raises:
     - `operator.no_candidate`: An ordered reduction omits its zero or a set or dictionary lacks the required tree laws.
+    - `value.index_out_of_range`: Proposed (RED-8): in value code, the tree form has no member, and its `zero` is left out or null.
 
 Examples:
     ~~~hgl
     fn pair_sum(items: list<i64, 2>) -> i64 => reduce(add_, items)
     assert eval pair_sum(items: [[2, 3], [4, 5]]) == [5, 9]
+    ~~~
+
+    A list of size zero has no member. The result is `zero`, before the
+    list ticks too.
+
+    ~~~hgl
+    fn none_sum(items: list<i64, 0>, zero: i64) -> i64 => reduce(add_, items, zero)
+    assert eval none_sum(items: [_], zero: [4]) == [4]
     ~~~
 
     An ordered fold starts from its seed. Here the seed supplies the
@@ -451,6 +463,18 @@ Examples:
     ]) == [1, 127, 1247, 127]
     ~~~
 
+    A value function reduces an ordinary collection.
+
+    ~~~hgl
+    const fn total(sizes: dict<str, i64>) -> i64 => reduce(add_, sizes, 0)
+    const fn largest(sizes: list<i64>) -> i64 =>
+        reduce{associative: true}(fn(a, b) => if a < b { b } else { a }, sizes)
+    assert total({"a": 1, "b": 2}) == 3
+    assert total({:}) == 0
+    assert largest([2, 7, 4]) == 7
+    assert raises("value.index_out_of_range") { largest([]) }
+    ~~~
+
     The tree candidate over a growing list is a native obligation.
 
     ~~~hgl no-run
@@ -475,7 +499,7 @@ Examples:
     ~~~
 
 Rules:
-    RED-1, RED-2, RED-3, RED-4, RED-5, RED-6, RED-7
+    RED-1, RED-2, RED-3, RED-4, RED-5, RED-6, RED-7, RED-8
 */
 export operator reduce<L, R, C,
     const associative: bool = associative(f),
@@ -576,6 +600,12 @@ impl fn reduce<V, N, const associative: bool = associative(f)>(
         accumulated
     } else { tree_reduction_zero(zero) }
 }
+
+# A list of no positions has no member: its `zero`, where given (RED-2).
+impl fn reduce<V, N, const associative: bool = associative(f)>(
+    f: fn(V, V) -> V, items: list<V, N>, zero: V? = null) -> V
+    requires associative && N == 0
+=> tree_reduction_zero(zero)
 
 fn ordered_reduction_ready<L, R>(accumulated: L, member: R) -> bool {
     when valid([]) { return valid(accumulated) && valid(member) }
@@ -682,5 +712,90 @@ impl fn reduce<V, N, const associative: bool = associative(f)>(
     for i in 1..<N {
         accumulated = reduce_tree_nullable_pair(f, accumulated, nullable_reduction_member(items[i], items))
     }
+    return accumulated
+}
+
+# The value forms, one beside each form above and in `mapping_natives` (RED-8).
+# Every member of an ordinary collection is there, so nothing is passed over.
+
+# With no member and no `zero` the read of the first entry fails.
+const fn reduce_values<V>(f: const fn(V, V) -> V, members: list<V>, zero: V?) -> V {
+    var has_member = false
+    for member in members { has_member = true }
+    if !has_member && zero != null { return zero }
+    var accumulated = members[0]
+    var first = true
+    for member in members {
+        if !first { accumulated = f(accumulated, member) }
+        first = false
+    }
+    return accumulated
+}
+
+impl const fn reduce<V, const associative: bool = associative(f)>(
+    f: const fn(V, V) -> V, items: list<V>, zero: V? = null) -> V
+    requires associative
+=> reduce_values(f, items, zero)
+
+impl const fn reduce<V, N, const associative: bool = associative(f)>(
+    f: const fn(V, V) -> V, items: list<V, N>, zero: V? = null) -> V
+    requires associative
+=> reduce_values(f, items, zero)
+
+impl const fn reduce<V,
+    const associative: bool = associative(f),
+    const commutative: bool = commutative(f),
+>(f: const fn(V, V) -> V, items: set<V>, zero: V? = null) -> V
+    requires associative && commutative
+{
+    let members: list<V> = [for member in items: member]
+    return reduce_values(f, members, zero)
+}
+
+impl const fn reduce<K, V,
+    const associative: bool = associative(f),
+    const commutative: bool = commutative(f),
+>(f: const fn(V, V) -> V, items: dict<K, V>, zero: V? = null) -> V
+    requires associative && commutative
+{
+    let members: list<V> = [for key, member in items: member]
+    return reduce_values(f, members, zero)
+}
+
+impl const fn reduce<L, R, const associative: bool = associative(f)>(
+    f: const fn(L, R) -> L, items: list<R>, zero: L) -> L
+    requires !associative
+{
+    var accumulated = zero
+    for member in items { accumulated = f(accumulated, member) }
+    return accumulated
+}
+
+impl const fn reduce<L, R, N, const associative: bool = associative(f)>(
+    f: const fn(L, R) -> L, items: list<R, N>, zero: L) -> L
+    requires !associative
+{
+    var accumulated = zero
+    for member in items { accumulated = f(accumulated, member) }
+    return accumulated
+}
+
+# A nullable combiner over nonnullable members (RED-2).
+impl const fn reduce<L, R, N, const associative: bool = associative(f)>(
+    f: const fn(L, R?) -> L, items: list<R, N>, zero: L) -> L
+    requires !associative
+{
+    var accumulated = zero
+    for member in items { accumulated = f(accumulated, member) }
+    return accumulated
+}
+
+impl const fn reduce<V, N, const associative: bool = associative(f)>(
+    f: const fn(V?, V?) -> V?, items: list<V, N>, zero: V? = null
+) -> V?
+    requires associative && N != 0
+{
+    var accumulated: V? = items[0]
+    for i in 1..<N { accumulated = f(accumulated, items[i]) }
     return accumulated
 }
