@@ -3,6 +3,9 @@
 
 Also compiles every complete module (a fence whose first line is `module`)
 that no label calls accepted, unless it holds an `# expect-error` line.
+
+Fails, rather than skip it, on an `hgl` fence whose label starts with `Accepted`
+in a form not read, and on an `hgl` fence not opened with ```` ```hgl ```` alone.
 """
 
 from __future__ import annotations
@@ -89,6 +92,36 @@ def accepted_label(lines: list[str], opening: int) -> bool:
     )
 
 
+def claims_accepted(lines: list[str], opening: int) -> bool:
+    """The label before a fence starts with `Accepted`, in any words or markup."""
+    previous = opening - 1
+    while previous >= 0 and not lines[previous].strip():
+        previous -= 1
+    start = previous
+    while start > 0 and lines[start - 1].strip():
+        start -= 1
+    # The label is the paragraph, or what follows the last heading in it.
+    for index in range(previous, start - 1, -1):
+        if re.match(r"^\s*#{1,6}\s+", lines[index]):
+            start = min(index + 1, previous)
+            break
+    return previous >= 0 and bool(
+        re.match(r"^[\s#>*_+-]*(?:[0-9]+[.)][\s*_]*)?Accepted\b", lines[start])
+    )
+
+
+def unread_hgl_fence(line: str) -> bool:
+    """`line` opens an `hgl` fence in Markdown, though not as ```` ```hgl ````."""
+    fence = re.match(r"^\s*(?:(?:>|[-*+]\s|[0-9]+[.)]\s)\s*)*(`{3,}|~{3,})\s*(.*)$", line)
+    if fence is None or line.strip() == "```hgl":
+        return False
+    mark, info = fence.groups()
+    # A backtick in the info string makes the line inline code, not a fence.
+    if mark.startswith("`") and "`" in info:
+        return False
+    return bool(re.match(r"\{?\.?hgl(?![\w-])", info, re.IGNORECASE))
+
+
 def complete_module(body: list[str]) -> bool:
     """A fence whose first line opens a module and states no deliberate rejection."""
     return bool(body) and bool(re.match(r"module\b", body[0])) and not any(
@@ -105,6 +138,11 @@ def find_fragments(root: Path) -> list[Fragment]:
         while index < len(lines):
             opening = lines[index]
             if opening.strip() != "```hgl":
+                if unread_hgl_fence(opening):
+                    raise ValueError(
+                        f"{path.relative_to(root)}:{index + 1}: HGL fence is not read; "
+                        "open it with ```hgl alone"
+                    )
                 index += 1
                 continue
             indent = opening[: len(opening) - len(opening.lstrip())]
@@ -120,7 +158,13 @@ def find_fragments(root: Path) -> list[Fragment]:
                 line[len(indent) :] if line.startswith(indent) else line
                 for line in lines[index + 1 : close]
             ]
-            if accepted_label(lines, index) or complete_module(body):
+            accepted = accepted_label(lines, index)
+            if not accepted and claims_accepted(lines, index):
+                raise ValueError(
+                    f"{path.relative_to(root)}:{index + 1}: HGL fence has an `Accepted` label "
+                    "in a form that is not read"
+                )
+            if accepted or complete_module(body):
                 relative_path = path.relative_to(root).as_posix()
                 ordinals[relative_path] += 1
                 fragments.append(
@@ -142,10 +186,20 @@ def string_list(value: object, field: str, location: str) -> tuple[str, ...]:
     return tuple(value)
 
 
+def unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """A JSON object, refusing the repeated key that `json` would resolve to its last value."""
+    data = {}
+    for key, value in pairs:
+        if key in data:
+            raise ValueError(f"repeated key {key!r}")
+        data[key] = value
+    return data
+
+
 def load_manifest(path: Path) -> dict[str, Entry]:
     try:
-        document = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        document = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
+    except (OSError, ValueError) as error:
         raise ValueError(f"cannot read {path}: {error}") from None
     if not isinstance(document, dict) or set(document) != {"fragments"}:
         raise ValueError(f"{path}: expected an object containing only 'fragments'")
