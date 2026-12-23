@@ -26,6 +26,7 @@ source is `hgl/`.
 | `lists` | Append, extend, independence of an earlier list value, and an index outside a list |
 | `collection_construction` | `make_set_` and `make_dict_` called by name with values and lifted over connections |
 | `collection_arithmetic` | Module of its own (`core_conformance.collection_arithmetic`), since `identity_arithmetic` declares a `+` for the same lists and dictionaries: `+` of lists, of a list and an entry and of dictionaries, `-` of dictionaries, their compound forms, lifted, under `.identity` and in a reduction |
+| `tuple_arithmetic` | Module of its own (`core_conformance.tuple_arithmetic`), with test-scoped operators for its own structs: `+`, `-`, `*`, `/`, `//`, `%` and unary `-` of a tuple part by part, one value for every part, nested tuples, collection and null parts, a program's own candidates, compound forms, and lifted |
 | `join` | Separator configuration in the list and positional-pack forms |
 | `mapping` | Fixed-size and keyed mapping, callback arguments and lifetimes, fixed-size reduction and growing ordered folds |
 | `dense_traces` | Empty frames, leading and trailing silence, and recording through the last publication |

@@ -507,7 +507,9 @@
           "core_conformance.collection_arithmetic::a_reduction_joins_rows_in_order",
           "core_conformance.collection_arithmetic::an_entry_goes_last",
           "core_conformance.collection_arithmetic::lists_are_joined_in_order",
-          "core_conformance.collection_arithmetic::the_right_dictionary_value_is_kept"
+          "core_conformance.collection_arithmetic::the_right_dictionary_value_is_kept",
+          "core_conformance.tuple_arithmetic::a_part_may_be_a_tuple_or_a_collection",
+          "core_conformance.tuple_arithmetic::a_tuple_beside_a_list_of_tuples_is_an_entry"
         ],
         "language_accepted": [],
         "language_rejected": [
@@ -2758,6 +2760,7 @@
     "EXPR-10": {
       "cases": {
         "core_conformance": [
+          "core_conformance.tuple_arithmetic::a_compound_assignment_takes_each_part",
           "core_conformance::zoned_datetimes_compared_as_utc_are_equal_by_instant"
         ],
         "language_accepted": [
@@ -3244,6 +3247,7 @@
     "EXPR-5": {
       "cases": {
         "core_conformance": [
+          "core_conformance.tuple_arithmetic::one_value_is_given_to_every_part",
           "core_conformance::contextual_literals_with_comparison_defaults"
         ],
         "language_accepted": [
@@ -3887,6 +3891,7 @@
     "FN-12": {
       "cases": {
         "core_conformance": [
+          "core_conformance.tuple_arithmetic::tuples_in_a_graph_wait_for_each_part",
           "core_conformance::fixed_tree_reduction_does_not_drop_the_members_it_waits_for",
           "core_conformance::fixed_tree_reduction_waits_for_a_partly_valid_member",
           "core_conformance::lifted_value_getitem_reads_lookup_and_repeat"
@@ -4323,6 +4328,7 @@
         "core_conformance": [
           "core_conformance.collection_arithmetic::a_dictionary_sum_and_difference_are_lifted",
           "core_conformance.collection_arithmetic::a_list_sum_is_lifted",
+          "core_conformance.tuple_arithmetic::tuples_in_a_graph_wait_for_each_part",
           "core_conformance::a_chain_is_lifted_over_its_connections",
           "core_conformance::conversion_options_are_lifted_inputs",
           "core_conformance::debug_print_plain_during_wiring",
@@ -4749,6 +4755,7 @@
           "conformance.language.rejected::string_nullable_text",
           "conformance.language.rejected::temporal_compare_alone_gives_no_default",
           "conformance.language.rejected::temporal_compare_alone_gives_no_graph_default",
+          "conformance.language.rejected::tuple_sum_with_an_operator_of_the_nullable",
           "conformance.language.rejected::tuple_without_part_conversion",
           "conformance.language.rejected::unwritten_part_nullable_text",
           "conformance.language.rejected::unwritten_part_result_format",
@@ -5256,6 +5263,7 @@
           "core_conformance.business_days_never_greater::business_days_never_greater_does_not_affect_counts",
           "core_conformance.collection_arithmetic::a_programs_list_sum_is_selected",
           "core_conformance.rolling_always_equal::rolling_always_equal_does_not_affect_rules",
+          "core_conformance.tuple_arithmetic::a_programs_operator_for_the_whole_tuple_is_selected",
           "core_conformance::a_program_compare_for_the_parent_is_selected",
           "core_conformance::a_struct_own_compare_is_not_used_through_the_parent",
           "core_conformance::abs_takes_a_programs_own_type",
@@ -7148,6 +7156,7 @@
     "NUM-2": {
       "cases": {
         "core_conformance": [
+          "core_conformance.tuple_arithmetic::a_part_fails_as_its_operator_does",
           "core_conformance::abs_of_a_least_value_is_out_of_range",
           "core_conformance::abs_of_special_values",
           "core_conformance::const_addition_matches_runtime",
@@ -7181,6 +7190,7 @@
     "NUM-3": {
       "cases": {
         "core_conformance": [
+          "core_conformance.tuple_arithmetic::a_part_fails_as_its_operator_does",
           "core_conformance::const_checked_division_matches_runtime",
           "core_conformance::const_division_matches_runtime",
           "core_conformance::const_floor_division_matches_runtime",
@@ -7476,9 +7486,28 @@
     },
     "OPS-15": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance.tuple_arithmetic::a_compound_assignment_takes_each_part",
+          "core_conformance.tuple_arithmetic::a_null_part_gives_null",
+          "core_conformance.tuple_arithmetic::a_part_fails_as_its_operator_does",
+          "core_conformance.tuple_arithmetic::a_part_may_be_a_tuple_or_a_collection",
+          "core_conformance.tuple_arithmetic::a_part_takes_no_operator_of_its_nullable",
+          "core_conformance.tuple_arithmetic::a_programs_operator_for_the_whole_tuple_is_selected",
+          "core_conformance.tuple_arithmetic::a_tuple_beside_a_list_of_tuples_is_an_entry",
+          "core_conformance.tuple_arithmetic::one_value_is_given_to_every_part",
+          "core_conformance.tuple_arithmetic::tuples_are_taken_part_by_part",
+          "core_conformance.tuple_arithmetic::tuples_in_a_graph_wait_for_each_part"
+        ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::empty_tuple_with_another_value",
+          "conformance.language.rejected::tuple_difference_with_text",
+          "conformance.language.rejected::tuple_product_with_a_list",
+          "conformance.language.rejected::tuple_quotient_of_integers",
+          "conformance.language.rejected::tuple_quotient_with_an_option",
+          "conformance.language.rejected::tuple_sum_of_two_lengths",
+          "conformance.language.rejected::tuple_sum_with_an_operator_of_the_nullable"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -7708,7 +7737,7 @@
           "core_conformance::identity_arithmetic_leaves_out_an_operand_that_loses_its_last_part",
           "core_conformance::identity_arithmetic_of_a_null_alone_is_null",
           "core_conformance::identity_arithmetic_of_atomic_structs",
-          "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
+          "core_conformance::identity_arithmetic_of_fixed_lists",
           "core_conformance::identity_arithmetic_of_other_whole_values",
           "core_conformance::identity_arithmetic_of_structs",
           "core_conformance::identity_arithmetic_publications",
@@ -8901,7 +8930,7 @@
           "core_conformance::identity_arithmetic_leaves_out_a_null",
           "core_conformance::identity_arithmetic_leaves_out_a_null_struct",
           "core_conformance::identity_arithmetic_of_atomic_structs",
-          "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
+          "core_conformance::identity_arithmetic_of_fixed_lists",
           "core_conformance::identity_arithmetic_of_other_whole_values",
           "core_conformance::identity_arithmetic_of_structs"
         ],
@@ -9128,7 +9157,7 @@
           "core_conformance::fixed_nullable_reduction_takes_struct_members",
           "core_conformance::fixed_nullable_reduction_takes_tuple_members",
           "core_conformance::identity_arithmetic_fails_for_a_growing_list_with_a_gap",
-          "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
+          "core_conformance::identity_arithmetic_of_fixed_lists",
           "core_conformance::identity_arithmetic_of_structs",
           "core_conformance::identity_arithmetic_reads_a_gap_in_a_list_of_floats",
           "core_conformance::keyed_map_distinguishes_a_whole_read_from_all_valid_after_a_clear",
@@ -9666,9 +9695,11 @@
           "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines",
           "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal",
           "core_conformance.rolling_always_equal::rolling_always_equal_does_not_affect_rules",
+          "core_conformance.tuple_arithmetic::a_part_takes_no_operator_of_its_nullable",
+          "core_conformance.tuple_arithmetic::a_programs_operator_for_the_whole_tuple_is_selected",
           "core_conformance::identity_arithmetic_fails_for_a_growing_list_with_a_gap",
           "core_conformance::identity_arithmetic_leaves_out_an_operand_that_loses_its_last_part",
-          "core_conformance::identity_arithmetic_of_fixed_lists_and_tuples",
+          "core_conformance::identity_arithmetic_of_fixed_lists",
           "core_conformance::identity_arithmetic_of_other_whole_values",
           "core_conformance::identity_arithmetic_reads_a_literal_as_a_set"
         ],
@@ -11154,7 +11185,6 @@
     "SET-2",
     "SET-3",
     "NUM-14",
-    "OPS-15",
     "CSVC-1",
     "CSVC-2",
     "CSVC-3",
@@ -11224,9 +11254,9 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 345,
+    "core_conformance": 355,
     "language_accepted": 302,
-    "language_rejected": 661,
+    "language_rejected": 668,
     "runtime": 565,
     "runtime_realtime": 2
   }
