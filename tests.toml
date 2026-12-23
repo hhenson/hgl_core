@@ -1,0 +1,135 @@
+# The release tests of the unit `repository` of hgl_core (file.tester.tests.v1), run whole
+# on a build's artifacts by hgl-ai v3. They are the steps of recipes/hgl_core.toml (v2,
+# active revision 808443) that run the built compiler; recipe.toml has the others.
+#
+# Each step runs in its own copy of the pack: tests/, scripts/ and the two tars of the
+# step `compiler`, which put hgl/ and toolchain/ beside them. A command is programs of the
+# pack joined by `&&`: no shell reads it, so it has no variables and no redirection.
+repo = "hgl_core"
+unit = "repository"
+env = { CARGO_TERM_COLOR = "never", HGL_NATIVE_CACHE = "$HGL_AI_BUILD_DIR/native-cache" }
+
+[[step]]
+name = "core-body-tests"
+# Without HGL_BIN unittest can skip the entire class.
+run = "tar -xf artifacts/compiler/hgl.tar && scripts/test_check_core_bodies.py"
+env = { HGL_BIN = "toolchain/bin/hgl", PYTHONDONTWRITEBYTECODE = "1" }
+platforms = ["linux", "macos"]
+paths = ["scripts/check_core_bodies.py", "scripts/test_check_core_bodies.py", "recipe.toml", "tests.toml"]
+cargo_group = "core-body-tests"
+parallel_safe = true
+memory_per_job_mib = 256
+memcap_gb = 2
+time = "10m"
+parser = "lines"
+needs = ["tool:tar", "tool:python3"]
+
+[[step]]
+name = "core-bodies"
+run = "tar -xf artifacts/compiler/hgl.tar && scripts/check_core_bodies.py --hgl toolchain/bin/hgl --check-switch-eq"
+env = { PYTHONDONTWRITEBYTECODE = "1" }
+platforms = ["linux"]
+paths = ["hgl/**", "scripts/check_core_bodies.py", "scripts/known_redirectable_calls.json", "recipe.toml", "tests.toml"]
+cargo_group = "core-bodies"
+parallel_safe = true
+memory_per_job_mib = 256
+memcap_gb = 2
+time = "10m"
+parser = "lines"
+needs = ["tool:tar", "tool:python3"]
+
+[[step]]
+name = "conformance-rejections"
+run = "tar -xf artifacts/compiler/hgl.tar && toolchain/bin/hgl test hgl tests/conformance --rejections-only"
+platforms = ["linux"]
+paths = [
+  "hgl/**",
+  "tests/conformance/language/rejected/**/*.hgl",
+  "recipe.toml",
+  "tests.toml",
+]
+cargo_group = "conformance-rejections"
+parallel_safe = true
+memory_per_job_mib = 256
+memcap_gb = 2
+time = "20m"
+parser = "hgl-test"
+needs = ["tool:tar"]
+
+[[step]]
+name = "core-conformance-rejections"
+run = "tar -xf artifacts/compiler/hgl.tar && toolchain/bin/hgl test hgl tests/core_conformance --rejections-only"
+platforms = ["linux"]
+paths = ["hgl/**", "tests/core_conformance/**/*.hgl", "recipe.toml", "tests.toml"]
+cargo_group = "core-conformance-rejections"
+parallel_safe = true
+memory_per_job_mib = 256
+memcap_gb = 2
+time = "20m"
+parser = "hgl-test"
+needs = ["tool:tar"]
+
+# The three steps below compile C++ while they test, with the packed SDK and the tester's
+# own hgraph-deps and g++-15.
+[[step]]
+name = "conformance-cpp"
+run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/bin/hgl test hgl tests/conformance --target hgraph"
+platforms = ["linux"]
+paths = [
+  "hgl/**",
+  "native/**",
+  "tests/conformance/language/accepted/**/*.hgl",
+  "tests/conformance/language/rejected/**/*.hgl",
+  "tests/conformance/runtime/*.hgl",
+  "recipe.toml",
+  "tests.toml",
+]
+# hgl-ai#1722: one CMake job at a time.
+env = { CXX = "g++-15", CMAKE_BUILD_PARALLEL_LEVEL = "1", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
+cargo_group = "conformance-cpp"
+parallel_safe = true
+memory_per_job_mib = 1280
+memcap_gb = 16
+time = "40m"
+parser = "hgl-test"
+needs = ["tool:tar", "sdk:hgraph-deps", "tool:g++-15"]
+
+# Both this step and core-run-output compile the per-file units of
+# tests/core_conformance. Bound Ninja in each tree (hgl-ai#2035).
+[[step]]
+name = "core-conformance-cpp"
+run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/core-conformance-cpp"
+platforms = ["linux"]
+paths = ["hgl/**", "native/**", "tests/core_conformance/**/*.hgl", "recipe.toml", "tests.toml"]
+env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
+cargo_group = "core-conformance-cpp"
+parallel_safe = true
+memory_per_job_mib = 1280
+job_budget_mib = 15360
+memcap_gb = 20
+time = "40m"
+parser = "hgl-test"
+needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
+
+[[step]]
+name = "core-run-output"
+run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk python3 -B scripts/test_check_run_output.py && toolchain/with-sdk python3 -B scripts/check_run_output.py --hgl toolchain/bin/hgl"
+platforms = ["linux"]
+paths = [
+  "hgl/**",
+  "native/**",
+  "tests/core_conformance/**/*.hgl",
+  "tests/core_conformance/run_output.json",
+  "scripts/check_run_output.py",
+  "recipe.toml",
+  "tests.toml",
+]
+env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
+cargo_group = "core-run-output"
+parallel_safe = true
+memory_per_job_mib = 1280
+job_budget_mib = 15360
+memcap_gb = 20
+time = "30m"
+parser = "lines"
+needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
