@@ -1,7 +1,7 @@
 # Mapping and reduction
 
 Status: MAP-1 through MAP-11, RED-1 through RED-8 and SET-1 through SET-3
-are agreed, but for the sentences of MAP-2, MAP-5, MAP-10, MAP-11, RED-2 and
+are agreed, but for the sentences of MAP-2, MAP-5, MAP-11, RED-2 and
 RED-8 that begin "Proposed:". `hgl/` does not declare the value candidates of
 MAP-11 and RED-8 yet. MAP-2's two, the selection of a function given bare, stay
 proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
@@ -378,11 +378,12 @@ of `T?`.
 - **MAP-8.** A child sees a split input as invalid while that
   argument lacks the key or position. This can happen with `.outer`,
   `.left` or explicit `keys`. Where the `.inner` join chooses the
-  keys or positions, each split argument has them all. A position
-  within the bounds of a fixed or growing list can still hold no
-  value. Its input is then invalid under any join. Clearing the
-  position leaves the child running while the position remains in
-  the join (MAP-6, MAP-7).
+  keys or positions, each split argument has them all. A key's entry,
+  or a position within the bounds of a fixed or growing list, can
+  still hold no value: another `map` gives such an entry until its
+  child publishes (MAP-10). The input is then invalid under any join.
+  Clearing the entry or position leaves the child running while the
+  key or position remains in the join (MAP-5, MAP-6, MAP-7).
   When another input wakes the child, a lifted value function takes
   null for an invalid input at a parameter of `T?` with no default
   (the language's FN-11). A required parameter of `T` waits.
@@ -396,13 +397,27 @@ of `T?`.
   unless the call says otherwise, that parameter is the child's key: a
   connection of K, or of `i64` for a position, which publishes once, in
   the cycle the child starts. No argument is given for it.
-- **MAP-10.** The result has one entry for each child, which holds what the
-  child publishes. An entry is valid once its child has published, and is
-  removed in the cycle its child stops. Where `f` gives no result, `map`
-  gives none. A failure that leaves a child is a failure of the `map`, as
-  one that leaves any node of its graph is.
-  Proposed: When a child invalidates its result, its entry is removed
-  until the child next publishes.
+- **MAP-10.** An operator that starts a child graph for each key and
+  returns the children's results has one entry for each live child.
+  The key enters `keys(result)` when the child starts and leaves when
+  it stops, even if the child never publishes (MAP-7, SET-1).
+  The entry is invalid until the child publishes. If its result loses
+  its value, the same entry is invalid until the next publication.
+  A reader that already selects it follows the same endpoint through
+  that gap (the language's TIME-10).
+
+  A whole read omits invalid entries (TIME-1). When a price clears and
+  another remains, the dictionary's delta names the first key in
+  `removed` (TIME-7). The key still belongs to the result. A second
+  `map` whose key set still includes it keeps its child. With entries
+  but none valid, the dictionary is invalid. A published empty
+  dictionary is valid (TIME-9).
+
+  For `map`, MAP-5 to MAP-7 give the children. A list result likewise
+  has a position for each child from its start. Each entry holds what
+  its child publishes. Where `f` gives no result, `map` gives none.
+  A failure that leaves a child is a failure of the `map`, as one
+  that leaves any node of its graph is.
 - **MAP-11.** `map` has value candidates too, one beside each form of MAP-1
   whose `f` gives a result. Each takes `f` as a `const fn` (the language's
   GEN-6j). A value function so writes `map(mul_, prices, 2.0)`. In a graph a
@@ -502,8 +517,9 @@ of `T?`.
 ### Key sets
 
 - **SET-1.** `keys(dictionary)` is the set of the keys the dictionary has.
-  As a connection it changes as keys are added and removed, and not when
-  an entry's value changes.
+  As a connection it changes as keys are added and removed. It includes
+  a live child's key even when the entry is invalid (MAP-10). A change
+  to an entry's value alone leaves the set silent.
 - **SET-2.** `union(a, b)` has the members either set has, and
   `intersection(a, b)` those both have. An input that is not valid is
   taken as a set with no members: `union` then has the other's members,

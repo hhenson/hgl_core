@@ -1,0 +1,242 @@
+# How the unit `repository` of hgl_core, the whole repository, is built on hgl-ai v3
+# (file.builder.recipe.v1). tests.toml has the steps that run the built compiler.
+# v2 does not read this file: its recipe is recipes/hgl_core.toml. Written from that
+# recipe's active revision 808443. Until v3 replaces v2, a change there comes here too.
+#
+# v3 does not read `paths` yet (hgl-ai#3548). They are v2's, with this file and tests.toml
+# in place of recipes/.
+repo = "hgl_core"
+unit = "repository"
+env = { HGL_HGRAPH_REPO = "hgraph", HGL_HGRAPH_TAG_FILE = "compiler:HGRAPH_TAG", HGL_HGRAPH_SCRIPTS_TREE = "ff5803561f0a1b7b485855e93be8fc3de83b41a2", CARGO_TERM_COLOR = "never" }
+
+# The pins are v2's: hgl-compiler main at 2026.12.22 (HGRAPH_TAG 0.9.36).
+# Only fetched when provisioning a missing SDK.
+[[source]]
+name = "date"
+url = "https://codeload.github.com/HowardHinnant/date/tar.gz/refs/tags/v3.0.4"
+sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
+
+[[git]]
+name = "compiler"
+repo = "hgl-compiler"
+rev = "6e9657ea0f435fcc34cc0e3ed8b9b2c935305595"
+cargo = true
+
+[[git]]
+name = "core"
+repo = "hgl_core"
+# The spec/hgl_core gitlink at the compiler pin above.
+rev = "430dc5c79c143451b3dd2216fa28a41beb422776"
+
+# hgl-ai#1750: the generated rule-to-case map and the step whose --check fails when it is
+# stale. A clean review carries over a change in these files alone when that step passed
+# on the tree that lands.
+[[generated]]
+step = "conformance-map"
+paths = ["tests/conformance/rule-map.json"]
+
+[[step]]
+name = "rule-heads"
+run = """
+python3 -B scripts/test_check_rule_heads.py &&
+python3 -B scripts/check_rule_heads.py
+"""
+platforms = ["linux"]
+paths = ["spec/**", "scripts/check_rule_heads.py", "scripts/test_check_rule_heads.py"]
+cargo_group = "rule-heads"
+parallel_safe = true
+memory_per_job_mib = 256
+memcap_gb = 2
+time = "10m"
+parser = "lines"
+needs = ["tool:python3"]
+
+[[step]]
+name = "conformance-map"
+# Validate conformance case metadata, pack/real-time placement, and the
+# generated rule-to-case map against Core and the pinned language spec
+# (real-time execution remains opt-in; an uninitialized language-spec
+# submodule fails explicitly in check_conformance.py).
+run = """
+python3 -B scripts/test_check_conformance.py &&
+python3 -B scripts/check_conformance.py --check
+"""
+platforms = ["linux"]
+paths = [
+  "spec/**",
+  "tests/conformance/**",
+  "tests/core_conformance/**",
+  "scripts/check_conformance.py",
+  "scripts/test_check_conformance.py",
+  ".gitmodules",
+  "recipe.toml",
+]
+cargo_group = "conformance-map"
+parallel_safe = true
+memory_per_job_mib = 256
+memcap_gb = 2
+time = "10m"
+parser = "lines"
+needs = ["tool:python3", "tool:git"]
+
+[[step]]
+name = "script-tests"
+# Pick up new suites by default. The three exceptions have their own steps
+# (rule-heads, conformance-map and core-body-tests). The run-output unit
+# tests use a fake compiler, so editing them need not build native code.
+run = '''
+set -eu
+cd scripts
+for suite in test_*.py; do
+  case "$suite" in
+    test_check_rule_heads.py|test_check_conformance.py|test_check_core_bodies.py) continue ;;
+    test_check_case_names.py)
+      # The recorded-heads test reads the checkout's history, but merge-tree
+      # writes new objects. The builder protects the checkout's Git directory.
+      history=$(git rev-parse --path-format=absolute --git-path objects)
+      objects=$(mktemp -d "$HGL_AI_BUILD_DIR/case-objects.XXXXXX")
+      GIT_ALTERNATE_OBJECT_DIRECTORIES="$history" GIT_OBJECT_DIRECTORY="$objects" \
+        python3 -B -m unittest -v "$suite"
+      continue ;;
+  esac
+  python3 -B -m unittest -v "$suite"
+done
+'''
+platforms = ["linux", "macos"]
+paths = [
+  "scripts/test_*.py",
+  "scripts/check_case_names.py",
+  "scripts/check_spec_accepted.py",
+  "scripts/check_test_selection.py",
+  "recipe.toml",
+]
+cargo_group = "script-tests"
+parallel_safe = true
+memory_per_job_mib = 256
+memcap_gb = 2
+time = "10m"
+parser = "lines"
+needs = ["tool:python3", "tool:git"]
+
+[[step]]
+name = "compiler"
+# Builds the pinned hgl and packs what the steps of tests.toml read beyond tests/ and
+# scripts/. It does not run hgl.
+#   hgl.tar  hgl/, the compiler, its list of unsupported cases and two programs
+#   sdk.tar  the hgraph SDK of the compiler's tag
+# v2 keeps the compiler by its pin under $XDG_CACHE_HOME. A v3 step cannot write there,
+# so each build compiles it, as v2's macOS builds do. `tool:flock` is v2's need for that
+# cache and stays while the two recipes are kept alike.
+run = '''
+set -eu
+git_local() {
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c protocol.allow=never -c protocol.file.allow=always "$@"
+}
+PIN=$(git_local --git-dir="$HGL_AI_GIT_COMPILER" rev-parse HEAD)
+src="$HGL_AI_BUILD_DIR/hgl-compiler-src"
+target="$HGL_AI_BUILD_DIR/hgl-compiler-target"
+pack="$HGL_AI_BUILD_DIR/pack"
+t="$pack/toolchain"
+rm -rf "$src" "$pack"
+mkdir -p "$t/bin"
+printf 'Cloning pinned compiler %s from the builder mirror\n' "$PIN"
+git_local clone --quiet --no-local --template= -- "$HGL_AI_GIT_COMPILER" "$src"
+git_local -C "$src" checkout --quiet --detach "$PIN"
+git_local -C "$src" config submodule.spec/hgl_core.url "$HGL_AI_GIT_CORE"
+git_local -C "$src" submodule update --init --quiet spec/hgl_core
+(
+  cd "$src"
+  CARGO_TARGET_DIR="$target" cargo build --release --locked --bin hgl
+)
+cp "$target/release/hgl" "$t/bin/hgl"
+cp "$src/crates/hgl_hgraph/ci/unsupported_cases.toml" "$t/unsupported_cases.toml"
+tag=${HGL_AI_HGRAPH_TAG:-$(cat -- "$src/HGRAPH_TAG")}
+sdk="$HGL_SDK_HGRAPH_SDKS/hgraph-sdk-$tag"
+[ -f "$sdk/hgl-sdk.txt" ] || { echo "no hgraph SDK $tag under $HGL_SDK_HGRAPH_SDKS" >&2; exit 1; }
+cp -R "$sdk" "$t/sdk"
+# The builder's SDKs are read-only, and a retry removes this copy.
+chmod -R u+w "$t/sdk"
+
+# The tester starts packed programs without a shell, so what needs one is a program here.
+cat > "$t/with-sdk" <<'SH'
+#!/bin/sh
+# Runs a command from the root of the pack with the packed SDK.
+set -eu
+export HGL_HGRAPH_SDK="$PWD/toolchain/sdk"
+[ -f "$HGL_HGRAPH_SDK/hgl-sdk.txt" ] || { echo "with-sdk: missing SDK at $HGL_HGRAPH_SDK" >&2; exit 1; }
+export PATH="$HGL_SDK_HGRAPH_DEPS/bin:$PATH"
+exec "$@"
+SH
+cat > "$t/core-conformance-cpp" <<'SH'
+#!/bin/sh
+# Exit 2 of `hgl test` passes only where each case that did not run is in the compiler's
+# own list of unsupported cases, with that reason.
+set -eu
+gaps=toolchain/unsupported_cases.toml
+out="$HGL_AI_BUILD_DIR/core-conformance-cpp.out"
+set +e
+toolchain/bin/hgl test hgl tests/core_conformance --target hgraph >"$out" 2>&1
+rc=$?
+set -e
+cat "$out"
+python3 -B - "$rc" "$out" "$gaps" <<'PY'
+import re
+import sys
+import tomllib
+
+rc = int(sys.argv[1])
+out_path, gaps_path = sys.argv[2], sys.argv[3]
+text = open(out_path, encoding="utf-8", errors="replace").read().replace("\r\n", "\n")
+
+if rc == 0:
+    sys.exit(0)
+if rc != 2:
+    sys.exit(rc)
+
+with open(gaps_path, "rb") as f:
+    data = tomllib.load(f)
+expected = {}
+for reason, names in data.items():
+    if reason == "rejections":
+        continue
+    for name in names:
+        expected[name] = reason
+
+if not re.search(r"(?m)^executable cases: \d+ passed, 0 failed, \d+ not run$", text):
+    print("core-conformance-cpp: missing passing executable summary on exit 2", file=sys.stderr)
+    sys.exit(1)
+if re.search(r"(?m)^FAILED\s+", text):
+    print("core-conformance-cpp: test case failed", file=sys.stderr)
+    sys.exit(1)
+
+case_re = re.compile(r"(?m)^not run +executable +([^\n]+)\n    (.+)$")
+gap_re = re.compile(r"^.+\.hgl:\d+:\d+: the hgraph target does not write (.+) yet$")
+not_run = re.findall(r"(?m)^not run +", text)
+matched = case_re.findall(text)
+if len(matched) != len(not_run):
+    print("core-conformance-cpp: unrecognized not-run row", file=sys.stderr)
+    sys.exit(1)
+for name, detail in matched:
+    m = gap_re.match(detail)
+    if not m or expected.get(name) != m.group(1):
+        print(f"core-conformance-cpp: unexpected not-run case {name}: {detail}", file=sys.stderr)
+        sys.exit(1)
+PY
+SH
+chmod +x "$t/with-sdk" "$t/core-conformance-cpp"
+tar -cf "$HGL_AI_BUILD_DIR/hgl.tar" hgl -C "$pack" \
+  toolchain/bin toolchain/unsupported_cases.toml toolchain/with-sdk toolchain/core-conformance-cpp
+tar -cf "$HGL_AI_BUILD_DIR/sdk.tar" -C "$pack" toolchain/sdk
+rm -rf "$src" "$target" "$pack"
+'''
+platforms = ["linux", "macos"]
+paths = ["hgl/**", "native/**", "tests/**/*.hgl", "scripts/check_core_bodies.py", "scripts/test_check_core_bodies.py", "scripts/known_redirectable_calls.json", "recipe.toml", "tests.toml"]
+cargo_group = "compiler"
+parallel_safe = true
+memory_per_job_mib = 512
+memcap_gb = 8
+time = "30m"
+parser = "lines"
+artifacts = ["$HGL_AI_BUILD_DIR/hgl.tar", "$HGL_AI_BUILD_DIR/sdk.tar"]
+patterns = { error = ['^error(\[[A-Za-z0-9]+\])?: .+$', '^cargo: error: .+$'], warning = ['^warning: .+$'] }
+needs = ["tool:cargo", "tool:git", "tool:flock", "tool:tar", "sdk:hgraph-sdks", "sdk:hgraph-deps", "git:compiler", "git:core"]

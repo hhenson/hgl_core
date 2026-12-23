@@ -93,20 +93,28 @@ Options:
     - `keys`: The keys to use for a dictionary map. When omitted the join chooses them.
 
 Returns:
-    One entry for each child that has published. A failure leaving a child
-    leaves the map. A fixed-size map gives no result when its child gives none.
+    One entry for each child from the cycle it starts. A failure leaving a
+    child leaves the map. A fixed-size map gives no result when its child
+    gives none.
 
 Ticks:
-    An entry ticks when its child publishes and is removed when its child stops.
+    An entry ticks when its child publishes. Its key belongs to `keys` of
+    the result from the cycle the child starts until it stops, even if the
+    child never publishes. When a child's result loses its value and another
+    entry keeps one, the result's delta names the key in `removed`, and
+    `keys` stays silent.
     When its key or position leaves, the child stops without another
     evaluation. Its `stop` sees each input in that cycle. A split input
     whose entry has gone is invalid even under `.inner`.
 
 Validity:
-    An entry is valid after its child publishes. With `.outer`, `.left` or
+    An entry is invalid until its child publishes, and again while the
+    child's result has no value. Reading a dictionary result whole leaves
+    such an entry out. A result with entries is invalid while none of them
+    is valid. One published empty is valid. With `.outer`, `.left` or
     explicit `keys`, a split input that lacks a child's key or position is
-    invalid until its entry arrives. Under any join, a position of a
-    fixed or growing list can be in bounds and hold no value. The
+    invalid until its entry arrives. Under any join, a dictionary's entry
+    can hold no value, as can a position within a list's bounds. The
     child then sees an invalid input. When another input wakes it, a
     lifted parameter of `T?` with no default takes null for an invalid
     input. A required parameter of `T` waits. A node can tell an invalid
@@ -176,7 +184,7 @@ Examples:
     ~~~
 
 Rules:
-    MAP-1, MAP-2, MAP-3, MAP-4, MAP-5, MAP-6, MAP-7, MAP-8, MAP-9, MAP-10
+    MAP-1, MAP-2, MAP-3, MAP-4, MAP-5, MAP-6, MAP-7, MAP-8, MAP-9, MAP-10, SET-1
 */
 export operator map<R, C, ...Ps, ...As, const key: str = "key">{
     const join: Join = .inner,
