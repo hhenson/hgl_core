@@ -1,8 +1,8 @@
 module core part collections
 
 # The operators a set and a dictionary written out with connections are
-# the calls of (the language's EXPR-33). Contract:
-# spec/collection-operations.md, COLL-7.
+# the calls of (the language's EXPR-33), and `+` and `-` of lists and
+# dictionaries. Contract: spec/collection-operations.md, COLL-7 to COLL-10.
 
 /**
 The set of its arguments: `{bid, ask}`, with an entry that is a connection, is `make_set_(bid, ask)`.
@@ -147,4 +147,54 @@ impl const fn make_dict_<K, V>(entries: ...tuple<K, V>) -> dict<K, V> {
     var out: dict<K, V> = {:}
     for entry in entries { out[entry[0]] = entry[1] }
     return out
+}
+
+# COLL-8, two lists. Of the generic join and of the entry's candidate each is
+# the more specific at one operand, so neither outranks the other (GEN-12a) and
+# `rows + []` for a `list<list<i64>>` is ambiguous. The generic join takes its T
+# from the right operand, so it does not take `prices + [2]` for a `list<f64>`.
+# The first candidate does, where no entry is itself a list and the right
+# operand cannot be both.
+impl const fn add_<T>(lhs: list<T>, rhs: list<T>) -> list<T>
+    requires !list_entry(T) -> bool =>
+    lists_joined(lhs, rhs)
+impl const fn add_<C, T>(lhs: C, rhs: list<T>) -> list<T>
+    requires C == list<T> && same_operand(C) -> list<T> =>
+    lists_joined(same_operand(lhs), rhs)
+
+# COLL-8, a list and an entry.
+impl const fn add_<T>(lhs: list<T>, rhs: T) -> list<T> {
+    var joined = lhs
+    append(joined, rhs)
+    return joined
+}
+
+const fn lists_joined<T>(lhs: list<T>, rhs: list<T>) -> list<T> {
+    var joined = lhs
+    extend(joined, rhs)
+    return joined
+}
+
+# Only a list has a candidate, so the call holds where an entry is a list.
+operator list_entry<T>(value: T) -> bool
+
+impl const fn list_entry<T>(value: list<T>) -> bool => true
+
+# COLL-8, two dictionaries.
+impl const fn add_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V> {
+    var joined = lhs
+    for key, value in rhs { joined[key] = value }
+    return joined
+}
+
+# COLL-9, two dictionaries. `kept` has every key of `lhs`, so its read finds one.
+impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V> {
+    var kept: dict<K, bool> = {:}
+    for key, value in lhs { kept[key] = true }
+    for key, value in rhs { kept[key] = false }
+    var rest: dict<K, V> = {:}
+    for key, value in lhs {
+        if kept[key] { rest[key] = value }
+    }
+    return rest
 }

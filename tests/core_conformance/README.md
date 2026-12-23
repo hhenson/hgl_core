@@ -25,6 +25,7 @@ source is `hgl/`.
 | `identity_arithmetic` | Addition and subtraction under the identity policy, null operands, `atomic` operands, ordinary lifting and generic candidates |
 | `lists` | Append, extend, independence of an earlier list value, and an index outside a list |
 | `collection_construction` | `make_set_` and `make_dict_` called by name with values and lifted over connections |
+| `collection_arithmetic` | Module of its own (`core_conformance.collection_arithmetic`), since `identity_arithmetic` declares a `+` for the same lists and dictionaries: `+` of lists, of a list and an entry and of dictionaries, `-` of dictionaries, their compound forms, lifted, under `.identity` and in a reduction |
 | `join` | Separator configuration in the list and positional-pack forms |
 | `mapping` | Fixed-size and keyed mapping, callback arguments and lifetimes, fixed-size reduction and growing ordered folds |
 | `dense_traces` | Empty frames, leading and trailing silence, and recording through the last publication |
@@ -46,7 +47,7 @@ source is `hgl/`.
 | `debug_print_format_candidate` | Isolated module (`core_conformance.debug_print_format_candidate`) checking `debug_print` in a graph, with and without `trigger`, under test-scoped temporal candidates of `format` that fail the run |
 | `logging_names` | Isolated module (`core_conformance.logging_names`) checking that a module can declare its own `log` beside `log_message` |
 | `value_filters` | `ok_value`, `err_value` and `not_null`: what each drops, a value kept through a drop, a withdrawn input, a null inside a success and errors of another type |
-| `zoned_datetimes` | A duration added to a zoned datetime, and equality by instant and zone or as UTC |
+| `zoned_datetimes` | A duration added to a zoned datetime, equality by instant and zone or as UTC, both ends of the instant range, an elapsed hour across London's repeated hour, and a skipped local time |
 
 Run `hgl test hgl tests/core_conformance --target hgraph --test-path tests/core_conformance`
 from the core checkout with that target installed; omitting `--test-path` also

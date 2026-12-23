@@ -122,16 +122,8 @@
       ]
     },
     "spec/collection-operations.md#3": {
-      "unsupported": "Core's candidates of `+` and `-` for collections are hgl_core#751.",
+      "unsupported": "Core's candidates of `+` and `-` for a set are hgl_core#751, slice 2.",
       "diagnostics": [
-        {
-          "code": "operator.no_candidate",
-          "line": 3
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 4
-        },
         {
           "code": "operator.no_candidate",
           "line": 11
@@ -143,22 +135,6 @@
         {
           "code": "operator.no_candidate",
           "line": 13
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 19
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 20
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 23
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 28
         }
       ]
     },
@@ -176,14 +152,6 @@
         {
           "code": "syntax.expected_token",
           "line": 7
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 11
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 12
         },
         {
           "code": "operator.no_candidate",
