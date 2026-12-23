@@ -1221,7 +1221,8 @@ export operator put<S, K, V>(store: S, key: K, value: V)
 
 /**
 Add with `+`: two numbers, texts, durations or tenors, a duration to an
-instant or a date, a time to a date, or a tenor to a date.
+instant or a date, a time to a date, a tenor to a date, two lists or two
+dictionaries, or an entry to a list.
 
 Floating sums round to binary64 and keep IEEE special values. An `i64`,
 a duration or an instant outside its type's range is an error; it never
@@ -1240,6 +1241,9 @@ with the zone's wall clock and offset at the new instant.
 | `date` | `time`, in either order | `civil_datetime`: that time on that date |
 | `tenor` | `tenor` of the same form | `tenor`, count by count |
 | `date` | `tenor` | `date` |
+| `list<T>` | `list<T>` | `list<T>`: the right's entries after the left's |
+| `list<T>` | `T` | `list<T>`: the left's entries, then that one |
+| `dict<K, V>` | `dict<K, V>` | `dict<K, V>`: the keys either has, with the right's value for a key of both |
 
 A tenor of months and days moves a date by its months first, to the same
 day of the month or the last day of a shorter month, and then by its days.
@@ -1249,6 +1253,12 @@ days, n not below zero, starts from the business day on or after the
 date and counts n business days on, so `day + 0B` is the business day on
 or after `day`. A count below zero moves the other way: `day + (-tenor)`
 is `day - tenor`. The date is always on the left of a tenor.
+
+A sum of collections is a new one: neither operand changes. The list is
+always on the left of an entry. An empty literal added to a list of lists,
+`rows + []`, is ambiguous (`operator.ambiguous`), since it is a list to join
+and an entry to add: give it a name with a type. To grow a list in place, use
+`append` or `extend`.
 
 Over `i64` and `f64`, this operator declares associativity, commutativity
 and an identity of `0` and `0.0`, respectively. These are contracts
@@ -1317,7 +1327,8 @@ Validity:
     Each operand that is a connection needs a value; with `.identity` one
     is enough. A `calendar` given a connection needs a value too: there is
     no tick until it has one. An operand that is silent in a cycle gives
-    its last value.
+    its last value. An entry added to a list whose entries take null is null
+    while it has no value.
     With `.identity` a struct and a tuple are added part by part, to any
     depth: a part that one operand alone has is that one's, and a part that
     neither has is null in the sum where either is null, and otherwise has no
@@ -1357,6 +1368,27 @@ Examples:
     assert @09:30 + @2026-09-03 == @2026-09-03T09:30
     assert 6M + 6M == 1Y
     assert 2B + 1B == 3B
+    ~~~
+
+    Lists are joined in order, and of two dictionaries the right's value is
+    kept.
+
+    ~~~hgl
+    let sizes: list<i64> = [1, 2]
+    assert sizes + [3] == [1, 2, 3]
+    assert sizes + 3 == [1, 2, 3]
+    assert sizes == [1, 2]
+    let limits: dict<str, i64> = {"ask": 1, "bid": 2}
+    let changes: dict<str, i64> = {"bid": 10}
+    let changed: dict<str, i64> = {"ask": 1, "bid": 10}
+    assert limits + changes == changed
+    ~~~
+
+    In a graph the sum of two lists waits for both.
+
+    ~~~hgl
+    fn all_sizes(seen: list<i64>, late: list<i64>) -> list<i64> => seen + late
+    assert eval all_sizes(seen: [[1], _, [2]], late: [_, [5], _]) == [_, [1, 5], [2, 5]]
     ~~~
 
     A tenor moves a date: months then days, and business days from a
@@ -1483,7 +1515,8 @@ Examples:
 
 Rules:
     RED-7, GEN-9, NUM-1, NUM-2, NUM-8, OPS-1, OPS-9, OPS-10, TEN-1, TEN-2, TEN-4, TEN-5,
-    TEN-6, TEN-7, END-1, END-4, END-5, EXPR-10, FN-3, FN-6, FN-11, GEN-5, GEN-6
+    TEN-6, TEN-7, COLL-8, COLL-10, LIFT-5, END-1, END-4, END-5, EXPR-10, FN-3,
+    FN-6, FN-11, GEN-5, GEN-6
 */
 export operator add_<L, R, O>(lhs: L, rhs: R) -> O
     properties<i64> { associative, commutative, identity = 0 }
@@ -1491,8 +1524,8 @@ export operator add_<L, R, O>(lhs: L, rhs: R) -> O
 
 /**
 Subtract with binary `-`: two numbers, durations or tenors, a duration
-from an instant or a date, a tenor from a date, or one instant from
-another for the time between.
+from an instant or a date, a tenor from a date, one instant from another
+for the time between, or the keys of one dictionary from another.
 
 Floating differences round to binary64 and keep IEEE special values. An
 `i64`, a duration or an instant outside its type's range is an error; it
@@ -1511,6 +1544,7 @@ To negate one operand, use `neg_`.
 | `datetime`, `date` or `civil_datetime` | One of the same type | `duration` from the right to the left |
 | `tenor` | `tenor` of the same form | `tenor`, count by count |
 | `date` | `tenor` | `date` |
+| `dict<K, V>` | `dict<K, V>` | `dict<K, V>`: the left's entries whose key the right has not |
 
 A date less a tenor of months and days is the date plus its negation:
 back by the months first, to the same day of the month or the last day
@@ -1519,6 +1553,11 @@ n not below zero, starts from the business day on or before the date and
 counts n business days back, so `day - 0B` is the business day on or
 before `day`, which is not `day + 0B`. A count below zero moves the other
 way: `day - (-tenor)` is `day + tenor`.
+
+A difference of two dictionaries goes by key alone, whatever value the right
+holds for one, and is a new dictionary: neither operand changes. It has no
+form with `.identity`, as a dictionary has no unary `-`. Two lists have no
+`-` (`operator.no_candidate`).
 
 Type Args:
     L: The left operand's type.
@@ -1625,6 +1664,15 @@ Examples:
     assert @2026-09-03T09:30 - @2026-09-03T09:00 == 30m
     assert 1Y - 6M == 6M
     assert 3B - 1B == 2B
+    ~~~
+
+    A dictionary less another's keys:
+
+    ~~~hgl
+    let limits: dict<str, i64> = {"ask": 1, "bid": 2}
+    let closed: dict<str, i64> = {"bid": 0, "mid": 0}
+    let open: dict<str, i64> = {"ask": 1}
+    assert limits - closed == open
     ~~~
 
     A tenor moves a date back. 2026-01-03 and 2026-02-28 are Saturdays.
@@ -1757,7 +1805,8 @@ Examples:
 
 Rules:
     NUM-1, NUM-2, NUM-8, OPS-1, OPS-9, OPS-10, TEN-1, TEN-2, TEN-4, TEN-5,
-    TEN-6, TEN-7, END-1, END-4, END-5, EXPR-10, FN-3, FN-6, FN-11, GEN-5, GEN-6
+    TEN-6, TEN-7, COLL-9, COLL-10, END-1, END-4, END-5, EXPR-10, FN-3, FN-6,
+    FN-11, GEN-5, GEN-6
 */
 export operator sub_<L, R, O>(lhs: L, rhs: R) -> O
 

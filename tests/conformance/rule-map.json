@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 251,
+  "cases_with_more_than_three_rules": 253,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "51075fb6883564c88cbf2a044bd9c177db6334a9",
   "rules": {
@@ -29,7 +29,9 @@
     },
     "ASG-3": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance.collection_arithmetic::compound_forms_assign_the_result"
+        ],
         "language_accepted": [
           "conformance.language.accepted::compound_add_updates_a_number_and_text",
           "conformance.language.accepted::each_compound_token_assigns_its_result"
@@ -402,9 +404,20 @@
     },
     "COLL-10": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance.collection_arithmetic::a_dictionary_sum_and_difference_are_lifted",
+          "core_conformance.collection_arithmetic::a_list_sum_is_lifted",
+          "core_conformance.collection_arithmetic::a_nullable_entry_is_not_waited_for",
+          "core_conformance.collection_arithmetic::a_sum_under_identity_gives_the_valid_operand",
+          "core_conformance.collection_arithmetic::compound_forms_assign_the_result"
+        ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::fixed_list_grows",
+          "conformance.language.rejected::identity_difference_of_dictionaries",
+          "conformance.language.rejected::identity_of_a_list_and_an_entry",
+          "conformance.language.rejected::identity_of_fixed_lists"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -484,9 +497,30 @@
     },
     "COLL-8": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance.collection_arithmetic::a_dictionary_sum_and_difference_are_lifted",
+          "core_conformance.collection_arithmetic::a_generic_body_joins_lists",
+          "core_conformance.collection_arithmetic::a_list_sum_is_lifted",
+          "core_conformance.collection_arithmetic::a_literal_takes_the_type_of_the_left",
+          "core_conformance.collection_arithmetic::a_null_is_an_entry",
+          "core_conformance.collection_arithmetic::a_programs_list_sum_is_selected",
+          "core_conformance.collection_arithmetic::a_reduction_joins_rows_in_order",
+          "core_conformance.collection_arithmetic::an_entry_goes_last",
+          "core_conformance.collection_arithmetic::lists_are_joined_in_order",
+          "core_conformance.collection_arithmetic::the_right_dictionary_value_is_kept"
+        ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::dictionaries_of_two_types",
+          "conformance.language.rejected::dictionary_and_a_pair",
+          "conformance.language.rejected::empty_literal_and_rows",
+          "conformance.language.rejected::entry_on_the_left",
+          "conformance.language.rejected::fixed_list_grows",
+          "conformance.language.rejected::identity_of_fixed_lists",
+          "conformance.language.rejected::integer_rows_and_float_rows",
+          "conformance.language.rejected::lists_of_two_types",
+          "conformance.language.rejected::reduction_with_an_untyped_zero"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -495,9 +529,15 @@
     },
     "COLL-9": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance.collection_arithmetic::a_dictionary_sum_and_difference_are_lifted",
+          "core_conformance.collection_arithmetic::dictionaries_are_subtracted_by_key"
+        ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::dictionary_less_a_key",
+          "conformance.language.rejected::lists_have_no_difference"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -3355,6 +3395,7 @@
           "conformance.language.rejected::list_delta_updated_duplicate",
           "conformance.language.rejected::optional_signal_in_list",
           "conformance.language.rejected::parameter_set_duplicate",
+          "conformance.language.rejected::reduction_with_an_untyped_zero",
           "conformance.language.rejected::set_delta_added_duplicate",
           "conformance.language.rejected::set_delta_removed_duplicate",
           "conformance.language.rejected::signal_in_list",
@@ -3805,6 +3846,8 @@
     "FN-11": {
       "cases": {
         "core_conformance": [
+          "core_conformance.collection_arithmetic::a_dictionary_sum_and_difference_are_lifted",
+          "core_conformance.collection_arithmetic::a_list_sum_is_lifted",
           "core_conformance::a_chain_is_lifted_over_its_connections",
           "core_conformance::conversion_options_are_lifted_inputs",
           "core_conformance::fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position",
@@ -4277,6 +4320,8 @@
     "FN-6": {
       "cases": {
         "core_conformance": [
+          "core_conformance.collection_arithmetic::a_dictionary_sum_and_difference_are_lifted",
+          "core_conformance.collection_arithmetic::a_list_sum_is_lifted",
           "core_conformance::a_chain_is_lifted_over_its_connections",
           "core_conformance::conversion_options_are_lifted_inputs",
           "core_conformance::debug_print_plain_during_wiring",
@@ -4546,6 +4591,7 @@
           "conformance.language.rejected::board",
           "conformance.language.rejected::crossed_readings_with_a_generic_first_candidate",
           "conformance.language.rejected::crossed_specificity_is_ambiguous_at_r6",
+          "conformance.language.rejected::empty_literal_and_rows",
           "conformance.language.rejected::gate",
           "conformance.language.rejected::ledger",
           "conformance.language.rejected::morning"
@@ -5207,6 +5253,7 @@
           "core_conformance.abs_never_less::abs_ignores_an_order_that_never_holds",
           "core_conformance.business_days_always_less::business_days_always_less_does_not_affect_counts",
           "core_conformance.business_days_never_greater::business_days_never_greater_does_not_affect_counts",
+          "core_conformance.collection_arithmetic::a_programs_list_sum_is_selected",
           "core_conformance.rolling_always_equal::rolling_always_equal_does_not_affect_rules",
           "core_conformance::a_program_compare_for_the_parent_is_selected",
           "core_conformance::a_struct_own_compare_is_not_used_through_the_parent",
@@ -5297,6 +5344,7 @@
           "conformance.language.rejected::delta_nullable_list_member_without_text",
           "conformance.language.rejected::detour",
           "conformance.language.rejected::drawer",
+          "conformance.language.rejected::empty_literal_and_rows",
           "conformance.language.rejected::empty_tuple_with_invalid_policy",
           "conformance.language.rejected::format_needs_conversion",
           "conformance.language.rejected::full_comparison_as_a_bool",
@@ -5364,6 +5412,7 @@
     "GEN-7": {
       "cases": {
         "core_conformance": [
+          "core_conformance.collection_arithmetic::a_generic_body_joins_lists",
           "core_conformance::reflected_enum_destination"
         ],
         "language_accepted": [
@@ -6477,7 +6526,9 @@
     },
     "LIFT-5": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance.collection_arithmetic::a_nullable_entry_is_not_waited_for"
+        ],
         "language_accepted": [],
         "language_rejected": [],
         "runtime": [
@@ -7643,6 +7694,7 @@
     "OPS-9": {
       "cases": {
         "core_conformance": [
+          "core_conformance.collection_arithmetic::a_sum_under_identity_gives_the_valid_operand",
           "core_conformance::identity_arithmetic_combines_an_operand_that_becomes_empty",
           "core_conformance::identity_arithmetic_fails_for_a_growing_list_with_a_gap",
           "core_conformance::identity_arithmetic_invalidates_and_recovers",
@@ -7667,11 +7719,14 @@
         "language_rejected": [
           "conformance.language.rejected::an_operator_with_a_temporal_candidate_outside_an_eval",
           "conformance.language.rejected::identity_difference_of_a_nullable_asks_its_type",
+          "conformance.language.rejected::identity_difference_of_dictionaries",
           "conformance.language.rejected::identity_difference_rejects_a_nullable_left_operand",
           "conformance.language.rejected::identity_difference_rejects_a_struct_beside_its_abstract_struct",
           "conformance.language.rejected::identity_difference_rejects_an_atomic_beside_its_nullable",
           "conformance.language.rejected::identity_difference_rejects_mixed_operands",
           "conformance.language.rejected::identity_difference_without_neg",
+          "conformance.language.rejected::identity_of_a_list_and_an_entry",
+          "conformance.language.rejected::identity_of_fixed_lists",
           "conformance.language.rejected::identity_sum_of_a_nullable_asks_its_type",
           "conformance.language.rejected::identity_sum_of_an_atomic_without_add",
           "conformance.language.rejected::identity_sum_of_two_types",
@@ -7880,11 +7935,14 @@
     "RED-7": {
       "cases": {
         "core_conformance": [
+          "core_conformance.collection_arithmetic::a_reduction_joins_rows_in_order",
           "core_conformance::add_and_mul_are_associative_tree_callbacks",
           "core_conformance::value_tree_reduces_each_collection"
         ],
         "language_accepted": [],
-        "language_rejected": [],
+        "language_rejected": [
+          "conformance.language.rejected::reduction_with_an_untyped_zero"
+        ],
         "runtime": [],
         "runtime_realtime": []
       },
@@ -8871,6 +8929,7 @@
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::identity_difference_of_a_nullable_asks_its_type",
+          "conformance.language.rejected::identity_difference_of_dictionaries",
           "conformance.language.rejected::identity_difference_rejects_a_nullable_left_operand",
           "conformance.language.rejected::identity_difference_rejects_a_struct_beside_its_abstract_struct",
           "conformance.language.rejected::identity_difference_rejects_an_atomic_beside_its_nullable",
@@ -11096,9 +11155,6 @@
     "COLL-4",
     "COLL-5",
     "COLL-6",
-    "COLL-8",
-    "COLL-9",
-    "COLL-10",
     "ASG-2",
     "ASG-4",
     "ASG-5",
@@ -11187,9 +11243,9 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 339,
+    "core_conformance": 353,
     "language_accepted": 302,
-    "language_rejected": 649,
+    "language_rejected": 662,
     "runtime": 565,
     "runtime_realtime": 2
   }

@@ -25,6 +25,7 @@ source is `hgl/`.
 | `identity_arithmetic` | Addition and subtraction under the identity policy, null operands, `atomic` operands, ordinary lifting and generic candidates |
 | `lists` | Append, extend, independence of an earlier list value, and an index outside a list |
 | `collection_construction` | `make_set_` and `make_dict_` called by name with values and lifted over connections |
+| `collection_arithmetic` | Module of its own (`core_conformance.collection_arithmetic`), since `identity_arithmetic` declares a `+` for the same lists and dictionaries: `+` of lists, of a list and an entry and of dictionaries, `-` of dictionaries, their compound forms, lifted, under `.identity` and in a reduction |
 | `join` | Separator configuration in the list and positional-pack forms |
 | `mapping` | Fixed-size and keyed mapping, callback arguments and lifetimes, fixed-size reduction and growing ordered folds |
 | `value_reduction` | `reduce` in value code: each collection and form, no member with and without `zero`, the laws given, and a combiner that fails |

@@ -509,9 +509,14 @@ of `T?`.
   (COLL-8) is associative, and of two sets commutative. It is not commutative
   of two dictionaries, where the right side's value is kept. Core declares
   none of these laws, since a property clause names no generic type (the
-  language's GEN-9a). So `reduce(add_, rows, [])` over a list of lists joins
-  them by the ordered form, and `reduce{associative: true}(add_, rows)` asks
-  for the tree form.
+  language's GEN-9a). So `reduce(add_, rows, [])` over a `list<list<i64>>`,
+  where a `list<i64>` is asked for, joins the rows by the ordered form, and
+  `reduce{associative: true}(add_, rows)` asks for the tree form. The type
+  asked for is the zero's, since `[]` alone gives none (the language's
+  EXPR-9): with a `list<list<i64>>` asked for, each row is an entry (COLL-8)
+  and the result is `rows` again, and with nothing asked for the call rejects
+  (`operator.no_candidate`). A zero with a type of its own,
+  `let none: list<i64> = []`, says the same as the type asked for.
 - **RED-8.** `reduce` has value candidates too, one beside each form of RED-3
   and RED-5, over the same collections. Each takes `f` as a `const fn` (the
   language's GEN-6j), and the laws select between the forms as they do in a
