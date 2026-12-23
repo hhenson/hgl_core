@@ -282,22 +282,22 @@ It is written `left +{invalid: .identity} right`, and `identity` is its
 only member. Without it a sum or a difference is lifted as any value
 operation is, and needs both operands valid. It takes two operands and a
 result of one type `T`, which has a value `add_(T, T) -> T`, or for `-` a
-value `sub_(T, T) -> T` and `neg_(T) -> T`. Of a struct and a tuple these are
-asked of each part, and of `T` only where a part has none. It converts
-nothing and invents no identity value. A call with the option whose operands and
-result are not all of one type is admitted by no candidate, and is
+value `sub_(T, T) -> T` and `neg_(T) -> T`. For operands of type `T?` or
+`atomic<T>` these are asked of `T`, and for a struct or a tuple of each part.
+It converts nothing and invents no identity value. A call with the option whose
+operands and result are not all of one type is admitted by no candidate, and is
 rejected with `operator.no_candidate`.
 
-| Valid operands | `+` | `-` |
+| Operands with a value | `+` | `-` |
 | --- | --- | --- |
 | Both | `lhs + rhs` | `lhs - rhs` |
 | The left only | `lhs` | `lhs` |
 | The right only | `rhs` | `-rhs` |
-| Neither | The output is invalidated | The output is invalidated |
+| Neither | Null where either is null, otherwise the output is invalidated | Null where either is null, otherwise the output is invalidated |
 
 An operand that is invalidated wakes the node; one that is silent keeps
-its value and wakes nothing. A valid zero, empty text, null or NaN is a
-value, not an invalid operand.
+its value and wakes nothing. A valid zero, empty text or NaN is a value. A
+null is none, and gives way to the other operand.
 
 Examples:
     With one operand valid the sum is that operand; without the option it
@@ -311,6 +311,16 @@ Examples:
     assert eval sum(left: [7, _, 9], right: [_, 2, _]) == [7, 9, 11]
     assert eval plain_sum(left: [7, _, 9], right: [_, 2, _]) == [_, 9, 11]
     assert eval difference(left: [_, 7], right: [2, _]) == [-2, 5]
+    ~~~
+
+    A null gives way as an operand that is not valid does. Two give null.
+
+    ~~~hgl
+    fn sum(left: i64?, right: i64?) -> i64? => left +{invalid: .identity} right
+    fn difference(left: i64?, right: i64?) -> i64? => left -{invalid: .identity} right
+
+    assert eval sum(left: [null, 1, null], right: [5, _, null]) == [5, 6, null]
+    assert eval difference(left: [null, 1, null], right: [5, _, null]) == [-5, -4, null]
     ~~~
 
     A null command invalidates a producer's output. Where neither operand
@@ -341,7 +351,10 @@ Rules:
 */
 export enum InvalidInputPolicy {
     /**
-    With one operand valid the result is that operand, negated where it is the right of a `-`, and with neither the output is invalidated.
+    Where one operand alone has a value the result is that operand, negated where it is the right of a `-`.
+
+    Where neither has one the result is null if either is null, and otherwise
+    the output is invalidated.
 
     Rules:
         OPS-9
@@ -1266,11 +1279,11 @@ Options:
       `day +{rolling_rule: Rolling.modified_following} 3M`.
     - `invalid`: an `InvalidInputPolicy`, whose one member `.identity`
       lets the sum tick while only one operand has a value: that value
-      is the sum, and the sum is invalidated when neither has one. With
-      none given both need a value. It takes two operands of one type
-      `T` for which a value `T + T` gives a `T`. Of a struct and a tuple
-      that is asked of each part, and of `T` only where a part has none.
-      Written
+      is the sum. A null is no value. When neither has one the sum is null
+      where either is null, and otherwise is invalidated. With none given
+      both need a value. It takes two operands of one type `T` for which a
+      value `T + T` gives a `T`. For a `T?` and an `atomic<T>` that is
+      asked of `T`, and for a struct and a tuple of each part. Written
       `left +{invalid: .identity} right`. Only temporal candidates
       declare it: a value function, a node's body and value code reject
       it.
@@ -1292,9 +1305,9 @@ Ticks:
     value, even when the sum is unchanged. When an operand is invalidated
     the sum does not tick, and keeps its last value. With `.identity` the
     sum ticks each time an operand ticks or is invalidated while at least
-    one has a value: the sum of both, or the one value there is. When
-    neither has a value any more, the sum is invalidated. A connection
-    given to `calendar` ticks the sum as an operand does.
+    one is valid: the sum of both, the one value there is, or null where
+    there is none. When neither is valid any more, the sum is invalidated.
+    A connection given to `calendar` ticks the sum as an operand does.
     A set, as the sum or as a part of it, ticks only where its members
     change, and an empty list or dictionary that stays empty does not tick
     (END-5).
@@ -1306,19 +1319,22 @@ Validity:
     its last value.
     With `.identity` a struct and a tuple are added part by part, to any
     depth: a part that one operand alone has is that one's, and a part that
-    neither has has no value in the sum. A null part gives way to the other
-    operand's. Where a part's type has no `+`, declare one for it or for the
-    whole type. A list, a set and a dictionary are each added whole, with
-    their type's own `+`. A `list<i64>` with a gap then fails with
-    `value.unset_read`. An operand that has parts left and a value in none
-    of them, as a growing list that shrinks until only gaps are left, has no
-    value. An empty list or dictionary is a value, and is added as any other.
-    Proposed (OPS-9): a part that is null on one side, and null or without a
-    value on the other, is null in the sum. A `+` that the whole type
-    declares is called only where the parts have none, and then waits for a
-    struct, a tuple or a fixed-size list until it is whole.
-    A zero, an empty text or a NaN is a value, and so is a null that is the
-    whole operand.
+    neither has is null in the sum where either is null, and otherwise has no
+    value there. Every part needs a `+`, and one that the whole type declares
+    is not called. Where a part's type has none, declare one for it, or one for
+    the whole type that takes the `invalid` option, or use an `atomic<T>`: it
+    is added whole, with the `+` of `T`.
+    A list, a set and a dictionary are each added whole, with their type's own
+    `+`. A `list<i64>` with a gap then fails with `value.unset_read`. An
+    operand that has parts left and a value in none of them, as a growing list
+    that shrinks until only gaps are left, has no value. An empty list or
+    dictionary is a value, and is added as any other.
+    Proposed (OPS-9): a fixed-size list is added whole, with the `+` the
+    program declares for it, and the sum waits while either list has only some
+    of its elements.
+    A zero, an empty text or a NaN is a value. A null is none, as an operand
+    and as a part, and gives way to the other side. One inside a list or a
+    dictionary is part of that collection.
 
 Examples:
     ~~~hgl
@@ -1413,6 +1429,30 @@ Examples:
         [[false, true], [true, true], [true, true], [true, false]]
     ~~~
 
+    With `.identity` a null gives way too, and an `atomic<T>` is added whole,
+    with the `+` of `T`.
+
+    ~~~hgl
+    struct Position {
+        symbol: str
+        qty: i64
+    }
+
+    impl const fn add_(lhs: Position, rhs: Position) -> Position =>
+        Position(symbol: lhs.symbol, qty: lhs.qty + rhs.qty)
+
+    fn total(left: i64?, right: i64?) -> i64? => left +{invalid: .identity} right
+
+    fn held(left: atomic<Position>, right: atomic<Position>) -> atomic<Position> =>
+        left +{invalid: .identity} right
+
+    assert eval total(left: [null, 1, null], right: [5, _, null]) == [5, 6, null]
+    assert eval held(
+        left: [Position(symbol: "AAPL", qty: 10), _],
+        right: [_, Position(symbol: "AAPL", qty: 5)]) ==
+        [Position(symbol: "AAPL", qty: 10), Position(symbol: "AAPL", qty: 15)]
+    ~~~
+
     With `.identity`, a part that has not arrived takes the other side's.
     Core does not add part by part yet (hgl_core#747).
 
@@ -1504,11 +1544,12 @@ Options:
       `day -{rolling_rule: Rolling.preceding} 1M`.
     - `invalid`: an `InvalidInputPolicy`, whose one member `.identity`
       lets the difference tick while only one operand has a value: the
-      left value as it is, or the right value negated; the difference is
-      invalidated when neither has one. With none given both need a
-      value. It takes two operands of one type `T` for which a value
-      `T - T` and a value `-T` give a `T`. Of a struct and a tuple these are
-      asked of each part, and of `T` only where a part has none. Written
+      left value as it is, or the right value negated. A null is no value.
+      When neither has one the difference is null where either is null, and
+      otherwise is invalidated. With none given both need a value. It takes
+      two operands of one type `T` for which a value `T - T` and a value
+      `-T` give a `T`. For a `T?` and an `atomic<T>` these are asked of `T`,
+      and for a struct and a tuple of each part. Written
       `left -{invalid: .identity} right`. Only temporal candidates
       declare it: a value function, a node's body and value code reject
       it.
@@ -1530,9 +1571,9 @@ Ticks:
     have a value, even when the difference is unchanged. When an operand
     is invalidated the difference does not tick, and keeps its last value.
     With `.identity` the difference ticks each time an operand ticks or is
-    invalidated while at least one has a value: the difference of both,
-    the left value, or the right value negated. When neither has a value
-    any more, the difference is invalidated. A connection given to
+    invalidated while at least one is valid: the difference of both, the left
+    value, the right value negated, or null where there is none. When neither
+    is valid any more, the difference is invalidated. A connection given to
     `calendar` ticks the difference as an operand does.
     A set, as the difference or as a part of it, ticks only where its members
     change, and an empty list or dictionary that stays empty does not tick
@@ -1545,21 +1586,24 @@ Validity:
     its last value.
     With `.identity` a struct and a tuple are subtracted part by part, to any
     depth: a part that the left alone has is the left's, one that the right
-    alone has is the right's negated, and a part that neither has has no
-    value in the difference. A null part gives way to the other operand's,
-    negated where that is the right's. Where a part's type has no `-` or no
-    unary `-`, declare them for it or for the whole type. A list, a set and a
-    dictionary are each subtracted whole, with their type's own `-` and unary
-    `-`. A `list<i64>` with a gap then fails with `value.unset_read`. An
-    operand that has parts left and a value in none of them, as a growing list
-    that shrinks until only gaps are left, has no value. An empty list or
-    dictionary is a value, and is subtracted as any other.
-    Proposed (OPS-9): a part that is null on one side, and null or without a
-    value on the other, is null in the difference. The operators that the
-    whole type declares are called only where the parts have none, and then
-    wait for a struct, a tuple or a fixed-size list until it is whole.
-    A zero, an empty text or a NaN is a value, and so is a null that is the
-    whole operand.
+    alone has is the right's negated, and a part that neither has is null in
+    the difference where either is null, and otherwise has no value there.
+    Every part needs a `-` and a unary `-`, and those that the whole type
+    declares are not called. Where a part's type has none, declare them for it,
+    or a `-` for the whole type that takes the `invalid` option, or use an
+    `atomic<T>`: it is subtracted whole, with the `-` and the unary `-` of `T`.
+    A list, a set and a dictionary are each subtracted whole, with their type's
+    own `-` and unary `-`. A `list<i64>` with a gap then fails with
+    `value.unset_read`. An operand that has parts left and a value in none of
+    them, as a growing list that shrinks until only gaps are left, has no
+    value. An empty list or dictionary is a value, and is subtracted as any
+    other.
+    Proposed (OPS-9): a fixed-size list is subtracted whole, with the `-` and
+    the unary `-` the program declares for it, and the difference waits while
+    either list has only some of its elements.
+    A zero, an empty text or a NaN is a value. A null is none, as an operand
+    and as a part, and gives way to the other side. One inside a list or a
+    dictionary is part of that collection.
 
 Examples:
     ~~~hgl
@@ -1652,6 +1696,33 @@ Examples:
         probe: [true, true, true, true],
         left: [7, _, null, _], right: [_, 2, _, null]) ==
         [[false, true], [true, true], [true, true], [true, false]]
+    ~~~
+
+    With `.identity` a null gives way too, and an `atomic<T>` is subtracted
+    whole, with the `-` and the unary `-` of `T`.
+
+    ~~~hgl
+    struct Position {
+        symbol: str
+        qty: i64
+    }
+
+    impl const fn sub_(lhs: Position, rhs: Position) -> Position =>
+        Position(symbol: lhs.symbol, qty: lhs.qty - rhs.qty)
+
+    impl const fn neg_(value: Position) -> Position =>
+        Position(symbol: value.symbol, qty: -value.qty)
+
+    fn change(left: i64?, right: i64?) -> i64? => left -{invalid: .identity} right
+
+    fn unsold(left: atomic<Position>, right: atomic<Position>) -> atomic<Position> =>
+        left -{invalid: .identity} right
+
+    assert eval change(left: [null, 1, null], right: [5, _, null]) == [-5, -4, null]
+    assert eval unsold(
+        left: [_, Position(symbol: "AAPL", qty: 10)],
+        right: [Position(symbol: "AAPL", qty: 4), _]) ==
+        [Position(symbol: "AAPL", qty: -4), Position(symbol: "AAPL", qty: 6)]
     ~~~
 
     With `.identity`, a part that has not arrived on the right leaves the
@@ -3532,7 +3603,8 @@ impl const fn ne_(lhs: zoned_datetime, rhs: zoned_datetime, utc: bool = false) -
 # The requirements name value operations; a runtime body calls those candidates.
 # Each operand binds its own type and the two must be equal. One `T` for both
 # would take a `P` beside a `P?`, or a struct beside one it inherits from,
-# widened to it (TYPE-14, TYPE-3).
+# widened to it (TYPE-14, TYPE-3). The compiler still reads a connection of a
+# `P?` as a P beside a P, whatever the condition (hgl-compiler#2157).
 #
 # A literal takes its type from the other operand only through one `T`, as in
 # `price +{invalid: .identity} 1` and `prices +{invalid: .identity} [1]`. So the
@@ -3541,18 +3613,89 @@ impl const fn ne_(lhs: zoned_datetime, rhs: zoned_datetime, utc: bool = false) -
 #
 # `.identity` is the only `InvalidInputPolicy`, so no condition tests it.
 impl fn add_<L, R, const invalid: InvalidInputPolicy>(lhs: L, rhs: R) -> L
-    requires L == R && same_operand(R) -> L && add_(L, L) -> L =>
+    requires L == R && same_operand(R) -> L && sum_unless_null(L, L) -> L =>
     sum_of_present(lhs, rhs)
 impl fn add_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
-    requires literal_operand(T) && add_(T, T) -> T =>
+    requires literal_operand(T) && sum_unless_null(T, T) -> T =>
     sum_of_present(lhs, rhs)
 
 impl fn sub_<L, R, const invalid: InvalidInputPolicy>(lhs: L, rhs: R) -> L
-    requires L == R && same_operand(R) -> L && sub_(L, L) -> L && neg_(L) -> L =>
+    requires L == R && same_operand(R) -> L
+        && difference_unless_null(L, L) -> L && negation_unless_null(L) -> L =>
     difference_of_present(lhs, rhs)
 impl fn sub_<T, const invalid: InvalidInputPolicy>(lhs: T, rhs: T) -> T
-    requires literal_operand(T) && sub_(T, T) -> T && neg_(T) -> T =>
+    requires literal_operand(T)
+        && difference_unless_null(T, T) -> T && negation_unless_null(T) -> T =>
     difference_of_present(lhs, rhs)
+
+# An `atomic<T>` has no parts: it is there or it is not, and two that are there
+# are given to the operations of T.
+impl fn add_<L, R, const invalid: InvalidInputPolicy>(lhs: atomic<L>, rhs: atomic<R>) -> atomic<L>
+    requires L == R && same_operand(R) -> L && sum_unless_null(L, L) -> L {
+    inject out
+    when valid(lhs, rhs) { return sum_unless_null(lhs, same_operand(rhs)) }
+    when valid(lhs) { return lhs }
+    when valid(rhs) { return same_operand(rhs) }
+    when valid([]) { invalidate(out) }
+}
+impl fn sub_<L, R, const invalid: InvalidInputPolicy>(lhs: atomic<L>, rhs: atomic<R>) -> atomic<L>
+    requires L == R && same_operand(R) -> L
+        && difference_unless_null(L, L) -> L && negation_unless_null(L) -> L {
+    inject out
+    when valid(lhs, rhs) { return difference_unless_null(lhs, same_operand(rhs)) }
+    when valid(lhs) { return lhs }
+    when valid(rhs) { return negation_unless_null(same_operand(rhs)) }
+    when valid([]) { invalidate(out) }
+}
+
+# A null is no value, so the operations of a `T?` are those of its T, and they
+# are never given a null. Those the program declares for the `T?` itself are not
+# called.
+operator sum_unless_null<T>(lhs: T, rhs: T) -> T
+
+impl const fn sum_unless_null<T>(lhs: T, rhs: T) -> T
+    requires !nullable_operand(T) -> T && add_(T, T) -> T =>
+    add_(lhs, rhs)
+impl const fn sum_unless_null<T>(lhs: T?, rhs: T?) -> T?
+    requires add_(T, T) -> T {
+    if lhs == null { return rhs }
+    if rhs == null { return lhs }
+    let left: T = lhs
+    let right: T = rhs
+    return add_(left, right)
+}
+
+operator difference_unless_null<T>(lhs: T, rhs: T) -> T
+
+impl const fn difference_unless_null<T>(lhs: T, rhs: T) -> T
+    requires !nullable_operand(T) -> T && sub_(T, T) -> T =>
+    sub_(lhs, rhs)
+impl const fn difference_unless_null<T>(lhs: T?, rhs: T?) -> T?
+    requires sub_(T, T) -> T && neg_(T) -> T {
+    if rhs == null { return lhs }
+    let right: T = rhs
+    if lhs == null { return neg_(right) }
+    let left: T = lhs
+    return sub_(left, right)
+}
+
+operator negation_unless_null<T>(value: T) -> T
+
+impl const fn negation_unless_null<T>(value: T) -> T
+    requires !nullable_operand(T) -> T && neg_(T) -> T =>
+    neg_(value)
+impl const fn negation_unless_null<T>(value: T?) -> T?
+    requires neg_(T) -> T {
+    if value == null { return null }
+    let present: T = value
+    return neg_(present)
+}
+
+# Named only in the requirements above. It holds for a `T?` alone: a T is
+# widened to its parameter, but the result is then no T.
+operator nullable_operand<T>(value: T) -> T
+
+impl const fn nullable_operand<T>(value: T?) -> T? => value
 
 # Named only in the requirements above: the types whose literals can need the
 # other operand's type.
@@ -3584,43 +3727,43 @@ impl const fn same_operand<T>(value: T) -> T => value
 operator sum_of_present<L, R>(lhs: L, rhs: R) -> L
 
 impl fn sum_of_present<L, R>(lhs: L, rhs: R) -> L
-    requires same_operand(R) -> L && add_(L, L) -> L {
+    requires same_operand(R) -> L && sum_unless_null(L, L) -> L {
     let left: list<L, 1> = [lhs]
     let right: list<R, 1> = [rhs]
     return sum_of_readable(left, right, 0)
 }
 impl fn sum_of_present<T>(lhs: set<T>, rhs: set<T>) -> set<T>
-    requires add_(set<T>, set<T>) -> set<T> =>
+    requires sum_unless_null(set<T>, set<T>) -> set<T> =>
     sum_of_valid(lhs, rhs)
 impl fn sum_of_present<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
-    requires add_(dict<K, V>, dict<K, V>) -> dict<K, V> =>
+    requires sum_unless_null(dict<K, V>, dict<K, V>) -> dict<K, V> =>
     sum_of_valid(lhs, rhs)
 impl fn sum_of_present<T>(lhs: list<T>, rhs: list<T>) -> list<T>
-    requires add_(list<T>, list<T>) -> list<T> =>
+    requires sum_unless_null(list<T>, list<T>) -> list<T> =>
     sum_of_valid(lhs, rhs)
 impl fn sum_of_present<T>(lhs: T?, rhs: T?) -> T?
-    requires add_(T?, T?) -> T? =>
+    requires sum_unless_null(T?, T?) -> T? =>
     sum_of_valid(lhs, rhs)
 impl fn sum_of_present<T, E>(lhs: result<T, E>, rhs: result<T, E>) -> result<T, E>
-    requires add_(result<T, E>, result<T, E>) -> result<T, E> =>
+    requires sum_unless_null(result<T, E>, result<T, E>) -> result<T, E> =>
     sum_of_valid(lhs, rhs)
 
 fn sum_of_valid<T>(lhs: T, rhs: T) -> T
-    requires add_(T, T) -> T {
+    requires sum_unless_null(T, T) -> T {
     inject out
-    when valid(lhs, rhs) { return add_(lhs, rhs) }
+    when valid(lhs, rhs) { return sum_unless_null(lhs, rhs) }
     when valid(lhs) { return lhs }
     when valid(rhs) { return rhs }
     when valid([]) { invalidate(out) }
 }
 
 fn sum_of_readable<L, R>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> L
-    requires same_operand(R) -> L && add_(L, L) -> L {
+    requires same_operand(R) -> L && sum_unless_null(L, L) -> L {
     inject out
     when valid([]) {
         let lhs: result<L, error> = left[position]
         let rhs: result<R, error> = right[position]
-        if is_ok(lhs) && is_ok(rhs) { return add_(lhs.value, same_operand(rhs.value)) }
+        if is_ok(lhs) && is_ok(rhs) { return sum_unless_null(lhs.value, same_operand(rhs.value)) }
         if is_ok(lhs) { return lhs.value }
         if is_ok(rhs) { return same_operand(rhs.value) }
         invalidate(out)
@@ -3630,45 +3773,53 @@ fn sum_of_readable<L, R>(left: list<L, 1>, right: list<R, 1>, const position: i6
 operator difference_of_present<L, R>(lhs: L, rhs: R) -> L
 
 impl fn difference_of_present<L, R>(lhs: L, rhs: R) -> L
-    requires same_operand(R) -> L && sub_(L, L) -> L && neg_(L) -> L {
+    requires same_operand(R) -> L
+        && difference_unless_null(L, L) -> L && negation_unless_null(L) -> L {
     let left: list<L, 1> = [lhs]
     let right: list<R, 1> = [rhs]
     return difference_of_readable(left, right, 0)
 }
 impl fn difference_of_present<T>(lhs: set<T>, rhs: set<T>) -> set<T>
-    requires sub_(set<T>, set<T>) -> set<T> && neg_(set<T>) -> set<T> =>
+    requires difference_unless_null(set<T>, set<T>) -> set<T>
+        && negation_unless_null(set<T>) -> set<T> =>
     difference_of_valid(lhs, rhs)
 impl fn difference_of_present<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
-    requires sub_(dict<K, V>, dict<K, V>) -> dict<K, V> && neg_(dict<K, V>) -> dict<K, V> =>
+    requires difference_unless_null(dict<K, V>, dict<K, V>) -> dict<K, V>
+        && negation_unless_null(dict<K, V>) -> dict<K, V> =>
     difference_of_valid(lhs, rhs)
 impl fn difference_of_present<T>(lhs: list<T>, rhs: list<T>) -> list<T>
-    requires sub_(list<T>, list<T>) -> list<T> && neg_(list<T>) -> list<T> =>
+    requires difference_unless_null(list<T>, list<T>) -> list<T>
+        && negation_unless_null(list<T>) -> list<T> =>
     difference_of_valid(lhs, rhs)
 impl fn difference_of_present<T>(lhs: T?, rhs: T?) -> T?
-    requires sub_(T?, T?) -> T? && neg_(T?) -> T? =>
+    requires difference_unless_null(T?, T?) -> T? && negation_unless_null(T?) -> T? =>
     difference_of_valid(lhs, rhs)
 impl fn difference_of_present<T, E>(lhs: result<T, E>, rhs: result<T, E>) -> result<T, E>
-    requires sub_(result<T, E>, result<T, E>) -> result<T, E> && neg_(result<T, E>) -> result<T, E> =>
+    requires difference_unless_null(result<T, E>, result<T, E>) -> result<T, E>
+        && negation_unless_null(result<T, E>) -> result<T, E> =>
     difference_of_valid(lhs, rhs)
 
 fn difference_of_valid<T>(lhs: T, rhs: T) -> T
-    requires sub_(T, T) -> T && neg_(T) -> T {
+    requires difference_unless_null(T, T) -> T && negation_unless_null(T) -> T {
     inject out
-    when valid(lhs, rhs) { return sub_(lhs, rhs) }
+    when valid(lhs, rhs) { return difference_unless_null(lhs, rhs) }
     when valid(lhs) { return lhs }
-    when valid(rhs) { return neg_(rhs) }
+    when valid(rhs) { return negation_unless_null(rhs) }
     when valid([]) { invalidate(out) }
 }
 
 fn difference_of_readable<L, R>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> L
-    requires same_operand(R) -> L && sub_(L, L) -> L && neg_(L) -> L {
+    requires same_operand(R) -> L
+        && difference_unless_null(L, L) -> L && negation_unless_null(L) -> L {
     inject out
     when valid([]) {
         let lhs: result<L, error> = left[position]
         let rhs: result<R, error> = right[position]
-        if is_ok(lhs) && is_ok(rhs) { return sub_(lhs.value, same_operand(rhs.value)) }
+        if is_ok(lhs) && is_ok(rhs) {
+            return difference_unless_null(lhs.value, same_operand(rhs.value))
+        }
         if is_ok(lhs) { return lhs.value }
-        if is_ok(rhs) { return neg_(same_operand(rhs.value)) }
+        if is_ok(rhs) { return negation_unless_null(same_operand(rhs.value)) }
         invalidate(out)
     }
 }

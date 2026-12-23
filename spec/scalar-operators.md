@@ -13,9 +13,9 @@ specified. The [rule map](../tests/conformance/rule-map.json) lists each
 rule's cases. The sentences of OPS-2, OPS-7 and OPS-9 that begin "Proposed:" are
 proposed: OPS-2 admits, and `hgl/` declares, the comparison of two
 `civil_datetime` values; which of the two is below is proposed. `hgl/` does
-not take a type part by part under `.identity` yet (OPS-9): it asks the type's
-own `add_`, or `sub_` and `neg_`, and leaves out a struct, a tuple or a
-fixed-size list that cannot be read whole.
+not take a struct or a tuple part by part under `.identity` yet (OPS-9,
+hgl_core#747): it asks the type's own `add_`, or `sub_` and `neg_`, and leaves
+out a struct, a tuple or a fixed-size list that cannot be read whole.
 
 ## Contract
 
@@ -129,38 +129,60 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   native entry points. Omission keeps ordinary candidate selection and
   lifting and validity admission. These temporal candidates require the
   explicit `.identity` option.
-  Under `.identity`, use the table below. Input invalidation activates the
-  node as END-4 specifies; silence retains input values and creates no work.
-  Valid zero, empty text, null, and NaN remain values, not invalid inputs.
-  Under `.identity` a struct and a tuple are taken part by part, to any
-  depth, and the value operations above are asked of the parts. Each field
-  or position of the result is `+{invalid: .identity}`, or
-  `-{invalid: .identity}`, of that part of the two operands. So an operand
-  with a part that has no value is valid while another part of it has one
-  (the language's TIME-9). One that loses its last part is not valid, and
-  the result is what the other operand alone gives. A part that one operand
-  alone has is that one's, negated where it is the right of a difference. A
-  part that neither has is not valid in the result. A part of type `T?` is
-  taken as its `T`: one that is null gives way to the other operand's, negated where
-  that is the right of a difference. Where a part's type has no such
-  operation, the program declares it for that type or for the whole type.
-  Declared for the whole type, the table is of the whole operands.
-  A list, a set and a dictionary are operands of the table whole, and so is
-  a part that is one: two that are valid give what the type's own operation
-  gives. A growing list with a gap is valid while a position of it has a
-  value, and is read whole as the language's TIME-1 has it, so a `list<i64>`
-  with one fails with `value.unset_read`. One that shrinks until only gaps
-  are left is not valid: it is not read, and the result is what the other
-  operand alone gives.
-  Proposed: a part that is null on one side, and null or without a value on
-  the other, is null in the result. Proposed: this is said of parts alone,
-  and an operand that is itself null is a value, as above.
-  Proposed: where the parts have the operation, one that the
-  whole type declares is not called; a type declares a candidate with the
-  option to give another result. Proposed: where the table is of the whole
-  operands and both are valid, they are taken as a lifted call takes them
-  (the language's FN-12): the result waits for a struct, a tuple or a
-  fixed-size list until it is whole.
+  Under `.identity`, use the table below of operands with a value. Input
+  invalidation activates the node as END-4 specifies; silence retains input
+  values and creates no work. Valid zero, empty text, and NaN remain values,
+  not invalid inputs.
+
+  **Null.** Under `.identity` a null is no value, as a whole operand and as a
+  part of a struct or a tuple. It gives way to the other side. Where neither
+  side has a value and one of them is null, the result is null. The table below
+  of nulls shows this for two operands, or two fields, of type `i64?`. So the
+  operation asked for is that of `i64`, and it is never given the null. A
+  null inside a list or a dictionary is part of that collection, which is
+  added whole. Without the option, a null part gives null (OPS-15). A null
+  whole operand is then read as an `i64` and fails with `value.null`, unless
+  the program declares a `+` for `i64?`.
+
+  **A type with its own operator.** `a +{invalid: .identity} b` is matched to
+  a declaration like any other call. If the type declares a `+` that takes the
+  `invalid` option, that one is used, and it decides everything, including
+  what a missing part gives. If the type declares only a plain `+`, or none,
+  core's is used.
+
+  **Structs and tuples.** Core's takes a struct and a tuple part by part, to
+  any depth, and asks the value operations above of the parts. It adds each
+  part with that part's own `+{invalid: .identity}`, and never the struct as a
+  whole. So an operand with a part that has no value is valid while another
+  part of it has one (the language's TIME-9). One that loses its last part is
+  not valid, and the result is what the other operand alone gives. A part that
+  one operand alone has is that one's, negated where it is the right of a
+  difference. A part that neither has is null in the result where either is
+  null, and otherwise is not valid there.
+  To have a struct added as a whole, use `atomic<T>`: it has no parts, so it
+  is there or it is not, and two that are there are given to the plain `+` of
+  `T`. Say `Position` has the fields `symbol: str` and `qty: i64`, and its
+  plain `+` keeps the symbol. The table below of two `Position` values adds
+  ("AAPL", 10) and ("AAPL", 5).
+
+  **A part that has no such operator.** Core's `+` for a struct or a tuple
+  needs a `+` for every part. A struct `Flagged` with a `bool` field has none
+  for that field, so the call rejects (`operator.no_candidate`), even where
+  `Flagged` declares a plain `+`. The program declares a `+` for `bool`, or a
+  `+` for `Flagged` that takes the option, or uses `atomic<Flagged>`.
+
+  The same holds for `-`, which needs `-` and unary `-` of each part.
+
+  **Lists, sets and dictionaries.** Each is an operand of the table whole, and
+  so is a part that is one: two that are valid give what the type's own
+  operation gives. A growing list with a gap is valid while a position of it
+  has a value, and is read whole as the language's TIME-1 has it, so a
+  `list<i64>` with one fails with `value.unset_read`. One that shrinks until
+  only gaps are left is not valid: it is not read, and the result is what the
+  other operand alone gives.
+  Proposed: a fixed-size list is added whole, with the `+` the program
+  declares for it, and the result waits while either list has only some of its
+  elements.
 - **OPS-10.** A `duration` result is the exact result rounded to the nearest
   duration the type holds, a tie to the even one. The type's resolution is
   the language's (TYPE-2): a microsecond. A `duration` or an instant result
@@ -385,12 +407,26 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | Sets of one type | Nothing | `less` or `greater` where `a` has the fewer or the more members. Of one size, `equivalent` where they have the same members, and `unordered` otherwise |
 | Dictionaries of one type | `eq_` of the value type | `less` or `greater` where `a` has the fewer or the more entries. Of one size, `equivalent` where they have the same keys and each value is `==`, and `unordered` otherwise |
 
-| Valid inputs under `invalid: .identity` (OPS-9) | Addition | Subtraction |
+| Operands with a value under `invalid: .identity` (OPS-9) | Addition | Subtraction |
 | --- | --- | --- |
 | Both | `add_(lhs, rhs)` | `sub_(lhs, rhs)` |
 | Left only | `lhs` | `lhs` |
 | Right only | `rhs` | `neg_(rhs)` |
-| Neither | Invalidate the output | Invalidate the output |
+| Neither | Null where either is null, otherwise invalidate the output | Null where either is null, otherwise invalidate the output |
+
+| Nulls under `invalid: .identity` (OPS-9): left operand | Right operand | Addition | Subtraction |
+| --- | --- | --- | --- |
+| null | 5 | 5 | -5 |
+| 5 | null | 5 | 5 |
+| null | null | null | null |
+| null | nothing yet | null | null |
+| nothing yet | null | null | null |
+
+| Two `Position` values (OPS-9) | `a + b` | `a +{invalid: .identity} b` |
+| --- | --- | --- |
+| `Position` | ("AAPL", 15) | ("AAPLAAPL", 15) |
+| `Position`, which also declares a `+` with the option that keeps the symbol | ("AAPL", 15) | ("AAPL", 15) |
+| `atomic<Position>` | ("AAPL", 15) | ("AAPL", 15) |
 
 ## Examples
 

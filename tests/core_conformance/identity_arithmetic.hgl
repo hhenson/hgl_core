@@ -329,9 +329,12 @@ test identity_arithmetic_of_fixed_lists_and_tuples {
 }
 
 /**
-Identity addition applies to a set, a dictionary, a nullable struct and a
-result that have the required `add_`. A held null and an `err` are values,
-so each is given to `add_`, which here gives its right operand.
+Identity addition applies to a set, a dictionary and a result that have the
+required `add_`, which here gives its right operand. An `err` is a value, so
+it is given to `add_`.
+
+A null is no value and gives way to the other operand. The `add_` declared
+here for the nullable struct would give the null, and is not called.
 
 Rules:
     OPS-9, END-5, TADD-2, TADD-3, TST-1
@@ -359,12 +362,202 @@ test identity_arithmetic_of_other_whole_values {
         [{1, 2}, delta<set<i64>>(added: {3,}), _]
     assert eval dictionary_sum(lhs: [["a": 1], _], rhs: [_, ["a": 2]]) == [["a": 1], ["a": 2]]
     assert eval nullable_sum(lhs: [IdentityPair(x: 1, y: 2), _], rhs: [_, null]) ==
-        [IdentityPair(x: 1, y: 2), null]
+        [IdentityPair(x: 1, y: 2), IdentityPair(x: 1, y: 2)]
     assert eval result_sum(
         lhs: [ok(1), _],
         rhs: [_, err(error(message: "no quote", code: "convert.invalid"))]) ==
         [ok(1), err(error(message: "no quote", code: "convert.invalid"))]
 }
+
+fn nullable_total(lhs: i64?, rhs: i64?) -> i64? => lhs +{invalid: .identity} rhs
+fn nullable_change(lhs: i64?, rhs: i64?) -> i64? => lhs -{invalid: .identity} rhs
+
+/**
+Under `invalid: .identity` a null operand is no value: it gives way to the
+other one, which is negated where it is the right of a difference. Two nulls
+give null.
+
+`i64?` declares no operation, and those of `i64` are never given the null,
+which would fail with `value.null`.
+
+Rules:
+    OPS-9, TADD-2, TADD-3
+
+Status:
+    agreed
+*/
+test identity_arithmetic_leaves_out_a_null {
+    assert eval nullable_total(
+        lhs: [null, _, 1, null, 5, _],
+        rhs: [5, null, 5, _, null, _]) == [5, null, 6, 5, 5, _]
+    assert eval nullable_change(
+        lhs: [null, _, 1, null, 5, _],
+        rhs: [5, null, 5, _, null, _]) == [-5, null, -4, -5, 5, _]
+}
+
+/**
+Under `invalid: .identity` a null beside an operand with nothing yet gives
+null, whichever side it is on, and gives way to the first value.
+
+Rules:
+    OPS-9, TADD-3
+
+Status:
+    agreed
+*/
+test identity_arithmetic_of_a_null_alone_is_null {
+    assert eval nullable_total(lhs: [null, _], rhs: [_, 5]) == [null, 5]
+    assert eval nullable_total(lhs: [_, 5], rhs: [null, _]) == [null, 5]
+    assert eval nullable_change(lhs: [null, _], rhs: [_, 5]) == [null, -5]
+    assert eval nullable_change(lhs: [_, _], rhs: [null, 5]) == [null, -5]
+}
+
+# Zero makes the operand null, and a command below zero invalidates it.
+fn nullable_operand(command: i64) -> i64? {
+    inject out
+    when valid(command) {
+        if command > 0 { return command }
+        if command == 0 { return null }
+        invalidate(out)
+    }
+}
+
+fn wired_nullable_total(left: i64, right: i64) -> i64? =>
+    nullable_total(nullable_operand(left), nullable_operand(right))
+
+fn wired_nullable_change(left: i64, right: i64) -> i64? =>
+    nullable_change(nullable_operand(left), nullable_operand(right))
+
+fn nullable_validity(value: i64?) -> bool {
+    when valid([]) { return valid(value) }
+}
+
+fn nullable_total_validity(left: i64, right: i64) -> bool =>
+    nullable_validity(wired_nullable_total(left, right))
+
+fn nullable_change_validity(left: i64, right: i64) -> bool =>
+    nullable_validity(wired_nullable_change(left, right))
+
+/**
+Under `invalid: .identity` a result of two nullable operands is null, and
+valid, while one of them is null and neither has a value. It is invalid only
+where neither operand is valid.
+
+Rules:
+    OPS-9, END-4, TADD-3
+
+Status:
+    agreed
+*/
+test identity_arithmetic_tells_a_null_from_an_invalid_operand {
+    assert eval wired_nullable_total(left: [0, _, _], right: [5, -1, _]) == [5, null, _]
+    assert eval wired_nullable_change(left: [5, -1, _], right: [0, _, 3]) == [5, null, -3]
+    assert eval nullable_total_validity(
+        left: [3, -1, _, _, 0], right: [_, _, 0, -1, _]) == [true, false, true, false, true]
+    assert eval nullable_change_validity(
+        left: [3, -1, _, _, 0], right: [_, _, 0, -1, _]) == [true, false, true, false, true]
+}
+
+/**
+Under `invalid: .identity` a nullable struct that is null gives way to the
+other operand, and two structs are given to the struct's own `add_` or
+`sub_`.
+
+Rules:
+    OPS-9, TADD-2, TADD-3
+
+Status:
+    agreed
+*/
+test identity_arithmetic_leaves_out_a_null_struct {
+    fn pair_total(lhs: IdentityPair?, rhs: IdentityPair?) -> IdentityPair? =>
+        lhs +{invalid: .identity} rhs
+    fn pair_change(lhs: IdentityPair?, rhs: IdentityPair?) -> IdentityPair? =>
+        lhs -{invalid: .identity} rhs
+
+    assert eval pair_total(
+        lhs: [IdentityPair(x: 1, y: 2), null, IdentityPair(x: 3, y: 4), null],
+        rhs: [null, IdentityPair(x: 5, y: 7), _, null]) ==
+        [IdentityPair(x: 1, y: 2), IdentityPair(x: 5, y: 7), IdentityPair(x: 8, y: 11), null]
+    assert eval pair_change(
+        lhs: [IdentityPair(x: 1, y: 2), null, IdentityPair(x: 3, y: 4), null],
+        rhs: [null, IdentityPair(x: 5, y: 7), _, null]) ==
+        [IdentityPair(x: 1, y: 2), IdentityPair(x: -5, y: -7), IdentityPair(x: -2, y: -3), null]
+}
+
+# Its `bool` has no `+`, so it is added only as a whole.
+struct IdentityFlag {
+    done: bool
+    n: i64
+}
+
+impl const fn add_(lhs: IdentityFlag, rhs: IdentityFlag) -> IdentityFlag =>
+    IdentityFlag(done: lhs.done && rhs.done, n: lhs.n + rhs.n)
+impl const fn sub_(lhs: IdentityFlag, rhs: IdentityFlag) -> IdentityFlag =>
+    IdentityFlag(done: lhs.done && !rhs.done, n: lhs.n - rhs.n)
+impl const fn neg_(value: IdentityFlag) -> IdentityFlag =>
+    IdentityFlag(done: !value.done, n: -value.n)
+
+# Zero invalidates the operand.
+fn flag_operand(command: i64) -> atomic<IdentityFlag> {
+    inject out
+    when valid(command) {
+        if command != 0 { return IdentityFlag(done: true, n: command) }
+        invalidate(out)
+    }
+}
+
+fn flag_sum(lhs: i64, rhs: i64) -> atomic<IdentityFlag> =>
+    flag_operand(lhs) +{invalid: .identity} flag_operand(rhs)
+
+fn flag_difference(lhs: i64, rhs: i64) -> atomic<IdentityFlag> =>
+    flag_operand(lhs) -{invalid: .identity} flag_operand(rhs)
+
+fn flag_validity(value: atomic<IdentityFlag>) -> bool {
+    when valid([]) { return valid(value) }
+}
+
+fn flag_sum_validity(lhs: i64, rhs: i64) -> bool => flag_validity(flag_sum(lhs, rhs))
+fn flag_difference_validity(lhs: i64, rhs: i64) -> bool =>
+    flag_validity(flag_difference(lhs, rhs))
+
+/**
+Under `invalid: .identity` an `atomic<T>` is taken whole, with the plain
+`add_`, or `sub_` and `neg_`, of T: the left alone, both, the right alone, and
+neither.
+
+Rules:
+    OPS-9, TADD-2, TADD-3
+
+Status:
+    agreed
+*/
+test identity_arithmetic_of_atomic_structs {
+    assert eval flag_sum(lhs: [1, _, 0, _], rhs: [_, 2, _, 0]) == [
+        IdentityFlag(done: true, n: 1),
+        IdentityFlag(done: true, n: 3),
+        IdentityFlag(done: true, n: 2),
+        _,
+    ]
+    assert eval flag_difference(lhs: [1, _, 0, _], rhs: [_, 2, _, 0]) == [
+        IdentityFlag(done: true, n: 1),
+        IdentityFlag(done: false, n: -1),
+        IdentityFlag(done: false, n: -2),
+        _,
+    ]
+    assert eval flag_sum_validity(lhs: [1, 0, _], rhs: [_, _, 2]) == [true, false, true]
+    assert eval flag_difference_validity(lhs: [1, 0, _], rhs: [_, _, 2]) == [true, false, true]
+}
+
+# An `atomic<T?>` is taken whole too, and its null gives way. These graphs are
+# checked and no test runs them: the hgraph target does not write a temporal
+# value of `atomic<IdentityFlag?>` yet (hgl-compiler#2562).
+fn nullable_flag_sum(
+    lhs: atomic<IdentityFlag?>, rhs: atomic<IdentityFlag?>) -> atomic<IdentityFlag?> =>
+    lhs +{invalid: .identity} rhs
+fn nullable_flag_difference(
+    lhs: atomic<IdentityFlag?>, rhs: atomic<IdentityFlag?>) -> atomic<IdentityFlag?> =>
+    lhs -{invalid: .identity} rhs
 
 /**
 A growing list with a gap is valid and has no whole value, so identity
