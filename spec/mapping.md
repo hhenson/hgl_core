@@ -434,9 +434,13 @@ of `T?`.
   a value (MAP-9). A split argument that lacks the key or the position gives
   null to a parameter of `T?`. Proposed: where the join lets a split argument
   lack one, under `.outer`, `.left` or a given `keys`, its parameter is a
-  `T?`, and the call has no candidate otherwise (`operator.no_candidate`). A
-  failure of `f` is a failure of the call. Proposed: an `f` that gives no
-  result has no value candidate: value code writes a loop.
+  `T?`, and no value candidate takes the call otherwise: it rejects with
+  `operator.no_candidate` in a value function or a runtime body, and with
+  `call.role` in the value code of a test or an application, which selects the
+  temporal candidate (the language's GEN-5a, GEN-6j). In a graph the temporal
+  candidate takes such a call (MAP-8). A failure of `f` is a failure of the
+  call. Proposed: an `f` that gives no result has no value candidate: value code
+  writes a loop.
 
 ### Reduction
 

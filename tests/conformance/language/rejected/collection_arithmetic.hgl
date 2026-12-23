@@ -192,3 +192,23 @@ fn reduction_with_an_untyped_zero(rows: list<list<i64>>) {
     # expect-error(operator, "operator.no_candidate")
     let whole = reduce(add_, rows, [])
 }
+
+# The tree form needs no zero, where the call says that `+` is associative. This
+# fixture checks, in contrast to the rejection below.
+fn row_reduction_as_a_tree(rows: list<list<i64>>) -> list<i64> =>
+    reduce{associative: true}(add_, rows)
+
+/**
+Core declares no law for `+` of two lists, so a reduction of rows takes the
+ordered form, which needs a zero.
+
+Rules:
+    RED-7, RED-3, RED-5
+
+Status:
+    agreed
+*/
+fn row_reduction_without_a_zero(rows: list<list<i64>>) -> list<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce(add_, rows)
+}

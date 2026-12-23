@@ -3758,9 +3758,9 @@ impl const fn ne_(lhs: zoned_datetime, rhs: zoned_datetime, utc: bool = false) -
 # `P?` as a P beside a P, whatever the condition (hgl-compiler#2157).
 #
 # A literal takes its type from the other operand only through one `T`, as in
-# `price +{invalid: .identity} 1` and `prices +{invalid: .identity} [1]`. So the
-# types `literal_operand` names have a candidate with one. None is a type
-# another widens to.
+# `price +{invalid: .identity} 1` and `prices +{invalid: .identity} [1]`, where
+# `prices` may be a list or a set. So the types `literal_operand` names have a
+# candidate with one. None is a type another widens to.
 #
 # `.identity` is the only `InvalidInputPolicy`, so no condition tests it.
 impl fn add_<L, R, const invalid: InvalidInputPolicy>(lhs: L, rhs: R) -> L
@@ -3854,6 +3854,7 @@ operator literal_operand<T>(value: T) -> bool
 
 impl const fn literal_operand(value: f64) -> bool => true
 impl const fn literal_operand<T>(value: list<T>) -> bool => true
+impl const fn literal_operand<T>(value: set<T>) -> bool => true
 impl const fn literal_operand<K, V>(value: dict<K, V>) -> bool => true
 impl const fn literal_operand<...Ts>(value: tuple<...Ts>) -> bool => true
 
