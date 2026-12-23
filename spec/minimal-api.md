@@ -1,6 +1,6 @@
 # Core contracts
 
-Status: agreed index. The [foundation](foundation.md) and the 18 contracts
+Status: agreed index. The [foundation](foundation.md) and the 19 contracts
 below define core. A sentence that begins with the word "Proposed" stays
 proposed. Each contract's status names what `hgl/` does not declare yet;
 those declarations are still owed.
@@ -12,6 +12,7 @@ those declarations are still owed.
 | [Temporal arithmetic](temporal-arithmetic.md) | TADD-1 to TADD-3 | Addition and subtraction of temporal values with an `invalid` policy |
 | [Value-function lifting](value-function-lifting.md) | LIFT-1 to LIFT-23 | What a value function lifted onto temporal inputs observes |
 | [Temporal endpoints](temporal-endpoints.md) | END-1 to END-11 | Publication, validity, deltas, windows, references |
+| [Filters of errors and nulls](value-filters.md) | FILT-1 to FILT-6 | `ok_value`, `err_value`, `not_null` |
 | [Capabilities](capabilities.md) | CAP-1 to CAP-8 | Clock, logger, scheduler, alarm, global store |
 | [List operations](list-operations.md) | LIST-1 to LIST-3 | `append` and `extend` |
 | [Collection operations](collection-operations.md) | COLL-1 to COLL-10 | `len`, `has`, `remove`, `in_`, `make_set_`, `make_dict_`, `+` and `-` of collections |

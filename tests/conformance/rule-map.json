@@ -3355,6 +3355,101 @@
       "source": "spec/hgl_spec/spec/language/expressions-and-bindings.md",
       "status": "agreed"
     },
+    "FILT-1": {
+      "cases": {
+        "core_conformance": [
+          "core_conformance::a_success_that_holds_null_is_published",
+          "core_conformance::an_error_of_another_type_is_filtered",
+          "core_conformance::err_value_drops_each_success",
+          "core_conformance::not_null_drops_each_null",
+          "core_conformance::ok_value_drops_each_failure"
+        ],
+        "language_accepted": [],
+        "language_rejected": [
+          "conformance.language.rejected::filter_in_a_value_function"
+        ],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/value-filters.md",
+      "status": "agreed"
+    },
+    "FILT-2": {
+      "cases": {
+        "core_conformance": [
+          "core_conformance::a_dropped_failure_leaves_the_value_readable",
+          "core_conformance::a_filter_keeps_only_what_it_has_seen",
+          "core_conformance::a_value_and_an_error_are_held_side_by_side",
+          "core_conformance::a_withdrawn_input_withdraws_the_output",
+          "core_conformance::err_value_drops_each_success",
+          "core_conformance::not_null_drops_each_null",
+          "core_conformance::ok_value_drops_each_failure"
+        ],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/value-filters.md",
+      "status": "agreed"
+    },
+    "FILT-3": {
+      "cases": {
+        "core_conformance": [
+          "core_conformance::a_withdrawn_input_withdraws_the_output"
+        ],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/value-filters.md",
+      "status": "agreed"
+    },
+    "FILT-4": {
+      "cases": {
+        "core_conformance": [
+          "core_conformance::an_equal_set_from_ok_value_is_no_tick",
+          "core_conformance::err_value_drops_each_success",
+          "core_conformance::ok_value_drops_each_failure"
+        ],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/value-filters.md",
+      "status": "agreed"
+    },
+    "FILT-5": {
+      "cases": {
+        "core_conformance": [],
+        "language_accepted": [],
+        "language_rejected": [],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/value-filters.md",
+      "status": "agreed"
+    },
+    "FILT-6": {
+      "cases": {
+        "core_conformance": [
+          "core_conformance::a_success_that_holds_null_is_published",
+          "core_conformance::an_error_of_another_type_is_filtered",
+          "core_conformance::not_null_drops_each_null",
+          "core_conformance::not_null_takes_a_plain_value_and_a_result"
+        ],
+        "language_accepted": [],
+        "language_rejected": [
+          "conformance.language.rejected::filter_of_a_plain_price"
+        ],
+        "runtime": [],
+        "runtime_realtime": []
+      },
+      "source": "spec/value-filters.md",
+      "status": "agreed"
+    },
     "FMT-1": {
       "cases": {
         "core_conformance": [
@@ -4099,6 +4194,7 @@
           "conformance.language.rejected::a_graph_called_outside_an_eval",
           "conformance.language.rejected::a_selected_connection_is_not_configuration",
           "conformance.language.rejected::bound_settles_to_connection",
+          "conformance.language.rejected::filter_in_a_value_function",
           "conformance.language.rejected::handler_rejects_engine_time",
           "conformance.language.rejected::list_connection_is_not_configuration",
           "conformance.language.rejected::live_bound",
@@ -4712,6 +4808,7 @@
           "conformance.language.rejected::an_unwritten_store_read_rejects",
           "conformance.language.rejected::automatic",
           "conformance.language.rejected::extent",
+          "conformance.language.rejected::filter_of_a_plain_price",
           "conformance.language.rejected::gate",
           "conformance.language.rejected::gauges_nothing_decides",
           "conformance.language.rejected::ledger",
@@ -10948,7 +11045,8 @@
     "CONF-1",
     "CONF-2",
     "CONF-3",
-    "CONF-4"
+    "CONF-4",
+    "FILT-5"
   ],
   "runtime_tests_without_eval_or_run": [
     "conformance.runtime::a_held_failure_returns_the_same_error",
@@ -10968,9 +11066,9 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 303,
+    "core_conformance": 314,
     "language_accepted": 302,
-    "language_rejected": 639,
+    "language_rejected": 641,
     "runtime": 560,
     "runtime_realtime": 2
   }
