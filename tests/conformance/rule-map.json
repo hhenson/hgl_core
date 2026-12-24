@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 284,
+  "cases_with_more_than_three_rules": 285,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "51075fb6883564c88cbf2a044bd9c177db6334a9",
   "rules": {
@@ -37,7 +37,8 @@
           "conformance.language.accepted::each_compound_token_assigns_its_result"
         ],
         "language_rejected": [
-          "conformance.language.rejected::divide_an_integer_in_place"
+          "conformance.language.rejected::divide_an_integer_in_place",
+          "conformance.language.rejected::fixed_list_grows_by_a_fixed_list"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -421,14 +422,17 @@
       "cases": {
         "core_conformance": [
           "core_conformance.collection_arithmetic::a_dictionary_sum_and_difference_are_lifted",
+          "core_conformance.collection_arithmetic::a_fixed_list_sum_is_lifted",
           "core_conformance.collection_arithmetic::a_list_sum_is_lifted",
           "core_conformance.collection_arithmetic::a_nullable_entry_is_not_waited_for",
           "core_conformance.collection_arithmetic::a_sum_under_identity_gives_the_valid_operand",
+          "core_conformance.collection_arithmetic::an_entry_of_a_nullable_list_is_not_waited_for",
           "core_conformance.collection_arithmetic::compound_forms_assign_the_result"
         ],
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::fixed_list_grows",
+          "conformance.language.rejected::fixed_list_grows_by_a_fixed_list",
           "conformance.language.rejected::identity_difference_of_dictionaries",
           "conformance.language.rejected::identity_of_a_list_and_an_entry",
           "conformance.language.rejected::identity_of_fixed_lists"
@@ -515,6 +519,9 @@
       "cases": {
         "core_conformance": [
           "core_conformance.collection_arithmetic::a_dictionary_sum_and_difference_are_lifted",
+          "core_conformance.collection_arithmetic::a_fixed_list_of_lists_is_joined",
+          "core_conformance.collection_arithmetic::a_fixed_list_sum_is_lifted",
+          "core_conformance.collection_arithmetic::a_fixed_list_with_a_growing_one_grows",
           "core_conformance.collection_arithmetic::a_generic_body_joins_lists",
           "core_conformance.collection_arithmetic::a_list_sum_is_lifted",
           "core_conformance.collection_arithmetic::a_literal_takes_the_type_of_the_left",
@@ -522,6 +529,7 @@
           "core_conformance.collection_arithmetic::a_programs_list_sum_is_selected",
           "core_conformance.collection_arithmetic::a_reduction_joins_rows_in_order",
           "core_conformance.collection_arithmetic::an_entry_goes_last",
+          "core_conformance.collection_arithmetic::fixed_lists_give_a_fixed_sum",
           "core_conformance.collection_arithmetic::lists_are_joined_in_order",
           "core_conformance.collection_arithmetic::the_right_dictionary_value_is_kept",
           "core_conformance.tuple_arithmetic::a_part_may_be_a_tuple_or_a_collection",
@@ -532,9 +540,12 @@
         "language_rejected": [
           "conformance.language.rejected::dictionaries_of_two_types",
           "conformance.language.rejected::dictionary_and_a_pair",
+          "conformance.language.rejected::empty_literal_after_fixed_rows",
           "conformance.language.rejected::empty_literal_and_rows",
           "conformance.language.rejected::entry_on_the_left",
           "conformance.language.rejected::fixed_list_grows",
+          "conformance.language.rejected::fixed_list_grows_by_a_fixed_list",
+          "conformance.language.rejected::fixed_sum_of_another_size",
           "conformance.language.rejected::identity_of_fixed_lists",
           "conformance.language.rejected::integer_rows_and_float_rows",
           "conformance.language.rejected::lists_of_two_types",
@@ -3953,7 +3964,9 @@
       "cases": {
         "core_conformance": [
           "core_conformance.collection_arithmetic::a_dictionary_sum_and_difference_are_lifted",
+          "core_conformance.collection_arithmetic::a_fixed_list_sum_is_lifted",
           "core_conformance.collection_arithmetic::a_list_sum_is_lifted",
+          "core_conformance.collection_arithmetic::an_entry_of_a_nullable_list_is_not_waited_for",
           "core_conformance::a_chain_is_lifted_over_its_connections",
           "core_conformance::conversion_options_are_lifted_inputs",
           "core_conformance::fixed_map_gives_a_nullable_parameter_null_for_an_invalid_position",
@@ -4435,6 +4448,7 @@
       "cases": {
         "core_conformance": [
           "core_conformance.collection_arithmetic::a_dictionary_sum_and_difference_are_lifted",
+          "core_conformance.collection_arithmetic::a_fixed_list_sum_is_lifted",
           "core_conformance.collection_arithmetic::a_list_sum_is_lifted",
           "core_conformance.tuple_arithmetic::tuples_in_a_graph_wait_for_each_part",
           "core_conformance::a_chain_is_lifted_over_its_connections",
@@ -4707,6 +4721,7 @@
           "conformance.language.rejected::board",
           "conformance.language.rejected::crossed_readings_with_a_generic_first_candidate",
           "conformance.language.rejected::crossed_specificity_is_ambiguous_at_r6",
+          "conformance.language.rejected::empty_literal_after_fixed_rows",
           "conformance.language.rejected::empty_literal_and_rows",
           "conformance.language.rejected::gate",
           "conformance.language.rejected::ledger",
@@ -5537,6 +5552,7 @@
     "GEN-7": {
       "cases": {
         "core_conformance": [
+          "core_conformance.collection_arithmetic::a_fixed_list_of_lists_is_joined",
           "core_conformance.collection_arithmetic::a_generic_body_joins_lists",
           "core_conformance::reflected_enum_destination"
         ],
@@ -6672,7 +6688,8 @@
     "LIFT-5": {
       "cases": {
         "core_conformance": [
-          "core_conformance.collection_arithmetic::a_nullable_entry_is_not_waited_for"
+          "core_conformance.collection_arithmetic::a_nullable_entry_is_not_waited_for",
+          "core_conformance.collection_arithmetic::an_entry_of_a_nullable_list_is_not_waited_for"
         ],
         "language_accepted": [],
         "language_rejected": [],
@@ -10394,7 +10411,9 @@
     },
     "TYPE-10": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance.collection_arithmetic::a_fixed_list_with_a_growing_one_grows"
+        ],
         "language_accepted": [
           "conformance.language.accepted::a_sized_list_pattern_outranks_an_unsized_one",
           "conformance.language.accepted::alone",
@@ -11596,9 +11615,9 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 382,
+    "core_conformance": 387,
     "language_accepted": 322,
-    "language_rejected": 682,
+    "language_rejected": 685,
     "runtime": 618,
     "runtime_realtime": 2
   }

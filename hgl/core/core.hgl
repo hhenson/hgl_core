@@ -1243,6 +1243,8 @@ with the zone's wall clock and offset at the new instant.
 | `date` | `tenor` | `date` |
 | `list<T>` | `list<T>` | `list<T>`: the right's entries after the left's |
 | `list<T>` | `T` | `list<T>`: the left's entries, then that one |
+| `list<T, N>` | `list<T, M>` | `list<T, N + M>` |
+| `list<T, N>` | `T` | `list<T, N + 1>` |
 | `dict<K, V>` | `dict<K, V>` | `dict<K, V>`: the keys either has, with the right's value for a key of both |
 | `tuple<...>` | One of the same type, or on either side a value for every part | That tuple type, part by part |
 
@@ -1260,6 +1262,12 @@ always on the left of an entry. An empty literal added to a list of lists,
 `rows + []`, is ambiguous (`operator.ambiguous`), since it is a list to join
 and an entry to add: give it a name with a type. To grow a list in place, use
 `append` or `extend`.
+
+Proposed (COLL-8): a list of a fixed size with another, or with an entry, gives
+a list of a fixed size. With a list that grows, on either side, it gives a list
+that grows, and so does any sum of lists where a `list<T>` is asked for. Such
+a sum is no list of the left's size, so `+=` rejects where the right operand
+adds an entry.
 
 A tuple is added part by part, to any depth: with another of its type, or with
 one value, on either side, that every part takes. Each part needs a `+` that
@@ -1384,6 +1392,11 @@ Examples:
     assert sizes + [3] == [1, 2, 3]
     assert sizes + 3 == [1, 2, 3]
     assert sizes == [1, 2]
+    let pair: list<i64, 2> = [1, 2]
+    let longer: list<i64, 3> = pair + 3
+    assert longer == [1, 2, 3]
+    let grown: list<i64> = pair + pair
+    assert grown == [1, 2, 1, 2]
     let limits: dict<str, i64> = {"ask": 1, "bid": 2}
     let changes: dict<str, i64> = {"bid": 10}
     let changed: dict<str, i64> = {"ask": 1, "bid": 10}
