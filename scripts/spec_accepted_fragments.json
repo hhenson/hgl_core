@@ -126,15 +126,15 @@
       "diagnostics": [
         {
           "code": "operator.no_candidate",
-          "line": 11
+          "line": 17
         },
         {
           "code": "operator.no_candidate",
-          "line": 12
+          "line": 18
         },
         {
           "code": "operator.no_candidate",
-          "line": 13
+          "line": 19
         }
       ]
     },
