@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Validate conformance cases and generate their rule-to-case map."""
+"""Validate conformance cases and generate their rule-to-case map.
+
+A case's rules stand with the case, in its comment. The map is derived from
+those comments and the specification on demand (`--map`) and is not committed,
+so two changes that add cases meet in no shared file.
+"""
 
 import argparse
-import difflib
 import json
 import re
 import subprocess
@@ -53,7 +57,14 @@ PROGRAM_DIRECTORIES = {
     "accepted": Path("tests/conformance/language/accepted/programs"),
     "rejected": Path("tests/conformance/language/rejected/programs"),
 }
+# The specification's pages link to this path. It holds a notice that no change
+# rewrites, never the map.
 MAP_PATH = Path("tests/conformance/rule-map.json")
+MAP_NOTICE = """{
+  "not_committed": "The conformance check generates the rule-to-case map. Print it with: python3 -B scripts/check_conformance.py --map -",
+  "rules_of_a_case": "The Rules: and Status: sections of its comment. See README.md beside this file."
+}
+"""
 RULE_HEAD = re.compile(r"^- \*\*([A-Z]+)-([0-9]+)\.\*\* \S", re.MULTILINE)
 PROPOSED_SENTENCE = r"Proposed(?:\s*,[^:\n]*)?:"
 RULE_ID = re.compile(r"^[A-Z][A-Z0-9]*-[0-9]+$")
@@ -887,7 +898,23 @@ def report(document):
     print(f"cases naming more than three rules: {document['cases_with_more_than_three_rules']}")
 
 
-def run(root, check):
+def committed_map_errors(root):
+    """Refuse a map written back into the path that holds the notice."""
+    try:
+        current = (root / MAP_PATH).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return []
+    except (OSError, UnicodeError) as error:
+        return [f"cannot read {MAP_PATH}: {error}"]
+    if current == MAP_NOTICE:
+        return []
+    return [
+        f"{MAP_PATH} must hold its notice alone: the map is not committed. "
+        f"Restore the file from main"
+    ]
+
+
+def run(root, map_to=None):
     try:
         cases, case_errors = read_cases(root)
         rules, rule_errors = read_rules(root)
@@ -895,7 +922,7 @@ def run(root, check):
     except (OSError, UnicodeError, ValueError) as error:
         print(f"check_conformance: {error}", file=sys.stderr)
         return 2
-    errors = case_errors + rule_errors
+    errors = case_errors + rule_errors + committed_map_errors(root)
     if not case_errors:
         errors += validate(cases, rules)
     if errors:
@@ -903,41 +930,35 @@ def run(root, check):
             print(f"check_conformance: {error}", file=sys.stderr)
         return 1
     document = generate(cases, rules, revision)
-    rendered = json.dumps(document, indent=2, sort_keys=True) + "\n"
-    destination = root / MAP_PATH
-    if check:
+    if map_to is not None:
+        rendered = json.dumps(document, indent=2, sort_keys=True) + "\n"
+        if map_to == "-":
+            sys.stdout.write(rendered)
+            return 0
         try:
-            current = destination.read_text(encoding="utf-8")
-        except (OSError, UnicodeError) as error:
-            print(f"check_conformance: cannot read {MAP_PATH}: {error}", file=sys.stderr)
-            return 1
-        if current != rendered:
-            print(f"check_conformance: {MAP_PATH} is stale", file=sys.stderr)
-            difference = "".join(
-                difflib.unified_diff(
-                    current.splitlines(True),
-                    rendered.splitlines(True),
-                    fromfile=str(MAP_PATH),
-                    tofile="generated",
-                    n=1,
-                )
-            )
-            print(difference[:12000], file=sys.stderr, end="")
-            if len(difference) > 12000:
-                print("\n[diff truncated]", file=sys.stderr)
-            return 1
-    else:
-        destination.write_text(rendered, encoding="utf-8")
+            Path(map_to).write_text(rendered, encoding="utf-8")
+        except OSError as error:
+            print(f"check_conformance: cannot write {map_to}: {error}", file=sys.stderr)
+            return 2
     report(document)
     return 0
 
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="fail instead of rewriting a stale map")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="validate only, which is also the default; CI and the recipes pass it",
+    )
+    parser.add_argument(
+        "--map",
+        metavar="PATH",
+        help="also write the rule-to-case map to PATH, or to stdout alone for `-`",
+    )
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parent.parent)
     arguments = parser.parse_args(argv)
-    return run(arguments.repo_root.resolve(), arguments.check)
+    return run(arguments.repo_root.resolve(), arguments.map)
 
 
 if __name__ == "__main__":

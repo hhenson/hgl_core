@@ -3,9 +3,12 @@ module core part diagnostics
 /**
 Write a formatted diagnostic line to the process's standard output.
 
-In composition, `debug_print("open")` writes during wiring. That line
-remains visible if construction later fails. For a line at graph start,
-give a graph option, as in `debug_print{sample: 1}("open")`.
+In composition, a plain call, one with no trigger and no option, writes
+during wiring where its arguments are all scalars, as in
+`debug_print("plain {}", 3)`, and where it has none, as in
+`debug_print("open")`. That line remains visible if construction later
+fails. For a line at graph start, give a graph option, as in
+`debug_print{sample: 1}("open")`.
 
 In a value function or a node's handler the line is written and flushed
 where the call is executed. The text has a newline and goes to the
