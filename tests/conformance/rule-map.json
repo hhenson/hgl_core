@@ -10805,7 +10805,6 @@
           "conformance.language.accepted::an_inherited_field_is_required_when_the_parent_argument_is_not_nullable",
           "conformance.language.accepted::an_optional_field_may_default_to_null",
           "conformance.language.accepted::an_own_field_is_optional_when_the_argument_is_nullable",
-          "conformance.language.accepted::conflicting_inherited_defaults_take_the_child_override",
           "conformance.language.accepted::required_fields_and_optional_fields_may_have_non_null_defaults"
         ],
         "language_rejected": [
@@ -10826,7 +10825,13 @@
     "TYPE-5": {
       "cases": {
         "core_conformance": [],
-        "language_accepted": [],
+        "language_accepted": [
+          "conformance.language.accepted::a_bare_redeclaration_keeps_the_last_parent_default",
+          "conformance.language.accepted::a_child_declaration_without_a_default_removes_none",
+          "conformance.language.accepted::a_later_parent_without_a_default_removes_none",
+          "conformance.language.accepted::an_earlier_parent_without_a_default_gives_none",
+          "conformance.language.accepted::the_last_default_outlasts_a_bare_parent"
+        ],
         "language_rejected": [
           "conformance.language.rejected::held_struct",
           "conformance.language.rejected::signal_decides_field",
@@ -11058,7 +11063,6 @@
         ],
         "language_accepted": [
           "conformance.language.accepted::cold_list_comprehensions",
-          "conformance.language.accepted::one_default_written_two_ways_needs_no_override",
           "conformance.language.accepted::self_typed_constant_query"
         ],
         "language_rejected": [
@@ -11241,8 +11245,22 @@
       "cases": {
         "core_conformance": [],
         "language_accepted": [
-          "conformance.language.accepted::conflicting_inherited_defaults_take_the_child_override",
-          "conformance.language.accepted::one_default_written_two_ways_needs_no_override"
+          "conformance.language.accepted::a_bare_redeclaration_keeps_the_last_parent_default",
+          "conformance.language.accepted::a_child_declaration_without_a_default_removes_none",
+          "conformance.language.accepted::a_grandparent_override_is_read_at_its_parent",
+          "conformance.language.accepted::a_later_parent_gives_the_default_it_inherits",
+          "conformance.language.accepted::a_later_parent_outweighs_an_earlier_redeclaration",
+          "conformance.language.accepted::a_later_parent_without_a_default_removes_none",
+          "conformance.language.accepted::a_later_redeclaration_gives_the_default",
+          "conformance.language.accepted::an_earlier_parent_without_a_default_gives_none",
+          "conformance.language.accepted::an_override_inherited_by_a_later_parent_wins",
+          "conformance.language.accepted::an_override_read_after_an_inherited_default_wins",
+          "conformance.language.accepted::inherited_defaults_are_not_compared",
+          "conformance.language.accepted::the_child_override_is_the_last_default",
+          "conformance.language.accepted::the_last_default_outlasts_a_bare_parent",
+          "conformance.language.accepted::the_last_parent_gives_the_default",
+          "conformance.language.accepted::the_second_of_two_overrides_wins",
+          "conformance.language.accepted::the_second_of_two_overrides_wins_reversed"
         ],
         "language_rejected": [],
         "runtime": [],
@@ -11453,7 +11471,7 @@
   ],
   "suite_counts": {
     "core_conformance": 377,
-    "language_accepted": 308,
+    "language_accepted": 322,
     "language_rejected": 685,
     "runtime": 589,
     "runtime_realtime": 2
