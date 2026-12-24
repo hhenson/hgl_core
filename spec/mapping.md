@@ -3,11 +3,8 @@
 Status: MAP-1 through MAP-11, RED-1 through RED-8 and SET-1 through SET-3
 are agreed, but for the sentences of MAP-2, MAP-5, MAP-11, RED-2 and RED-8
 that begin "Proposed:". `hgl/` declares the value candidates of RED-8 and
-MAP-11. Those of MAP-11 do not yet take three calls (hgl_core#804). Two are
-over dictionaries or growing lists, where two arguments split: one that
-names `.inner`, where a split parameter takes no null, and one that names
-`.left`, where the first split parameter alone takes none. The third gives a
-function whole. MAP-2's two, the selection of a function given bare, stay
+MAP-11. Those of MAP-11 do not yet take a call that gives a function whole
+(hgl_core#804). MAP-2's two, the selection of a function given bare, stay
 proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
 `reduce` and defines their fixed-size candidates and the value candidates.
 The other candidates declare native implementation obligations. `hgl/`
@@ -40,10 +37,10 @@ while the program runs (CTRL-7): these operators do.
 ```hgl
 export enum Join { inner, outer, left }
 
-# The operator: a function, then that function's own arguments. `join` and
-# `keys` are options of its candidates (the language's GEN-6).
-export operator map<R, C, ...Ps, ...As, const key: str = "key">(
-    f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> C
+# The operator: a function, then that function's own arguments.
+export operator map<R, C, ...Ps, ...As, const key: str = "key">{
+    const join: Join = .inner,
+}(f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> C
 
 # Keyed: at least one argument is a dictionary of its parameter's type,
 # and every argument is that or its parameter's own type.
@@ -435,16 +432,17 @@ of `T?`.
   The result holds `f`'s result for each key, or each position, of the join
   that MAP-5 and MAP-6 give. `key`, `join` and `keys` mean what they do in a
   graph, and the parameter that `key` names takes the key, or the position, as
-  a value (MAP-9). Proposed: `keys` is a set there, and not null. A split
-  argument that lacks the key or the position gives null to a parameter of
-  `T?`. Proposed: where the join lets a split argument
-  lack one, under `.outer`, `.left` or a given `keys`, its parameter is a
-  `T?`, and no value candidate takes the call otherwise: it rejects with
-  `operator.no_candidate` in a value function or a runtime body, and with
-  `call.role` in the value code of a test or an application, which selects the
-  temporal candidate (the language's GEN-5a, GEN-6j). In a graph the temporal
-  candidate takes such a call (MAP-8). A failure of `f` is a failure of the
-  call. Proposed: an `f` that gives no result has no value candidate: value code
+  a value (MAP-9). A split argument that lacks the key or the position gives
+  null to a parameter of `T?`. Proposed: at any other parameter the read of
+  that entry fails, and the call with it, with the code of a strict read:
+  `value.missing_key` for a key, and `value.index_out_of_range` for a position.
+  Proposed: no `join`, and no `keys` of a map by key, rejects a call because an
+  entry may be missing: `map{keys: wanted}(scaled, prices, 2.0)` needs no `T?`
+  where `prices` has every key of `wanted`. Proposed: in a graph a call with no
+  connection selects the value candidate (the language's GEN-5o), so it fails
+  in the same way when the graph is built, where a call with a connection
+  leaves the child waiting (MAP-8). A failure of `f` is a failure of the call.
+  Proposed: an `f` that gives no result has no value candidate: value code
   writes a loop.
 
 ### Reduction

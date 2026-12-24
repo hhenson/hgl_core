@@ -183,6 +183,77 @@ test value_map_takes_given_keys {
     assert chosen_of_one({"x": 1, "y": null}, {"x", "y", "q"}) == {"x": 1, "y": 0, "q": 0}
 }
 
+const fn mapped_right_or(first: i64, second: i64?) -> i64 => first + mapped_or_zero(second)
+
+const fn inner_named(first: list<i64>, second: list<i64>) -> list<i64> =>
+    map{join: .inner}(mapped_sum, first, second)
+const fn inner_named_dictionary(
+    first: dict<str, i64>, second: dict<str, i64>) -> dict<str, i64> =>
+    map{join: .inner}(mapped_sum, first, second)
+const fn left_kept(first: list<i64>, second: list<i64>) -> list<i64> =>
+    map{join: .left}(mapped_right_or, first, second)
+const fn left_kept_dictionary(first: dict<str, i64>, second: dict<str, i64>) -> dict<str, i64> =>
+    map{join: .left}(mapped_right_or, first, second)
+const fn outer_strict(first: list<i64>, second: list<i64>) -> list<i64> =>
+    map{join: .outer}(mapped_sum, first, second)
+const fn outer_strict_dictionary(
+    first: dict<str, i64>, second: dict<str, i64>) -> dict<str, i64> =>
+    map{join: .outer}(mapped_sum, first, second)
+const fn chosen_strict(members: dict<str, i64>, chosen: set<str>?) -> dict<str, i64> =>
+    map{keys: chosen}(mapped_twice, members)
+
+/**
+A parameter that takes no null reads an entry that is there, whatever the join
+or the keys given, and fails at one that is not.
+
+That the call is taken, and fails there, is proposed in MAP-11. Null `keys` leave
+the keys to the join (MAP-5).
+
+Rules:
+    MAP-11, MAP-5, MAP-6
+
+Status:
+    proposed
+*/
+test value_map_reads_a_missing_entry {
+    assert inner_named([1, 2, 3], [10, 20]) == [11, 22]
+    assert inner_named_dictionary({"x": 1, "y": 2}, {"y": 10, "z": 5}) == {"y": 12}
+    assert left_kept([1, 2], [10]) == [11, 2]
+    assert left_kept_dictionary({"x": 1, "y": 2}, {"y": 10, "z": 5}) == {"x": 1, "y": 12}
+    assert outer_strict([1, 2], [10, 20]) == [11, 22]
+    assert raises("value.index_out_of_range") { outer_strict([1, 2], [10]) }
+    assert outer_strict_dictionary({"x": 1}, {"x": 10}) == {"x": 11}
+    assert raises("value.missing_key") { outer_strict_dictionary({"x": 1}, {:}) }
+    assert chosen_strict({"x": 1, "y": 2}, {"y",}) == {"y": 4}
+    assert chosen_strict({"x": 1, "y": 2}, null) == {"x": 2, "y": 4}
+    assert raises("value.missing_key") { chosen_strict({"x": 1}, {"q",}) }
+    let members: list<i64> = [1, 2]
+    assert map{join: .left}(mapped_right_or, members, [10]) == [11, 2]
+    assert raises("value.index_out_of_range") { map{join: .outer}(mapped_sum, members, [10]) }
+}
+
+fn constant_outer(tick: i64) -> dict<str, i64> =>
+    map{join: .outer}(mapped_sum, {"x": 1, "y": 2}, {"y": 10})
+fn one_connection(first: dict<str, i64>) -> dict<str, i64> =>
+    map{join: .outer}(mapped_sum, first, {"y": 10})
+
+/**
+In a graph a call with no connection takes the value form, and fails at a
+missing entry when the graph is built. With one connection its child waits.
+
+That the first call fails is proposed in MAP-11.
+
+Rules:
+    MAP-11, MAP-8, GEN-5
+
+Status:
+    proposed
+*/
+test constant_map_reads_a_missing_entry {
+    assert raises("value.missing_key") { eval constant_outer(tick: [1]) }
+    assert eval one_connection(first: [{"x": 1, "y": 2}]) == [{"y": 12}]
+}
+
 const fn nullable_sums(first: list<i64?>, second: i64) -> list<i64> =>
     map(mapped_sum_or, first, second)
 const fn pair_nullable_sums(first: list<i64?, 2>, second: list<i64, 2>) -> list<i64, 2> =>
@@ -251,7 +322,7 @@ fn wired_doubled(members: list<i64>) -> list<i64> => map(mapped_twice, members)
 In a graph a connection keeps the temporal form.
 
 A key that one dictionary lacks under `.outer` leaves its child waiting, where
-the value form would reject the call. A tick of one entry publishes that entry
+the value form would fail. A tick of one entry publishes that entry
 alone, where a lifted value form would publish the whole result again.
 
 Rules:
