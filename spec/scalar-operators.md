@@ -16,8 +16,9 @@ proposed: OPS-2 admits, and `hgl/` declares, the comparison of two
 not take a struct or a tuple part by part under `.identity` yet (OPS-9,
 hgl_core#747). It rejects a tuple that OPS-15 takes part by part without the
 option (`operator.no_candidate`). Of any other it asks the type's own `add_`, or
-`sub_` and `neg_`, and it leaves out a struct, a tuple or a fixed-size list that
-cannot be read whole.
+`sub_` and `neg_`, two typed as one abstract struct among them, and it leaves
+out a struct, a tuple or a fixed-size list that cannot be read whole. A literal
+beside a null operand still fails (hgl_core#773).
 
 ## Contract
 
@@ -126,7 +127,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 - **OPS-9.** Same-type temporal addition and subtraction may select an
   `invalid: .identity`, a const generic `InvalidInputPolicy` whose member is
   `identity`. Addition requires a value `add_(T, T) -> T`;
-  subtraction requires value `sub_(T, T) -> T` and `neg_(T) -> T`.
+  subtraction requires value `sub_(T, T) -> T` and `neg_(T) -> T`. Core's
+  candidates ask these of an operand that they take whole.
   The option admits no mixed operand or result types. It adds no scalar
   native entry points. Omission keeps ordinary candidate selection and
   lifting and validity admission. These temporal candidates require the
@@ -134,7 +136,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   Under `.identity`, use the table below of operands with a value. Input
   invalidation activates the node as END-4 specifies; silence retains input
   values and creates no work. Valid zero, empty text, and NaN remain values,
-  not invalid inputs.
+  not invalid inputs. Proposed: a literal on the right takes the left
+  operand's type, as `[1]` does beside a `list<f64>` or an
+  `atomic<list<f64>>`.
 
   **Null.** Under `.identity` a null is no value, as a whole operand and as a
   part of a struct or a tuple. It gives way to the other side. Where neither
@@ -142,25 +146,38 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   of nulls shows this for two operands, or two fields, of type `i64?`. So the
   operation asked for is that of `i64`, and it is never given the null. A
   null inside a list or a dictionary is part of that collection, which is
-  added whole. Without the option, a null part gives null (OPS-15). A null
-  whole operand is then read as an `i64` and fails with `value.null`, unless
-  the program declares a `+` for `i64?`.
+  added whole. Without the option, a null part gives null (OPS-15). In value
+  code a null whole operand is then read as an `i64` and fails with
+  `value.null`. In a graph a connection of `i64?` is not read as one of `i64`
+  (the language's ERR-12), and the call rejects (`operator.no_candidate`). A `+`
+  that the program declares for `i64?` is used in both.
 
   **A type with its own operator.** `a +{invalid: .identity} b` is matched to
   a declaration like any other call. If the type declares a `+` that takes the
-  `invalid` option, that one is used, and it decides everything, including
-  what a missing part gives. If the type declares only a plain `+`, or none,
+  `invalid` option, that one is used, and it decides the result: the table
+  below of operands with a value and the rules for parts are core's. A node
+  decides what a missing operand or part gives. A value function is lifted, and
+  is not called while an operand it needs is missing or is not whole (the
+  language's FN-11 and FN-12). If the type declares only a plain `+`, or none,
   core's is used.
 
-  **Structs and tuples.** Core's takes a struct and a tuple part by part, to
-  any depth, and asks the value operations above of the parts. It adds each
-  part with that part's own `+{invalid: .identity}`, and never the struct as a
-  whole. So an operand with a part that has no value is valid while another
-  part of it has one (the language's TIME-9). One that loses its last part is
-  not valid, and the result is what the other operand alone gives. A part that
-  one operand alone has is that one's, negated where it is the right of a
-  difference. A part that neither has is null in the result where either is
-  null, and otherwise is not valid there.
+  **Structs and tuples.** Core's takes a concrete struct and a tuple part by
+  part, to any depth. It adds each part with that part's own
+  `+{invalid: .identity}`, and never the struct as a whole. So an operand with
+  a part that has no value is valid while another part of it has one (the
+  language's TIME-9). One that loses its last part is not valid, and the result
+  is what the other operand alone gives.
+
+  The two operands are looked at as wholes first. Where each is null or not
+  valid, the result is null if either is null, and otherwise is not valid.
+  Where one is valid and not null, each part of the result is what the `+` for
+  that part gives. The parts of an operand that is null as a whole are not
+  valid, and are not null. The table below of two `Pair?` operands shows this.
+
+  Where the `+` for a part is core's, a part that one operand alone has is that
+  one's, negated where it is the right of a difference. A part that neither has
+  is null in the result where either is null, and otherwise is not valid there.
+
   To have a struct added as a whole, use `atomic<T>`: it has no parts, so it
   is there or it is not, and two that are there are given to the plain `+` of
   `T`. Say `Position` has the fields `symbol: str` and `qty: i64`, and its
@@ -168,12 +185,21 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   ("AAPL", 10) and ("AAPL", 5).
 
   **A part that has no such operator.** Core's `+` for a struct or a tuple
-  needs a `+` for every part. A struct `Flagged` with a `bool` field has none
-  for that field, so the call rejects (`operator.no_candidate`), even where
-  `Flagged` declares a plain `+`. The program declares a `+` for `bool`, or a
-  `+` for `Flagged` that takes the option, or uses `atomic<Flagged>`.
+  needs a `+{invalid: .identity}` for every part: core's, which asks the plain
+  `+` of the part's type, or one that the program declares for that type. A
+  struct `Flagged` with a `bool` field has neither for that field, so the call
+  rejects (`operator.no_candidate`), even where `Flagged` declares a plain `+`.
+  The program declares a `+` for `bool`, or a `+` for `Flagged` that takes the
+  option, or uses `atomic<Flagged>`. With the second, a struct that has a field
+  of type `Flagged` is added too, and needs no plain `+` of `Flagged`.
 
-  The same holds for `-`, which needs `-` and unary `-` of each part.
+  The same holds for `-`. Core's asks the plain `-` and the unary `-` of the
+  part's type.
+
+  Proposed: two operands typed as one abstract struct have no candidate of
+  core's, as in OPS-15. Two different concrete structs can arrive, and their sum
+  would be of neither type. The program declares a `+` for the abstract struct
+  that takes the option, or uses an `atomic` of it.
 
   **Lists, sets and dictionaries.** Each is an operand of the table whole, and
   so is a part that is one: two that are valid give what the type's own
@@ -183,8 +209,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   only gaps are left is not valid: it is not read, and the result is what the
   other operand alone gives.
   Proposed: a fixed-size list is added whole, with the `+` the program
-  declares for it, and the result waits while either list has only some of its
-  elements.
+  declares for it, and the result waits while either list is valid and not
+  `all_valid` (the language's TIME-9). A position of a `list<i64?, 2>` that has
+  no value does not hold it back.
 - **OPS-10.** A `duration` result is the exact result rounded to the nearest
   duration the type holds, a tie to the even one. The type's resolution is
   the language's (TYPE-2): a microsecond. A `duration` or an instant result
@@ -429,6 +456,13 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | null | null | null | null |
 | null | nothing yet | null | null |
 | nothing yet | null | null | null |
+
+| Two `Pair?` operands under `invalid: .identity` (OPS-9), a struct of `x: i64` and `y: i64`: left | Right | Addition |
+| --- | --- | --- |
+| null | nothing yet | null |
+| null | `x` is 5, `y` has no value | `x` is 5, `y` is not valid |
+| null | then not valid again | null |
+| nothing yet | nothing yet | Invalidate the output |
 
 | Two `Position` values (OPS-9) | `a + b` | `a +{invalid: .identity} b` |
 | --- | --- | --- |
