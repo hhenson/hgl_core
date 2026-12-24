@@ -82,16 +82,47 @@ fn map_without_a_split(price: f64, factor: f64) -> list<f64, 2> {
 
 const fn mapping_rejection_sum(left: i64, right: i64) -> i64 => left + right
 
-# In a graph a child waits where its list has no such position. This fixture
-# checks, in contrast to the two rejections below.
+# In a graph a child waits where its list has no such position (MAP-8). In value
+# code the same call fails there (core_conformance::value_map_reads_a_missing_entry).
 fn outer_map_in_a_graph(xs: list<i64>, ys: list<i64>) -> list<i64> =>
     map{join: .outer}(mapping_rejection_sum, xs, ys)
 
-/**
-In a value function no candidate gives a missing position to a parameter that
-takes no null.
+const fn mapping_rejection_same(member: i64) -> i64 => member
 
-The sentence of MAP-11 on such a call is proposed.
+/**
+The injected key of a list is its position, an `i64`, in a value function too.
+
+Rules:
+    MAP-11, MAP-9
+
+Status:
+    agreed
+*/
+const fn value_list_map_with_a_text_key(xs: list<i64>) -> list<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(keyed_callback_with_text_key, xs)
+}
+
+/**
+The same holds of a list of a fixed size.
+
+Rules:
+    MAP-11, MAP-9
+
+Status:
+    agreed
+*/
+const fn value_fixed_map_with_a_text_key(xs: list<i64, 2>) -> list<i64, 2> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(keyed_callback_with_text_key, xs)
+}
+
+const fn mapping_rejection_ignored(member: i64) { }
+
+/**
+Value code writes a loop where the function gives no result.
+
+The sentence of MAP-11 on such a function is proposed.
 
 Rules:
     MAP-11, GEN-5
@@ -99,28 +130,23 @@ Rules:
 Status:
     proposed
 */
-const fn outer_map_in_a_value_function(xs: list<i64>, ys: list<i64>) -> list<i64> {
+const fn resultless_map_in_a_value_function(xs: list<i64>) {
     # expect-error(operator, "operator.no_candidate")
-    return map{join: .outer}(mapping_rejection_sum, xs, ys)
+    map(mapping_rejection_ignored, xs)
 }
 
 /**
-In a test's value code the temporal candidate takes the same call, which
-rejects as a call of a temporal function.
-
-The sentence of MAP-11 on such a call is proposed.
+In a value function too a map needs an argument that splits.
 
 Rules:
-    MAP-11, GEN-5, GEN-6, TST-3
+    MAP-11, MAP-3
 
 Status:
-    proposed
+    agreed
 */
-test outer_map_in_value_code_of_a_test {
-    let xs: list<i64> = [1, 2]
-    let ys: list<i64> = [10]
-    # expect-error(function-kind, "call.role")
-    assert map{join: .outer}(mapping_rejection_sum, xs, ys) == [11]
+const fn value_map_without_a_split(x: i64) -> list<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(mapping_rejection_same, x)
 }
 
 /**

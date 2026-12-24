@@ -352,7 +352,7 @@ class CheckCoreBodiesTests(unittest.TestCase):
         code, data = run_checker(
             self.hgl_bin, CORE_DIR, "--no-baseline", "--check-switch-eq"
         )
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 0, msg=json.dumps(data["findings"], indent=2))
         ops12_findings = [
             f
             for f in data["findings"]
@@ -735,13 +735,24 @@ const fn _probe_safe_body<T>(a: T, b: T, flag: bool, maybe: i64?) -> bool
             self.assertEqual(code, 1)
             self.assertEqual(len(data["stale_baseline"]), 1)
 
-    def test_verify_probes_confirms_preexisting_concrete_findings(self) -> None:
-        code, data = run_checker(
-            self.hgl_bin, CORE_DIR, "--no-baseline", "--verify-probes"
-        )
+    def test_verify_probes_confirms_concrete_findings(self) -> None:
+        # Core has no redirectable call left, so put back the one the string
+        # part of a collection had before it called `_format_value`.
+        with tempfile.TemporaryDirectory(prefix="core_499_probe_") as td:
+            mut_core = copy_core_tree(Path(td))
+            text_hgl = mut_core / "core" / "collection_text.hgl"
+            text = text_hgl.read_text(encoding="utf-8")
+            closed = '_format_value("{:?}", value)'
+            self.assertIn(closed, text)
+            text_hgl.write_text(
+                text.replace(closed, 'format("{:?}", value)'), encoding="utf-8"
+            )
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--no-baseline", "--verify-probes"
+            )
         self.assertEqual(code, 1)
         probes = data["probe_verifications"]
-        # The concrete string formatter still needs an accepted override probe.
+        # The concrete string formatter needs an accepted override probe.
         self.assertIn(
             ("format", ["str", "str"]),
             [(p["operator"], p["operand_types"]) for p in probes],

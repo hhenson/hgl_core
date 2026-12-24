@@ -104,10 +104,12 @@ ends, and what it gives back.
 
 ## Replay and record
 
-`replay` and `record` are ordinary HGL: no native function is theirs alone.
-They are source in `hgl/core/core.hgl`, and are not exported: a run wires
-them, and no module names them. A program may so use either name for a
-declaration of its own.
+`replay` and `record` are ordinary HGL. They are source in
+`hgl/core/core.hgl`, and are not exported: a run wires them, and no module
+names them. A program may so use either name for a declaration of its own.
+`record` writes the store through `_store_put`, a private native function
+with the contract of `put` on the store, so no program's `put` takes a
+recording (CORE-11).
 
 ```hgl
 fn replay<T>(const items: list<tuple<datetime, delta<T>>>) -> T {
@@ -123,7 +125,7 @@ fn record<T>(input: T, const key: str) {
         let change: result<delta<T>, error> = delta_value(input)
         if is_ok(change) { append(entries, (clock.evaluation_time, change.value)) }
     }
-    stop { put(global_state, key, entries) }
+    stop { _store_put(global_state, key, entries) }
 }
 ```
 

@@ -126,15 +126,15 @@
       "diagnostics": [
         {
           "code": "operator.no_candidate",
-          "line": 11
+          "line": 17
         },
         {
           "code": "operator.no_candidate",
-          "line": 12
+          "line": 18
         },
         {
           "code": "operator.no_candidate",
-          "line": 13
+          "line": 19
         }
       ]
     },
@@ -217,19 +217,6 @@
       ],
       "supported_excludes": [
         28
-      ]
-    },
-    "spec/mapping.md#2": {
-      "unsupported": "The forms of `map` for value code are slice 2 of hgl_core#752.",
-      "diagnostics": [
-        {
-          "code": "type.mismatch",
-          "line": 1
-        },
-        {
-          "code": "call.role",
-          "line": 7
-        }
       ]
     },
     "spec/numeric-operators.md#1": {

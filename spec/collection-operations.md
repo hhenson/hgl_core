@@ -6,8 +6,7 @@ declarations: `hgl/` declares `has` with the store's candidate alone
 ([capabilities](capabilities.md), CAP-6), `make_set_` and `make_dict_`
 with the candidates shown, `add_` for lists and dictionaries and `sub_` for
 dictionaries, and none of `len`, `remove` or `in_`, nor `add_` or `sub_`
-for a set. It does not declare the sums of COLL-8 for a list of a fixed
-size yet: one given to `+` is taken as a `list<T>`, and the sum is one.
+for a set.
 
 ## Scope and API
 
@@ -78,6 +77,18 @@ impl const fn add_<T>(lhs: set<T>, rhs: T) -> set<T>
 impl const fn add_<T>(lhs: list<T>, rhs: list<T>) -> list<T>
     requires !list_entry(T) -> bool
 
+# COLL-8, a list of a fixed size on the left. Proposed. A sum asked to grow
+# takes the third. The fourth is the entry's candidate for an entry that is a
+# list: it is more specific than the first at `lhs`, and the first than it at
+# `rhs`, so `f + []` is ambiguous. The fifth is to the third as the fourth is
+# to the first, for a sum asked to grow.
+impl const fn add_<T, N, M>(lhs: list<T, N>, rhs: list<T, M>) -> list<T, N + M>
+impl const fn add_<T, N>(lhs: list<T, N>, rhs: T) -> list<T, N + 1>
+impl const fn add_<T, N>(lhs: list<T, N>, rhs: list<T>) -> list<T>
+impl const fn add_<T, N>(lhs: list<list<T>, N>, rhs: list<T>) -> list<list<T>, N + 1>
+impl const fn add_<T, N, E>(lhs: list<list<T>, N>, rhs: E) -> list<list<T>>
+    requires E == list<T>
+
 impl const fn add_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
 
 # COLL-9. The two of a set are declared as COLL-8's are. Proposed: the second.
@@ -96,8 +107,9 @@ Each candidate takes its operator's parameter names (the language's
 GEN-6), so a dictionary and a set are `has`'s `store`. `len`, `has`,
 `in_`, `remove`, `make_set_` and `make_dict_` are prelude names: outside
 core a module declares none of them (the language's UNIT-12). Core's
-candidates of `make_set_` and `make_dict_` are written in HGL and need
-no native.
+candidates of `make_set_` and `make_dict_` are written in HGL; that of
+`make_set_` reads its members with a private native function
+(CORE-11).
 
 ## Rules
 
@@ -179,13 +191,19 @@ no native.
   `set<list<i64>>`, `s + []` has a list and a set reading: the list is taken,
   so it is the member, and is warned of (`operator.sequence_reading`, the
   language's GEN-5). Proposed: a literal on the right is read as the left's
-  type, `prices + [2]` for a `list<f64>`. Where the entries are themselves
-  lists it is read as the type asked of the sum, and with none asked it has
-  the type it has alone: for a `list<list<f64>>`, `let more = grid + [[2]]`
-  rejects (`operator.no_candidate`) and `grid + [[2.0]]` does not. Proposed: a
+  type, `prices + [2]` for a `list<f64>`. Where the left operand is a list
+  that grows and its entries are themselves lists, the literal is read as the
+  type asked of the sum, and with none asked it has the type it has alone: for
+  a `list<list<f64>>`, `let more = grid + [[2]]` rejects
+  (`operator.no_candidate`) and `grid + [[2.0]]` does not. Proposed: a
   `list<T, N>` and a `list<T, M>` give a `list<T, N + M>`, a `list<T, N>` and
   an entry a `list<T, N + 1>`, and a list of a fixed size with one that grows
-  a `list<T>`.
+  a `list<T>`, as does any sum of lists where a `list<T>` is asked for.
+  Proposed: for an `f: list<list<i64>, 2>`, `f + []` is ambiguous
+  (`operator.ambiguous`), as `rows + []` is, with no type asked of the sum and
+  with a `list<list<i64>>`. A size asked for settles it: 2 joins the two, and
+  3 adds the entry. For a list whose entries are `list<i64>?`, `[]` is the
+  list to join: as an entry it would be widened (the language's GEN-5l).
 - **COLL-9.** `a - b` of two sets of one type has the members `a` has and `b`
   has not, as `difference` does (SET-3). Of two dictionaries of one type it
   has the entries of `a` whose key `b` has not, whatever value `b` holds for a
@@ -197,19 +215,20 @@ no native.
 - **COLL-10.** The candidates of COLL-8 and COLL-9 are value candidates alone.
   In a graph a call given a connection is lifted, and each evaluation admitted
   (the language's FN-11) publishes as COLL-7 says of `make_set_` and
-  `make_dict_`. So it waits for both operands, but for an entry whose type
-  takes null: `xs + x` for a `list<i64?>` and an `x: i64?` that is not valid
-  yet has a null as its last entry (LIFT-5). Under `invalid: .identity`, `+`
+  `make_dict_`. So it waits for both operands, but for an entry of a list
+  whose entries take null: `xs + x` for a `list<i64?>` and an `x` that is not
+  valid yet has a null as its last entry, for an `x: i64` as for an `x: i64?`
+  (LIFT-5). Under `invalid: .identity`, `+`
   of two operands of one type gives the one that is valid (OPS-9). A
   collection and an entry are of two types, and have no such form. Nor have
   two lists of a fixed size, `list<T, N>`, whose sum is of another type
-  (COLL-8): `.identity` rejects for them, as does `+=`, and as does `+` of a
-  struct with such a field (OPS-15), unless the program declares the `+` that
-  gives a `list<T, N>`. `-` has no such form here, as neither type has a
-  `neg_` (TADD-2): `difference` takes a set that is not valid as one with no
-  members (SET-3). `xs += ys` gives what `xs = xs + ys` does: for a list and a
-  set by ASG-4's candidates, and for a dictionary by ASG-3's default, which is
-  also what `-=` is of a set and of a dictionary.
+  (COLL-8): `.identity` rejects for them, as does a `+=` that adds an entry,
+  and as does `+` of a struct with such a field (OPS-15), unless the program
+  declares the `+` that gives a `list<T, N>`. `-` has no such form here, as
+  neither type has a `neg_` (TADD-2): `difference` takes a set that is not
+  valid as one with no members (SET-3). `xs += ys` gives what `xs = xs + ys`
+  does: for a list and a set by ASG-4's candidates, and for a dictionary by
+  ASG-3's default, which is also what `-=` is of a set and of a dictionary.
 
 ## Examples
 
@@ -378,6 +397,12 @@ test joined {
     assert xs + 3 == [1, 2, 3]
     assert xs == [1, 2]
 
+    let pair: list<i64, 2> = [1, 2]
+    let longer: list<i64, 3> = pair + 3
+    assert longer == [1, 2, 3]
+    let grown: list<i64> = pair + xs
+    assert grown == [1, 2, 1, 2]
+
     let marks: set<i64> = {1, 2}
     let others: set<i64> = {2, 3}
     let all: set<i64> = {1, 2, 3}
@@ -411,4 +436,4 @@ fn with_changes(limits: dict<str, i64>, changes: dict<str, i64>) -> dict<str, i6
 
 Deliberate source rejections: `3 + xs`, `xs - ys` for two lists and
 `limits + ("a", 1)` (`operator.no_candidate`), and `rows + []` for a
-`list<list<i64>>` (`operator.ambiguous`).
+`list<list<i64>>` or a `list<list<i64>, 2>` (`operator.ambiguous`).

@@ -1,17 +1,18 @@
 # Mapping and reduction
 
 Status: MAP-1 through MAP-11, RED-1 through RED-8 and SET-1 through SET-3
-are agreed, but for the sentences of MAP-2, MAP-5, MAP-11, RED-2 and
-RED-8 that begin "Proposed:". `hgl/` declares the value candidates of RED-8,
-and not yet those of MAP-11. MAP-2's two, the selection of a function given
-bare, stay proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
-`reduce` and defines their fixed-size candidates and the value candidates. The
-other candidates declare native implementation obligations. `hgl/` declares `keys`, and
-not yet `union`, `intersection` or `difference`. The properties of `add_`
-and `mul_` are declared under RED-7. The fixed-size bodies follow RED-2 for
-invalid positions and nullable combiners, but that they still give a
-nullable combiner null for a struct, a tuple or a fixed-size list that
-cannot be read whole.
+are agreed, but for the sentences of MAP-2, MAP-5, MAP-11, RED-2 and RED-8
+that begin "Proposed:". `hgl/` declares the value candidates of RED-8 and
+MAP-11. Those of MAP-11 do not yet take a call that gives a function whole
+(hgl_core#804). MAP-2's two, the selection of a function given bare, stay
+proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
+`reduce` and defines their fixed-size candidates and the value candidates.
+The other candidates declare native implementation obligations. `hgl/`
+declares `keys`, and not yet `union`, `intersection` or `difference`. The
+properties of `add_` and `mul_` are declared under RED-7. The fixed-size
+bodies follow RED-2 for invalid positions and nullable combiners, but that
+they still give a nullable combiner null for a struct, a tuple or a
+fixed-size list that cannot be read whole.
 
 ## Scope and API
 
@@ -247,20 +248,10 @@ impl fn reduce<L, R, N, const associative: bool = associative(f)>(
     return accumulated
 }
 
-fn nullable_reduction_member<V>(member: V, wake: signal) -> V? {
-    state was_valid: bool = false
-    inject out
-    when valid([]) {
-        let present = valid(member)
-        # The other input can wake a position for its first publication.
-        # A later tick of that input alone leaves the member idle.
-        if !valid(out) || present != was_valid || (present && modified(member)) {
-            was_valid = present
-            if valid(member) { return member }
-            return null
-        }
-    }
-}
+# The member, or null while it is not valid. `wake` is another input that can
+# wake the position for its first publication. Not exported: core's HGL has
+# its candidates, in hgl/core/mapping.hgl.
+operator nullable_reduction_member<V>(member: V, wake: signal) -> V?
 
 fn reduce_tree_nullable_pair<V>(f: fn(V?, V?) -> V?, left: V?, right: V?) -> V? {
     # The next pair waits for the preceding pair to publish, including null.
@@ -432,14 +423,16 @@ of `T?`.
   that MAP-5 and MAP-6 give. `key`, `join` and `keys` mean what they do in a
   graph, and the parameter that `key` names takes the key, or the position, as
   a value (MAP-9). A split argument that lacks the key or the position gives
-  null to a parameter of `T?`. Proposed: where the join lets a split argument
-  lack one, under `.outer`, `.left` or a given `keys`, its parameter is a
-  `T?`, and no value candidate takes the call otherwise: it rejects with
-  `operator.no_candidate` in a value function or a runtime body, and with
-  `call.role` in the value code of a test or an application, which selects the
-  temporal candidate (the language's GEN-5a, GEN-6j). In a graph the temporal
-  candidate takes such a call (MAP-8). A failure of `f` is a failure of the
-  call. Proposed: an `f` that gives no result has no value candidate: value code
+  null to a parameter of `T?`. Proposed: at any other parameter the read of
+  that entry fails, and the call with it, with the code of a strict read:
+  `value.missing_key` for a key, and `value.index_out_of_range` for a position.
+  Proposed: no `join`, and no `keys` of a map by key, rejects a call because an
+  entry may be missing: `map{keys: wanted}(scaled, prices, 2.0)` needs no `T?`
+  where `prices` has every key of `wanted`. Proposed: in a graph a call with no
+  connection selects the value candidate (the language's GEN-5o), so it fails
+  in the same way when the graph is built, where a call with a connection
+  leaves the child waiting (MAP-8). A failure of `f` is a failure of the call.
+  Proposed: an `f` that gives no result has no value candidate: value code
   writes a loop.
 
 ### Reduction
@@ -651,13 +644,18 @@ members `scaled` would have to narrow (MAP-2);
 `reduce(spread, prices, 0.0)`, where `spread` is not known to be
 associative and `prices` is a dictionary (RED-4). No execution is claimed.
 
-Accepted illustration of MAP-11, a fragment; conformance planned:
+Accepted illustration of MAP-11, a fragment:
 
 ```hgl
 const fn doubled(prices: list<f64>) -> list<f64> => map(mul_, prices, 2.0)
 
+const fn scaled(price: f64, factor: f64) -> f64 => price * factor
+
+const fn halved(prices: dict<str, f64>) -> dict<str, f64> => map(scaled, prices, 0.5)
+
 test in_value_code {
     assert doubled([1.0, 2.0]) == [2.0, 4.0]
+    assert halved({"a": 3.0}) == {"a": 1.5}
     let left: list<i64> = [1, 2, 3]
     let right: list<i64> = [10, 20]
     assert map(add_, left, right) == [11, 22]       # the shorter (MAP-6)
@@ -665,6 +663,7 @@ test in_value_code {
 ```
 
 `mul_` and `add_` are given bare, which rests on MAP-2's proposed selection.
+`scaled`, whose types are written, does not.
 
 Accepted illustration of RED-8, a fragment:
 

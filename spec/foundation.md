@@ -1,8 +1,7 @@
 # Core foundation
 
 Date: 2026-11-01. Status: CORE-1 through CORE-10 are agreed. CORE-11 is
-proposed; `hgl/` does not declare its example's `_dict_get` yet
-(hgl_core#498). Core is defined by this charter and the contracts the
+proposed. Core is defined by this charter and the contracts the
 [contract index](minimal-api.md) lists.
 
 ## Agreed
