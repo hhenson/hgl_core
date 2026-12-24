@@ -6019,6 +6019,7 @@
           "conformance.language.accepted::string_contents_may_be_unicode"
         ],
         "language_rejected": [
+          "conformance.language.rejected::BACKSLASH_BEFORE_THE_LINE_BREAK",
           "conformance.language.rejected::CRLF_UNCLOSED",
           "conformance.language.rejected::CR_UNCLOSED",
           "conformance.language.rejected::HEXADECIMAL_BYTE_ESCAPE",
@@ -6154,8 +6155,12 @@
           "conformance.language.accepted::escapes_apply_inside_a_text_block"
         ],
         "language_rejected": [
+          "conformance.language.rejected::BACKSLASH_BEFORE_THE_LINE_BREAK",
           "conformance.language.rejected::BLOCK_ON_ONE_LINE",
-          "conformance.language.rejected::UNCLOSED_TEXT_BLOCK"
+          "conformance.language.rejected::DELIMITER_AFTER_TEXT",
+          "conformance.language.rejected::LINE_LESS_INDENTED_THAN_THE_CLOSER",
+          "conformance.language.rejected::UNCLOSED_TEXT_BLOCK",
+          "conformance.language.rejected::UNINDENTED_LINE"
         ],
         "runtime": [],
         "runtime_realtime": []
@@ -11449,7 +11454,7 @@
   "suite_counts": {
     "core_conformance": 377,
     "language_accepted": 308,
-    "language_rejected": 681,
+    "language_rejected": 685,
     "runtime": 589,
     "runtime_realtime": 2
   }
