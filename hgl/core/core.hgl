@@ -721,7 +721,7 @@ fn record<T>(input: T, const key: str) {
         let change: result<delta<T>, error> = delta_value(input)
         if is_ok(change) { append(entries, (clock.evaluation_time, change.value)) }
     }
-    stop { put(global_state, key, entries) }
+    stop { _store_put(global_state, key, entries) }
 }
 
 /**
@@ -1077,7 +1077,7 @@ Rules:
     IDX-4
 */
 impl const fn get<K, T>(store: dict<K, T>, key: K, fallback: T) -> T {
-    let found: result<T, error> = get<T>(store, key)
+    let found: result<T, error> = _dict_get(store, key)
     if is_ok(found) { return found.value }
     return fallback
 }

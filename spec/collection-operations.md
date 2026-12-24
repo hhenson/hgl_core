@@ -107,8 +107,9 @@ Each candidate takes its operator's parameter names (the language's
 GEN-6), so a dictionary and a set are `has`'s `store`. `len`, `has`,
 `in_`, `remove`, `make_set_` and `make_dict_` are prelude names: outside
 core a module declares none of them (the language's UNIT-12). Core's
-candidates of `make_set_` and `make_dict_` are written in HGL and need
-no native.
+candidates of `make_set_` and `make_dict_` are written in HGL; that of
+`make_set_` reads its members with a private native function
+(CORE-11).
 
 ## Rules
 
