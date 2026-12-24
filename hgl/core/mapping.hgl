@@ -492,10 +492,11 @@ fn reduction_has_member<V>(before: bool, member: V) -> bool {
     when valid([]) { return valid(before) && before || valid(member) }
 }
 
-# Whether the pair waits, and whether it is combined.
-fn reduction_pair_state<V>(waits: bool, left: V, right: V) -> tuple<bool, bool> {
+# Whether the pair waits, whether it is combined, and whether the left side has
+# a value.
+fn reduction_pair_state<V>(waits: bool, left: V, right: V) -> tuple<bool, bool, bool> {
     when valid([]) {
-        return (valid(waits) && waits, valid(left) && valid(right))
+        return (valid(waits) && waits, valid(left) && valid(right), valid(left))
     }
 }
 
@@ -505,7 +506,7 @@ fn reduce_tree_pair<V>(f: fn(V, V) -> V, waits: bool, left: V, right: V) -> V {
     let pair = reduction_pair_state(waits, left, right)
     return if pair[0] { left }
     else if pair[1] { f(left, right) }
-    else if reduction_is_valid(left) { left }
+    else if pair[2] { left }
     else { right }
 }
 
