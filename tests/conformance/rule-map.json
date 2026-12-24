@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 282,
+  "cases_with_more_than_three_rules": 283,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "51075fb6883564c88cbf2a044bd9c177db6334a9",
   "rules": {
@@ -6840,7 +6840,8 @@
           "conformance.runtime::only_a_continuing_window_reports_the_departure",
           "conformance.runtime::only_the_new_prices_expire_after_an_order_switches",
           "conformance.runtime::shrinking_to_empty_keeps_the_result_valid",
-          "conformance.runtime::switching_windows_for_one_order_preserves_the_other"
+          "conformance.runtime::switching_windows_for_one_order_preserves_the_other",
+          "conformance.runtime::the_first_cycle_distinguishes_samples_from_arrivals"
         ],
         "runtime_realtime": []
       },
@@ -9356,6 +9357,7 @@
       "cases": {
         "core_conformance": [
           "core_conformance.rolling_always_equal::rolling_always_equal_does_not_affect_rules",
+          "core_conformance::a_modified_rule_stops_at_the_end_of_its_month",
           "core_conformance::a_rule_rolls_to_a_business_day"
         ],
         "language_accepted": [],
@@ -9364,7 +9366,7 @@
         "runtime_realtime": []
       },
       "source": "spec/tenor-operations.md",
-      "status": "agreed"
+      "status": "mixed"
     },
     "TEN-9": {
       "cases": {
@@ -9927,6 +9929,7 @@
           "conformance.runtime::removing_a_position_that_never_held_a_value_is_ignored",
           "conformance.runtime::scalar_only_tuple_deltas_preserve_an_empty_fixed_list_child",
           "conformance.runtime::the_empty_tag_and_an_omitted_tag_can_share_a_time",
+          "conformance.runtime::the_first_cycle_distinguishes_samples_from_arrivals",
           "conformance.runtime::the_first_designation_leaves_the_scheduler_due",
           "conformance.runtime::the_first_empty_fixed_list_input_wakes_its_reader"
         ],
@@ -11554,7 +11557,7 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 379,
+    "core_conformance": 380,
     "language_accepted": 306,
     "language_rejected": 676,
     "runtime": 618,
