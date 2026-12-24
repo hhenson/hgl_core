@@ -2,46 +2,5 @@
   "version": 1,
   "tracking_issue": "https://github.com/hhenson/hgl_core/issues/203",
   "notes": "Pre-existing exported-operator calls in hgl/core/ answered only by generic core candidates (GEN-5). New redirectable calls fail validation immediately; fixed sites fail as stale entries until removed here.",
-  "entries": [
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/collection_text.hgl",
-      "body": "impl const fn collection_text_part(value: str) -> str",
-      "operator": "format",
-      "call": "format(\"{:?}\", value)",
-      "operand_types": ["str", "str"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/collection_text.hgl",
-      "body": "impl const fn collection_text_part<T>(value: Marked<T>) -> str",
-      "operator": "format",
-      "call": "format(\"{}\", Marked<Marked<T>>(value: value, ticked: false))",
-      "operand_types": ["str", "Marked<Marked<T>>"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/collection_text.hgl",
-      "body": "impl const fn collection_text_part<T>(value: T) -> str",
-      "operator": "format",
-      "call": "format(\"{}\", value)",
-      "operand_types": ["str", "T"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/diagnostics.hgl",
-      "body": "impl const fn debug_print<...As, ...Ks>(const fmt_str: str, args: ...As, kwargs: ...{Ks})",
-      "operator": "format",
-      "call": "format(fmt_str, ...args, ...kwargs)",
-      "operand_types": ["str", "...As", "...{Ks}"],
-      "target_type": null,
-      "count": 1
-    }
-  ]
+  "entries": []
 }
