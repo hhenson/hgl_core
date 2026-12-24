@@ -125,17 +125,31 @@ class ConformanceCheckTest(unittest.TestCase):
         path.write_text(f"module {module}\n\n{contents}", encoding="utf-8")
         return path
 
-    def invoke(self, check=False, root=None):
+    def invoke(self, check=False, root=None, map_to=None):
         command = [sys.executable, "-B", str(SCRIPT), "--repo-root", str(root or self.root)]
         if check:
             command.append("--check")
+        if map_to is not None:
+            command += ["--map", str(map_to)]
         return subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+
+    def generated_map(self):
+        result = self.invoke(map_to="-")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return json.loads(result.stdout)
+
+    def files(self):
+        return {
+            path.relative_to(self.root).as_posix(): path.read_bytes()
+            for path in self.root.rglob("*")
+            if path.is_file() and ".git" not in path.relative_to(self.root).parts
+        }
 
     def assert_rejected(self, result, message):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn(message, result.stderr)
 
-    def test_repository_map_is_current(self):
+    def test_repository_passes(self):
         result = self.invoke(check=True, root=REPO_ROOT)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("language pack, rejected:", result.stdout)
@@ -213,9 +227,7 @@ class ConformanceCheckTest(unittest.TestCase):
         )
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        document = json.loads(
-            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-        )
+        document = self.generated_map()
         self.assertEqual(
             document["suite_counts"],
             {
@@ -248,9 +260,7 @@ class ConformanceCheckTest(unittest.TestCase):
         )
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        document = json.loads(
-            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-        )
+        document = self.generated_map()
         self.assertEqual(document["suite_counts"]["language_accepted"], 1)
         self.assertEqual(document["suite_counts"]["runtime"], 1)
 
@@ -318,9 +328,7 @@ class ConformanceCheckTest(unittest.TestCase):
     def test_explicit_and_leading_statuses_are_preserved(self):
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        rules = json.loads(
-            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-        )["rules"]
+        rules = self.generated_map()["rules"]
         statuses = {rule: rules[rule]["status"] for rule in rules}
         self.assertEqual(
             statuses,
@@ -350,9 +358,7 @@ class ConformanceCheckTest(unittest.TestCase):
     def test_comma_qualified_proposed_sentence_is_mixed(self):
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        document = json.loads(
-            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-        )
+        document = self.generated_map()
         self.assertEqual(document["rules"]["BBB-2"]["status"], "mixed")
         revision = subprocess.check_output(
             ["git", "-C", str(self.root / "spec/hgl_spec"), "rev-parse", "HEAD"],
@@ -368,13 +374,60 @@ class ConformanceCheckTest(unittest.TestCase):
         self.assertIn("spec/hgl_spec is uninitialized", result.stderr)
         self.assertIn("git submodule update --init spec/hgl_spec", result.stderr)
 
-    def test_stale_map_fails_without_rewriting_it(self):
-        self.assertEqual(self.invoke().returncode, 0)
+    def test_validation_writes_nothing_into_the_checkout(self):
+        before = self.files()
+        for check in (False, True):
+            with self.subTest(check=check):
+                result = self.invoke(check=check)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(self.files(), before)
+
+    def test_an_added_case_reaches_the_map_without_a_shared_file(self):
+        before = self.files()
+        self.write(
+            "runtime/added.hgl",
+            "conformance.runtime",
+            case("conformance.runtime", "test", "an_added_case", "BBB-1", "    assert true\n"),
+        )
+        self.assertEqual(
+            self.generated_map()["rules"]["BBB-1"]["cases"]["runtime"],
+            ["conformance.runtime::an_added_case", "conformance.runtime::an_eval_case"],
+        )
+        self.assertEqual(
+            set(self.files()) - set(before), {"tests/conformance/runtime/added.hgl"}
+        )
+        self.assertEqual({path: self.files()[path] for path in before}, before)
+
+    def test_map_goes_where_asked(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "map.json"
+            result = self.invoke(map_to=destination)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("runtime pack, eval cases:", result.stdout)
+            self.assertEqual(
+                json.loads(destination.read_text(encoding="utf-8")), self.generated_map()
+            )
+            unwritable = self.invoke(map_to=Path(directory) / "absent/map.json")
+            self.assertEqual(unwritable.returncode, 2, unwritable.stdout + unwritable.stderr)
+            self.assertIn("cannot write", unwritable.stderr)
+
+    def test_a_failing_case_writes_no_map(self):
+        path = self.root / "tests/conformance/runtime/basic.hgl"
+        path.write_text(path.read_text(encoding="utf-8").replace("AAA-1", "UNKNOWN-1"))
+        result = self.invoke(map_to="-")
+        self.assert_rejected(result, "unknown rule ID UNKNOWN-1")
+        self.assertEqual(result.stdout, "")
+
+    def test_committed_map_is_refused_and_left_alone(self):
         path = self.root / "tests/conformance/rule-map.json"
-        stale = path.read_text(encoding="utf-8").replace('"language_rejected": 0', '"language_rejected": 9')
-        path.write_text(stale, encoding="utf-8")
-        self.assert_rejected(self.invoke(check=True), "rule-map.json is stale")
-        self.assertEqual(path.read_text(encoding="utf-8"), stale)
+        path.write_text(check_conformance.MAP_NOTICE, encoding="utf-8")
+        self.assertEqual(self.invoke(check=True).returncode, 0)
+        committed = json.dumps(self.generated_map(), indent=2, sort_keys=True) + "\n"
+        path.write_text(committed, encoding="utf-8")
+        for check in (False, True):
+            with self.subTest(check=check):
+                self.assert_rejected(self.invoke(check=check), "the map is not committed")
+                self.assertEqual(path.read_text(encoding="utf-8"), committed)
 
     def test_real_time_tier_placement_gates(self):
         with self.subTest("ordinary test in real time"):
@@ -488,9 +541,7 @@ class ConformanceCheckTest(unittest.TestCase):
         )
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        document = json.loads(
-            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-        )
+        document = self.generated_map()
         self.assertEqual(document["suite_counts"]["language_rejected"], 1)
 
     def test_expect_error_between_documentation_and_declaration_fails(self):
@@ -528,9 +579,7 @@ class ConformanceCheckTest(unittest.TestCase):
             )
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        document = json.loads(
-            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-        )
+        document = self.generated_map()
         self.assertEqual(
             document["suite_counts"]["language_rejected"], len(declarations)
         )
@@ -564,9 +613,7 @@ class ConformanceCheckTest(unittest.TestCase):
         )
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        document = json.loads(
-            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-        )
+        document = self.generated_map()
         self.assertEqual(document["suite_counts"]["language_rejected"], 4)
         self.assertNotIn(
             "conformance.language.rejected::test@1",
@@ -595,9 +642,7 @@ class ConformanceCheckTest(unittest.TestCase):
         )
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        document = json.loads(
-            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-        )
+        document = self.generated_map()
         self.assertEqual(document["suite_counts"]["language_rejected"], 3)
         expected = {
             "AAA-1": "conformance.language.rejected::before_context",
@@ -647,11 +692,7 @@ class ConformanceCheckTest(unittest.TestCase):
                 )
                 result = self.invoke()
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                document = json.loads(
-                    (self.root / "tests/conformance/rule-map.json").read_text(
-                        encoding="utf-8"
-                    )
-                )
+                document = self.generated_map()
                 self.assertIn(
                     "conformance.language.accepted::zz_a",
                     document["rules"]["AAA-1"]["cases"]["language_accepted"],
@@ -759,9 +800,7 @@ class ConformanceCheckTest(unittest.TestCase):
         )
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        document = json.loads(
-            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-        )
+        document = self.generated_map()
         cases = document["rules"]["AAA-1"]["cases"]
         self.assertEqual(cases["language_rejected"], ["shared::module@9"])
         self.assertEqual(cases["language_accepted"], ["shared::survives"])
@@ -916,9 +955,7 @@ class ConformanceCheckTest(unittest.TestCase):
         )
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        document = json.loads(
-            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-        )
+        document = self.generated_map()
         self.assertEqual(document["suite_counts"]["language_rejected"], 2)
 
     def test_documentation_after_leading_attribute_is_unattached(self):
@@ -962,9 +999,7 @@ class ConformanceCheckTest(unittest.TestCase):
         )
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        document = json.loads(
-            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-        )
+        document = self.generated_map()
         self.assertEqual(document["suite_counts"]["language_rejected"], 3)
 
     def test_constant_rejection_comment_metadata(self):
@@ -984,9 +1019,7 @@ const BROKEN: i64 = 1
         )
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        document = json.loads(
-            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-        )
+        document = self.generated_map()
         self.assertEqual(document["suite_counts"]["language_rejected"], 1)
         self.assertEqual(
             document["rules"]["AAA-1"]["cases"]["language_rejected"],
@@ -1093,9 +1126,7 @@ const BROKEN: i64 = 1
 
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        document = json.loads(
-            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-        )
+        document = self.generated_map()
         self.assertEqual(
             document["suite_counts"],
             {
@@ -1374,9 +1405,7 @@ const BROKEN: i64 = 1
             )
             result = self.invoke()
             self.assertEqual(result.returncode, 0, result.stderr)
-            document = json.loads(
-                (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-            )
+            document = self.generated_map()
             self.assertEqual(
                 document["rules"]["AAA-1"]["cases"]["language_accepted"].count("cold.twin::same"), 1
             )
@@ -1444,9 +1473,7 @@ const BROKEN: i64 = 1
             )
             result = self.invoke()
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            document = json.loads(
-                (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-            )
+            document = self.generated_map()
             self.assertEqual(document["suite_counts"]["language_accepted"], 1)
             self.assertEqual(document["suite_counts"]["language_rejected"], 1)
             self.assertEqual(
@@ -1511,9 +1538,7 @@ const BROKEN: i64 = 1
             )
             result = self.invoke()
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            document = json.loads(
-                (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
-            )
+            document = self.generated_map()
             self.assertEqual(document["suite_counts"]["language_accepted"], 1)
             self.assertEqual(document["suite_counts"]["language_rejected"], 1)
             self.assertEqual(

@@ -163,17 +163,52 @@ impl const fn add_<C, T>(lhs: C, rhs: list<T>) -> list<T>
     lists_joined(same_operand(lhs), rhs)
 
 # COLL-8, a list and an entry.
-impl const fn add_<T>(lhs: list<T>, rhs: T) -> list<T> {
-    var joined = lhs
-    append(joined, rhs)
-    return joined
-}
+impl const fn add_<T>(lhs: list<T>, rhs: T) -> list<T> =>
+    with_last(lhs, rhs)
 
 const fn lists_joined<T>(lhs: list<T>, rhs: list<T>) -> list<T> {
     var joined = lhs
     extend(joined, rhs)
     return joined
 }
+
+const fn with_last<T>(entries: list<T>, last: T) -> list<T> {
+    var joined = entries
+    append(joined, last)
+    return joined
+}
+
+# COLL-8, a list of a fixed size on the left. With another of a fixed size, or
+# with an entry, the sum is of a fixed size. These are more specific than the
+# candidates above (GEN-12) and are selected where no type, or a fixed one, is
+# asked of the sum. A sum asked to grow takes the third, which also joins a
+# growing list on the right. A list that grows on the left needs none of these:
+# `list<T>` takes a list of any size (TYPE-10).
+impl const fn add_<T, N, M>(lhs: list<T, N>, rhs: list<T, M>) -> list<T, N + M> =>
+    of_fixed_size(lists_joined(lhs, rhs))
+impl const fn add_<T, N>(lhs: list<T, N>, rhs: T) -> list<T, N + 1> =>
+    of_fixed_size(with_last(lhs, rhs))
+impl const fn add_<T, N>(lhs: list<T, N>, rhs: list<T>) -> list<T> =>
+    lists_joined(lhs, rhs)
+
+# An entry that is a list, added to a list of a fixed size. The join of two of a
+# fixed size is more specific than the entry's candidate above at `rhs`, and
+# this one is more specific than that join at `lhs`, so `f + []` is ambiguous,
+# as `rows + []` is (GEN-12a).
+impl const fn add_<T, N>(lhs: list<list<T>, N>, rhs: list<T>) -> list<list<T>, N + 1> =>
+    of_fixed_size(with_last(lhs, rhs))
+
+
+# The same entry where the sum is asked to grow. It is more specific than the
+# third candidate above at `lhs`, and the third than it at `rhs`, so `f + []` is
+# ambiguous there too.
+impl const fn add_<T, N, E>(lhs: list<list<T>, N>, rhs: E) -> list<list<T>>
+    requires E == list<T> && same_operand(E) -> list<T> =>
+    with_last(lhs, same_operand(rhs))
+
+# `entries` has N entries, N being the size asked of the result.
+const fn of_fixed_size<T, N>(entries: list<T>) -> list<T, N> =>
+    [for i in 0..<N: entries[i]]
 
 # Only a list has a candidate, so the call holds where an entry is a list.
 operator list_entry<T>(value: T) -> bool
