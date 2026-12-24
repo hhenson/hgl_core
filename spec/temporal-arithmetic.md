@@ -7,18 +7,23 @@ arithmetic.
 - **TADD-1.** The `invalid` option is a const generic. `invalid: .identity`
   admits one valid operand. Omitting it keeps ordinary operator selection and
   lifting.
-- **TADD-2.** These temporal candidates require the explicit option and
-  `add_(T, T) -> T`, or `sub_(T, T) -> T` and `neg_(T) -> T`. They invent no
-  identity value or conversion. For operands of type `T?` or `atomic<T>` the
-  operations are asked of `T`. Where OPS-9 takes the operands part by part,
-  they are asked of each part, and not of T.
-- **TADD-3.** Each evaluation takes the first case that holds, in this order:
-  both operands have a value, the left alone, the right alone, neither. A null
-  operand has none. In the first three cases the node returns what OPS-9's
-  table of operands with a value gives. END-5 says when the result ticks. With
+- **TADD-2.** Core's temporal candidates require the explicit option and, of
+  an operand taken whole, `add_(T, T) -> T`, or `sub_(T, T) -> T` and
+  `neg_(T) -> T`. They invent no identity value or conversion. For operands of
+  type `T?`, `atomic<T>` or `atomic<T?>` the operations, `neg_` among them, are
+  asked of `T`, and the result has the operands' type. Where OPS-9 takes the
+  operands part by part, none is asked of `T`: each part's type needs a
+  candidate that takes the option, core's or the program's.
+- **TADD-3.** Each evaluation of core's candidates takes the first case that
+  holds, in this order: both operands have a value, the left alone, the right
+  alone, neither. A null operand has none. In the first three cases the node
+  returns what OPS-9's table of operands with a value gives. END-5 says when the
+  result ticks. With
   neither, the result is null where either operand is null. Otherwise the
   output is invalidated and nothing is published (END-4). Where OPS-9 takes
-  the operands part by part, this is said of each part.
+  the operands part by part, the last case is decided of the two wholes first:
+  each is null or not valid. Where it does not hold, the candidate selected for
+  each part gives that part, and one of core's as this rule says.
 
 ## Wired example
 
