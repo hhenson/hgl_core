@@ -258,3 +258,31 @@ const fn fixed_list_grows_by_a_fixed_list() {
     pair += more
 }
 
+/**
+An empty literal is as ambiguous where the sum of fixed rows is asked to grow.
+
+Rules:
+    COLL-8, GEN-12
+
+Status:
+    proposed
+*/
+const fn empty_literal_after_fixed_rows_asked_to_grow(rows: list<list<i64>, 2>) {
+    # expect-error(operator, "operator.ambiguous")
+    let more: list<list<i64>> = rows + []
+}
+
+/**
+Rows written out are a list of a fixed size, and an empty literal added to them
+is ambiguous where the sum is asked to grow.
+
+Rules:
+    COLL-8, GEN-12
+
+Status:
+    proposed
+*/
+const fn empty_literal_after_written_rows() {
+    # expect-error(operator, "operator.ambiguous")
+    let more: list<list<i64>> = [[1], [2]] + []
+}

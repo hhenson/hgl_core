@@ -198,6 +198,14 @@ impl const fn add_<T, N>(lhs: list<T, N>, rhs: list<T>) -> list<T> =>
 impl const fn add_<T, N>(lhs: list<list<T>, N>, rhs: list<T>) -> list<list<T>, N + 1> =>
     of_fixed_size(with_last(lhs, rhs))
 
+
+# The same entry where the sum is asked to grow. It is more specific than the
+# third candidate above at `lhs`, and the third than it at `rhs`, so `f + []` is
+# ambiguous there too.
+impl const fn add_<T, N, E>(lhs: list<list<T>, N>, rhs: E) -> list<list<T>>
+    requires E == list<T> && same_operand(E) -> list<T> =>
+    with_last(lhs, same_operand(rhs))
+
 # `entries` has N entries, N being the size asked of the result.
 const fn of_fixed_size<T, N>(entries: list<T>) -> list<T, N> =>
     [for i in 0..<N: entries[i]]

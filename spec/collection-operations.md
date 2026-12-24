@@ -80,11 +80,14 @@ impl const fn add_<T>(lhs: list<T>, rhs: list<T>) -> list<T>
 # COLL-8, a list of a fixed size on the left. Proposed. A sum asked to grow
 # takes the third. The fourth is the entry's candidate for an entry that is a
 # list: it is more specific than the first at `lhs`, and the first than it at
-# `rhs`, so `f + []` is ambiguous.
+# `rhs`, so `f + []` is ambiguous. The fifth is to the third as the fourth is
+# to the first, for a sum asked to grow.
 impl const fn add_<T, N, M>(lhs: list<T, N>, rhs: list<T, M>) -> list<T, N + M>
 impl const fn add_<T, N>(lhs: list<T, N>, rhs: T) -> list<T, N + 1>
 impl const fn add_<T, N>(lhs: list<T, N>, rhs: list<T>) -> list<T>
 impl const fn add_<T, N>(lhs: list<list<T>, N>, rhs: list<T>) -> list<list<T>, N + 1>
+impl const fn add_<T, N, E>(lhs: list<list<T>, N>, rhs: E) -> list<list<T>>
+    requires E == list<T>
 
 impl const fn add_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
 
@@ -188,16 +191,19 @@ candidates of `make_set_` and `make_dict_` are written in HGL; that of
   `set<list<i64>>`, `s + []` has a list and a set reading: the list is taken,
   so it is the member, and is warned of (`operator.sequence_reading`, the
   language's GEN-5). Proposed: a literal on the right is read as the left's
-  type, `prices + [2]` for a `list<f64>`. Where the entries are themselves
-  lists it is read as the type asked of the sum, and with none asked it has
-  the type it has alone: for a `list<list<f64>>`, `let more = grid + [[2]]`
-  rejects (`operator.no_candidate`) and `grid + [[2.0]]` does not. Proposed: a
+  type, `prices + [2]` for a `list<f64>`. Where the left operand is a list
+  that grows and its entries are themselves lists, the literal is read as the
+  type asked of the sum, and with none asked it has the type it has alone: for
+  a `list<list<f64>>`, `let more = grid + [[2]]` rejects
+  (`operator.no_candidate`) and `grid + [[2.0]]` does not. Proposed: a
   `list<T, N>` and a `list<T, M>` give a `list<T, N + M>`, a `list<T, N>` and
   an entry a `list<T, N + 1>`, and a list of a fixed size with one that grows
   a `list<T>`, as does any sum of lists where a `list<T>` is asked for.
-  Where the left operand is a list of a fixed size whose entries are lists,
-  `f + []` with no size asked for is ambiguous (`operator.ambiguous`), as
-  `rows + []` is.
+  Proposed: for an `f: list<list<i64>, 2>`, `f + []` is ambiguous
+  (`operator.ambiguous`), as `rows + []` is, with no type asked of the sum and
+  with a `list<list<i64>>`. A size asked for settles it: 2 joins the two, and
+  3 adds the entry. For a list whose entries are `list<i64>?`, `[]` is the
+  list to join: as an entry it would be widened (the language's GEN-5l).
 - **COLL-9.** `a - b` of two sets of one type has the members `a` has and `b`
   has not, as `difference` does (SET-3). Of two dictionaries of one type it
   has the entries of `a` whose key `b` has not, whatever value `b` holds for a
@@ -216,13 +222,13 @@ candidates of `make_set_` and `make_dict_` are written in HGL; that of
   of two operands of one type gives the one that is valid (OPS-9). A
   collection and an entry are of two types, and have no such form. Nor have
   two lists of a fixed size, `list<T, N>`, whose sum is of another type
-  (COLL-8): `.identity` rejects for them, as does `+=`, and as does `+` of a
-  struct with such a field (OPS-15), unless the program declares the `+` that
-  gives a `list<T, N>`. `-` has no such form here, as neither type has a
-  `neg_` (TADD-2): `difference` takes a set that is not valid as one with no
-  members (SET-3). `xs += ys` gives what `xs = xs + ys` does: for a list and a
-  set by ASG-4's candidates, and for a dictionary by ASG-3's default, which is
-  also what `-=` is of a set and of a dictionary.
+  (COLL-8): `.identity` rejects for them, as does a `+=` that adds an entry,
+  and as does `+` of a struct with such a field (OPS-15), unless the program
+  declares the `+` that gives a `list<T, N>`. `-` has no such form here, as
+  neither type has a `neg_` (TADD-2): `difference` takes a set that is not
+  valid as one with no members (SET-3). `xs += ys` gives what `xs = xs + ys`
+  does: for a list and a set by ASG-4's candidates, and for a dictionary by
+  ASG-3's default, which is also what `-=` is of a set and of a dictionary.
 
 ## Examples
 
