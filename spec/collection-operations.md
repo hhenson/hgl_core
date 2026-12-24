@@ -6,8 +6,7 @@ declarations: `hgl/` declares `has` with the store's candidate alone
 ([capabilities](capabilities.md), CAP-6), `make_set_` and `make_dict_`
 with the candidates shown, `add_` for lists and dictionaries and `sub_` for
 dictionaries, and none of `len`, `remove` or `in_`, nor `add_` or `sub_`
-for a set. It does not declare the sums of COLL-8 for a list of a fixed
-size yet: one given to `+` is taken as a `list<T>`, and the sum is one.
+for a set.
 
 ## Scope and API
 
@@ -77,6 +76,15 @@ impl const fn add_<T>(lhs: set<T>, rhs: T) -> set<T>
 # literal is read as its type. An entry that is a list has no such candidate.
 impl const fn add_<T>(lhs: list<T>, rhs: list<T>) -> list<T>
     requires !list_entry(T) -> bool
+
+# COLL-8, a list of a fixed size on the left. Proposed. A sum asked to grow
+# takes the third. The fourth is the entry's candidate for an entry that is a
+# list: it is more specific than the first at `lhs`, and the first than it at
+# `rhs`, so `f + []` is ambiguous.
+impl const fn add_<T, N, M>(lhs: list<T, N>, rhs: list<T, M>) -> list<T, N + M>
+impl const fn add_<T, N>(lhs: list<T, N>, rhs: T) -> list<T, N + 1>
+impl const fn add_<T, N>(lhs: list<T, N>, rhs: list<T>) -> list<T>
+impl const fn add_<T, N>(lhs: list<list<T>, N>, rhs: list<T>) -> list<list<T>, N + 1>
 
 impl const fn add_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
 
@@ -185,7 +193,10 @@ no native.
   rejects (`operator.no_candidate`) and `grid + [[2.0]]` does not. Proposed: a
   `list<T, N>` and a `list<T, M>` give a `list<T, N + M>`, a `list<T, N>` and
   an entry a `list<T, N + 1>`, and a list of a fixed size with one that grows
-  a `list<T>`.
+  a `list<T>`, as does any sum of lists where a `list<T>` is asked for.
+  Where the left operand is a list of a fixed size whose entries are lists,
+  `f + []` with no size asked for is ambiguous (`operator.ambiguous`), as
+  `rows + []` is.
 - **COLL-9.** `a - b` of two sets of one type has the members `a` has and `b`
   has not, as `difference` does (SET-3). Of two dictionaries of one type it
   has the entries of `a` whose key `b` has not, whatever value `b` holds for a
@@ -197,9 +208,10 @@ no native.
 - **COLL-10.** The candidates of COLL-8 and COLL-9 are value candidates alone.
   In a graph a call given a connection is lifted, and each evaluation admitted
   (the language's FN-11) publishes as COLL-7 says of `make_set_` and
-  `make_dict_`. So it waits for both operands, but for an entry whose type
-  takes null: `xs + x` for a `list<i64?>` and an `x: i64?` that is not valid
-  yet has a null as its last entry (LIFT-5). Under `invalid: .identity`, `+`
+  `make_dict_`. So it waits for both operands, but for an entry of a list
+  whose entries take null: `xs + x` for a `list<i64?>` and an `x` that is not
+  valid yet has a null as its last entry, for an `x: i64` as for an `x: i64?`
+  (LIFT-5). Under `invalid: .identity`, `+`
   of two operands of one type gives the one that is valid (OPS-9). A
   collection and an entry are of two types, and have no such form. Nor have
   two lists of a fixed size, `list<T, N>`, whose sum is of another type
@@ -378,6 +390,12 @@ test joined {
     assert xs + 3 == [1, 2, 3]
     assert xs == [1, 2]
 
+    let pair: list<i64, 2> = [1, 2]
+    let longer: list<i64, 3> = pair + 3
+    assert longer == [1, 2, 3]
+    let grown: list<i64> = pair + xs
+    assert grown == [1, 2, 1, 2]
+
     let marks: set<i64> = {1, 2}
     let others: set<i64> = {2, 3}
     let all: set<i64> = {1, 2, 3}
@@ -411,4 +429,4 @@ fn with_changes(limits: dict<str, i64>, changes: dict<str, i64>) -> dict<str, i6
 
 Deliberate source rejections: `3 + xs`, `xs - ys` for two lists and
 `limits + ("a", 1)` (`operator.no_candidate`), and `rows + []` for a
-`list<list<i64>>` (`operator.ambiguous`).
+`list<list<i64>>` or a `list<list<i64>, 2>` (`operator.ambiguous`).

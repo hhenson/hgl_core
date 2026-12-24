@@ -212,3 +212,49 @@ fn row_reduction_without_a_zero(rows: list<list<i64>>) -> list<i64> {
     # expect-error(operator, "operator.no_candidate")
     return reduce(add_, rows)
 }
+
+/**
+The size of a sum of two lists of a fixed size is the two sizes together.
+
+Rules:
+    COLL-8
+
+Status:
+    proposed
+*/
+const fn fixed_sum_of_another_size(xs: list<i64, 2>, ys: list<i64, 2>) {
+    # expect-error(operator, "operator.no_candidate")
+    let both: list<i64, 2> = xs + ys
+}
+
+/**
+An empty literal added to a list of a fixed size whose entries are lists is a
+list to join and an entry to add, so it is ambiguous.
+
+Rules:
+    COLL-8, GEN-12
+
+Status:
+    proposed
+*/
+const fn empty_literal_after_fixed_rows(rows: list<list<i64>, 2>) {
+    # expect-error(operator, "operator.ambiguous")
+    let more = rows + []
+}
+
+/**
+Two lists of a fixed size have no `+=`: the sum is of another size.
+
+Rules:
+    COLL-10, COLL-8, ASG-3
+
+Status:
+    agreed
+*/
+const fn fixed_list_grows_by_a_fixed_list() {
+    var pair: list<i64, 2> = [1, 2]
+    let more: list<i64, 2> = [3, 4]
+    # expect-error(operator, "operator.no_candidate")
+    pair += more
+}
+

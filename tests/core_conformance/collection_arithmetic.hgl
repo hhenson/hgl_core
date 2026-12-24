@@ -246,6 +246,23 @@ test a_nullable_entry_is_not_waited_for {
     assert eval nullable_entry_wired(left: [_, [1]], right: [5, _]) == [_, [1, 5]]
 }
 
+fn entry_of_nullable_list_wired(left: list<i64?>, right: i64) -> list<i64?> => left + right
+
+/**
+It is the list's entry type that decides: an `i64` added to a list whose
+entries take null is a null while it is not valid.
+
+Rules:
+    COLL-10, FN-11, LIFT-5
+
+Status:
+    agreed
+*/
+test an_entry_of_a_nullable_list_is_not_waited_for {
+    assert eval entry_of_nullable_list_wired(left: [[1], _], right: [_, 5]) ==
+        [[1, null], [1, 5]]
+}
+
 fn books_wired(left: dict<str, i64>, right: dict<str, i64>) -> dict<str, i64> => left + right
 
 fn books_less(left: dict<str, i64>, right: dict<str, i64>) -> dict<str, i64> => left - right
@@ -342,4 +359,159 @@ test a_programs_list_sum_is_selected {
     let second: list<Basket> = [Basket(size: 2)]
     assert first + second == second
     assert first + Basket(size: 2) == [Basket(size: 1), Basket(size: 2)]
+}
+
+/**
+Two lists of a fixed size give a list of the two sizes together, and such a
+list and an entry give one of one entry more.
+
+The sum has its size where none is asked of it. A literal on the right is read
+as the left's type.
+
+Rules:
+    COLL-8
+
+Status:
+    proposed
+*/
+test fixed_lists_give_a_fixed_sum {
+    let pair: list<i64, 2> = [1, 2]
+    let one: list<i64, 1> = [3]
+    let none: list<i64, 0> = []
+
+    let both = pair + one
+    let typed_both: list<i64, 3> = both
+    assert typed_both == [1, 2, 3]
+    let more = pair + 3
+    let typed_more: list<i64, 3> = more
+    assert typed_more == [1, 2, 3]
+    let written = pair + [3]
+    let typed_written: list<i64, 3> = written
+    assert typed_written == [1, 2, 3]
+    let same = pair + []
+    let typed_same: list<i64, 2> = same
+    assert typed_same == [1, 2]
+
+    let twice: list<i64, 4> = pair + pair
+    assert twice == [1, 2, 1, 2]
+    let after_none: list<i64, 1> = none + 7
+    assert after_none == [7]
+    let nothing: list<i64, 0> = none + none
+    assert nothing == none
+
+    let prices: list<f64, 1> = [1.5]
+    let literal_entry: list<f64, 2> = prices + 2
+    assert literal_entry == [1.5, 2.0]
+    let literal_list: list<f64, 2> = prices + [2]
+    assert literal_list == [1.5, 2.0]
+
+    let marks: list<i64?, 1> = [1]
+    let unmarked: list<i64?, 2> = marks + null
+    assert unmarked == [1, null]
+    assert pair == [1, 2]
+}
+
+/**
+A list of a fixed size with one that grows gives a list that grows, on either
+side, and so does any sum of lists asked to grow.
+
+Rules:
+    COLL-8, TYPE-10
+
+Status:
+    proposed
+*/
+test a_fixed_list_with_a_growing_one_grows {
+    let pair: list<i64, 2> = [1, 2]
+    let one: list<i64, 1> = [3]
+    let xs: list<i64> = [4]
+
+    var after = pair + xs
+    append(after, 5)
+    assert after == [1, 2, 4, 5]
+    var before = xs + pair
+    append(before, 5)
+    assert before == [4, 1, 2, 5]
+
+    var grown: list<i64> = pair + one
+    append(grown, 5)
+    assert grown == [1, 2, 3, 5]
+    let written: list<i64> = pair + [3]
+    assert written == [1, 2, 3]
+    let same: list<i64> = pair + []
+    assert same == [1, 2]
+    assert xs == [4]
+}
+
+const fn joined_sizes<T, N, M>(first: list<T, N>, second: list<T, M>) -> list<T, N + M> =>
+    first + second
+
+/**
+A list of a fixed size whose entries are lists is joined as any list is, to
+one of a fixed size or to one that grows, and takes a list as its last entry.
+
+An inner list of a fixed size is added whole too.
+
+Rules:
+    COLL-8, GEN-7
+
+Status:
+    proposed
+*/
+test a_fixed_list_of_lists_is_joined {
+    let pair: list<list<i64>, 2> = [[1], [2]]
+    let rows: list<list<i64>> = [[3]]
+    let row: list<i64> = [4, 5]
+    let none: list<list<i64>, 0> = []
+
+    let twice: list<list<i64>, 4> = pair + pair
+    assert twice == [[1], [2], [1], [2]]
+    assert joined_sizes(pair, pair) == twice
+    let unchanged: list<list<i64>, 2> = pair + none
+    assert unchanged == pair
+    let grown: list<list<i64>> = pair + rows
+    assert grown == [[1], [2], [3]]
+    let back: list<list<i64>> = rows + pair
+    assert back == [[3], [1], [2]]
+
+    let with_row = pair + row
+    let typed_row: list<list<i64>, 3> = with_row
+    assert typed_row == [[1], [2], [4, 5]]
+    let written = pair + [[3]]
+    let typed_written: list<list<i64>, 3> = written
+    assert typed_written == [[1], [2], [3]]
+    let entry = pair + [3]
+    let typed_entry: list<list<i64>, 3> = entry
+    assert typed_entry == [[1], [2], [3]]
+    let asked: list<list<i64>> = pair + []
+    assert asked == [[1], [2]]
+
+    let fixed_rows: list<list<i64, 2>, 1> = [[1, 2]]
+    let more_rows: list<list<i64, 2>, 2> = fixed_rows + [3, 4]
+    assert more_rows == [[1, 2], [3, 4]]
+}
+
+fn fixed_wired(left: list<i64, 2>, right: list<i64, 1>) -> list<i64, 3> => left + right
+
+fn fixed_entry_wired(left: list<i64, 2>, right: i64) -> list<i64, 3> => left + right
+
+/**
+A sum of lists of a fixed size given connections is lifted, and waits until
+each list is all valid.
+
+Rules:
+    COLL-10, COLL-8, FN-6, FN-11
+
+Status:
+    proposed
+*/
+test a_fixed_list_sum_is_lifted {
+    let first: list<i64, 3> = [1, 2, 5]
+    let second: list<i64, 3> = [3, 2, 5]
+    assert eval fixed_wired(
+        left: [delta<list<i64, 2>>(updated: {0: 1}), delta<list<i64, 2>>(updated: {1: 2}), _, _],
+        right: [[5], _, _, _]) == [_, first, _, _]
+    assert eval fixed_entry_wired(
+        left: [delta<list<i64, 2>>(updated: {0: 1}), delta<list<i64, 2>>(updated: {1: 2}), delta<list<i64, 2>>(updated: {0: 3})],
+        right: [5, _, _]) == [_, first, second]
 }
