@@ -537,6 +537,8 @@
           "conformance.language.rejected::dictionaries_of_two_types",
           "conformance.language.rejected::dictionary_and_a_pair",
           "conformance.language.rejected::empty_literal_after_fixed_rows",
+          "conformance.language.rejected::empty_literal_after_fixed_rows_asked_to_grow",
+          "conformance.language.rejected::empty_literal_after_written_rows",
           "conformance.language.rejected::empty_literal_and_rows",
           "conformance.language.rejected::entry_on_the_left",
           "conformance.language.rejected::fixed_list_grows",
@@ -4714,6 +4716,8 @@
           "conformance.language.rejected::crossed_readings_with_a_generic_first_candidate",
           "conformance.language.rejected::crossed_specificity_is_ambiguous_at_r6",
           "conformance.language.rejected::empty_literal_after_fixed_rows",
+          "conformance.language.rejected::empty_literal_after_fixed_rows_asked_to_grow",
+          "conformance.language.rejected::empty_literal_after_written_rows",
           "conformance.language.rejected::empty_literal_and_rows",
           "conformance.language.rejected::gate",
           "conformance.language.rejected::ledger",
@@ -11605,7 +11609,7 @@
   "suite_counts": {
     "core_conformance": 384,
     "language_accepted": 322,
-    "language_rejected": 685,
+    "language_rejected": 687,
     "runtime": 618,
     "runtime_realtime": 2
   }

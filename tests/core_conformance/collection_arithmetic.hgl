@@ -483,8 +483,14 @@ test a_fixed_list_of_lists_is_joined {
     let entry = pair + [3]
     let typed_entry: list<list<i64>, 3> = entry
     assert typed_entry == [[1], [2], [3]]
-    let asked: list<list<i64>> = pair + []
-    assert asked == [[1], [2]]
+    let asked: list<list<i64>> = pair + row
+    assert asked == [[1], [2], [4, 5]]
+    let asked_literal: list<list<i64>> = pair + [3]
+    assert asked_literal == [[1], [2], [3]]
+    let sized_join: list<list<i64>, 2> = pair + []
+    assert sized_join == pair
+    let sized_entry: list<list<i64>, 3> = pair + []
+    assert sized_entry == [[1], [2], []]
 
     let fixed_rows: list<list<i64, 2>, 1> = [[1, 2]]
     let more_rows: list<list<i64, 2>, 2> = fixed_rows + [3, 4]
