@@ -48,6 +48,9 @@ source is `hgl/`.
 | `rolling_always_equal` | Isolated module (`core_conformance.rolling_always_equal`) checking the four rolling rules with a test-scoped `eq_(Rolling, Rolling)` returning true |
 | `nullable_reduce_never_unequal` | Isolated module (`core_conformance.nullable_reduce_never_unequal`) checking a nullable reduction's removed member with a test-scoped `ne_(bool, bool)` returning false |
 | `debug_print_format_candidate` | Isolated module (`core_conformance.debug_print_format_candidate`) checking `debug_print` in a graph, with and without `trigger`, under test-scoped temporal candidates of `format` that fail the run |
+| `dictionary_get_always_present` | Isolated module (`core_conformance.dictionary_get_always_present`) checking a dictionary's read with a fallback with a test-scoped two-argument `get(dict<str, i64>, str)` giving 99 for every key |
+| `keys_always_empty` | Isolated module (`core_conformance.keys_always_empty`) checking `make_set_`, by name and lifted, with a test-scoped `keys(dict<i64, bool>)` giving the empty set |
+| `store_put_does_nothing` | Isolated module (`core_conformance.store_put_does_nothing`) checking an eval's recording with a module-level `put` of a recording of its own enum that writes nothing |
 | `logging_names` | Isolated module (`core_conformance.logging_names`) checking that a module can declare its own `log` beside `log_message` |
 | `value_filters` | `ok_value`, `err_value` and `not_null`: what each drops, a value kept through a drop, a withdrawn input, a null inside a success and errors of another type |
 | `zoned_datetimes` | A duration added to a zoned datetime, equality by instant and zone or as UTC, both ends of the instant range, an elapsed hour across London's repeated hour, and a skipped local time |

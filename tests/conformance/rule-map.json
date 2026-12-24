@@ -1,5 +1,5 @@
 {
-  "cases_with_more_than_three_rules": 282,
+  "cases_with_more_than_three_rules": 284,
   "generated_by": "python3 -B scripts/check_conformance.py",
   "language_spec_revision": "51075fb6883564c88cbf2a044bd9c177db6334a9",
   "rules": {
@@ -200,7 +200,9 @@
     },
     "CAP-6": {
       "cases": {
-        "core_conformance": [],
+        "core_conformance": [
+          "core_conformance.store_put_does_nothing::store_put_does_nothing_does_not_affect_recordings"
+        ],
         "language_accepted": [],
         "language_rejected": [
           "conformance.language.rejected::graph_key_rejects",
@@ -336,6 +338,7 @@
     "CEVAL-4": {
       "cases": {
         "core_conformance": [
+          "core_conformance.store_put_does_nothing::store_put_does_nothing_does_not_affect_recordings",
           "core_conformance::a_null_publication_has_a_tuple_in_the_recording",
           "core_conformance::dense_result_ends_at_last_publication",
           "core_conformance::empty_input_remains_empty",
@@ -494,6 +497,7 @@
     "COLL-7": {
       "cases": {
         "core_conformance": [
+          "core_conformance.keys_always_empty::keys_always_empty_does_not_affect_make_set",
           "core_conformance::make_dict_lifted",
           "core_conformance::make_dict_of_values",
           "core_conformance::make_set_lifted",
@@ -630,7 +634,10 @@
         "core_conformance": [
           "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_graph_lines",
           "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines",
-          "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal"
+          "core_conformance.dictionary_get_always_present::dictionary_get_always_present_does_not_affect_fallback",
+          "core_conformance.keys_always_empty::keys_always_empty_does_not_affect_make_set",
+          "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal",
+          "core_conformance.store_put_does_nothing::store_put_does_nothing_does_not_affect_recordings"
         ],
         "language_accepted": [],
         "language_rejected": [],
@@ -876,6 +883,7 @@
     "CRUN-8": {
       "cases": {
         "core_conformance": [
+          "core_conformance.store_put_does_nothing::store_put_does_nothing_does_not_affect_recordings",
           "core_conformance::a_null_publication_has_a_tuple_in_the_recording"
         ],
         "language_accepted": [],
@@ -5725,6 +5733,7 @@
     "IDX-4": {
       "cases": {
         "core_conformance": [
+          "core_conformance.dictionary_get_always_present::dictionary_get_always_present_does_not_affect_fallback",
           "core_conformance::dictionary_get_distinguishes_written_and_evaluated_null",
           "core_conformance::dictionary_get_evaluates_the_fallback_for_a_present_key",
           "core_conformance::dictionary_get_keeps_a_present_value",
@@ -8436,6 +8445,7 @@
     "SET-1": {
       "cases": {
         "core_conformance": [
+          "core_conformance.keys_always_empty::keys_always_empty_does_not_affect_make_set",
           "core_conformance::dictionary_keys_tick_with_membership",
           "core_conformance::keyed_map_can_start_with_only_invalid_entries",
           "core_conformance::keyed_map_distinguishes_losing_the_last_value_from_losing_its_key",
@@ -9953,6 +9963,8 @@
           "core_conformance.cmp_result_ordering::cmp_result_user_order_does_not_recurse",
           "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_graph_lines",
           "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines",
+          "core_conformance.dictionary_get_always_present::dictionary_get_always_present_does_not_affect_fallback",
+          "core_conformance.keys_always_empty::keys_always_empty_does_not_affect_make_set",
           "core_conformance.nullable_reduce_never_unequal::nullable_reduce_never_unequal_does_not_affect_removal",
           "core_conformance.rolling_always_equal::rolling_always_equal_does_not_affect_rules",
           "core_conformance.tuple_arithmetic::a_part_takes_no_operator_of_its_nullable",
@@ -11584,7 +11596,7 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 379,
+    "core_conformance": 382,
     "language_accepted": 322,
     "language_rejected": 682,
     "runtime": 618,

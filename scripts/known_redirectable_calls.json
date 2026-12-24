@@ -35,36 +35,6 @@
     },
     {
       "kind": "operator_call",
-      "file": "hgl/core/collections.hgl",
-      "body": "impl const fn make_set_<T>(members: ...T) -> set<T>",
-      "operator": "keys",
-      "call": "keys(seen)",
-      "operand_types": ["dict<T, bool>"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/core.hgl",
-      "body": "fn record<T>(input: T, const key: str)",
-      "operator": "put",
-      "call": "put(global_state, key, entries)",
-      "operand_types": ["GlobalState", "str", "list<tuple<datetime, delta<T>>>"],
-      "target_type": null,
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
-      "file": "hgl/core/core.hgl",
-      "body": "impl const fn get<K, T>(store: dict<K, T>, key: K, fallback: T) -> T",
-      "operator": "get",
-      "call": "get<T>(store, key)",
-      "operand_types": ["dict<K, T>", "K"],
-      "target_type": "T",
-      "count": 1
-    },
-    {
-      "kind": "operator_call",
       "file": "hgl/core/diagnostics.hgl",
       "body": "impl const fn debug_print<...As, ...Ks>(const fmt_str: str, args: ...As, kwargs: ...{Ks})",
       "operator": "format",

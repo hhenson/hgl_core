@@ -70,7 +70,7 @@ export operator make_set_<T>(members: ...T) -> set<T>
 impl const fn make_set_<T>(members: ...T) -> set<T> {
     var seen: dict<T, bool> = {:}
     for member in members { seen[member] = true }
-    return keys(seen)
+    return _dict_keys(seen)
 }
 
 /**

@@ -55,3 +55,8 @@ export operator keys<K, V>(dictionary: dict<K, V>) -> set<K>
 
 native impl const fn keys<K, V>(dictionary: dict<K, V>) -> set<K>
 native impl fn keys<K, V>(dictionary: dict<K, V>) -> set<K>
+
+# The value candidate of `keys` under a private name, with its contract.
+# `make_set_` (hgl/core/collections.hgl) calls it, so no program's `keys`
+# answers there (CORE-11).
+native const fn _dict_keys<K, V>(dictionary: dict<K, V>) -> set<K>

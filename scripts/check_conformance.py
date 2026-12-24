@@ -35,9 +35,12 @@ MODULE_SUITES = {
     "core_conformance.collection_arithmetic": "core_conformance",
     "core_conformance.tuple_arithmetic": "core_conformance",
     "core_conformance.debug_print_format_candidate": "core_conformance",
+    "core_conformance.dictionary_get_always_present": "core_conformance",
+    "core_conformance.keys_always_empty": "core_conformance",
     "core_conformance.logging_names": "core_conformance",
     "core_conformance.nullable_reduce_never_unequal": "core_conformance",
     "core_conformance.rolling_always_equal": "core_conformance",
+    "core_conformance.store_put_does_nothing": "core_conformance",
 }
 SUITE_DIRECTORIES = {
     "language_accepted": Path("tests/conformance/language/accepted"),
