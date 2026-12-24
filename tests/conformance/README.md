@@ -140,12 +140,19 @@ next line indented four spaces (DOC-11).
   sentence, profile, or diagnostic code is proposed and name that dependency in
   the comment.
 
-The [generated rule-to-case map](rule-map.json) lists every rule's cases in the
-language accepted/rejected, runtime, real-time, and core suites separately. It
-also lists rules named nowhere and runtime tests without `eval` or `run`.
-Regenerate it with `python3 -B scripts/check_conformance.py`; CI checks it with
-`--check`. The check reads the pinned language specification from
-`spec/hgl_spec`.
+The `Rules:` and `Status:` sections are the whole record of what a case covers.
+From them the check generates the rule-to-case map, which is not committed:
+
+```sh
+python3 -B scripts/check_conformance.py --map -
+```
+
+The map lists every rule's cases in the language accepted/rejected, runtime,
+real-time, and core suites separately, with rules named nowhere and runtime
+tests without `eval` or `run`. `--map PATH` writes it to a file. CI runs the
+check with `--check`. The check reads the pinned language specification from
+`spec/hgl_spec`. [rule-map.json](rule-map.json) holds only a notice of this,
+and the check refuses a map written into it.
 
 The module and case name identify the case. A documentation tool can use the
 attached comment and the HGL declaration together. Keep the literal expected
