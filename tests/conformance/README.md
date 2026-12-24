@@ -98,7 +98,7 @@ and leave the probe out of its subscriptions.
 | Generic requirements | [Categories and null stripping](language/accepted/imprints.hgl), [bindings](language/accepted/spindles.hgl), [candidate selection](language/accepted/foliation.hgl) and [declaration rejections](language/rejected/casting.hgl) |
 | Candidate specificity and declared-order binding | [List components](language/accepted/parcels.hgl), [named arguments](language/accepted/stations.hgl), [candidate admission](language/accepted/crossings.hgl), [crossed specificity](language/rejected/routes.hgl), [ref marks](language/rejected/lamps.hgl), [argument mismatch](language/rejected/shelves.hgl) and [no surviving candidate](language/rejected/badges.hgl) |
 | Operator identity and signatures | [Public names and defaults](language/accepted/labels.hgl), [generic value defaults](language/accepted/tiles.hgl), [prelude and pack candidates](language/accepted/gauge.hgl), [public requirements](language/accepted/dispatch.hgl) and [call rejections](language/rejected/dispatch.hgl) |
-| Multi-module operator identity and visibility | [Test-local identity](language/accepted/programs/bindery/register.hgl), [cross-module candidates](language/accepted/programs/slips/counter.hgl), [part-local imports](language/rejected/programs/booth/east.hgl), [private operators](language/rejected/programs/press/press.hgl) and [plain function vs operator](language/rejected/programs/bell/bell.hgl) |
+| Multi-module operator identity and visibility | [Test-local identity](language/accepted/programs/bindery/register.hgl), [cross-module candidates](language/accepted/programs/slips/counter.hgl), [part-local imports](language/rejected/programs/booth/east.hgl), [a part name used twice](language/rejected/programs/shared_part/second.hgl), [a second unnamed file](language/rejected/programs/second_unnamed/second.hgl), [private operators](language/rejected/programs/press/press.hgl) and [plain function vs operator](language/rejected/programs/bell/bell.hgl) |
 | Names, modules and defaults | [Declaration scope](language/accepted/declaration_scope.hgl), [inherited defaults](language/accepted/inherited_defaults.hgl), [default scope](language/accepted/default_scope.hgl), [prelude names](language/accepted/prelude_names.hgl), [type identity](language/accepted/programs/type_identity/reader.hgl), [imported defaults](language/accepted/programs/default_closure/reader.hgl), [duplicate names](language/rejected/duplicate_names.hgl), [test scope](language/rejected/test_scope.hgl), [default rejections](language/rejected/default_scope.hgl), [nominal types](language/rejected/programs/nominal_types/reader.hgl) and [non-prelude names](language/rejected/programs/prelude_only/reader.hgl) |
 | A module's error-code registry (ERR-16) | [A declared code at run time](runtime/error_codes.hgl), [accepted codes](language/accepted/error_codes.hgl), [imported codes](language/accepted/programs/imported_codes/desk.hgl), [rejections](language/rejected/error_codes.hgl), [a second block](language/rejected/programs/second_block/yard.hgl) and [an imported code declared again](language/rejected/programs/redeclared_code/desk.hgl) |
 | Recorded operator laws | [Multi-domain and law predicates](language/accepted/ballot.hgl), [explicit grouping](language/accepted/ledger.hgl), [missing-domain negation](language/accepted/bundles.hgl), [law defaults and forwarding](language/accepted/law_defaults.hgl), [unmet law calls](language/rejected/counts.hgl) and [law admission and declaration-site rejections](language/rejected/law_defaults.hgl) |
@@ -164,6 +164,12 @@ read the annotation as a comment (TST-14).
 A `use` line takes no documentation comment (SDOC-1). A rejected `use` keeps
 its first sentence and its `Rules:` and `Status:` sections (DOC-11) in ordinary
 `#` comments, written before its annotation (TST-12).
+
+An annotation on a file's `module` line makes the whole file one rejection case
+(TST-18), such as a second file with a part name (UNIT-1). It is named
+`module::module@LINE`, and its sentence, `Rules:` and `Status:` stand in `#`
+comments as for a `use`. No item of that file is a case of its own, so put the
+surviving source in another file of the program.
 
 ## Running the packs
 

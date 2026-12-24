@@ -658,6 +658,153 @@ class ConformanceCheckTest(unittest.TestCase):
                 )
                 path.unlink()
 
+    def assert_layout_case(self, contents, documented_contents):
+        """`hgl test` lists `zz_a` in `contents`, so the check must see it."""
+        path = self.write(
+            "language/accepted/layout.hgl", "conformance.language.accepted", contents
+        )
+        self.assert_rejected(
+            self.invoke(),
+            "case conformance.language.accepted::zz_a has no documentation",
+        )
+        path.write_text(
+            "module conformance.language.accepted\n\n" + documented_contents,
+            encoding="utf-8",
+        )
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("language pack, accepted: 1 cases", result.stdout)
+
+    def test_a_context_whose_brace_is_on_the_next_line_does_not_hide_an_item(self):
+        # #711.
+        item = documented("test zz_a { assert true }")
+        for header in ("test\n{\n", "test # comment\n{\n", "test \\\n{\n"):
+            with self.subTest(header=header):
+                self.assert_layout_case(
+                    header + "    test zz_a { assert true }\n}\n",
+                    header + item + "}\n",
+                )
+
+    def test_an_item_on_the_context_line_is_seen(self):
+        # #711.
+        item = documented("test zz_a { assert true }").replace("*/\n", "*/ ").rstrip()
+        for opening in ("test {", "test { ", "test { /* comment */ "):
+            with self.subTest(opening=opening):
+                self.assert_layout_case(
+                    opening + "test zz_a { assert true } }\n",
+                    opening + item + " }\n",
+                )
+
+    def test_an_indented_top_level_item_is_seen(self):
+        # #711; the last two forms also indent an unnamed context's header.
+        for before, after in (
+            ("  ", ""),
+            ("/* comment */ ", ""),
+            ("const A: i64 = 1\n  ", ""),
+            ("  test {\n    ", "\n  }"),
+            ("/* comment */ test {\n    ", "\n}"),
+        ):
+            with self.subTest(before=before):
+                lead, indent = before.rsplit("\n", 1) if "\n" in before else ("", before)
+                lead = lead + "\n" if lead else ""
+                self.assert_layout_case(
+                    before + "test zz_a { assert true }" + after + "\n",
+                    lead
+                    + documented(indent + "test zz_a { assert true }")
+                    + after.lstrip("\n")
+                    + "\n",
+                )
+
+    def test_an_indented_word_inside_a_declaration_is_not_an_item(self):
+        text = (
+            "fn scale<\n"
+            "  const N: i64,\n"
+            "  const M: i64\n"
+            ">(\n"
+            "  value: i64,\n"
+            "  const factor: i64\n"
+            ") -> i64 {\n"
+            "  const local = 1\n"
+            "  return value\n"
+            "}\n"
+        )
+        found = check_conformance.declarations(
+            text, check_conformance.blank_noncode(text)
+        )
+        self.assertEqual([item.name for item in found], ["scale"])
+
+    def module_line_rejection(self, rules="AAA-1", annotation_gap=""):
+        return (
+            f"# The file is the case.\n#\n# Rules:\n#     {rules}\n#\n"
+            "# Status:\n#     agreed\n"
+            '# expect-error(module, "module.duplicate_part")\n' + annotation_gap
+        )
+
+    def test_an_annotated_module_line_owns_its_file(self):
+        # #451: TST-18.
+        directory = self.root / "tests/conformance/language/rejected/programs/shared"
+        directory.mkdir(parents=True)
+        (directory / "first.hgl").write_text(
+            "module shared part curves\n\n" + documented("test survives { assert true }"),
+            encoding="utf-8",
+        )
+        (directory / "second.hgl").write_text(
+            self.module_line_rejection()
+            + "module shared part curves\n\n"
+            # No item of the file is a case, and each annotation is the file's.
+            + "test ignored { assert eval entry() == [1] }\n"
+            + '# expect-error(type, "test.rejection")\n'
+            + "const fn also_ignored() -> i64 { return 1 }\n",
+            encoding="utf-8",
+        )
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        document = json.loads(
+            (self.root / "tests/conformance/rule-map.json").read_text(encoding="utf-8")
+        )
+        cases = document["rules"]["AAA-1"]["cases"]
+        self.assertEqual(cases["language_rejected"], ["shared::module@9"])
+        self.assertEqual(cases["language_accepted"], ["shared::survives"])
+        self.assertEqual(document["suite_counts"]["language_rejected"], 1)
+
+    def test_module_line_owner_gates(self):
+        relative = "language/rejected/owned.hgl"
+        module = "conformance.language.rejected"
+        path = self.root / "tests/conformance" / relative
+        path.parent.mkdir(parents=True)
+
+        def rejects(contents, message):
+            path.write_text(contents, encoding="utf-8")
+            self.assert_rejected(self.invoke(), message)
+
+        header = f"module {module}\n"
+        rejects(
+            '# expect-error(module, "module.duplicate_part")\n' + header,
+            f"case {module}::module@2 has no documentation",
+        )
+        # A blank or comment line between them takes the annotation (TST-12).
+        for gap in ("\n", "# comment\n"):
+            rejects(
+                self.module_line_rejection(annotation_gap=gap) + header,
+                "expect-error has no documented case",
+            )
+        rejects(
+            self.module_line_rejection()
+            + header
+            + "\n"
+            + documented("test inside { assert true }"),
+            "Rules:/Status: is attached to a non-case",
+        )
+        path.unlink()
+        accepted = self.write(
+            "language/accepted/owned.hgl", "conformance.language.accepted", ""
+        )
+        accepted.write_text(
+            self.module_line_rejection() + "module conformance.language.accepted\n",
+            encoding="utf-8",
+        )
+        self.assert_rejected(self.invoke(), "expect-error in language/accepted")
+
     def test_documentation_ending_on_the_line_of_a_context_item(self):
         self.write(
             "language/accepted/layout.hgl",
