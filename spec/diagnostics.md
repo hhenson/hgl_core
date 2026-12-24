@@ -54,9 +54,11 @@ impl const fn debug_print<...As, ...Ks>(
   it is no part of a run's record.
 - **DBG-2.** Called where a graph is built, with an argument and no trigger
   (DBG-8), it writes a line in each cycle in which any of its arguments
-  ticks. With no arguments, no trigger and no option, as in
-  `debug_print("open")`, it is a value call: it writes its line while the
-  graph is wired (FN-3, FN-6), and the line stands even if construction
+  ticks, unless it is a value call. A plain call, one with no trigger and no
+  option, is a value call where its arguments are all scalars, as in
+  `debug_print("plain {}", 3)`, and where it has none, as in
+  `debug_print("open")` (FN-6, the language's GEN-5o): it writes its line
+  while the graph is wired (FN-3), and the line stands even if construction
   later fails. With no arguments and no trigger, an option that is given,
   even at its default, asks for a line at start:
   `debug_print{sample: 1}("open")` writes once each time its graph starts,

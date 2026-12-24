@@ -1,8 +1,8 @@
 # Tenors and calendars
 
-Status: TEN-1 through TEN-12 are agreed. `hgl/` does not yet declare
-`end_of_month` (TEN-10), nor the candidate of `day_of_week` for a
-`zoned_datetime` (TEN-11).
+Status: TEN-1 through TEN-12 are agreed, but for TEN-8's sentence that
+follows "Proposed:". `hgl/` does not yet declare `end_of_month` (TEN-10),
+nor the candidate of `day_of_week` for a `zoned_datetime` (TEN-11).
 
 ## Scope and API
 
@@ -75,7 +75,10 @@ that move a date. A tenor's own arithmetic, order and text are native, in
   `moved` is the date the tenor gives (TEN-4, TEN-6) and `calendar` the one
   the operation has (TEN-5). With no rolling rule the result is `moved`.
 - **TEN-8.** `Rolling` has the rules of the second table below, for any
-  calendar.
+  calendar. Proposed: a modified rule looks its first way only within the
+  date's month. Where the month has no business day that way, it asks about
+  no date of another month in that direction and gives the business day the
+  other way, even where the calendar has none at all the first way.
 - **TEN-9.** `convert<str>(tenor)` gives a tenor's text, which uses the
   largest units: its months as `Y` and `M`, its days as `W` and `D`, or its
   business days as `B`. A unit whose count is zero is not written; a tenor

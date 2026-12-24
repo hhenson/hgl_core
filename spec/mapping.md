@@ -248,20 +248,10 @@ impl fn reduce<L, R, N, const associative: bool = associative(f)>(
     return accumulated
 }
 
-fn nullable_reduction_member<V>(member: V, wake: signal) -> V? {
-    state was_valid: bool = false
-    inject out
-    when valid([]) {
-        let present = valid(member)
-        # The other input can wake a position for its first publication.
-        # A later tick of that input alone leaves the member idle.
-        if !valid(out) || present != was_valid || (present && modified(member)) {
-            was_valid = present
-            if valid(member) { return member }
-            return null
-        }
-    }
-}
+# The member, or null while it is not valid. `wake` is another input that can
+# wake the position for its first publication. Not exported: core's HGL has
+# its candidates, in hgl/core/mapping.hgl.
+operator nullable_reduction_member<V>(member: V, wake: signal) -> V?
 
 fn reduce_tree_nullable_pair<V>(f: fn(V?, V?) -> V?, left: V?, right: V?) -> V? {
     # The next pair waits for the preceding pair to publish, including null.
