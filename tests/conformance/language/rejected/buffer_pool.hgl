@@ -54,6 +54,47 @@ Status:
 */
 const BP_REJ_LOW_ABOVE_HIGH_MARK: BufferPool = make_buffer_pool{low_water_mark: 8_192, high_water_mark: 4_096}()
 
+# expect-error(type, "constant.failure")
+/**
+`make_buffer_pool` with `high_water_mark` below the default `low_water_mark`
+(`2_097_152`) fails with `numeric.out_of_range`, so as a module constant it
+rejects with `constant.failure`.
+
+Rules:
+    CAP-9, TIME-13, UNIT-13, ERR-9
+
+Status:
+    agreed
+*/
+const BP_REJ_HIGH_BELOW_DEFAULT_LOW_MARK: BufferPool = make_buffer_pool{high_water_mark: 65_536}()
+
+# expect-error(name, "argument.unknown")
+/**
+`make_buffer_pool` declares its options as configuration parameters in braces
+(`FN-18`), so giving `buffer_size` as a named argument in parentheses rejects
+with `argument.unknown`.
+
+Rules:
+    CAP-9, FN-18
+
+Status:
+    agreed
+*/
+const BP_REJ_OPTION_IN_PARENS: BufferPool = make_buffer_pool(buffer_size: 8_192)
+
+# expect-error(type, "argument.unexpected")
+/**
+`make_buffer_pool` takes no positional arguments (`FN-18`), so giving
+`buffer_size` by position in parentheses rejects with `argument.unexpected`.
+
+Rules:
+    CAP-9, FN-18
+
+Status:
+    agreed
+*/
+const BP_REJ_POSITIONAL_OPTION: BufferPool = make_buffer_pool(8_192)
+
 # expect-error(injectable, "capability.as_value")
 /**
 `BufferPool?` is admitted only as the type of an adaptor's option, not of a
