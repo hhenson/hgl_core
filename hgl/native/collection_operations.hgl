@@ -26,14 +26,29 @@ Args:
 Returns:
     The count as an `i64`.
 
+Raises:
+    - `numeric.out_of_range`: the count exceeds the largest `i64`.
+    - `value.unset_read`: a lifted whole read of a growing `list<T>`
+      with an unset position whose element type has no unset value, such
+      as a `list<i64>` whose first update sets only position `1`. For
+      `list<f64>`, the gap reads as NaN and the length is `2`.
+
 Ticks:
     Given a connection in a graph, the call is lifted: a tick of
     `values` activates it, and each admitted evaluation publishes its
     answer, one equal to the last included.
 
 Validity:
-    Lifted, the call waits until `values` is valid; for a list of a
-    fixed size, until every entry is valid.
+    Lifted, the call waits until `values` is valid. For a list of a
+    fixed size, `values` must also be `all_valid`: every required entry
+    must be valid, while an optional (`T?`) entry need not be valid and
+    is supplied as null, so `list<i64?, 2>` with only position `0`
+    published is already `all_valid` and publishes `2`, whereas
+    `list<i64, 2>` with only position `0` published stays silent until
+    position `1` is valid. The same condition holds at every depth:
+    while any child of `values` is a struct, tuple, fixed-size list or
+    window that is valid and not `all_valid`, the call stays silent
+    until that child is `all_valid`.
 
 Examples:
     ~~~hgl
@@ -64,7 +79,8 @@ Examples:
     ~~~
 
 Rules:
-    COLL-1, COLL-5, FMT-4, TYPE-10, FN-6, FN-11, FN-12
+    COLL-1, COLL-5, FMT-4, TYPE-10, NUM-2, END-7, LIFT-11, TIME-1,
+    TIME-9, FN-6, FN-11, FN-12
 */
 export operator len<C>(values: C) -> i64
 
@@ -88,18 +104,24 @@ Drop an entry from a dictionary or a member from a set, assigning the place.
 | `set<T>` | `T` | Gives `values` the set without the member `key` |
 
 A key or a member the collection does not hold leaves it as it was, and
-is no failure. `values` is a place, a `var`, a `state` or a `cache`, or
-a place inside one, and the call assigns it; a value taken from the
-place before the call is as it was. A collection that is no place, a
-literal or what a call gives, is rejected (`argument.place`), and so is
-one that is read-only, such as a `let` (`binding.immutable`). `append`
-and `extend` assign a list place in the same way.
+is no failure. That is distinct from locating the place `values` itself:
+evaluating the place fails before `remove` runs if a dictionary key
+along the path is missing (such as `remove(groups["desk"], "bid")` for
+an empty `groups: dict<str, set<str>>`), a list index is out of range,
+or traversal passes through a `null`. `values` is a place, a `var`, a
+`state` or a `cache`, or a place inside one, and the call assigns it; a
+value taken from the place before the call is as it was. A collection
+that is no place, a literal or what a call gives, is rejected
+(`argument.place`), and so is one that is read-only, such as a `let`
+(`binding.immutable`). `append` and `extend` assign a list place in the
+same way.
 
 It has value candidates alone and marks `values` as `var`, so it is not
-lifted: a call stands in a value function, in a hook of a node, or in
-composition where the place holds an ordinary value. Giving it a
-connection is rejected (`connection.as_constant`). A key leaves a
-temporal dictionary, and a member a temporal set, by its `delta`.
+lifted: a call stands in a value function, in a hook of a node, in a
+source's statements, in a test's value code, or in composition where the
+place holds an ordinary value. Giving it a connection is rejected
+(`connection.as_constant`). A key leaves a temporal dictionary, and a
+member a temporal set, by its `delta`.
 
 Type Args:
     C: The type of the collection in `values`. It is inferred.
@@ -111,6 +133,15 @@ Args:
 
 Returns:
     Nothing: the call assigns `values`.
+
+Raises:
+    - `value.missing_key`: locating `values` indexes a dictionary at a
+      key it does not hold, such as `remove(groups["desk"], "bid")` for
+      an empty `groups: dict<str, set<str>>`.
+    - `value.index_out_of_range`: locating `values` indexes a list
+      outside its range.
+    - `value.null`: locating `values` traverses a nullable place holding
+      `null`.
 
 Examples:
     ~~~hgl
@@ -153,7 +184,7 @@ Examples:
     ~~~
 
 Rules:
-    COLL-4, COLL-5, LIST-3, FN-15, TYPE-16
+    COLL-4, COLL-5, LIST-3, FN-15, TYPE-16, SOURCE-1, TST-3
 */
 export operator remove<C, K>(values: C, key: K)
 

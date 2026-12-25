@@ -1127,9 +1127,14 @@ Ticks:
     the store is not asked again.
 
 Validity:
-    Lifted, a dictionary or set call needs both `store` and `key` valid:
-    `has(limits, name)` publishes nothing while `name` is not valid,
-    whatever `limits` holds. For the run's store, it reads no connection.
+    Lifted, a dictionary or set call needs both `store` and `key` valid
+    and every aggregate operand or nested child complete: `has(limits,
+    name)` publishes nothing while `name` is not valid, whatever
+    `limits` holds. Even when both arguments are valid, a valid tuple
+    key with only its first required position set, or a partially
+    populated struct entry in the dictionary (even when looking up
+    another key), holds the call back in silence until that aggregate is
+    `all_valid`. For the run's store, it reads no connection.
 
 Examples:
     The node asks the store before each `put`.
@@ -1172,8 +1177,8 @@ Examples:
     ~~~
 
 Rules:
-    CAP-6, COLL-2, COLL-3, COLL-5, CRUN-7, CRUN-8, TIME-8, TIME-12,
-    FN-1, FN-6, FN-9, FN-11, FN-12, ERR-6
+    CAP-6, COLL-2, COLL-3, COLL-5, CRUN-7, CRUN-8, LIFT-11, TIME-8,
+    TIME-12, FN-1, FN-6, FN-9, FN-11, FN-12, ERR-6
 */
 export operator has<S, K>(store: S, key: K) -> bool
 

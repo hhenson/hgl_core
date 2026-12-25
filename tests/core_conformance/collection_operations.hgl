@@ -8,6 +8,24 @@ fn coll_dict_len(limits: dict<str, i64>) -> i64 => len(limits)
 
 fn coll_bytes_len(data: bytes) -> i64 => len(data)
 
+fn coll_fixed_nullable_len(values: list<i64?, 2>) -> i64 => len(values)
+
+fn coll_fixed_required_len(values: list<i64, 2>) -> i64 => len(values)
+
+fn coll_growing_i64_len(values: list<i64>) -> i64 => len(values)
+
+fn coll_growing_f64_len(values: list<f64>) -> i64 => len(values)
+
+struct CollQuote {
+    bid: i64
+    ask: i64
+}
+
+fn coll_tuple_set_has(members: set<tuple<str, i64>>, key: tuple<str, i64>) -> bool =>
+    has(members, key)
+
+fn coll_struct_dict_has(book: dict<str, CollQuote>, name: str) -> bool => has(book, name)
+
 fn coll_state_remove_dict(drop: str) -> dict<str, i64> {
     state limits: dict<str, i64> = {"ask": 101, "bid": 100}
     when {
@@ -294,4 +312,93 @@ test lifted_len_of_bytes_publishes_each_tick {
     let pong = convert<bytes>("PONG")
     let multi = convert<bytes>("a" * 600) + convert<bytes>("b" * 600)
     assert eval coll_bytes_len(data: [empty, _, ping, pong, multi]) == [0, _, 4, 4, 1200]
+}
+
+/**
+Lifted `len` of a fixed-size list waits for `all_valid`: an optional (`T?`)
+position need not be valid, whereas a required position holds the call back.
+
+Rules:
+    COLL-5, END-7, FN-11
+
+Status:
+    agreed
+*/
+test lifted_len_of_fixed_lists_respects_all_valid {
+    assert eval coll_fixed_nullable_len(values: [
+        delta<list<i64?, 2>>(updated: {0: 10}),
+        delta<list<i64?, 2>>(updated: {1: 20})
+    ]) == [2, 2]
+    assert eval coll_fixed_required_len(values: [
+        delta<list<i64, 2>>(updated: {0: 10}),
+        delta<list<i64, 2>>(updated: {1: 20})
+    ]) == [_, 2]
+}
+
+/**
+Lifted `len` of a growing list with an unset position fails with
+`value.unset_read` for `list<i64>`, and reads the gap as NaN for `list<f64>`.
+
+Rules:
+    COLL-5, FN-12, TIME-1
+
+Status:
+    agreed
+*/
+test lifted_len_of_growing_list_with_a_gap {
+    assert raises("value.unset_read") {
+        eval coll_growing_i64_len(values: [delta<list<i64>>(updated: {1: 10})])
+    }
+    assert eval coll_growing_f64_len(values: [delta<list<f64>>(updated: {1: 1.5})]) == [2]
+}
+
+/**
+Locating `remove`'s collection place fails before membership is tested when
+a dictionary key is missing or a list index is out of range.
+
+Rules:
+    COLL-4, FN-15
+
+Status:
+    agreed
+*/
+test remove_place_lookup_failure_is_distinct_from_absent_key {
+    var groups: dict<str, set<str>> = {:}
+    assert raises("value.missing_key") { remove(groups["desk"], "bid") }
+
+    var buckets: list<set<str>> = []
+    assert raises("value.index_out_of_range") { remove(buckets[0], "bid") }
+}
+
+/**
+Lifted `has` stays silent while a tuple key or a struct entry of the
+dictionary is valid and not `all_valid`, even when looking up another key.
+
+Rules:
+    COLL-5, FN-11, LIFT-11
+
+Status:
+    agreed
+*/
+test lifted_has_waits_for_partial_aggregates {
+    let pair_set: set<tuple<str, i64>> = {("a", 1),}
+    let partial_key: delta<tuple<str, i64>> = ("a", null)
+    let finish_key: delta<tuple<str, i64>> = (null, 1)
+    assert eval coll_tuple_set_has(
+        members: [pair_set, _],
+        key: [partial_key, finish_key]
+    ) == [_, true]
+
+    assert eval coll_struct_dict_has(
+        book: [
+            delta<dict<str, CollQuote>>(updated: {
+                "bid": delta<CollQuote>(bid: 100, ask: 101),
+                "other": delta<CollQuote>(bid: 50)
+            }),
+            delta<dict<str, CollQuote>>(updated: {
+                "other": delta<CollQuote>(ask: 51)
+            })
+        ],
+        name: ["bid", _]
+    ) == [_, true]
 }
