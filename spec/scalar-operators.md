@@ -118,7 +118,18 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   unsigned octets holding more than an `i64` does; an `i64` converted to
   `bytes` with a `size` outside 1 to 8, a number too large for `size`, or
   one below zero without `signed`. For `i64` and `bytes`, the error message
-  names the size and the number. Proposed: an `i64` that is no member's
+  states the failing condition:
+  ``an `i64` is read from 1 to 8 octets, and these bytes hold <count>``
+  for no octets or more than 8;
+  `` the number in these 8 octets is outside `i64` `` for 8 unsigned octets
+  with the top bit set;
+  `` `size` is <size>, and a number is written in 1 to 8 octets `` for a
+  `size` outside 1 to 8;
+  `` <value> is below zero, which takes `signed: true` `` for a negative
+  number without `signed`; and
+  ``<value> does not fit in a `size` of <size>`` (with `, signed` when
+  `signed` is true) for a number outside the range of `size`.
+  Proposed: an `i64` that is no member's
   number fails its conversion to an enum. Its error policy is
   checked wherever it can be: the conversion then returns `result<T, error>`,
   and a failure is an Err, ordinary result data (NUM-10). A policy under
