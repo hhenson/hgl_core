@@ -1124,16 +1124,25 @@ impl const fn get<K, T>(store: dict<K, T>, key: K, fallback: T) -> T {
 }
 
 /**
-Whether a key of the run's store holds a value.
+Whether the run's store or a dictionary has a key, or a set has a member.
 
-A stored null is a value: `has` is true of a key that holds one. The
-store is asked where `inject global_state` is: in a node's hooks and a
-source's body, and in a graph where it is built, evaluated once then, in the order written,
-before any node of that graph starts. The key is fixed when the graph is
-built: in a hook or a value function it is a constant expression, of
-literals, enum members, constants, generic value parameters and the
-enclosing function's own `const` parameters. Asking wakes no node and is no temporal input. The key `"run.output"` is
-the run's: a program that names it is rejected with
+| `store` | `key` | Result |
+| --- | --- | --- |
+| `GlobalState`, the run's store | A `str` fixed when the graph is built | True where the key holds a value, a null included |
+| `dict<K, V>` | A `K` | True exactly where `get(store, key)` is a success, a key holding null included |
+| `set<T>` | A `T` | True where `key` is a member of the set |
+
+A list has no candidate (`operator.no_candidate`): `has` does not search
+one.
+
+The store is asked where `inject global_state` is: in a node's hooks and
+a source's body, and in a graph where it is built, evaluated once then,
+in the order written, before any node of that graph starts. The key is
+fixed when the graph is built: in a hook or a value function it is a
+constant expression, of literals, enum members, constants, generic value
+parameters and the enclosing function's own `const` parameters. Asking
+the store wakes no node and is no temporal input. The key `"run.output"`
+is the run's: a program that names it is rejected with
 `store.reserved_key`. Proposed, with the language's TIME-12: in source,
 when its graph is built, or as the call is evaluated.
 
@@ -1142,23 +1151,34 @@ Type Args:
     K: The type of `key`. It is inferred.
 
 Args:
-    store: The run's store, `global_state`.
-    key: The key asked about.
+    store: The run's store, `global_state`, a dictionary or a set.
+    key: The key or member asked about.
 
 Returns:
-    True where the key holds a value, a null included.
+    True where the store or dictionary holds `key` (a null included), or
+    where the set holds `key` as a member.
 
 Ticks:
-    In a graph a call is made once, where the graph is built, and is
-    given no connection (`connection.as_constant`): the answer is a
-    constant, which ticks once, when the graph starts, and the store is
-    not asked again.
+    For a dictionary or a set given a connection in a graph, the call is
+    lifted: a tick of either argument activates it, and each admitted
+    evaluation publishes its answer, one equal to the last included.
+    For the run's store in a graph, the call is made once where the graph
+    is built, and is given no connection (`connection.as_constant`): the
+    answer is a constant, which ticks once, when the graph starts, and
+    the store is not asked again.
 
 Validity:
-    It reads no connection.
+    Lifted, a dictionary or set call needs both `store` and `key` valid
+    and every aggregate operand or nested child complete: `has(limits,
+    name)` publishes nothing while `name` is not valid, whatever
+    `limits` holds. Even when both arguments are valid, a valid tuple
+    key with only its first required position set, or a partially
+    populated struct entry in the dictionary (even when looking up
+    another key), holds the call back in silence until that aggregate is
+    `all_valid`. For the run's store, it reads no connection.
 
 Examples:
-    The node asks before each `put`.
+    The node asks the store before each `put`.
 
     ~~~hgl
     fn held_before(value: i64) -> bool {
@@ -1172,8 +1192,34 @@ Examples:
     assert eval held_before(value: [3, 7]) == [false, true]
     ~~~
 
+    A dictionary, a key holding null included, and a set.
+
+    ~~~hgl
+    let limits: dict<str, i64> = {"ask": 101, "bid": 100}
+    let unset: dict<str, i64?> = {"ask": null}
+    let holidays: set<date> = {@2026-12-25,}
+    assert has(limits, "bid")
+    assert !has(limits, "mid")
+    assert has(unset, "ask")
+    assert has(holidays, @2026-12-25)
+    assert !has(holidays, @2026-12-26)
+    ~~~
+
+    Lifted in a graph, each admitted evaluation publishes its answer, and
+    nothing is published while the key is not valid.
+
+    ~~~hgl
+    fn listed(limits: dict<str, i64>, name: str) -> bool => has(limits, name)
+    assert eval listed(
+        limits: [{"bid": 100}, _, delta<dict<str, i64>>(removed: {"bid",})],
+        name: ["bid", "ask", _],
+    ) == [true, false, false]
+    assert eval listed(limits: [{"bid": 100}, _], name: [_, "bid"]) == [_, true]
+    ~~~
+
 Rules:
-    CAP-6, CRUN-7, CRUN-8, TIME-8, TIME-12, FN-1, FN-9
+    CAP-6, COLL-2, COLL-3, COLL-5, CRUN-7, CRUN-8, LIFT-11, TIME-8,
+    TIME-12, FN-1, FN-6, FN-9, FN-11, FN-12, ERR-6
 */
 export operator has<S, K>(store: S, key: K) -> bool
 
