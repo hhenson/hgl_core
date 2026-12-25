@@ -83,6 +83,7 @@ native impl const fn neg_(value: duration) -> duration
 
 # OPS-1: `+`.
 native impl const fn add_(lhs: str, rhs: str) -> str
+native impl const fn add_(lhs: bytes, rhs: bytes) -> bytes
 native impl const fn add_(lhs: duration, rhs: duration) -> duration
 native impl const fn add_(lhs: datetime, rhs: duration) -> datetime
 native impl const fn add_(lhs: date, rhs: duration) -> civil_datetime

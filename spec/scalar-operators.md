@@ -39,7 +39,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   division of a duration takes `zero` as NUM-12 says. A `str` and an `i64`
   give the text repeated that many times, the empty text for a count of
   zero; a count below zero is an HGL error with code
-  `numeric.out_of_range`.
+  `numeric.out_of_range`. Two `bytes` give the octets of the left, then those
+  of the right. None is checked or changed, so two parts of one UTF-8
+  character join to that character.
 - **OPS-2.** `<`, `<=`, `>`, `>=`, and `<=>` compare two values of one type
   among `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
   `civil_datetime`, and `duration`. Text is ordered by code point, so
@@ -359,6 +361,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | Operator | Operands | Result |
 | --- | --- | --- |
 | `+` | `str` and `str` | `str` |
+| `+` | `bytes` and `bytes` | `bytes` |
 | `+` | `duration` and `duration` | `duration` |
 | `+` | A `datetime`, `civil_datetime`, or `zoned_datetime` and a `duration`, in either order | That instant's type |
 | `+` | `date` and `duration`, in either order | `civil_datetime` |
@@ -523,6 +526,15 @@ Text is repeated a count, in either order (OPS-1):
 | `"ab" * 2`; `2 * "ab"` | `"abab"` |
 | `"ab" * 0` | `""` |
 | `"ab" * -1` | HGL error with code `numeric.out_of_range` |
+
+Two `bytes` are joined (OPS-1), with `ping` the `bytes` of `"PING"` and `none`
+those of `""`:
+
+| Expression | Result |
+| --- | --- |
+| `convert<bytes>("PI") + convert<bytes>("NG")` | `ping` |
+| `ping + none`; `none + ping` | `ping` |
+| `ping + "!"`; `ping * 2` | Rejects, `operator.no_candidate` |
 
 A date and a duration give a civil datetime (OPS-1, OPS-10):
 
