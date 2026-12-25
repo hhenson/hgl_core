@@ -35,6 +35,7 @@ source is `hgl/`.
 | `recorded_ticks` | Absolute recording times for published nullable deltas |
 | `record_eval` | Empty recordings and retention of earlier recorded deltas |
 | `conversions` | Rounding, scalar text and number conversions, enum names and numbers, and conversion failures |
+| `number_bytes` | Conversions between `i64` and `bytes` for sizes 1 to 8, byte orders, signedness, multi-piece `bytes`, lifted calls, `ByteOrder` conversions and failure messages |
 | `type_values` | Canonical type text, identity, cold defaults and ordinary Type fields |
 | `formatting` | Direct formatting and the formatting reference examples |
 | `structural_conversion` | Collection text, component conversions and iteration order |

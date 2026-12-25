@@ -104,28 +104,41 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 - **OPS-6.** Core's conversions yield what the third table below says.
   The text of a number is all of the text: nothing stands before or
   after it, a space among them. The text a number converts to converts back
-  to that number, a NaN to a NaN.
+  to that number, a NaN to a NaN. What `convert<bytes>` gives converts back
+  to the same number under the same `order` and `signed`. `bytes` to `i64`
+  reads raw octets, not decimal digits, and accepts any length from 1 to 8
+  octets without failing on fewer than expected; the caller checks the
+  length first.
 - **OPS-7.** A conversion is configured as division is (NUM-3, NUM-9).
   Options select how an `f64` is rounded to an `i64` and what a NaN becomes,
   an error or a sentinel value. A conversion can fail: an `f64` that is NaN,
   an infinity, or outside `i64` once rounded; text that is not what the
   third table reads as the type asked for; bytes that are not well-formed
-  UTF-8. Proposed: an `i64` that is no member's number fails its
-  conversion to an enum. Its error policy is
+  UTF-8; bytes converted to `i64` with no octets, more than 8 octets, or 8
+  unsigned octets holding more than an `i64` does; an `i64` converted to
+  `bytes` with a `size` outside 1 to 8, a number too large for `size`, or
+  one below zero without `signed`. For `i64` and `bytes`, the error message
+  names the size and the number. Proposed: an `i64` that is no member's
+  number fails its conversion to an enum. Its error policy is
   checked wherever it can be: the conversion then returns `result<T, error>`,
   and a failure is an Err, ordinary result data (NUM-10). A policy under
   which a failure escapes instead is an option.
 - **OPS-8.** The options of a conversion are those of the fourth table below.
-  Each is given as a named argument, and declared by the conversions that
-  use it. `rounding` is a `Rounding` and `invalid` an `InvalidPolicy`, each
+  Each is declared by the conversions that use it. `rounding` is a
+  `Rounding`, `order` a `ByteOrder`, and `invalid` an `InvalidPolicy`, each
   an enum of the members shown. `invalid` determines the result type and is
   resolved during source checking, as NUM-9 does for division: it is a
   generic value parameter of those conversions, and a call gives it a
-  compile-time constant. `rounding` and `nan` are ordinary parameters.
-  In composition a connection given to either is an input of the lifted
-  call. A tick of that input can publish a new result with the retained
-  value. While the input is invalid its default applies (FN-6, FN-11).
-  A conversion that cannot fail returns T.
+  compile-time constant, in parentheses or in braces. `rounding` and `nan`
+  are ordinary named parameters. In composition a connection given to
+  either is an input of the lifted call. A tick of that input can publish a
+  new result with the retained value. While the input is invalid its default
+  applies (FN-6, FN-11). `size`, `order`, and `signed` are configuration
+  parameters (FN-18): they are written in braces only, never in parentheses
+  (`argument.unknown`), and never given a connection
+  (`connection.as_constant`). `size` has no default, so
+  `convert<bytes>(258)` rejects with `operator.no_candidate`. A conversion
+  that cannot fail returns T.
 - **OPS-9.** Same-type temporal addition and subtraction may select an
   `invalid: .identity`, a const generic `InvalidInputPolicy` whose member is
   `identity`. Addition requires a value `add_(T, T) -> T`;
@@ -383,11 +396,11 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 
 | `convert` from | To |
 | --- | --- |
-| `i64` | `f64`, `bool`, `str`, an enum |
+| `i64` | `f64`, `bool`, `str`, `bytes`, an enum |
 | `f64` | `i64`, `bool`, `str` |
 | `bool` | `i64`, `f64`, `str` |
 | `str` | `i64`, `f64`, `bool`, `bytes` |
-| `bytes` | `str` |
+| `bytes` | `str`, `i64` |
 | `date` | `datetime` |
 | `datetime` | `date` |
 | `tenor` | `str` |
@@ -404,6 +417,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | Conversion | Yields |
 | --- | --- |
 | `i64` to `f64` | The nearest `f64` |
+| `i64` to `bytes` | The number in `size` octets, the highest first unless `order: .little`, and in two's complement where `signed: true` |
 | `f64` to `i64` | The integer its rounding selects (OPS-7) |
 | `i64` or `f64` to `bool` | False for zero, true otherwise; NaN is true |
 | `bool` to `i64` or `f64` | 0 or 1 |
@@ -414,6 +428,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `str` to `f64` | The `f64` nearest the number the text writes, a tie to the even one: a float or an integer literal, after one optional `-`: `"2.5"`, `"-1e5"`, `"3"`. One that rounds to an infinity fails, as its literal is rejected (the language's LEX-20). `"nan"` is a NaN, and `"inf"` and `"-inf"` are the infinities |
 | `str` to `bool` | True for `"true"` and false for `"false"` |
 | `str` to `bytes`, `bytes` to `str` | UTF-8 |
+| `bytes` to `i64` | The number its octets hold, 1 to 8 of them, the highest first unless `order: .little`, and in two's complement where `signed: true` |
 | `date` to `datetime` | The start of that date, in UTC |
 | `datetime` to `date` | The date of the instant, in UTC |
 | `tenor` to `str` | Its text, in its largest units (TEN-9) |
@@ -434,6 +449,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | --- | --- | --- | --- |
 | `rounding` | `f64` to `i64` | `.truncate`, toward zero; `.floor`, toward negative infinity; `.ceiling`, toward positive infinity; `.half_even`, to the nearest, a tie to the even integer; `.half_up`, to the nearest, a tie away from zero; `.half_down`, to the nearest, a tie toward zero | `.truncate` |
 | `nan` | `f64` to `i64` | An `i64?`: the value a NaN converts to. Null leaves a NaN to `invalid` | null |
+| `size` | `i64` to `bytes` | An `i64` from 1 to 8, configuration parameter (in braces only) | None: `convert<bytes>(258)` rejects with `operator.no_candidate` |
+| `order` | `i64` to `bytes`, `bytes` to `i64` | `ByteOrder`, configuration parameter (in braces only): `.big`, most significant octet first; `.little`, least significant octet first | `.big` |
+| `signed` | `i64` to `bytes`, `bytes` to `i64` | A `bool`, configuration parameter (in braces only): two's complement where true | `false` |
 | `invalid` | Every conversion that can fail (OPS-7) | `.error`: the conversion returns `result<T, error>`, and a failure is an Err carrying error code `convert.invalid`. `.fail`: it returns T, and a failure is an escaping HGL error with that code | `.error` |
 
 | `a <=> b` of two (OPS-14) | Asks of the parts | Outcome |
@@ -679,6 +697,19 @@ Their types are `result<i64, error>` for the first three, `i64`, and
 `result<f64, error>`. With `nan: 0` a NaN converts to 0; an infinity still
 fails. Deliberate source rejection: `convert<i64>(price, invalid: policy)`
 with `policy` no constant, which leaves the result type unresolved.
+
+An `i64` and its octets convert with configuration parameters in braces
+(OPS-4, OPS-6 to OPS-8):
+
+| Expression | Result |
+| --- | --- |
+| `convert<bytes>{size: 4, invalid: .fail}(258)` | The octets `0, 0, 1, 2` |
+| `convert<bytes>{size: 4, order: .little, invalid: .fail}(258)` | The octets `2, 1, 0, 0` |
+| `convert<i64>(convert<bytes>("\u{0}\u{0}\u{1}\u{2}"), invalid: .fail)` | `258` |
+| `convert<i64>(convert<bytes>("42"), invalid: .fail)` | `13362`: octets, not digits |
+| `convert<bytes>(258)` | Rejects, `operator.no_candidate` (`size` omitted) |
+| `convert<i64>(data, order: .little)` | Rejects, `argument.unknown` (`order` in parentheses) |
+| `convert<bytes>{size: width}(count)` with `width` a connection | Rejects, `connection.as_constant` |
 
 Accepted illustration of OPS-15 for a tuple, a fragment
 (`core_conformance.tuple_arithmetic`):
