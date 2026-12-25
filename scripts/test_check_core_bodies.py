@@ -7009,5 +7009,354 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
         )
 
 
+class Type16TupleDeltaUnitTests(unittest.TestCase):
+    """Pure-Python unit tests for TYPE-16 tuple-delta normalization, spread cardinality, and widening (#855)."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        if str(REPO_ROOT / "scripts") not in sys.path:
+            sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        import check_core_bodies as ccb
+
+        cls.ccb = ccb
+
+    def test_855_empty_and_variadic_tuple_delta_atomic_stripping(self) -> None:
+        ccb = self.ccb
+
+        # Empty tuple: `delta<tuple<>>` is `tuple<>`, which is composite under TYPE-9.
+        self.assertFalse(ccb._is_non_composite_type("delta<tuple<>>"))
+        self.assertEqual(ccb.normalize_type("delta<tuple<>>"), "tuple<>")
+        self.assertEqual(ccb.normalize_type("atomic<delta<tuple<>>>"), "atomic<tuple<>>")
+        self.assertEqual(ccb.normalize_type("atomic<tuple<>>"), "atomic<tuple<>>")
+
+        # Unconstrained or possibly-empty variadic tuple packs cannot strip `atomic<...>`.
+        for raw in (
+            "delta<tuple<...Ts>>",
+            "delta<tuple<...Ts>>?",
+            "delta<tuple<...Ts{0:*}>>",
+            "delta<tuple<...Ts{0}>>",
+            "delta<tuple<...Ts{0:2}>>",
+            "delta<tuple<...Ts, ...Us>>",
+        ):
+            with self.subTest(possibly_empty=raw):
+                self.assertFalse(ccb._is_non_composite_type(raw))
+                self.assertEqual(ccb.normalize_type(f"atomic<{raw}>"), f"atomic<{raw}>")
+
+        # Tuples with at least one fixed member or a pack with minimum >= 1 have an own delta type.
+        for raw in (
+            "delta<tuple<i64>>",
+            "delta<tuple<T>>",
+            "delta<tuple<i64, ...Ts>>",
+            "delta<tuple<...Ts, i64>>",
+            "delta<tuple<...Ts{1:*}>>",
+            "delta<tuple<...Ts{2}>>",
+            "delta<tuple<...Ts{1:3}>>",
+            "delta<tuple<...Ts{0:*}, ...Us{1:*}>>",
+            "delta<tuple<>?>",
+        ):
+            with self.subTest(nonempty=raw):
+                self.assertTrue(ccb._is_non_composite_type(raw))
+                self.assertEqual(ccb.normalize_type(f"atomic<{raw}>"), raw)
+
+        # Nested `delta<delta<tuple<...>>>` still preserves `atomic<...>` when possibly empty.
+        self.assertEqual(ccb.normalize_type("delta<delta<tuple<>>>"), "tuple<>")
+        self.assertEqual(ccb.normalize_type("delta<delta<tuple<...Ts>>>"), "delta<tuple<...Ts>>")
+        self.assertEqual(
+            ccb.normalize_type("atomic<delta<delta<tuple<...Ts>>>>"),
+            "atomic<delta<tuple<...Ts>>>",
+        )
+        self.assertEqual(
+            ccb.normalize_type("atomic<delta<delta<tuple<i64>>>>"),
+            "delta<tuple<i64>>",
+        )
+
+    def test_855_requires_guard_atomic_identity_for_empty_and_variadic_tuple_deltas(self) -> None:
+        ccb = self.ccb
+        req_eq = ccb.ReqCompare("==", "U", "atomic<U>")
+        req_ne = ccb.ReqCompare("!=", "U", "atomic<U>")
+
+        # Unconstrained `<...Ts>` and `{0:*}`: `U == atomic<U>` and `U != atomic<U>` are both unknown (None).
+        for bound_u in ("delta<tuple<...Ts>>", "delta<tuple<...Ts{0:*}>>"):
+            with self.subTest(unknown=bound_u):
+                self.assertIsNone(
+                    ccb.eval_requires(
+                        req_eq,
+                        {},
+                        set(),
+                        {"U": bound_u},
+                        symbolic_type_params=frozenset({"Ts"}),
+                    )
+                )
+                self.assertIsNone(
+                    ccb.eval_requires(
+                        req_ne,
+                        {},
+                        set(),
+                        {"U": bound_u},
+                        symbolic_type_params=frozenset({"Ts"}),
+                    )
+                )
+
+        # Concrete empty tuple: `delta<tuple<>>` normalizes to `tuple<> != atomic<tuple<>>`.
+        self.assertIs(
+            ccb.eval_requires(req_eq, {}, set(), {"U": "delta<tuple<>>"}),
+            False,
+        )
+        self.assertIs(
+            ccb.eval_requires(req_ne, {}, set(), {"U": "delta<tuple<>>"}),
+            True,
+        )
+
+        # Guaranteed-nonempty tuples: `delta<tuple<...>>` is atomic (`U == atomic<U>` is True).
+        for bound_u, syms in (
+            ("delta<tuple<...Ts{1:*}>>", frozenset({"Ts"})),
+            ("delta<tuple<i64, ...Ts>>", frozenset({"Ts"})),
+            ("delta<tuple<i64, str>>", frozenset()),
+        ):
+            with self.subTest(atomic=bound_u):
+                self.assertIs(
+                    ccb.eval_requires(
+                        req_eq, {}, set(), {"U": bound_u}, symbolic_type_params=syms
+                    ),
+                    True,
+                )
+                self.assertIs(
+                    ccb.eval_requires(
+                        req_ne, {}, set(), {"U": bound_u}, symbolic_type_params=syms
+                    ),
+                    False,
+                )
+
+    def test_855_tuple_delta_updated_type_preserves_spread_cardinality(self) -> None:
+        ccb = self.ccb
+        cases = (
+            (["...Ts{1:*}"], "tuple<...delta<Ts>?{1:*}>"),
+            (["...Ts{ 1 : * }"], "tuple<...delta<Ts>?{1:*}>"),
+            (["...Ts{0:*}"], "tuple<...delta<Ts>?{0:*}>"),
+            (["...Ts{2}"], "tuple<...delta<Ts>?{2}>"),
+            (["...Ts{1:3}"], "tuple<...delta<Ts>?{1:3}>"),
+            (["...i64{1:*}"], "tuple<...i64?{1:*}>"),
+            (["...list<str>{2:*}"], "tuple<...delta<list<str>>?{2:*}>"),
+            (["...f64?{1:*}"], "tuple<...delta<f64?>?{1:*}>"),
+            (
+                ["i64", "list<str>", "...Ts{1:*}"],
+                "tuple<i64?, delta<list<str>>?, ...delta<Ts>?{1:*}>",
+            ),
+            (
+                ["i64", "list<str>", "...Ts"],
+                "tuple<i64?, delta<list<str>>?, ...delta<Ts>?>",
+            ),
+        )
+        for members, expected in cases:
+            with self.subTest(members=members):
+                actual = ccb.tuple_delta_updated_type(members)
+                self.assertEqual(actual, expected)
+                self.assertEqual(ccb.normalize_type(actual), expected)
+
+    def test_855_delta_types_do_not_widen_elementwise(self) -> None:
+        ccb = self.ccb
+
+        # TYPE-16b: own-delta types are invariant in T (no elementwise widening across delta<...>).
+        for given, exp, expected in (
+            ("delta<tuple<i64, str>>", "delta<tuple<f64, str>>", False),
+            ("delta<tuple<i64, str>>", "delta<tuple<i64?, str>>", False),
+            ("delta<tuple<i64, str>>", "delta<tuple<i64, str>>", True),
+            ("delta<tuple<i64, str>>", "delta<tuple<i64, str>?>", True),
+            ("delta<tuple<i64, str>>", "delta<tuple<f64, str>?>", False),
+            ("tuple<i64?, str?>", "delta<tuple<i64, str>>", True),
+            ("tuple<i64?, str?>", "delta<tuple<f64, str>>", True),
+            ("tuple<i64?, str?>", "delta<tuple<i64, str>?>", True),
+            ("tuple<str, str>", "delta<tuple<i64, str>>", False),
+            ("tuple<i64>", "delta<tuple<i64, str>>", False),
+            ("delta<list<i64>>", "delta<list<f64>>", False),
+            ("delta<list<i64, 2>>", "delta<list<i64>>", False),
+            ("delta<list<i64, 2>>", "delta<list<i64, 3>>", False),
+            ("delta<list<i64, N>>", "delta<list<i64, 2>>", True),
+            ("delta<list<i64>>", "delta<list<i64>?>", True),
+            ("delta<list<i64>>", "delta<list<f64>?>", False),
+            ("delta<set<i64>>", "delta<set<f64>>", False),
+            ("delta<dict<i64, i64>>", "delta<dict<i64, f64>>", False),
+            ("delta<i64?>", "delta<f64?>", False),
+            ("i64", "delta<f64?>", True),
+        ):
+            with self.subTest(given=given, exp=exp):
+                self.assertEqual(ccb.concrete_type_may_widen_to(given, exp, {}), expected)
+
+        self.assertFalse(
+            ccb.concrete_type_may_widen_to(
+                "delta<Sub>", "delta<Base>", {"Sub": "Base"}, struct_types={"Sub", "Base"}
+            )
+        )
+        self.assertTrue(
+            ccb.concrete_type_may_widen_to(
+                "delta<Sub>", "delta<Sub?>", {"Sub": "Base"}, struct_types={"Sub", "Base"}
+            )
+        )
+
+        # `unify_type_pattern` preserves the same delta invariance when widening is enabled.
+        self.assertFalse(
+            ccb.unify_type_pattern(
+                "delta<tuple<f64, str>>",
+                "delta<tuple<i64, str>>",
+                frozenset(),
+                {},
+                allow_widening=True,
+            )
+        )
+        self.assertFalse(
+            ccb.unify_type_pattern(
+                "delta<tuple<T, f64>>",
+                "delta<tuple<str, i64>>",
+                frozenset({"T"}),
+                {},
+                allow_widening=True,
+            )
+        )
+        self.assertFalse(
+            ccb.unify_type_pattern(
+                "delta<list<f64>>",
+                "delta<list<i64>>",
+                frozenset(),
+                {},
+                allow_widening=True,
+            )
+        )
+        self.assertTrue(
+            ccb.unify_type_pattern(
+                "delta<tuple<i64, str>?>",
+                "delta<tuple<i64, str>>",
+                frozenset(),
+                {},
+                allow_widening=True,
+            )
+        )
+        subst: dict[str, str] = {}
+        self.assertTrue(
+            ccb.unify_type_pattern(
+                "delta<T?>",
+                "delta<list<i64>>",
+                frozenset({"T"}),
+                subst,
+                allow_widening=True,
+            )
+        )
+        self.assertEqual(subst, {"T": "list<i64>"})
+        self.assertTrue(
+            ccb.unify_type_pattern(
+                "delta<tuple<i64, str>>",
+                "tuple<i64?, str?>",
+                frozenset(),
+                {},
+                allow_widening=True,
+            )
+        )
+        self.assertFalse(
+            ccb.unify_type_pattern(
+                "delta<list<T>>",
+                "delta<list<i64, 2>>",
+                frozenset({"T"}),
+                {},
+                allow_widening=True,
+            )
+        )
+        list_subst: dict[str, str] = {}
+        self.assertTrue(
+            ccb.unify_type_pattern(
+                "delta<list<T, N>>",
+                "delta<list<i64, 2>>",
+                frozenset({"T", "N"}),
+                list_subst,
+                allow_widening=True,
+            )
+        )
+        self.assertEqual(list_subst, {"T": "i64", "N": "2"})
+
+    def test_855_operator_return_inference_on_empty_and_variadic_tuple_deltas(self) -> None:
+        """Simulate the #855 `zz_dtup_val` probe end-to-end through `BodyAuditor._infer_operator_return`."""
+        ccb = self.ccb
+
+        param_w = ccb.ParamSpec(
+            name="w", type_str="U?", is_pack=False, is_named_pack=False, is_const=False, has_default=False
+        )
+        cand_atomic = ccb.CandidateSpec(
+            op="zz_dtup_val",
+            phase="const",
+            rel_path="zz_probe.hgl",
+            line=1,
+            signature="impl const fn zz_dtup_val<U>(w: U?) -> i64 requires U == atomic<U>",
+            generic_type_params=frozenset({"U"}),
+            const_generic_params=(),
+            config_params=(),
+            value_params=(param_w,),
+            return_type="i64",
+            requires_expr=ccb.ReqCompare("==", "U", "atomic<U>"),
+            is_native=False,
+        )
+        cand_non_atomic = ccb.CandidateSpec(
+            op="zz_dtup_val",
+            phase="const",
+            rel_path="zz_probe.hgl",
+            line=2,
+            signature="impl const fn zz_dtup_val<U>(w: U?) -> CmpResult requires U != atomic<U>",
+            generic_type_params=frozenset({"U"}),
+            const_generic_params=(),
+            config_params=(),
+            value_params=(param_w,),
+            return_type="CmpResult",
+            requires_expr=ccb.ReqCompare("!=", "U", "atomic<U>"),
+            is_native=False,
+        )
+        index = ccb.CoreIndex(
+            files=[],
+            exported_operators=set(),
+            private_operators={"zz_dtup_val"},
+            core_types=set(ccb.BUILTIN_SCALAR_TYPES) | {"CmpResult"},
+            enum_types={"CmpResult"},
+            native_types=set(),
+            struct_types=set(),
+            struct_bases={},
+            struct_fields={},
+            struct_generic_params={},
+            plain_fns={},
+            operator_params={"zz_dtup_val": (param_w,)},
+            operator_returns={"zz_dtup_val": "any"},
+            operator_generic_params={"zz_dtup_val": frozenset({"U"})},
+            operator_generic_param_order={"zz_dtup_val": ("U",)},
+            candidates={"zz_dtup_val": [cand_atomic, cand_non_atomic]},
+            constant_types={},
+            constant_values={},
+        )
+        dummy_src = b"const fn zz_dtup_caller() -> str => \"\""
+        dummy_node = ccb.Node(kind="FnDecl", start=0, end=len(dummy_src), children=[])
+        sf = ccb.SourceFileInfo(
+            rel_path="zz_probe.hgl",
+            abs_path=Path("zz_probe.hgl"),
+            source_bytes=dummy_src,
+            line_starts=(0,),
+            root=dummy_node,
+        )
+        auditor = ccb.BodyAuditor(index, sf, dummy_node, check_switch_eq=False)
+
+        for arg_ty, syms, expected_ret in (
+            ("delta<tuple<...Ts>>?", frozenset({"Ts"}), "any"),
+            ("delta<tuple<...Ts{0:*}>>?", frozenset({"Ts"}), "any"),
+            ("delta<tuple<>>?", frozenset(), "CmpResult"),
+            ("delta<tuple<...Ts{1:*}>>?", frozenset({"Ts"}), "i64"),
+            ("delta<tuple<i64, ...Ts>>?", frozenset({"Ts"}), "i64"),
+        ):
+            with self.subTest(arg_ty=arg_ty):
+                auditor.generic_params = syms
+                inferred = auditor._infer_operator_return(
+                    "zz_dtup_val",
+                    (arg_ty,),
+                    {},
+                    set(),
+                    {},
+                    expected_type=None,
+                    has_temporal_arg=False,
+                )
+                self.assertEqual(inferred, expected_ret)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

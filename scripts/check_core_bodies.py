@@ -785,8 +785,50 @@ def split_generic_type(ty: str) -> tuple[str, list[str]] | None:
     return head, split_top_level(ty[lt_idx + 1 : -1])
 
 
-# TYPE-16b: the generic types whose delta is a type of its own (`tuple<>` normalizes away).
-OWN_DELTA_HEADS = ("list", "set", "dict", "tuple")
+# TYPE-16b: the generic types whose delta is always a type of its own.
+# A tuple's delta is a type of its own only when it has a guaranteed position.
+OWN_DELTA_HEADS = ("list", "set", "dict")
+
+
+def _format_pack_cardinality(minimum: int, maximum: int | None) -> str:
+    if maximum == minimum:
+        return f"{{{minimum}}}"
+    if maximum is None:
+        return f"{{{minimum}:*}}"
+    return f"{{{minimum}:{maximum}}}"
+
+
+def _tuple_has_guaranteed_position(members: list[str]) -> bool:
+    """True when `tuple<members>` has at least one position in every instantiation."""
+    for member in members:
+        m = member.strip()
+        if not m:
+            continue
+        if not m.startswith("..."):
+            return True
+        card = _pack_cardinality(m[3:])
+        if card is not None and card[1] >= 1:
+            return True
+    return False
+
+
+def _is_own_delta_inner(
+    inner: str,
+    struct_types: frozenset[str] | set[str] = frozenset(),
+) -> bool:
+    """True when `delta<inner>` is a type of its own under TYPE-16b."""
+    t = inner.strip()
+    if t.endswith("?") or t in struct_types:
+        return True
+    igen = split_generic_type(t)
+    if igen is None:
+        return False
+    ihead, iargs = igen
+    if ihead in OWN_DELTA_HEADS or ihead in struct_types:
+        return True
+    if ihead == "tuple":
+        return _tuple_has_guaranteed_position(iargs)
+    return False
 
 
 def tuple_delta_updated_type(
@@ -797,11 +839,22 @@ def tuple_delta_updated_type(
     """The type of `updated` in `delta<tuple<members>>` (TYPE-16c): each member's delta, or null."""
     deltas = []
     for member in members:
-        spread = "..." if member.startswith("...") else ""
-        delta = normalize_type(
-            f"delta<{member.removeprefix('...')}>", non_composite_named, struct_types
-        )
-        deltas.append(spread + (delta if delta.endswith("?") else f"{delta}?"))
+        m = member.strip()
+        spread = ""
+        suffix = ""
+        elem = m
+        if m.startswith("..."):
+            spread = "..."
+            raw = m[3:].strip()
+            card = _pack_cardinality(raw)
+            if card is not None:
+                elem, minimum, maximum = card
+                suffix = _format_pack_cardinality(minimum, maximum)
+            else:
+                elem = raw
+        delta = normalize_type(f"delta<{elem}>", non_composite_named, struct_types)
+        delta_opt = delta if delta.endswith("?") else f"{delta}?"
+        deltas.append(f"{spread}{delta_opt}{suffix}")
     return f"tuple<{', '.join(deltas)}>"
 
 
@@ -824,18 +877,10 @@ def _is_non_composite_type(
         if head in non_composite_named or head in ("result", "atomic"):
             return True
         # TYPE-16b: only a delta that is a type of its own (nullable, list, set, dict, struct,
-        # tuple with a position) is atomic; `delta<T>` on a generic parameter stays unresolved
-        # until T is known.
+        # tuple with a guaranteed position) is atomic; `delta<T>` on a generic parameter or a
+        # possibly-empty tuple stays unresolved until its inner type is known.
         if head == "delta" and len(args) == 1:
-            inner = args[0].strip()
-            if inner.endswith("?"):
-                return True
-            if inner in struct_types:
-                return True
-            igen = split_generic_type(inner)
-            if igen is not None and (igen[0] in OWN_DELTA_HEADS or igen[0] in struct_types):
-                return True
-            return False
+            return _is_own_delta_inner(args[0], struct_types)
     return False
 
 
@@ -886,12 +931,8 @@ def normalize_type(
         card = _pack_cardinality(ty[3:])
         if card is not None:
             elem, minimum, maximum = card
-            suffix = (
-                str(minimum)
-                if maximum == minimum
-                else f"{minimum}:*" if maximum is None else f"{minimum}:{maximum}"
-            )
-            return f"...{normalize_type(elem, non_composite_named, struct_types)}{{{suffix}}}"
+            suffix = _format_pack_cardinality(minimum, maximum)
+            return f"...{normalize_type(elem, non_composite_named, struct_types)}{suffix}"
         return f"...{normalize_type(ty[3:], non_composite_named, struct_types)}"
     if ty.startswith("const fn("):
         return f"const {normalize_type(ty[len('const '):], non_composite_named, struct_types)}"
@@ -953,13 +994,8 @@ def normalize_type(
                 if ihead == "delta" and len(iargs) == 1:
                     d_inner = iargs[0].strip()
                     d_gen = split_generic_type(d_inner)
-                    if (
-                        d_inner.endswith("?")
-                        or d_inner in struct_types
-                        or (
-                            d_gen is not None
-                            and (d_gen[0] in OWN_DELTA_HEADS or d_gen[0] in struct_types)
-                        )
+                    if _is_own_delta_inner(d_inner, struct_types) or (
+                        d_gen is not None and d_gen[0] == "tuple"
                     ):
                         return inner
                 if ihead == "rolling_window" and len(iargs) >= 2:
@@ -2543,6 +2579,40 @@ def exact_param_may_match(given: str, exp: str) -> bool:
     return False
 
 
+def _invariant_type_may_equal(given: str, exp: str) -> bool:
+    """True if `given` and `exp` may denote the exact same type (no widening, no TYPE-10 decay)."""
+    given = given.strip()
+    exp = exp.strip()
+    if given in ("unknown", "...unknown"):
+        return True
+    if given == exp:
+        return True
+    if given.endswith("?") and exp.endswith("?"):
+        return _invariant_type_may_equal(given[:-1], exp[:-1])
+    g_gen = split_generic_type(given)
+    e_gen = split_generic_type(exp)
+    if g_gen is not None and e_gen is not None:
+        g_head, g_args = g_gen
+        e_head, e_args = e_gen
+        if g_head == e_head:
+            if g_head == "rolling_window":
+                if len(g_args) == 2:
+                    g_args = [g_args[0], g_args[1], g_args[1]]
+                if len(e_args) == 2:
+                    e_args = [e_args[0], e_args[1], e_args[1]]
+            if len(g_args) == len(e_args):
+                const_idxs = _const_arg_indices(g_head, len(g_args))
+                for idx, (ga, ea) in enumerate(zip(g_args, e_args)):
+                    if idx in const_idxs:
+                        if not const_type_args_may_equal(ga, ea):
+                            return False
+                    else:
+                        if not _invariant_type_may_equal(ga, ea):
+                            return False
+                return True
+    return False
+
+
 def concrete_type_may_widen_to(
     given: str,
     exp: str,
@@ -2641,6 +2711,12 @@ def concrete_type_may_widen_to(
                 struct_types,
                 struct_generic_params,
             )
+        # TYPE-16b: an own-delta type is invariant in `T`; do not fall through to
+        # elementwise generic argument widening.
+        g_gen = split_generic_type(given)
+        if g_gen is not None and g_gen[0] == "delta" and len(g_gen[1]) == 1:
+            return _invariant_type_may_equal(g_gen[1][0], value_type)
+        return False
     # Struct inheritance (`Sub -> Base`).
     cur = given
     seen = {cur}
@@ -2727,6 +2803,7 @@ def unify_type_pattern(
     *,
     allow_widening: bool = False,
     allow_unknown_const: bool | None = None,
+    allow_list_decay: bool = True,
     struct_bases: dict[str, str] | None = None,
     deferred_const_checks: list[tuple[str, str]] | None = None,
     non_composite_named: frozenset[str] | set[str] = frozenset(),
@@ -2791,6 +2868,7 @@ def unify_type_pattern(
             subst,
             allow_widening=allow_widening,
             allow_unknown_const=unk_const,
+            allow_list_decay=allow_list_decay,
             struct_bases=sb,
             deferred_const_checks=deferred_const_checks,
             non_composite_named=non_composite_named,
@@ -2881,8 +2959,31 @@ def unify_type_pattern(
                     concrete, pattern, sb, non_composite_named, struct_types, struct_generic_params
                 )
             return False
+        # TYPE-16b: an own-delta type is invariant in `T`, except `delta<V>` widens to `delta<V?>`.
+        if p_head == "delta" and len(p_args) == 1 and len(c_args) == 1:
+            if allow_widening and not (type_identifiers(pattern) & generic_params):
+                return concrete_type_may_widen_to(
+                    concrete, pattern, sb, non_composite_named, struct_types, struct_generic_params
+                )
+            pa, ca = p_args[0], c_args[0]
+            if allow_widening and pa.endswith("?") and not ca.endswith("?"):
+                pa = pa[:-1]
+            return unify_type_pattern(
+                pa,
+                ca,
+                generic_params,
+                subst,
+                allow_widening=False,
+                allow_unknown_const=unk_const,
+                allow_list_decay=False,
+                struct_bases=sb,
+                deferred_const_checks=deferred_const_checks,
+                non_composite_named=non_composite_named,
+                struct_types=struct_types,
+                struct_generic_params=struct_generic_params,
+            )
         # TYPE-10: a fixed-size list is admitted at an unsized list parameter.
-        if p_head == "list" and len(p_args) == 1 and len(c_args) == 2:
+        if allow_list_decay and p_head == "list" and len(p_args) == 1 and len(c_args) == 2:
             c_args = c_args[:1]
         # TYPE-11: omitted minimum equals maximum (allows generic rolling_window<V, Max, Min>
         # to unify with rolling_window<V, Max>, and vice versa when Min == Max).
@@ -2913,6 +3014,7 @@ def unify_type_pattern(
                     subst,
                     allow_widening=allow_widening,
                     allow_unknown_const=unk_const,
+                    allow_list_decay=allow_list_decay,
                     struct_bases=sb,
                     deferred_const_checks=deferred_const_checks,
                     non_composite_named=non_composite_named,
@@ -2926,7 +3028,11 @@ def unify_type_pattern(
             concrete, pattern, sb, non_composite_named, struct_types, struct_generic_params
         )
     if unk_const:
-        return exact_param_may_match(concrete, pattern)
+        return (
+            exact_param_may_match(concrete, pattern)
+            if allow_list_decay
+            else _invariant_type_may_equal(concrete, pattern)
+        )
     return exact_param_match(concrete, pattern)
 
 
