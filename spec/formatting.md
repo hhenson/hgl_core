@@ -127,8 +127,8 @@ impl fn format<...As, ...Ks>{
   is written as its constructor (TYPE-16), omitting empty or null
   properties. For a tuple with positions, `convert<str>` writes its
   delta as its constructor too. It omits `updated` where every position
-  is null and `removed` where empty. Conformance planned. The delta of
-  `tuple<>` is still written `()`. Core gives no text for a struct's delta.
+  is null and `removed` where empty. The delta of `tuple<>` is still
+  written `()`. Core gives no text for a struct's delta.
   Other values use their type's `convert<str>`, core's or a candidate
   the program declares for a type of its own. Where the type has no
   conversion, the call rejects where it is compiled.
