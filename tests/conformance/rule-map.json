@@ -3561,6 +3561,7 @@
           "core_conformance::delta_text_from_collection_ticks",
           "core_conformance::delta_text_from_nullable_list_ticks",
           "core_conformance::delta_text_uses_property_iteration_order",
+          "core_conformance::delta_tuple_constructor_text",
           "core_conformance::empty_and_nested_collection_text",
           "core_conformance::empty_tuple_text_writes_parentheses",
           "core_conformance::error_text_writes_its_constructor",
@@ -10181,6 +10182,7 @@
           "core_conformance::delta_text_from_collection_ticks",
           "core_conformance::delta_text_from_nullable_list_ticks",
           "core_conformance::delta_text_uses_property_iteration_order",
+          "core_conformance::delta_tuple_constructor_text",
           "core_conformance::keyed_map_keeps_nested_result_deltas"
         ],
         "language_accepted": [
@@ -10303,6 +10305,7 @@
           "core_conformance::delta_set_constructor_text",
           "core_conformance::delta_text_from_collection_ticks",
           "core_conformance::delta_text_from_nullable_list_ticks",
+          "core_conformance::delta_tuple_constructor_text",
           "core_conformance::ordinary_type_field",
           "core_conformance::type_identity_and_keys"
         ],
@@ -11113,7 +11116,7 @@
     "conformance.runtime::whole_struct_is_held_once"
   ],
   "suite_counts": {
-    "core_conformance": 327,
+    "core_conformance": 328,
     "language_accepted": 302,
     "language_rejected": 643,
     "runtime": 560,
