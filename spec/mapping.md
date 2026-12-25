@@ -403,6 +403,20 @@ of `T?`.
   A reader that already selects it follows the same endpoint through
   that gap (the language's TIME-10).
 
+  A child may give a reference (the language's FN-16), as where `f`
+  returns the result of a node marked `-> ref` (FN-7). Its entry then
+  observes the endpoint designated, as an ordinary reader of that result
+  does (END-10). The entry holds what that endpoint holds, and publishes
+  where that endpoint publishes, though the child does not run in that
+  cycle. So the result's delta has in `updated` each key whose child
+  designates an endpoint that published, and two children that designate
+  one endpoint are both in it. Where a child comes to designate another
+  endpoint that holds a value, its key is in `updated` with that value,
+  whether or not the endpoint publishes in that cycle. Where the endpoint
+  it now designates holds none, or the designation is empty, the entry is
+  not valid, and its key is in `removed` if it was valid before. A repeat
+  of the designation gives nothing.
+
   A whole read omits invalid entries (TIME-1). When a price clears and
   another remains, the dictionary's delta names the first key in
   `removed` (TIME-7). The key still belongs to the result. A second
