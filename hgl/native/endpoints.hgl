@@ -624,9 +624,8 @@ language's CTRL-2). A delta that names no change, given to a valid endpoint,
 moves no `last_modified`.
 
 A reader outside a temporal `if` that selects a valid result gets the
-selection cycle's time, even when the result is silent then. With
-`tick_on_change: false` it gets the selected result's own
-`last_modified` (the language's CTRL-13).
+selection cycle's time, even when the result is silent then (the
+language's CTRL-13).
 
 While the endpoint is not valid, before its first tick and after an invalidation,
 the time is null.
@@ -651,8 +650,7 @@ Returns:
     The UTC evaluation time of the publication the endpoint holds, or of the
     activation cycle for a held valid non-signal branch input, including
     either window kind and even when the producer is silent, or of the
-    cycle in which an `if` read from outside selects a valid result by
-    default; null where the endpoint is not valid.
+    cycle in which an `if` read from outside selects a valid result; null where the endpoint is not valid.
 
 Validity:
     Nothing is required valid: an endpoint that is not valid gives null.
