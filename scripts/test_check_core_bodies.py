@@ -3921,7 +3921,8 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                     "    assert rb_p_sym(1, 2) == 2\n"
                     "    assert rb_p_sym(\"a\", \"b\") == 1\n"
                     "    assert rb_p_sym_disj(true, false) == 1\n"
-                    "    assert eval rb_p_dtup() == [11]\n"
+                    "    assert eval rb_p_tup() == [11]\n"
+                    "    assert eval rb_p_dtup() == [6]\n"
                     "    assert eval rb_p_dlist() == [6]\n"
                     "    assert eval run_only_i() == [6]\n"
                     "    assert eval run_only_s() == [6]\n"
@@ -3931,7 +3932,7 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                     encoding="utf-8",
                 )
                 run_base = subprocess.run(
-                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_rb_5828_base::t", str(mut_core), str(base_prog)],
+                    [self.hgl_bin, "test", "--target", "hgraph", "--test", "probe_rb_5828_base::t", str(mut_core), str(base_prog)],
                     capture_output=True,
                     text=True,
                     check=False,
@@ -3952,7 +3953,8 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                     "    assert rb_p_sym(1, 2) == 81\n"
                     "    assert rb_p_sym(\"a\", \"b\") == 1\n"
                     "    assert rb_p_sym_disj(true, false) == 1\n"
-                    "    assert eval rb_p_dtup() == [0]\n"
+                    "    assert eval rb_p_tup() == [0]\n"
+                    "    assert eval rb_p_dtup() == [6]\n"
                     "    assert eval rb_p_dlist() == [6]\n"
                     "    assert eval run_only_i() == [6]\n"
                     "    assert eval run_only_s() == [6]\n"
@@ -3962,7 +3964,7 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                     encoding="utf-8",
                 )
                 run_redir = subprocess.run(
-                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_rb_5828_redir::t", str(mut_core), str(redir_prog)],
+                    [self.hgl_bin, "test", "--target", "hgraph", "--test", "probe_rb_5828_redir::t", str(mut_core), str(redir_prog)],
                     capture_output=True,
                     text=True,
                     check=False,
