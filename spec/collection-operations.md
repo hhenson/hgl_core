@@ -2,11 +2,13 @@
 
 Status: COLL-1 through COLL-10 are agreed, but for the sentences of COLL-8
 and COLL-9 that begin "Proposed:". The declarations are reference
-declarations: `hgl/` declares `has` with the store's candidate alone
-([capabilities](capabilities.md), CAP-6), `make_set_` and `make_dict_`
-with the candidates shown, `add_` for lists and dictionaries and `sub_` for
-dictionaries, and none of `len`, `remove` or `in_`, nor `add_` or `sub_`
-for a set.
+declarations: `hgl/` declares `len`, `has` (with the store's candidate of
+[capabilities](capabilities.md) CAP-6, and the dictionary and set
+candidates shown), `remove` (its operator without `var` until
+hgl-compiler#1052 and hgl_core#187; each candidate marks `var`),
+`make_set_` and `make_dict_` with the candidates shown, `add_` for lists
+and dictionaries and `sub_` for dictionaries, and none of `in_`, nor
+`add_` or `sub_` for a set.
 
 ## Scope and API
 
@@ -232,10 +234,10 @@ candidates of `make_set_` and `make_dict_` are written in HGL; that of
 
 ## Examples
 
-Accepted illustration, complete module. Nothing declares `len`, `remove`,
-`difference` or `in_` yet, nor `has` of a dictionary or of a set, and no
-compiler parses `in` yet, so no compiler accepts it, and no execution is
-claimed:
+Accepted illustration, complete module. Its `len`, `has` and `remove` calls
+and traces are core conformance (`collection_operations`). Nothing declares
+`difference` or `in_` yet, and no compiler parses `in` yet, so no compiler
+accepts the whole module, and no execution is claimed:
 
 ```hgl
 module examples.collections
