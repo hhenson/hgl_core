@@ -80,6 +80,43 @@ native impl fn map<R, ...Ps, ...As, const key: str = "key">{
                                                    list<Ps[arg]>, list<strip_null(Ps[arg])>} }
           && !each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg]>} }
 
+# Keyed, for a function that gives no result: a child for each key, and no
+# result of the map (MAP-10).
+native impl fn map<K, ...Ps, ...As, const key: str = "key">{
+    const join: Join = .inner,
+    keys: set<K>? = null,
+}(f: fn(...{Ps}), args: ...{As for f without key})
+    requires any arg in arg_keys(As) { As[arg] == dict<K, Ps[arg]> }
+          && each arg in arg_keys(As) { As[arg] in {Ps[arg], dict<K, Ps[arg]>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == K)
+
+# The same, for a parameter of `T?` given a `T` or a dictionary of `T`.
+native impl fn map<K, ...Ps, ...As, const key: str = "key">{
+    const join: Join = .inner,
+    keys: set<K>? = null,
+}(f: fn(...{Ps}), args: ...{As for f without key})
+    requires any arg in arg_keys(As) { As[arg] in {dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
+          && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
+                                                   dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
+          && !each arg in arg_keys(As) { As[arg] in {Ps[arg], dict<K, Ps[arg]>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == K)
+
+# By position, for a function that gives no result (MAP-10).
+native impl fn map<...Ps, ...As, const key: str = "key">{
+    const join: Join = .inner,
+}(f: fn(...{Ps}), args: ...{As for f without key})
+    requires any arg in arg_keys(As) { As[arg] == list<Ps[arg]> }
+          && each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg]>} }
+
+# The same, for a parameter of `T?` given a `T` or a list of `T`.
+native impl fn map<...Ps, ...As, const key: str = "key">{
+    const join: Join = .inner,
+}(f: fn(...{Ps}), args: ...{As for f without key})
+    requires any arg in arg_keys(As) { As[arg] in {list<Ps[arg]>, list<strip_null(Ps[arg])>} }
+          && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
+                                                   list<Ps[arg]>, list<strip_null(Ps[arg])>} }
+          && !each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg]>} }
+
 # By position, over lists of one fixed size: written in HGL. One call of
 # `f` for each position, each given a pack made from `f`'s own parameters.
 impl fn map<R, N, ...Ps, ...As, const key: str = "key">{
