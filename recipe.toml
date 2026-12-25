@@ -9,7 +9,7 @@ repo = "hgl_core"
 unit = "repository"
 env = { HGL_HGRAPH_REPO = "hgraph", HGL_HGRAPH_TAG_FILE = "compiler:HGRAPH_TAG", HGL_HGRAPH_SCRIPTS_TREE = "9dc9f21c11eb09ba5f0dfff0eaf0304b2d552ec9", CARGO_TERM_COLOR = "never" }
 
-# The pins are v2's: hgl-compiler main at 57b3d29d, after release 2026.12.14
+# The pins are v2's: hgl-compiler main at d36fa74f, after release 2026.12.14
 # (HGRAPH_TAG 0.9.41).
 # Only fetched when provisioning a missing SDK.
 [[source]]
@@ -20,7 +20,7 @@ sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
 [[git]]
 name = "compiler"
 repo = "hgl-compiler"
-rev = "57b3d29d7b59d5639c63d12f23cd3a96e8c371fb"
+rev = "d36fa74f5428600f73e8517a2c2e3f06a81bcc7c"
 cargo = true
 
 [[git]]
