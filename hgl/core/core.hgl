@@ -242,8 +242,13 @@ What a conversion that can fail does with a failure: the `invalid` option of `co
 A conversion fails where its value has no `T`: an `f64` that is a NaN,
 unless the `nan` option gives it an `i64`, an infinity, or outside `i64`
 once rounded; text that writes no value of
-the type asked for; bytes that are not well-formed UTF-8. The option is
-given as a named argument, `convert<i64>(text, invalid: .fail)`. It is a
+the type asked for; bytes that are not well-formed UTF-8; bytes converted
+to `i64` with no octets, more than 8 octets, or 8 unsigned octets holding
+more than an `i64` does; or an `i64` converted to `bytes` with a `size`
+outside 1 to 8, below zero without `signed`, or too large for `size`.
+The option is given as a named argument, in parentheses or in braces:
+`convert<i64>(text, invalid: .fail)` or
+`convert<bytes>{size: 4, invalid: .fail}(258)`. It is a
 constant, fixed where the call is checked, since it decides the result's
 type. With none given it is `.error`. A conversion that cannot fail
 returns `T` and takes no `invalid`.
@@ -274,6 +279,42 @@ export enum InvalidPolicy {
         OPS-8
     */
     fail,
+}
+
+/**
+Which octet of a whole number comes first: the `order` option of `convert`.
+
+It is a configuration parameter, written in braces on a conversion between
+`i64` and `bytes`: `convert<bytes>{size: 4, order: .little}(258)` or
+`convert<i64>{order: .little}(data)`. With none given it is `.big`, the
+most significant octet first. Because it is a configuration parameter, it
+is written in braces only and never given a connection.
+
+Examples:
+    ~~~hgl
+    assert convert<bytes>{size: 4, order: .big, invalid: .fail}(258) == convert<bytes>("\u{0}\u{0}\u{1}\u{2}")
+    assert convert<bytes>{size: 4, order: .little, invalid: .fail}(258) == convert<bytes>("\u{2}\u{1}\u{0}\u{0}")
+    assert convert<i64>{order: .little, invalid: .fail}(convert<bytes>("\u{2}\u{1}\u{0}\u{0}")) == 258
+    ~~~
+
+Rules:
+    OPS-6, OPS-8, FN-18
+*/
+export enum ByteOrder {
+    /**
+    The most significant octet comes first; it is the default.
+
+    Rules:
+        OPS-6, OPS-8
+    */
+    big,
+    /**
+    The least significant octet comes first.
+
+    Rules:
+        OPS-6, OPS-8
+    */
+    little,
 }
 
 /**
@@ -3179,12 +3220,12 @@ other candidates. A call with no matching candidate rejects.
 
 | From | To |
 | --- | --- |
-| `i64` | `f64`, `bool`, `str`, an enum |
+| `i64` | `f64`, `bool`, `str`, `bytes`, an enum |
 | An enum | `i64`, `str` |
 | `f64` | `i64`, `bool`, `str` |
 | `bool` | `i64`, `f64`, `str` |
 | `str` | `i64`, `f64`, `bool`, `bytes` |
-| `bytes` | `str` |
+| `bytes` | `str`, `i64` |
 | `date` | `datetime` |
 | `datetime` | `date` |
 | `tenor` | `str` |
@@ -3200,8 +3241,21 @@ other candidates. A call with no matching candidate rejects.
 A conversion can fail where its value has no `T`: an `f64` that is a
 NaN, an infinity, or outside `i64` once rounded; a text that is not what
 the table under `Returns:` reads as the type asked for; bytes that are
-not well-formed UTF-8. Proposed (OPS-7): an integer that is no member's
-number fails its conversion to an enum.
+not well-formed UTF-8; bytes converted to `i64` with no octets, more
+than 8 octets, or 8 unsigned octets holding more than an `i64` does; an
+`i64` converted to `bytes` with a `size` outside 1 to 8, a number too
+large for `size`, or one below zero without `signed`. Proposed (OPS-7):
+an integer that is no member's number fails its conversion to an enum.
+
+`bytes` to `i64` reads raw octets, not decimal digits:
+`convert<i64>(convert<bytes>("42"), invalid: .fail)` is `13362`, not
+`42`. To read a number written as UTF-8 text in `bytes`, convert to
+`str` first: `convert<i64>(convert<str>(data))`.
+
+Too few octets do not fail: `convert<i64>` accepts any length from 1 to
+8 octets, so passing three octets where four were expected returns a
+number, and the wrong one. Check the length before converting, as the
+example below does.
 
 Type Args:
     T: The type to convert to. The call writes it.
@@ -3222,13 +3276,31 @@ Options:
     - `nan`: an `i64?`, the value a NaN becomes in an `f64` to an `i64`.
       Null when none is given, which leaves a NaN to `invalid`. Written
       `convert<i64>(price, nan: 0)`; an infinity still fails.
+    - `size`: an `i64` from 1 to 8, the number of octets for `i64` to
+      `bytes`. Configuration parameter (FN-18): written in braces only
+      and never a connection. It has no default, so `convert<bytes>(258)`
+      rejects with `operator.no_candidate`. Written
+      `convert<bytes>{size: 4}(258)`.
+    - `order`: a `ByteOrder`, which octet comes first for `i64` to
+      `bytes` and `bytes` to `i64`: `.big` (most significant first) when
+      none is given, or `.little` (least significant first).
+      Configuration parameter (FN-18): written in braces only and never
+      a connection. Written `convert<bytes>{size: 4, order: .little}(258)`
+      or `convert<i64>{order: .little}(data)`.
+    - `signed`: a `bool`, whether `i64` to `bytes` and `bytes` to `i64`
+      use two's complement: `false` when none is given, or `true`.
+      Configuration parameter (FN-18): written in braces only and never
+      a connection. Written `convert<bytes>{size: 1, signed: true}(-1)`
+      or `convert<i64>{signed: true}(data)`.
     - `invalid`: an `InvalidPolicy`, what a failure is, for each
       conversion that can fail: `.error` when none is given, which makes
       the result a `result<T, error>` and a failure an Err; or `.fail`,
       which makes the result a `T` and a failure an error that escapes.
       It selects the result's type, so it is a constant:
       `convert<i64>(price, invalid: policy)` of a `policy` that is no
-      constant is rejected. Written `convert<i64>(price, invalid: .fail)`.
+      constant is rejected. Written in parentheses or in braces:
+      `convert<i64>(price, invalid: .fail)` or
+      `convert<bytes>{size: 4, invalid: .fail}(258)`.
 
 Returns:
     The value as a `T`:
@@ -3236,6 +3308,7 @@ Returns:
     | Conversion | Gives |
     | --- | --- |
     | `i64` to `f64` | The nearest `f64` |
+    | `i64` to `bytes` | The number in `size` octets, the highest first unless `order: .little`, and in two's complement where `signed: true` |
     | An enum to `str` | The member's name |
     | An enum to `i64` | The member's number |
     | `i64` to an enum | The member of that number |
@@ -3249,6 +3322,7 @@ Returns:
     | `str` to `f64` | The `f64` nearest the number the text writes, a tie to the even one: a float or an integer literal after one optional `-`, `"2.5"`, `"-1e5"`, `"3"`. One that rounds to an infinity fails. `"nan"` is a NaN, `"inf"` and `"-inf"` the infinities |
     | `str` to `bool` | True for `"true"`, false for `"false"` |
     | `str` to `bytes`, `bytes` to `str` | UTF-8 |
+    | `bytes` to `i64` | The number its octets hold, 1 to 8 of them, the highest first unless `order: .little`, and in two's complement where `signed: true` |
     | `date` to `datetime` | The start of that date, in UTC |
     | `datetime` to `date` | The date of the instant, in UTC |
     | `tenor` to `str` | Its text, in its largest units, a unit whose count is zero not written, and `-` before the units of a count below zero: `1Y6M`, `2W`, `0D`, `1M-1D` |
@@ -3264,7 +3338,8 @@ Returns:
 
     A number's text is all of the text: nothing stands before or after
     it, a space among them. The text a number converts to converts back
-    to that number, a NaN to a NaN.
+    to that number, a NaN to a NaN. What `convert<bytes>` gives converts
+    back to the same number under the same `order` and `signed`.
 
 Raises:
     - `convert.invalid`: under `invalid: .fail`, or where a `result`'s
@@ -3274,9 +3349,11 @@ Raises:
 Ticks:
     - With only ordinary values, the call is evaluated directly.
     - In a lifted call, a connection given to `value`, `rounding` or
-      `nan` is an input. A tick of any input gives a result when the
-      call is admitted, an equal result included. Under `.error` an Err
-      is a tick of ordinary data, and a later success ticks in its turn.
+      `nan` is an input. `size`, `order` and `signed` are configuration
+      parameters fixed before the run and never connections. A tick of
+      any input gives a result when the call is admitted, an equal
+      result included. Under `.error` an Err is a tick of ordinary data,
+      and a later success ticks in its turn.
 
 Validity:
     A silent input supplies its retained value. An invalid `rounding`
@@ -3296,10 +3373,28 @@ Examples:
     fn whole(value: f64) -> i64 => convert<i64>(value, invalid: .fail)
     fn round_by(price: f64, mode: Rounding) -> i64 =>
         convert<i64>(price, rounding: mode, invalid: .fail)
+    # The end of the first message, or null while it is not all there. Of the
+    # `available` octets that have come, `header` holds the first four, or all
+    # of them where there are fewer.
+    const fn first_end(header: bytes, available: i64) -> i64? {
+        if available < 4 { return null }
+        let end = 4 + convert<i64>(header)
+        return if end <= available { end } else { null }
+    }
 
     assert convert<f64>(3) == 3.0
     assert convert<bool>(7) && !convert<bool>(0)
     assert convert<str>(-3) == "-3"
+
+    assert convert<bytes>{size: 4, invalid: .fail}(258) == convert<bytes>("\u{0}\u{0}\u{1}\u{2}")
+    assert convert<bytes>{size: 4, order: .little, invalid: .fail}(258) == convert<bytes>("\u{2}\u{1}\u{0}\u{0}")
+    assert convert<i64>(convert<bytes>("\u{0}\u{0}\u{1}\u{2}"), invalid: .fail) == 258
+    assert convert<i64>(convert<bytes>("42"), invalid: .fail) == 13362
+    assert convert<i64>(convert<str>(convert<bytes>("42"), invalid: .fail), invalid: .fail) == 42
+    let head = convert<bytes>{size: 4, invalid: .fail}(3)
+    assert first_end(head, 7) == 7 && first_end(head, 6) == null
+    assert first_end(convert<bytes>("\u{0}\u{0}\u{3}"), 3) == null
+    assert first_end(convert<bytes>(""), 0) == null
 
     assert convert<i64>(2.9, invalid: .fail) == 2
     assert convert<i64>(-2.9, invalid: .fail) == -2
@@ -3368,7 +3463,7 @@ Examples:
 
 Rules:
     OPS-4, OPS-6, OPS-7, OPS-8, NUM-10, TEN-9, CSVC-23, FMT-5, EXPR-5, EXPR-12, ERR-11,
-    ERR-15, TYPE-3, TYPE-7, FN-6, FN-11, FN-12, GEN-4, GEN-5
+    ERR-15, TYPE-3, TYPE-7, FN-6, FN-11, FN-12, FN-18, GEN-4, GEN-5
 */
 export operator convert<T, V, O>(value: V) -> O
     requires O in {T, result<T, error>}

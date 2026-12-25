@@ -286,3 +286,7 @@ export native const fn contiguous(data: bytes) -> bytes
 # OPS-3, OPS-12: a `CmpResult`'s member number, read independently of any
 # operator candidate a program may declare for `CmpResult`.
 native const fn cmp_outcome_number(value: CmpResult) -> i64
+
+# OPS-6: a whole number and its octets, the parts core's candidates are written with.
+native const fn int_in_bytes(data: bytes, order: ByteOrder, signed: bool) -> result<i64, error>
+native const fn bytes_of_int(value: i64, size: i64, order: ByteOrder, signed: bool) -> result<bytes, error>
