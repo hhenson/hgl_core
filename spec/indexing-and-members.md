@@ -1,6 +1,6 @@
 # Indexing and members
 
-Status: IDX-1 through IDX-8 are agreed, with two proposals: the `list.index`
+Status: IDX-1 through IDX-9 are agreed, with two proposals: the `list.index`
 fixed-list read and write rejection code in IDX-6 and IDX-7 (GEN-33), and the
 write option's name, kind and values (GEN-26).
 `hgl/` exports `getitem_` and `getattr_`, and does not yet declare core's
@@ -85,8 +85,8 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   candidate (`impl const fn`) or a temporal candidate (`impl fn`) of
   `getitem_` for its own types, selected by GEN-5 (GEN-19). Of `getattr_`, it
   may declare one for a type with no member of its own, an enum, or a generic
-  one. A read of a struct's field, an `error`'s field or a date or clock
-  property (IDX-8) binds Core's candidate whatever is
+  one. A read of a struct's field, an `error`'s field, a date or clock
+  property (IDX-8) or `is_contiguous` of a `bytes` (IDX-9) binds Core's candidate whatever is
   declared, or, of a hook's child, calls none (GEN-19c), and a candidate
   declared outside core naming one of them as its first parameter's type
   rejects where declared (GEN-19, condition 6). The same restriction
@@ -293,6 +293,11 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   (IDX-6). It ticks with the input, including when the part stays
   the same. For example, 28 and 29 February 2024 give two ticks of 2
   for `month`.
+- **IDX-9.** Core supplies a value candidate of `getattr_` for a `bytes` and
+  the name `is_contiguous`. It gives the `bool` that the language's TYPE-24
+  describes. It is read-only: no candidate of `setattr_` writes it (GEN-20).
+  The read of a connection lifts the candidate (IDX-6), and ticks with the
+  input.
 
 ## Examples
 

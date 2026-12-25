@@ -1,6 +1,6 @@
 # Scalar operators and conversion
 
-Status: OPS-12, OPS-13 and OPS-14 are agreed, and OPS-15 but for its
+Status: OPS-12, OPS-13, OPS-14 and OPS-16 are agreed, and OPS-15 but for its
 sentences that begin "Proposed:". `hgl/` declares OPS-15's candidates for
 tuples, and none for structs yet (hgl_core#753). It declares OPS-12's
 default candidates and OPS-14's candidate for two values typed as one abstract
@@ -39,9 +39,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   division of a duration takes `zero` as NUM-12 says. A `str` and an `i64`
   give the text repeated that many times, the empty text for a count of
   zero; a count below zero is an HGL error with code
-  `numeric.out_of_range`. Two `bytes` give the octets of the left, then those
-  of the right. None is checked or changed, so two parts of one UTF-8
-  character join to that character.
+  `numeric.out_of_range`. With `+`, two `bytes` give the octets of the left,
+  then those of the right. None is checked or changed, so two parts of one
+  UTF-8 character join to that character.
 - **OPS-2.** `<`, `<=`, `>`, `>=`, and `<=>` compare two values of one type
   among `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
   `civil_datetime`, and `duration`. Text is ordered by code point, so
@@ -357,6 +357,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   with no field, have no part to take another value, and so no candidate of
   core's with one. Proposed: two values typed as one
   abstract struct have no candidate of core's.
+- **OPS-16.** `contiguous(data)` gives the octets of a `bytes` in one block
+  (the language's TYPE-24). The result equals `data`. Where `data` is one
+  block already nothing is copied, and else the octets are, once.
 
 | Operator | Operands | Result |
 | --- | --- | --- |
