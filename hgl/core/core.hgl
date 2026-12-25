@@ -3373,8 +3373,11 @@ Examples:
     fn whole(value: f64) -> i64 => convert<i64>(value, invalid: .fail)
     fn round_by(price: f64, mode: Rounding) -> i64 =>
         convert<i64>(price, rounding: mode, invalid: .fail)
-    const fn first_end(header: bytes, header_width: i64, available: i64) -> i64? {
-        if header_width != 4 || available < 4 { return null }
+    # The end of the first message, or null while it is not all there. Of the
+    # `available` octets that have come, `header` holds the first four, or all
+    # of them where there are fewer.
+    const fn first_end(header: bytes, available: i64) -> i64? {
+        if available < 4 { return null }
         let end = 4 + convert<i64>(header)
         return if end <= available { end } else { null }
     }
@@ -3389,9 +3392,9 @@ Examples:
     assert convert<i64>(convert<bytes>("42"), invalid: .fail) == 13362
     assert convert<i64>(convert<str>(convert<bytes>("42"), invalid: .fail), invalid: .fail) == 42
     let head = convert<bytes>{size: 4, invalid: .fail}(3)
-    assert first_end(convert<bytes>(""), 0, 0) == null
-    assert first_end(convert<bytes>("\u{0}\u{0}\u{3}"), 3, 7) == null
-    assert first_end(head, 4, 4) == null && first_end(head, 4, 7) == 7
+    assert first_end(head, 7) == 7 && first_end(head, 6) == null
+    assert first_end(convert<bytes>("\u{0}\u{0}\u{3}"), 3) == null
+    assert first_end(convert<bytes>(""), 0) == null
 
     assert convert<i64>(2.9, invalid: .fail) == 2
     assert convert<i64>(-2.9, invalid: .fail) == -2

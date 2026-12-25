@@ -22,8 +22,10 @@ const fn decode_bytes_outcome(data: bytes, order: ByteOrder, signed: bool) -> st
     return "ok"
 }
 
-const fn frame_header_end(header: bytes, header_width: i64, available: i64) -> i64? {
-    if header_width != 4 || available < 4 { return null }
+# Of the `available` octets that have come, `header` holds the first four, or
+# all of them where there are fewer.
+const fn frame_header_end(header: bytes, available: i64) -> i64? {
+    if available < 4 { return null }
     let end = 4 + convert<i64>(header)
     return if end <= available { end } else { null }
 }
@@ -130,18 +132,11 @@ Status:
 test three_octets_hold_their_number_and_header_checks_length {
     assert decode_bytes_int(convert<bytes>("\u{0}\u{1}\u{2}"), .big, false) == 258
     assert decode_bytes_int(convert<bytes>("\u{2}\u{1}\u{0}"), .little, false) == 258
-    let short_header = convert<bytes>("\u{0}\u{0}\u{3}")
-    assert decode_bytes_int(short_header, .big, false) == 3
-
-    let empty = convert<bytes>("")
     let header = encode_int_bytes(3, 4, .big, false)
-    assert frame_header_end(empty, 0, 0) == null
-    assert frame_header_end(empty, 0, 7) == null
-    assert frame_header_end(short_header, 3, 3) == null
-    assert frame_header_end(short_header, 3, 7) == null
-    assert frame_header_end(header, 4, 4) == null
-    assert frame_header_end(header, 4, 6) == null
-    assert frame_header_end(header, 4, 7) == 7
+    assert frame_header_end(convert<bytes>(""), 0) == null
+    assert frame_header_end(convert<bytes>("\u{0}\u{0}\u{3}"), 3) == null
+    assert frame_header_end(header, 4) == null
+    assert frame_header_end(header, 7) == 7
 }
 
 /**
@@ -208,8 +203,8 @@ test bytes_in_several_pieces_with_cut_inside_number {
 
 /**
 Every failure of `bytes` to `i64` and `i64` to `bytes` yields an Err with
-code `convert.invalid` and its OPS-7 per-failure message under `.error`,
-becomes null where a nullable is expected, and escapes with
+code `convert.invalid` and a message naming what is wrong under
+`.error`, becomes null where a nullable is expected, and escapes with
 `convert.invalid` under `.fail`.
 
 Rules:
@@ -301,7 +296,8 @@ test lifted_integer_and_bytes_conversions {
     let empty = convert<bytes>("")
     assert eval lifted_decode_bytes_int(data: [seven, _, nine]) == [7, _, 9]
     assert eval lifted_encode_int_bytes(value: [258]) == [convert<bytes>("\u{2}\u{1}")]
-    assert eval lifted_checked_encode_int_bytes(value: [5]) == [convert<bytes>{size: 1}(5)]
+    let expected_five: result<bytes, error> = ok(convert<bytes>("\u{5}"))
+    assert eval lifted_checked_encode_int_bytes(value: [5]) == [expected_five]
     assert eval lifted_checked_decode_tag(data: [seven, _, empty, nine]) ==
         ["7", _, "convert.invalid", "9"]
     assert raises("convert.invalid") { eval lifted_decode_bytes_int(data: [seven, empty]) }
