@@ -140,6 +140,7 @@ Status:
 */
 fn bp_rej_pool_in_state(value: i64) -> i64 {
     # expect-error(injectable, "capability.as_value")
+    # expect-error(injectable, "capability.as_value")
     state kept: BufferPool = BP_REJ_FEEDS
     when { return value }
 }
@@ -173,6 +174,7 @@ Status:
 */
 fn bp_rej_compare_pools(value: i64) -> bool {
     when {
+        # expect-error(injectable, "capability.as_value")
         # expect-error(injectable, "capability.as_value")
         return BP_REJ_FEEDS == BP_REJ_FEEDS
     }
