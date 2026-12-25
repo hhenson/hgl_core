@@ -1097,7 +1097,7 @@ Examples:
     A dictionary's read in a graph ticks with the dictionary.
 
     ~~~hgl
-    fn price_of(book: dict<str, f64>) -> f64 => get(book, "a")
+    fn price_of(book: dict<str, f64>) -> f64 => ok_value(get(book, "a"))
     assert eval price_of(book: [{"a": 1.0}, _, {"a": 2.0, "b": 3.0}]) == [1.0, _, 2.0]
     ~~~
 
