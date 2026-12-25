@@ -7,10 +7,10 @@
 # in place of recipes/.
 repo = "hgl_core"
 unit = "repository"
-env = { HGL_HGRAPH_REPO = "hgraph", HGL_HGRAPH_TAG_FILE = "compiler:HGRAPH_TAG", HGL_HGRAPH_SCRIPTS_TREE = "c577143d20f36a6673ff261e6657c228d1dda87a", CARGO_TERM_COLOR = "never" }
+env = { HGL_HGRAPH_REPO = "hgraph", HGL_HGRAPH_TAG_FILE = "compiler:HGRAPH_TAG", HGL_HGRAPH_SCRIPTS_TREE = "9dc9f21c11eb09ba5f0dfff0eaf0304b2d552ec9", CARGO_TERM_COLOR = "never" }
 
-# The pins are v2's: hgl-compiler main at eb96af2c, after release 2026.12.9
-# (HGRAPH_TAG 0.9.39).
+# The pins are v2's: hgl-compiler main at d36fa74f, after release 2026.12.14
+# (HGRAPH_TAG 0.9.41).
 # Only fetched when provisioning a missing SDK.
 [[source]]
 name = "date"
@@ -20,14 +20,14 @@ sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
 [[git]]
 name = "compiler"
 repo = "hgl-compiler"
-rev = "eb96af2ce857461614d348966dd8b15037d32dd7"
+rev = "d36fa74f5428600f73e8517a2c2e3f06a81bcc7c"
 cargo = true
 
 [[git]]
 name = "core"
 repo = "hgl_core"
 # The spec/hgl_core gitlink at the compiler pin above.
-rev = "22aec60103deca6b404009b714d6202c6f8de122"
+rev = "ef0a44df066a2f21128aaa530127069adf97cafc"
 
 # hgl-ai#1750: the generated rule-to-case map and the step whose --check fails when it is
 # stale. A clean review carries over a change in these files alone when that step passed

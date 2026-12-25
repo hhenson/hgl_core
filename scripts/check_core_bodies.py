@@ -785,6 +785,26 @@ def split_generic_type(ty: str) -> tuple[str, list[str]] | None:
     return head, split_top_level(ty[lt_idx + 1 : -1])
 
 
+# TYPE-16b: the generic types whose delta is a type of its own (`tuple<>` normalizes away).
+OWN_DELTA_HEADS = ("list", "set", "dict", "tuple")
+
+
+def tuple_delta_updated_type(
+    members: list[str],
+    non_composite_named: frozenset[str] | set[str] = frozenset(),
+    struct_types: frozenset[str] | set[str] = frozenset(),
+) -> str:
+    """The type of `updated` in `delta<tuple<members>>` (TYPE-16c): each member's delta, or null."""
+    deltas = []
+    for member in members:
+        spread = "..." if member.startswith("...") else ""
+        delta = normalize_type(
+            f"delta<{member.removeprefix('...')}>", non_composite_named, struct_types
+        )
+        deltas.append(spread + (delta if delta.endswith("?") else f"{delta}?"))
+    return f"tuple<{', '.join(deltas)}>"
+
+
 def _is_non_composite_type(
     ty: str,
     non_composite_named: frozenset[str] | set[str] = frozenset(),
@@ -803,9 +823,9 @@ def _is_non_composite_type(
         head, args = gen
         if head in non_composite_named or head in ("result", "atomic"):
             return True
-        # TYPE-16: only a delta that is a type of its own (nullable, list, set, dict, struct)
-        # is atomic; `delta<tuple<...>>` normalizes to a composite tuple, and `delta<T>` on a
-        # generic parameter stays unresolved until T is known.
+        # TYPE-16b: only a delta that is a type of its own (nullable, list, set, dict, struct,
+        # tuple with a position) is atomic; `delta<T>` on a generic parameter stays unresolved
+        # until T is known.
         if head == "delta" and len(args) == 1:
             inner = args[0].strip()
             if inner.endswith("?"):
@@ -813,7 +833,7 @@ def _is_non_composite_type(
             if inner in struct_types:
                 return True
             igen = split_generic_type(inner)
-            if igen is not None and (igen[0] in ("list", "set", "dict") or igen[0] in struct_types):
+            if igen is not None and (igen[0] in OWN_DELTA_HEADS or igen[0] in struct_types):
                 return True
             return False
     return False
@@ -907,8 +927,8 @@ def normalize_type(
     gen = split_generic_type(ty)
     if gen is not None:
         head, args = gen
-        # TYPE-16: normalize `delta<T>` before TYPE-9 `atomic<...>` so `delta<tuple<...>>`
-        # becomes a composite tuple of optionals and preserves `atomic<...>`.
+        # TYPE-16: normalize `delta<T>` before TYPE-9 `atomic<...>`, which a delta that is a
+        # type of its own drops.
         if head == "delta" and len(args) == 1:
             inner = normalize_type(args[0], non_composite_named, struct_types)
             if inner.endswith("?"):
@@ -938,7 +958,7 @@ def normalize_type(
                         or d_inner in struct_types
                         or (
                             d_gen is not None
-                            and (d_gen[0] in ("list", "set", "dict") or d_gen[0] in struct_types)
+                            and (d_gen[0] in OWN_DELTA_HEADS or d_gen[0] in struct_types)
                         )
                     ):
                         return inner
@@ -947,12 +967,9 @@ def normalize_type(
                     if v_ty.endswith("?"):
                         return f"delta<{v_ty}>"
                     return v_ty
-                if ihead == "tuple":
-                    elem_deltas: list[str] = []
-                    for e in iargs:
-                        ed = normalize_type(f"delta<{e}>", non_composite_named, struct_types)
-                        elem_deltas.append(ed if ed.endswith("?") else f"{ed}?")
-                    return f"tuple<{', '.join(elem_deltas)}>"
+                # TYPE-16a: `tuple<>` has no position that could change.
+                if ihead == "tuple" and not any(a.strip() for a in iargs):
+                    return inner
             return f"delta<{inner}>"
         # TYPE-9: for non-composite S, `atomic<S>` normalizes to `S` recursively.
         if head == "atomic" and len(args) == 1:
@@ -2613,6 +2630,17 @@ def concrete_type_may_widen_to(
                 struct_generic_params,
             ):
                 return True
+        # TYPE-16c: a tuple of the type of `updated` is taken where the tuple's delta is expected.
+        expected_members = unwrap_generic(value_type, "tuple")
+        if expected_members and unwrap_generic(given, "tuple") is not None:
+            return concrete_type_may_widen_to(
+                given,
+                tuple_delta_updated_type(expected_members, non_composite_named, struct_types),
+                struct_bases,
+                non_composite_named,
+                struct_types,
+                struct_generic_params,
+            )
     # Struct inheritance (`Sub -> Base`).
     cur = given
     seen = {cur}
@@ -5739,6 +5767,17 @@ class BodyAuditor:
                 elem = set_args[0]
                 if field_name in ("added", "removed"):
                     return ExprInfo(f"set<{elem}>", base_info.is_temporal)
+            members = unwrap_generic(inner, "tuple")
+            if members:
+                if field_name == "updated":
+                    return ExprInfo(
+                        tuple_delta_updated_type(
+                            members, self.non_composite_named, self.index.struct_types
+                        ),
+                        base_info.is_temporal,
+                    )
+                if field_name == "removed":
+                    return ExprInfo("set<i64>", base_info.is_temporal)
         res_args = unwrap_generic(base_ty, "result")
         if res_args and field_name == "value":
             return ExprInfo(res_args[0], base_info.is_temporal)

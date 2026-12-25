@@ -3697,8 +3697,27 @@ impl const fn ra_cguard<T>(x: T) -> bool requires T != i64 => true
         import check_core_bodies as ccb
 
         # Direct unit checks on TYPE-9 / TYPE-16 delta and atomic normalization.
-        self.assertEqual(ccb.normalize_type("delta<tuple<i64, i64>>"), "tuple<i64?, i64?>")
-        self.assertEqual(ccb.normalize_type("atomic<delta<tuple<i64, i64>>>"), "atomic<tuple<i64?, i64?>>")
+        self.assertEqual(ccb.normalize_type("delta<tuple<i64, i64>>"), "delta<tuple<i64, i64>>")
+        self.assertEqual(
+            ccb.normalize_type("atomic<delta<tuple<i64, i64>>>"), "delta<tuple<i64, i64>>"
+        )
+        self.assertEqual(ccb.normalize_type("delta<delta<tuple<i64>>>"), "delta<tuple<i64>>")
+        self.assertEqual(ccb.normalize_type("delta<tuple<>>"), "tuple<>")
+        self.assertEqual(ccb.normalize_type("atomic<tuple<i64, i64>>"), "atomic<tuple<i64, i64>>")
+        self.assertEqual(
+            ccb.tuple_delta_updated_type(["i64", "list<str>", "...Ts"]),
+            "tuple<i64?, delta<list<str>>?, ...delta<Ts>?>",
+        )
+        # TYPE-16c: only a tuple of the type of `updated` widens to the tuple's delta.
+        for given, taken in (
+            ("tuple<i64?, str?>", True),
+            ("tuple<str, str>", False),
+            ("tuple<i64>", False),
+            ("delta<tuple<str, str>>", False),
+        ):
+            self.assertEqual(
+                ccb.concrete_type_may_widen_to(given, "delta<tuple<i64, str>>", {}), taken, msg=given
+            )
         self.assertEqual(ccb.normalize_type("atomic<delta<i64>>"), "i64")
         self.assertEqual(ccb.normalize_type("atomic<delta<list<i64>>>"), "delta<list<i64>>")
         self.assertEqual(ccb.normalize_type("atomic<delta<f64?>>"), "delta<f64?>")
@@ -3729,8 +3748,19 @@ impl const fn rb_members<T>(x: T) -> bool => true
 export const fn rb_p_sym<X, Y>(x: X, witness: Y) -> i64 requires X in {Y, str} => convert<i64>(rb_members(x))
 export const fn rb_p_sym_disj<X, Y>(x: X, witness: Y) -> i64 requires X in {Y, str} && Y == bool => convert<i64>(rb_members(x))
 
-# R6 5828 P1 #3: TYPE-9/TYPE-16 composite tuple delta preserves `atomic<...>`
+# R6 5828 P1 #3: TYPE-9 a composite tuple preserves `atomic<...>`
+operator rb_tup<T>(const x: T) -> i64
+impl fn rb_tup<T>(const x: T) -> i64 requires T != atomic<tuple<i64, i64>> { yield 0us: 10 }
+
+export fn rb_p_tup() -> i64 {
+    let d: tuple<i64, i64> = (1, 2)
+    return rb_tup(d) + 1
+}
+
+# TYPE-16b: a tuple's delta is a type of its own, so `atomic<...>` of it is that delta.
+# That excludes the temporal candidate, and the call of constants stays a value.
 operator rb_dtup<T>(const x: T) -> i64
+impl const fn rb_dtup<T>(const x: T) -> i64 => 5
 impl fn rb_dtup<T>(const x: T) -> i64 requires T != atomic<delta<tuple<i64, i64>>> { yield 0us: 10 }
 
 export fn rb_p_dtup() -> i64 {
@@ -3787,7 +3817,7 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                 by_body["export const fn rb_p_rename_cmp<R>() -> i64"]["operand_types"],
                 ["CmpResult"],
             )
-            self.assertIn("export fn rb_p_dtup() -> i64", by_body)
+            self.assertIn("export fn rb_p_tup() -> i64", by_body)
             self.assertIn("export fn rb_p_dlist() -> i64", by_body)
 
             unresolved = data["unresolved_calls"]
@@ -3800,6 +3830,7 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                 "export const fn rb_p_rename_bool<R>() -> i64",
                 "export const fn rb_p_sym_disj<X, Y>(x: X, witness: Y) -> i64",
                 "export fn fr_p_only<X>(const x: X) -> i64",
+                "export fn rb_p_dtup() -> i64",
             ):
                 self.assertNotIn(safe_body, by_body)
                 self.assertFalse(any(safe_body in u for u in unresolved), msg=unresolved)
@@ -3890,7 +3921,8 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                     "    assert rb_p_sym(1, 2) == 2\n"
                     "    assert rb_p_sym(\"a\", \"b\") == 1\n"
                     "    assert rb_p_sym_disj(true, false) == 1\n"
-                    "    assert eval rb_p_dtup() == [11]\n"
+                    "    assert eval rb_p_tup() == [11]\n"
+                    "    assert eval rb_p_dtup() == [6]\n"
                     "    assert eval rb_p_dlist() == [6]\n"
                     "    assert eval run_only_i() == [6]\n"
                     "    assert eval run_only_s() == [6]\n"
@@ -3900,7 +3932,7 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                     encoding="utf-8",
                 )
                 run_base = subprocess.run(
-                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_rb_5828_base::t", str(mut_core), str(base_prog)],
+                    [self.hgl_bin, "test", "--target", "hgraph", "--test", "probe_rb_5828_base::t", str(mut_core), str(base_prog)],
                     capture_output=True,
                     text=True,
                     check=False,
@@ -3921,7 +3953,8 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                     "    assert rb_p_sym(1, 2) == 81\n"
                     "    assert rb_p_sym(\"a\", \"b\") == 1\n"
                     "    assert rb_p_sym_disj(true, false) == 1\n"
-                    "    assert eval rb_p_dtup() == [0]\n"
+                    "    assert eval rb_p_tup() == [0]\n"
+                    "    assert eval rb_p_dtup() == [6]\n"
                     "    assert eval rb_p_dlist() == [6]\n"
                     "    assert eval run_only_i() == [6]\n"
                     "    assert eval run_only_s() == [6]\n"
@@ -3931,7 +3964,7 @@ export fn fr_p_mix<X>(const x: X) -> i64 => fr_mixed(x) + 1
                     encoding="utf-8",
                 )
                 run_redir = subprocess.run(
-                    [self.hgl_bin, "test", "--target", "cpp", "--test", "probe_rb_5828_redir::t", str(mut_core), str(redir_prog)],
+                    [self.hgl_bin, "test", "--target", "hgraph", "--test", "probe_rb_5828_redir::t", str(mut_core), str(redir_prog)],
                     capture_output=True,
                     text=True,
                     check=False,
