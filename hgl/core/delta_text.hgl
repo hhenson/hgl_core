@@ -57,8 +57,7 @@ const fn delta_text_has_members<T>(values: set<T>) -> bool {
     return false
 }
 
-const fn delta_text_changes<K, V>(prefix: str, updated: dict<K, V>, removed: set<K>, size_modified: i64?) -> str
-    requires delta_text_member(K) -> str && delta_text_member(V) -> str {
+const fn delta_text_changes<K, V>(prefix: str, updated: dict<K, V>, removed: set<K>, size_modified: i64?) -> str {
     var fields: list<str> = []
     if delta_text_has_updates(updated) {
         append(fields, "updated: " + delta_text_dict(updated))
