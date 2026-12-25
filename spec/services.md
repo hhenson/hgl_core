@@ -1790,7 +1790,8 @@ their keys are `(c, r1)` and `(c, r2)`.
 | S + 3us | | `{(c, r2): 5}` | `{(c, r2): ok(10)}`: taken, and the second is answered (CSVC-35) | None |
 | S + 4us | | `{:}`: the second has left (CSVC-15) | `{:}` | `request: 5`, `outcome: ok(10)`, delivered |
 
-The trace of the outcomes is `[_, _, 2, _, 10]`. Had the client sent
+The reader in `asked` takes the whole outcome. It publishes the value
+of each success. Its trace is `[_, _, 2, _, 10]`. Had the client sent
 `1` again at S + 2us, that request would have a key of its own,
 `(c, r2)`, and a response of its own. Neither time-out, due at
 S + 1s and at S + 2us + 1s (CSVC-25), schedules its time once its
@@ -1941,9 +1942,9 @@ declared `1s`, and the request's key is `(c, r)`.
 
 The time-out is counted from S, when the request was sent. The output
 of the run of `sent(value: [1])`, which reads the `request`, is
-`[(S + 1s + 1us, 1)]`. The node of `asked(value: [1])`, which reads the
-outcome as its `i64`, fails at S + 1s + 1us with the code
-`request.timeout` (the language's ERR-15), and that run has no output
+`[(S + 1s + 1us, 1)]`. The reader in `asked(value: [1])` takes
+the delivered outcome and reads its `i64` in `when`. That read raises
+`request.timeout` at S + 1s + 1us (the language's ERR-15). The run has no output
 (CRUN-6). Had `silent` assigned `{(c, r): ok(2)}` in the cycle at
 S + 1s, that entry would be taken and be the response: the response
 beats the time-out (CSVC-26), and `ok(2)` is delivered at S + 1s + 1us.
