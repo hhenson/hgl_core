@@ -173,7 +173,8 @@ test lifted_addition_joins_bytes {
     let a = convert<bytes>("a")
     let b = convert<bytes>("b")
     let c = convert<bytes>("c")
-    assert eval joined_bytes(head: [a, _, b], tail: [_, c, _]) == [_, a + c, b + c]
+    assert eval joined_bytes(head: [a, _, b], tail: [_, c, _]) ==
+        [_, convert<bytes>("ac"), convert<bytes>("bc")]
 }
 
 /**

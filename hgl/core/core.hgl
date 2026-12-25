@@ -3685,8 +3685,9 @@ export operator getitem_<C, K, V>(container: C, key: K) -> V
 /**
 Read a named field or member: `x.name` is `getattr_(x, "name")`.
 
-Core supplies the fields of a struct or an `error` and the read-only
-date and clock properties. Those reads bind Core's candidate whatever
+Core supplies the fields of a struct or an `error`, the read-only date
+and clock properties, and `is_contiguous` of a `bytes`. Those reads bind
+Core's candidate whatever
 a program declares, even a generic candidate. A hook's child calls none
 (GEN-19c). A candidate declared outside Core naming one of these types
 as its first parameter's type rejects where declared (GEN-19,
@@ -3710,6 +3711,7 @@ first parameter's type rejects where declared (GEN-19c, condition 5).
 | `date` | `year`, `month`, `day` | An `i64`. Months and days start at 1 |
 | `time`, `zoned_time` | `hour`, `minute`, `second`, `microsecond` | An `i64`. Each part starts at 0 |
 | `civil_datetime`, `datetime`, `zoned_datetime` | Both sets of properties | An `i64` in local civil time, UTC or the value's own zone, respectively |
+| `bytes` | `is_contiguous` | A `bool`: whether the octets are in one block of memory |
 | User type that is no struct, with `getattr_` | Constant `str` | What the selected candidate returns |
 
 Type Args:
@@ -3717,7 +3719,7 @@ Type Args:
     V: The type of the member returned.
 
 Args:
-    value: The struct, `error`, date or time value, or user value read.
+    value: The struct, `error`, date or time value, `bytes`, or user value read.
     name: The constant member name.
 
 Returns:
@@ -3753,10 +3755,11 @@ Examples:
     let side = Side.buy
     assert getattr_(side, "buy")
     assert !getattr_(side, "sell")
+    assert getattr_(convert<bytes>(""), "is_contiguous")
     ~~~
 
 Rules:
-    IDX-1, IDX-2, IDX-5, IDX-6, IDX-8, TYPE-2, GEN-19, GEN-20, GEN-21,
+    IDX-1, IDX-2, IDX-5, IDX-6, IDX-8, IDX-9, TYPE-2, TYPE-24, GEN-19, GEN-20, GEN-21,
     EXPR-7, FN-6, FN-11, FN-12, LIFT-11
 */
 export operator getattr_<S, V>(value: S, const name: str) -> V
