@@ -1,17 +1,18 @@
 # Mapping and reduction
 
 Status: MAP-1 through MAP-11, RED-1 through RED-8 and SET-1 through SET-3
-are agreed, but for the sentences of MAP-2, MAP-5, MAP-11, RED-2 and
-RED-8 that begin "Proposed:". `hgl/` does not declare the value candidates of
-MAP-11 and RED-8 yet. MAP-2's two, the selection of a function given bare, stay
+are agreed, but for the sentences of MAP-2, MAP-5, MAP-11, RED-2 and RED-8
+that begin "Proposed:". `hgl/` declares the value candidates of RED-8 and
+MAP-11. Those of MAP-11 do not yet take a call that gives a function whole
+(hgl_core#804). MAP-2's two, the selection of a function given bare, stay
 proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
-`reduce` and defines their fixed-size candidates. The other candidates
-declare native implementation obligations. `hgl/` declares `keys`, and
-not yet `union`, `intersection` or `difference`. The properties of `add_`
-and `mul_` are declared under RED-7. The fixed-size bodies follow RED-2 for
-invalid positions and nullable combiners, but that they still give a
-nullable combiner null for a struct, a tuple or a fixed-size list that
-cannot be read whole.
+`reduce` and defines their fixed-size candidates and the value candidates.
+The other candidates declare native implementation obligations. `hgl/`
+declares `keys`, and not yet `union`, `intersection` or `difference`. The
+properties of `add_` and `mul_` are declared under RED-7. The fixed-size
+bodies follow RED-2 for invalid positions and nullable combiners, but that
+they still give a nullable combiner null for a struct, a tuple or a
+fixed-size list that cannot be read whole.
 
 ## Scope and API
 
@@ -204,6 +205,12 @@ impl fn reduce<V, N, const associative: bool = associative(f)>(
     } else { tree_reduction_zero(zero) }
 }
 
+# A list of no positions has no member: its `zero`, where given (RED-2).
+impl fn reduce<V, N, const associative: bool = associative(f)>(
+    f: fn(V, V) -> V, items: list<V, N>, zero: V? = null) -> V
+    requires associative && N == 0
+=> tree_reduction_zero(zero)
+
 fn ordered_reduction_ready<L, R>(accumulated: L, member: R) -> bool {
     when valid([]) { return valid(accumulated) && valid(member) }
 }
@@ -241,20 +248,10 @@ impl fn reduce<L, R, N, const associative: bool = associative(f)>(
     return accumulated
 }
 
-fn nullable_reduction_member<V>(member: V, wake: signal) -> V? {
-    state was_valid: bool = false
-    inject out
-    when valid([]) {
-        let present = valid(member)
-        # The other input can wake a position for its first publication.
-        # A later tick of that input alone leaves the member idle.
-        if !valid(out) || present != was_valid || (present && modified(member)) {
-            was_valid = present
-            if valid(member) { return member }
-            return null
-        }
-    }
-}
+# The member, or null while it is not valid. `wake` is another input that can
+# wake the position for its first publication. Not exported: core's HGL has
+# its candidates, in hgl/core/mapping.hgl.
+operator nullable_reduction_member<V>(member: V, wake: signal) -> V?
 
 fn reduce_tree_nullable_pair<V>(f: fn(V?, V?) -> V?, left: V?, right: V?) -> V? {
     # The next pair waits for the preceding pair to publish, including null.
@@ -426,11 +423,17 @@ of `T?`.
   that MAP-5 and MAP-6 give. `key`, `join` and `keys` mean what they do in a
   graph, and the parameter that `key` names takes the key, or the position, as
   a value (MAP-9). A split argument that lacks the key or the position gives
-  null to a parameter of `T?`. Proposed: where the join lets a split argument
-  lack one, under `.outer`, `.left` or a given `keys`, its parameter is a
-  `T?`, and the call has no candidate otherwise (`operator.no_candidate`). A
-  failure of `f` is a failure of the call. Proposed: an `f` that gives no
-  result has no value candidate: value code writes a loop.
+  null to a parameter of `T?`. Proposed: at any other parameter the read of
+  that entry fails, and the call with it, with the code of a strict read:
+  `value.missing_key` for a key, and `value.index_out_of_range` for a position.
+  Proposed: no `join`, and no `keys` of a map by key, rejects a call because an
+  entry may be missing: `map{keys: wanted}(scaled, prices, 2.0)` needs no `T?`
+  where `prices` has every key of `wanted`. Proposed: in a graph a call with no
+  connection selects the value candidate (the language's GEN-5o), so it fails
+  in the same way when the graph is built, where a call with a connection
+  leaves the child waiting (MAP-8). A failure of `f` is a failure of the call.
+  Proposed: an `f` that gives no result has no value candidate: value code
+  writes a loop.
 
 ### Reduction
 
@@ -476,10 +479,11 @@ of `T?`.
   call says `{associative: true}` of a function that declares nothing, and
   `{associative: false}` to take the ordered form whatever `f` declares.
   Over a list of a fixed size the tree form folds in position order from
-  the first member that is valid, and does not combine a `zero` (RED-6);
-  a list of no positions has no first member, and its call rejects.
-  The nullable tree starts on the list's first publication and takes no
-  part of `zero`.
+  the first member that is valid, and does not combine a `zero` (RED-6). A
+  list of no positions has no member: the result is `zero`, where given, and
+  is otherwise not valid (RED-2). The nullable tree starts on the list's first
+  publication and takes no part of `zero`; its call over a list of no
+  positions rejects.
 - **RED-4.** Over a `set` or a `dict`, which have no order, the
   candidates require `commutative` too, which is `commutative(f)` unless
   the call gives it. A call that meets neither has no candidate, and
@@ -502,9 +506,14 @@ of `T?`.
   (COLL-8) is associative, and of two sets commutative. It is not commutative
   of two dictionaries, where the right side's value is kept. Core declares
   none of these laws, since a property clause names no generic type (the
-  language's GEN-9a). So `reduce(add_, rows, [])` over a list of lists joins
-  them by the ordered form, and `reduce{associative: true}(add_, rows)` asks
-  for the tree form.
+  language's GEN-9a). So `reduce(add_, rows, [])` over a `list<list<i64>>`,
+  where a `list<i64>` is asked for, joins the rows by the ordered form, and
+  `reduce{associative: true}(add_, rows)` asks for the tree form. The type
+  asked for is the zero's, since `[]` alone gives none (the language's
+  EXPR-9): with a `list<list<i64>>` asked for, each row is an entry (COLL-8)
+  and the result is `rows` again, and with nothing asked for the call rejects
+  (`operator.no_candidate`). A zero with a type of its own,
+  `let none: list<i64> = []`, says the same as the type asked for.
 - **RED-8.** `reduce` has value candidates too, one beside each form of RED-3
   and RED-5, over the same collections. Each takes `f` as a `const fn` (the
   language's GEN-6j), and the laws select between the forms as they do in a
@@ -512,7 +521,9 @@ of `T?`.
   nothing is passed over. With no member the result is `zero`, where given.
   Proposed: with no member and no `zero` the call fails, with the code
   `value.index_out_of_range` of a read of a list's first entry where there is
-  none.
+  none. A `zero` of null given to the tree form counts as none given, in a
+  graph too. The ordered form starts from the `zero` it is given, null where
+  `L` takes null.
 
 ### Key sets
 
@@ -633,18 +644,39 @@ members `scaled` would have to narrow (MAP-2);
 `reduce(spread, prices, 0.0)`, where `spread` is not known to be
 associative and `prices` is a dictionary (RED-4). No execution is claimed.
 
-Accepted illustration of MAP-11 and RED-8, a fragment; conformance planned:
+Accepted illustration of MAP-11, a fragment:
 
 ```hgl
 const fn doubled(prices: list<f64>) -> list<f64> => map(mul_, prices, 2.0)
 
-const fn total(sizes: dict<str, i64>) -> i64 => reduce(add_, sizes, 0)
+const fn scaled(price: f64, factor: f64) -> f64 => price * factor
+
+const fn halved(prices: dict<str, f64>) -> dict<str, f64> => map(scaled, prices, 0.5)
 
 test in_value_code {
     assert doubled([1.0, 2.0]) == [2.0, 4.0]
-    assert total({"a": 1, "b": 2}) == 3
+    assert halved({"a": 3.0}) == {"a": 1.5}
     let left: list<i64> = [1, 2, 3]
     let right: list<i64> = [10, 20]
     assert map(add_, left, right) == [11, 22]       # the shorter (MAP-6)
+}
+```
+
+`mul_` and `add_` are given bare, which rests on MAP-2's proposed selection.
+`scaled`, whose types are written, does not.
+
+Accepted illustration of RED-8, a fragment:
+
+```hgl
+const fn total(sizes: dict<str, i64>) -> i64 => reduce(add_, sizes, 0)
+
+const fn appended(accumulated: i64, digit: i64) -> i64 => accumulated * 10 + digit
+
+const fn number(digits: list<i64>) -> i64 => reduce(appended, digits, 0)
+
+test reduced_in_value_code {
+    assert total({"a": 1, "b": 2}) == 3
+    assert total({:}) == 0
+    assert number([4, 0, 2]) == 402                 # in order (RED-5)
 }
 ```

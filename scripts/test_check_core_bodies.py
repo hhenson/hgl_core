@@ -69,6 +69,8 @@ Covers:
     enum values and operator properties, with module constants typed by scope.
   - Exported operators given as functions (#705) and tuple indices written in
     any constant form (#706).
+  - Temporal literals typed by the parts written (LEX-11), and a `switch` on a
+    value of unknown type left unresolved under `--check-switch-eq` (#707).
   - Stale baseline entries fail validation.
   - `--verify-probes` confirms with `hgl check` that concrete program
     candidates for pre-existing generic-backed sites are accepted alongside core.
@@ -350,7 +352,7 @@ class CheckCoreBodiesTests(unittest.TestCase):
         code, data = run_checker(
             self.hgl_bin, CORE_DIR, "--no-baseline", "--check-switch-eq"
         )
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 0, msg=json.dumps(data["findings"], indent=2))
         ops12_findings = [
             f
             for f in data["findings"]
@@ -733,13 +735,24 @@ const fn _probe_safe_body<T>(a: T, b: T, flag: bool, maybe: i64?) -> bool
             self.assertEqual(code, 1)
             self.assertEqual(len(data["stale_baseline"]), 1)
 
-    def test_verify_probes_confirms_preexisting_concrete_findings(self) -> None:
-        code, data = run_checker(
-            self.hgl_bin, CORE_DIR, "--no-baseline", "--verify-probes"
-        )
+    def test_verify_probes_confirms_concrete_findings(self) -> None:
+        # Core has no redirectable call left, so put back the one the string
+        # part of a collection had before it called `_format_value`.
+        with tempfile.TemporaryDirectory(prefix="core_499_probe_") as td:
+            mut_core = copy_core_tree(Path(td))
+            text_hgl = mut_core / "core" / "collection_text.hgl"
+            text = text_hgl.read_text(encoding="utf-8")
+            closed = '_format_value("{:?}", value)'
+            self.assertIn(closed, text)
+            text_hgl.write_text(
+                text.replace(closed, 'format("{:?}", value)'), encoding="utf-8"
+            )
+            code, data = run_checker(
+                self.hgl_bin, mut_core, "--no-baseline", "--verify-probes"
+            )
         self.assertEqual(code, 1)
         probes = data["probe_verifications"]
-        # The concrete string formatter still needs an accepted override probe.
+        # The concrete string formatter needs an accepted override probe.
         self.assertIn(
             ("format", ["str", "str"]),
             [(p["operator"], p["operand_types"]) for p in probes],
@@ -6575,7 +6588,7 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
             self.assertEqual(proc.returncode, 2, msg=proc.stdout + proc.stderr)
             self.assertIn("error:", proc.stderr)
 
-    def check_probe(self, source: str) -> dict:
+    def check_probe(self, source: str, *extra_args: str) -> dict:
         """Check core with `source` added as the part `zz_probe`, which `hgl check` must accept."""
         with tempfile.TemporaryDirectory() as td:
             core_dir = copy_core_tree(Path(td))
@@ -6585,7 +6598,9 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
                 [self.hgl_bin, "check", str(core_dir)], capture_output=True, text=True, check=False
             )
             self.assertEqual(proc.returncode, 0, msg=proc.stdout + proc.stderr)
-            code, data = run_checker(self.hgl_bin, core_dir, "--baseline", str(BASELINE))
+            code, data = run_checker(
+                self.hgl_bin, core_dir, "--baseline", str(BASELINE), *extra_args
+            )
         self.assertEqual(data["stale_baseline"], [])
         self.assertEqual(code, 1 if data["unexpected"] or data["unresolved_calls"] else 0)
         return data
@@ -6888,6 +6903,76 @@ export fn bad_phase_graph() -> i64 => decision_sink(decision_phase([1]))
         )
         self.assert_probe_reports(
             "const fn zz_same<const at: i64>(p: tuple<i64, i64>) -> str => convert<str>(p[at])\n"
+        )
+
+    def test_707_temporal_literal_types_follow_the_parts_written(self) -> None:
+        import check_core_bodies as ccb
+
+        cases = {
+            "@2026-01-02": "date",
+            "@10:00": "time",
+            "@10:00:00.5": "time",
+            "@2026-01-02T10:00:00": "civil_datetime",
+            "@2026-01-02T10:00Z": "datetime",
+            "@2026-01-02T10:00:00+01:00": "datetime",
+            "@2026-01-02T10:00:00-05": "datetime",
+            "@2026-09-03T08:30+00:00[UTC]": "zoned_datetime",
+            "@2026-09-03T08:30[Europe/London]": "zoned_datetime",
+            "@10:00:00[UTC]": "zoned_time",
+            "@10:00:00[Europe/London]": "zoned_time",
+            "@[UTC]": "timezone",
+            "@[Europe/London]": "timezone",
+            "@[Etc/GMT+1]": "timezone",
+        }
+        for literal, expected in cases.items():
+            with self.subTest(literal):
+                self.assertEqual(ccb.temporal_literal_type(literal), expected)
+
+    def test_707_temporal_literals_are_judged_by_their_type(self) -> None:
+        # Two zoned literals compare as two `zoned_datetime` values do, with no report.
+        zoned = "@2026-09-03T08:30+00:00[UTC]"
+        self.assert_probe_reports(
+            f"export const fn zz_same() -> bool => {zoned} == {zoned}\n"
+        )
+        # A literal with no offset is civil, so a `datetime` candidate does not protect it.
+        operator = (
+            "export operator zz_lit<T>(value: T) -> str\n"
+            'impl const fn zz_lit(value: datetime) -> str => "instant"\n'
+            'impl const fn zz_lit<T>(value: T) -> str => "generic"\n'
+        )
+        call = "zz_lit(@2026-01-02T10:00:00)"
+        self.assert_probe_reports(
+            operator + f"export const fn zz_civil() -> str => {call}\n",
+            ("export const fn zz_civil() -> str", call, ("civil_datetime",)),
+        )
+
+    def test_707_switch_on_a_value_of_unknown_type_is_unresolved(self) -> None:
+        source = (
+            "export const fn zz_switch(at: const fn() -> str) -> i64 {\n"
+            "    let same = fn(x) => x\n"
+            '    switch same(at()) { case "a": return 1\n'
+            "        default: return 0 }\n"
+            "}\n"
+        )
+        data = self.check_probe(source, "--check-switch-eq")
+        self.assertEqual(data["unexpected"], [])
+        self.assertEqual(len(data["unresolved_calls"]), 1, msg=data["unresolved_calls"])
+        self.assertIn("`switch same(at())` in `export const fn zz_switch", data["unresolved_calls"][0])
+        # The option alone asks for the selector's type.
+        self.assertEqual(self.check_probe(source)["unresolved_calls"], [])
+
+    def test_707_switch_on_a_value_function_result_is_reported(self) -> None:
+        data = self.check_probe(
+            "export const fn zz_switch(f: const fn(i64) -> Rolling, n: i64) -> i64 {\n"
+            "    switch f(n) { case Rolling.following: return 1\n"
+            "        default: return 0 }\n"
+            "}\n",
+            "--check-switch-eq",
+        )
+        self.assertEqual(data["unresolved_calls"], [])
+        self.assertEqual(
+            [(f["call"], f["operand_types"]) for f in data["unexpected"]],
+            [("switch f(n)", ["Rolling", "Rolling"])],
         )
 
 

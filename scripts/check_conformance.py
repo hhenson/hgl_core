@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Validate conformance cases and generate their rule-to-case map."""
+"""Validate conformance cases and generate their rule-to-case map.
+
+A case's rules stand with the case, in its comment. The map is derived from
+those comments and the specification on demand (`--map`) and is not committed,
+so two changes that add cases meet in no shared file.
+"""
 
 import argparse
-import difflib
 import json
 import re
 import subprocess
@@ -32,10 +36,17 @@ MODULE_SUITES = {
     "core_conformance.cmp_result_constant_conversion": "core_conformance",
     "core_conformance.cmp_result_name_conversion": "core_conformance",
     "core_conformance.cmp_result_ordering": "core_conformance",
+    "core_conformance.collection_arithmetic": "core_conformance",
+    "core_conformance.tuple_arithmetic": "core_conformance",
     "core_conformance.debug_print_format_candidate": "core_conformance",
+    "core_conformance.dictionary_get_always_present": "core_conformance",
+    "core_conformance.format_value_candidate_delta_text": "core_conformance",
+    "core_conformance.format_value_candidate_text": "core_conformance",
+    "core_conformance.keys_always_empty": "core_conformance",
     "core_conformance.logging_names": "core_conformance",
     "core_conformance.nullable_reduce_never_unequal": "core_conformance",
     "core_conformance.rolling_always_equal": "core_conformance",
+    "core_conformance.store_put_does_nothing": "core_conformance",
 }
 SUITE_DIRECTORIES = {
     "language_accepted": Path("tests/conformance/language/accepted"),
@@ -48,21 +59,29 @@ PROGRAM_DIRECTORIES = {
     "accepted": Path("tests/conformance/language/accepted/programs"),
     "rejected": Path("tests/conformance/language/rejected/programs"),
 }
+# The specification's pages link to this path. It holds a notice that no change
+# rewrites, never the map.
 MAP_PATH = Path("tests/conformance/rule-map.json")
+MAP_NOTICE = """{
+  "not_committed": "The conformance check generates the rule-to-case map. Print it with: python3 -B scripts/check_conformance.py --map -",
+  "rules_of_a_case": "The Rules: and Status: sections of its comment. See README.md beside this file."
+}
+"""
 RULE_HEAD = re.compile(r"^- \*\*([A-Z]+)-([0-9]+)\.\*\* \S", re.MULTILINE)
 PROPOSED_SENTENCE = r"Proposed(?:\s*,[^:\n]*)?:"
 RULE_ID = re.compile(r"^[A-Z][A-Z0-9]*-[0-9]+$")
 # Between two words of a header: spaces, a line break (LEX-5) or a `\`
 # continuation (LEX-26).
 GAP = r"(?:\s|\\(?=[ \t]*\n))+"
+# An item starts a line, or follows the `{` of an unnamed context on its line.
 DECLARATION = re.compile(
-    rf"(?m)^(?P<indent>[ \t]*)(?:export{GAP})?"
+    rf"(?m)(?:^|(?<=\{{))(?P<indent>[ \t]*)(?:export{GAP})?"
     rf"(?:(?P<named>(?:native{GAP})?(?:impl{GAP})?(?:const{GAP})?fn"
     rf"|test|integration_test|(?:abstract{GAP})?struct|enum|operator"
     rf"|native{GAP}type|const){GAP}(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
     r"|(?P<owner>instantiate|use)\b|(?P<errors>errors)(?=[ \t]*\{))"
 )
-UNNAMED_CONTEXT = re.compile(r"(?m)^test[ \t]*\{")
+UNNAMED_CONTEXT = re.compile(rf"(?m)^[ \t]*test(?:{GAP})?\{{")
 LEADING_ATTRIBUTES = re.compile(
     r"(?m)(?:^[ \t]*@[A-Za-z_][A-Za-z0-9_]*(?:\([^\n]*\))?[ \t]*\n\s*)+\Z"
 )
@@ -201,7 +220,8 @@ def trimmed_end(clean, start, end):
 
 
 def starts_item(before):
-    """Whether an item can start after `before`, a context's text up to there.
+    """Whether an item can start after `before`, the text of a file or of a
+    context up to there.
 
     It cannot inside a nested block, nor in a parameter or generic list, where
     `const N: i64` is a parameter.
@@ -226,8 +246,11 @@ def declarations(text, clean):
             ),
             None,
         )
+        line_start = match.start() == 0 or clean[match.start() - 1] == "\n"
+        if not line_start and (context is None or match.start() != context[2]):
+            continue
         if context is None:
-            if match.group("indent"):
+            if match.group("indent") and not starts_item(clean[: match.start()]):
                 continue
         elif not starts_item(clean[context[2] : match.start()]):
             continue
@@ -403,11 +426,16 @@ def skip_module_trivia(text, index):
     return index, breaks
 
 
+def module_keyword(text):
+    """The offset of the first token, which in a module file is `module`."""
+    index, _ = skip_module_trivia(text, 1 if text.startswith("\ufeff") else 0)
+    return index
+
+
 def module_name(text, path):
     """Parse and canonicalize the file's module header per UNIT-1 and LEX-5/15/16/17/21/26."""
-    index = 1 if text.startswith("\ufeff") else 0
     try:
-        index, _ = skip_module_trivia(text, index)
+        index = module_keyword(text)
     except ValueError as error:
         raise ValueError(f"{path}: {error}") from None
 
@@ -493,11 +521,20 @@ def program_for(relative):
     return None, None
 
 
-def preceding_annotations(text, doc):
+def preceding_annotations(text, offset):
     match = re.search(
-        r"(?m)(?:^[ \t]*# expect-error\([^\n]*\n)+[ \t]*\Z", text[: doc.start]
+        r"(?m)(?:^[ \t]*# expect-error\([^\n]*\n)+[ \t]*\Z", text[:offset]
     )
     return (match.start(), match.end()) if match else None
+
+
+def module_line_owner(text):
+    """The case a file is when an annotation applies to its module line (TST-18)."""
+    keyword = module_keyword(text)
+    if not preceding_annotations(text, text.rfind("\n", 0, keyword) + 1):
+        return None
+    line = line_at(text, keyword)
+    return Declaration("module", f"module@{line}", keyword, len(text), line)
 
 
 def read_cases(root):
@@ -546,6 +583,9 @@ def read_cases(root):
                 )
         allow_rejected = suite == "language_rejected" or program_kind == "rejected"
         all_declarations = declarations(text, clean)
+        file_owner = module_line_owner(text) if allow_rejected else None
+        if file_owner:
+            all_declarations.insert(0, file_owner)
         all_docs = docs(text, clean, all_declarations)
         by_declaration = {
             doc.declaration.start: doc
@@ -554,13 +594,18 @@ def read_cases(root):
         }
         file_cases = []
         prefix_spans = {}
-        for declaration in all_declarations:
+        # No item of a file that its module line owns is a case of its own.
+        for declaration in [file_owner] if file_owner else all_declarations:
             doc = by_declaration.get(declaration.start)
             is_test = declaration.kind in {"test", "integration_test"}
             declaration_text = text[declaration.start : declaration.end]
-            prefix = preceding_annotations(text, doc) if doc else None
+            prefix = preceding_annotations(text, doc.start) if doc else None
             prefix_spans[declaration.start] = prefix
-            rejected = bool(EXPECT_ERROR.search(declaration_text)) or bool(prefix)
+            rejected = (
+                declaration is file_owner
+                or bool(EXPECT_ERROR.search(declaration_text))
+                or bool(prefix)
+            )
             if doc and EXPECT_ERROR.search(text[doc.end : declaration.start]):
                 if not doc.line_comment:
                     for match in EXPECT_ERROR.finditer(
@@ -616,6 +661,9 @@ def read_cases(root):
                 )
 
         def owns_annotation(case, offset):
+            # Every annotation of a file that its module line owns is that case's.
+            if case.declaration is file_owner:
+                return True
             if case.declaration.start <= offset < case.declaration.end:
                 return True
             doc = by_declaration.get(case.declaration.start)
@@ -852,7 +900,23 @@ def report(document):
     print(f"cases naming more than three rules: {document['cases_with_more_than_three_rules']}")
 
 
-def run(root, check):
+def committed_map_errors(root):
+    """Refuse a map written back into the path that holds the notice."""
+    try:
+        current = (root / MAP_PATH).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return []
+    except (OSError, UnicodeError) as error:
+        return [f"cannot read {MAP_PATH}: {error}"]
+    if current == MAP_NOTICE:
+        return []
+    return [
+        f"{MAP_PATH} must hold its notice alone: the map is not committed. "
+        f"Restore the file from main"
+    ]
+
+
+def run(root, map_to=None):
     try:
         cases, case_errors = read_cases(root)
         rules, rule_errors = read_rules(root)
@@ -860,7 +924,7 @@ def run(root, check):
     except (OSError, UnicodeError, ValueError) as error:
         print(f"check_conformance: {error}", file=sys.stderr)
         return 2
-    errors = case_errors + rule_errors
+    errors = case_errors + rule_errors + committed_map_errors(root)
     if not case_errors:
         errors += validate(cases, rules)
     if errors:
@@ -868,41 +932,35 @@ def run(root, check):
             print(f"check_conformance: {error}", file=sys.stderr)
         return 1
     document = generate(cases, rules, revision)
-    rendered = json.dumps(document, indent=2, sort_keys=True) + "\n"
-    destination = root / MAP_PATH
-    if check:
+    if map_to is not None:
+        rendered = json.dumps(document, indent=2, sort_keys=True) + "\n"
+        if map_to == "-":
+            sys.stdout.write(rendered)
+            return 0
         try:
-            current = destination.read_text(encoding="utf-8")
-        except (OSError, UnicodeError) as error:
-            print(f"check_conformance: cannot read {MAP_PATH}: {error}", file=sys.stderr)
-            return 1
-        if current != rendered:
-            print(f"check_conformance: {MAP_PATH} is stale", file=sys.stderr)
-            difference = "".join(
-                difflib.unified_diff(
-                    current.splitlines(True),
-                    rendered.splitlines(True),
-                    fromfile=str(MAP_PATH),
-                    tofile="generated",
-                    n=1,
-                )
-            )
-            print(difference[:12000], file=sys.stderr, end="")
-            if len(difference) > 12000:
-                print("\n[diff truncated]", file=sys.stderr)
-            return 1
-    else:
-        destination.write_text(rendered, encoding="utf-8")
+            Path(map_to).write_text(rendered, encoding="utf-8")
+        except OSError as error:
+            print(f"check_conformance: cannot write {map_to}: {error}", file=sys.stderr)
+            return 2
     report(document)
     return 0
 
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="fail instead of rewriting a stale map")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="validate only, which is also the default; CI and the recipes pass it",
+    )
+    parser.add_argument(
+        "--map",
+        metavar="PATH",
+        help="also write the rule-to-case map to PATH, or to stdout alone for `-`",
+    )
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parent.parent)
     arguments = parser.parse_args(argv)
-    return run(arguments.repo_root.resolve(), arguments.check)
+    return run(arguments.repo_root.resolve(), arguments.map)
 
 
 if __name__ == "__main__":

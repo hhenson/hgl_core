@@ -403,7 +403,7 @@ flowchart LR
   | `start` | The implementation | Called in the run's start phase, at most once, and once more for each reset that starts an adaptor that its connector stopped (CSVC-13, CSVC-42) |
   | The input entry, `when` | The implementation | Where the channel has a parameter: called with what is sent on the channel, in the cycle it is sent. What is sent to an adaptor that its connector stopped is given to nothing (CSVC-40) |
   | `stop` | The implementation | Called when the run stops, or when the connector stops the adaptor (CSVC-13): at most once for each `start` |
-  | An offer | The connector | Where the channel has a result type: gives the connector a delta of that type, which is the value where the type's delta is its value (CSVC-20). One kind returns at once, accepted or refused, and one waits for room (CSVC-2) |
+  | An offer | The connector | Where the channel has a result type: gives the connector a delta of that type, which is the value where the type's delta is its value (CSVC-20). One kind returns at once, accepted or refused, and one waits for room (CSVC-2). Either kind may come with a token (item 9). |
   | A status setter | The connector | Sets the instance's status, with an `error` where it is `failed` (CSVC-4) |
   | A terminal `failed` | The connector | Ends the adaptor, with a `failed` and an `error` of the adaptor's own: its terminal `failed` (CSVC-40) |
 
@@ -443,6 +443,29 @@ flowchart LR
      failure names, and when an instance is open are other rules'
      (CSVC-18, CSVC-30, CSVC-31). So are when the input entry is called
      (CSVC-20) and what it is called with (CSVC-33).
+  9. An offer may come with a token: an object of target code by which
+     the implementation learns that the program has done with what it
+     offered. The connector gives each token up once:
+     - where a call takes the arrival, when the cycle that took it has
+       ended, a cycle that fails among them;
+     - where the offer is refused, does nothing (CSVC-31), or is made to
+       an instance that no call names (CSVC-39), by the time the offer
+       returns;
+     - where the run ends first, with the arrival that is dropped
+       (CSVC-31, item 3).
+
+     An arrival that stands for several offers holds the token of each
+     (CSVC-20, item 5). Under `conflate` the one pending holds one
+     token, the last that came with an offer merged into it. The one
+     before is given up as the next comes, since nothing bounds how many
+     do (CSVC-11). So under `conflate` a token given up does not say
+     that the program has had the offer. A token is no part of the
+     delta. Offers collapse as they would without one, no form gives it
+     to HGL, and none is recorded. Giving one up runs code of the
+     implementation's, on any thread, and also after its `stop` or after
+     the `start` of a reset. That code may neither block nor fail. It
+     may make a setting and an offer that returns at once (item 3), and
+     no offer that waits.
 
   Illustration, the note's C++ shape, here for
   `channel fix_channel(send: Msg) -> atomic<Msg>` and
@@ -1642,6 +1665,32 @@ is dropped (CSVC-39). That setting finds the queue full, and the
 final `failed` made in its place closes the instance (CSVC-34): an
 offer made after it, before `start` returns included, is not
 accepted (CSVC-31, item 1, CSVC-40, item 4).
+
+Expected observation (CSVC-9, item 9), the tokens of offers: for
+`channel wire(send: i64) -> dict<str, i64>`, a native adaptor is bound
+with `max_pending: 2`, and the calls are written with a connection `x`
+of `i64`. A is `delta<dict<str, i64>>(updated: {"a": 1})`, offered
+with the token t1. B is `delta<dict<str, i64>>(updated: {"b": 2})`,
+and C is `delta<dict<str, i64>>(updated: {"a": 3})`. In each row
+nothing is pending before, and the offers are made in the order
+written, before a cycle begins.
+
+| The call | What happens | Given up |
+| --- | --- | --- |
+| `wire(x)` | A is offered, and a cycle takes it | t1, when that cycle has ended, and not at the take |
+| `wire(x)` | A is offered, and the cycle that takes it fails | t1, when that cycle has ended |
+| `wire(x)`, in a branch that is not selected | A is offered, and cycles run that do not take it | Nothing, until a cycle that takes A has ended or the run ends |
+| `wire(x)` | A, then B with t2: B collapses into A's arrival (CSVC-20, item 5) | t1 and t2, when the cycle that takes the one arrival has ended |
+| `wire(x)` | A, then C with t2: two arrivals, as both name `"a"` | t1, when the cycle that takes A has ended, and t2, when the one that takes C has |
+| `wire(x)` | A, then C with t2, then B with t3 by the kind that returns at once: the queue is full, and B is refused (CSVC-2, item 3) | t3, by the time the offer of B returns. t1 and t2 as in the row above |
+| `conflate(wire(x))` | A, then B with t2: B merges into the one pending (CSVC-11) | t1, as B comes, while `"a"` is still pending. t2, when the cycle that takes the one arrival has ended |
+| `conflate(wire(x))` | A, then B with no token | t1, when the cycle that takes the one arrival has ended |
+| None names the instance | A is offered: it is accepted, and its value is dropped (CSVC-39) | t1, by the time the offer returns |
+| `wire(x)` | A is offered after `stop` is called: the offer does nothing (CSVC-31) | t1, by the time the offer returns |
+| `wire(x)` | A is offered, and the run ends before a cycle takes it | t1, with the arrival, which is dropped (CSVC-31, item 3) |
+
+What each cycle publishes is what it would publish had no offer come
+with a token.
 
 ### A status
 

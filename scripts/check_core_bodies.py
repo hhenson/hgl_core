@@ -1023,6 +1023,22 @@ def split_function_type(ty: str | None) -> FunctionTypeSpec | None:
     return FunctionTypeSpec(is_const, param_types, tail[2:].strip())
 
 
+def temporal_literal_type(text: str) -> str:
+    """The type of an `@` literal, taken from the parts it writes (LEX-11)."""
+    moment, bracket, _zone = text.removeprefix("@").partition("[")
+    zoned = bool(bracket)
+    if not moment:
+        return "timezone"
+    _date, separator, clock = moment.partition("T")
+    if separator:
+        if zoned:
+            return "zoned_datetime"
+        return "datetime" if any(sign in clock for sign in "Z+-") else "civil_datetime"
+    if ":" in moment:
+        return "zoned_time" if zoned else "time"
+    return "date"
+
+
 def strip_nullable(ty: str) -> str:
     return ty[:-1] if ty.endswith("?") else ty
 
@@ -3544,8 +3560,15 @@ class BodyAuditor:
         sel_info = self.visit_expr(selector) if selector is not None else ExprInfo(None, False)
         sel_ty = sel_info.ty
 
-        if self.check_switch_eq and sel_ty is not None:
-            if not (type_identifiers(sel_ty) & self.generic_params):
+        if self.check_switch_eq:
+            if sel_ty is None or sel_ty == "unknown":
+                line, col = self.sf.line_col(stmt.start)
+                sel_text = selector.text(self.src) if selector is not None else "<selector>"
+                self.unresolved_calls.append(
+                    f"{self.sf.rel_path}:{line}:{col}: unresolved selector type for "
+                    f"`switch {sel_text}` in `{self.body_sig}`"
+                )
+            elif not (type_identifiers(sel_ty) & self.generic_params):
                 required_phase = (
                     "temporal"
                     if self.phase == "temporal" and not self.in_runtime_hook and sel_info.is_temporal
@@ -3921,12 +3944,7 @@ class BodyAuditor:
         if tok.kind == "Tenor":
             return "tenor"
         if tok.kind == "Temporal":
-            txt = tok.text(self.src)
-            if "T" in txt or " " in txt:
-                return "datetime"
-            if ":" in txt:
-                return "time"
-            return "date"
+            return temporal_literal_type(tok.text(self.src))
         return None
 
     def _visit_unary(self, node: Node, expected_type: str | None) -> ExprInfo:
