@@ -9,7 +9,7 @@ source is `hgl/`.
 
 | Part | What it checks |
 | --- | --- |
-| `scalar_operator_wrappers` | Operand order, numeric precision, tolerance options, special values and text repeated a count |
+| `scalar_operator_wrappers` | Operand order, numeric precision, tolerance options, special values, text repeated a count and `bytes` joined |
 | `absolute_value` | `abs` of the three types, their least values, signed zero, NaN and infinity, beside the option `abs`, lifted, and for a program's type |
 | `abs_always_less` | Isolated module (`core_conformance.abs_always_less`) checking `abs` with test-scoped `lt_` and `le_` for its three types returning true, and `compare_` for two `f64` and two durations returning `less` |
 | `abs_never_less` | Isolated module (`core_conformance.abs_never_less`) checking `abs` with test-scoped `lt_` and `le_` for its three types returning false, and `compare_` for two `f64` and two durations returning `greater` |

@@ -1220,9 +1220,9 @@ export operator put<S, K, V>(store: S, key: K, value: V)
 # candidate a call selects is.
 
 /**
-Add with `+`: two numbers, texts, durations or tenors, a duration to an
-instant or a date, a time to a date, a tenor to a date, two lists or two
-dictionaries, or an entry to a list.
+Add with `+`: two numbers, texts, `bytes`, durations or tenors, a duration
+to an instant or a date, a time to a date, a tenor to a date, two lists or
+two dictionaries, or an entry to a list.
 
 Floating sums round to binary64 and keep IEEE special values. An `i64`,
 a duration or an instant outside its type's range is an error; it never
@@ -1235,6 +1235,7 @@ with the zone's wall clock and offset at the new instant.
 | `i64` | `i64` | `i64` |
 | `i64` or `f64` | `i64` or `f64`, one of them `f64` | `f64` |
 | `str` | `str` | `str`: the right text after the left |
+| `bytes` | `bytes` | `bytes`: the right octets after the left, unchanged |
 | `duration` | `duration` | `duration` |
 | `datetime`, `civil_datetime` or `zoned_datetime` | `duration`, in either order | The moved instant, of the same type |
 | `date` | `duration`, in either order | `civil_datetime` |
@@ -1374,6 +1375,7 @@ Examples:
     assert count + fraction == 2.5
     assert fraction + count == 2.5
     assert "bid" + " price" == "bid price"
+    assert convert<bytes>("PI") + convert<bytes>("NG") == convert<bytes>("PING")
     assert 1h + 30m == 90m
     assert @2026-09-03T09:30Z + 5m == @2026-09-03T09:35Z
     assert 5m + @2026-09-03T09:30 == @2026-09-03T09:35
