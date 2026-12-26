@@ -18,7 +18,7 @@ those declarations are still owed.
 | [Collection operations](collection-operations.md) | COLL-1 to COLL-10 | `len`, `has`, `remove`, `in_`, `make_set_`, `make_dict_`, `+` and `-` of collections |
 | [Indexing and members](indexing-and-members.md) | IDX-1 to IDX-9 | `getitem_`, `getattr_`, `setitem_`, `setattr_` |
 | [Compound assignment](compound-assignment.md) | ASG-1 to ASG-7 | `+=` and the other compound identities |
-| [Mapping and reduction](mapping.md) | MAP-1 to MAP-11, RED-1 to RED-8, SET-1 to SET-3 | `map`, `reduce`, key sets |
+| [Mapping and reduction](mapping.md) | MAP-1 to MAP-12, RED-1 to RED-9, SET-1 to SET-3 | `map`, `reduce`, key sets |
 | [Output](output.md) | OUT-1, OUT-2 | `write` |
 | [Formatting](formatting.md) | FMT-1 to FMT-9 | Format strings and `format` |
 | [Diagnostics](diagnostics.md) | DBG-1 to DBG-9 | `debug_print` |

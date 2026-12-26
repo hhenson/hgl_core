@@ -1,6 +1,6 @@
 # Mapping and reduction
 
-Status: MAP-1 through MAP-11, RED-1 through RED-8 and SET-1 through SET-3
+Status: MAP-1 through MAP-12, RED-1 through RED-9 and SET-1 through SET-3
 are agreed, but for the sentences of MAP-2, MAP-5, MAP-11, RED-2 and RED-8
 that begin "Proposed:". `hgl/` declares the value candidates of RED-8 and
 MAP-11. Those of MAP-11 do not yet take a call that gives a function whole
@@ -17,7 +17,7 @@ fixed-size list that cannot be read whole.
 ## Scope and API
 
 `map` applies a function to each key of dictionaries, or to each position
-of lists, as its own child graph. `reduce` combines a collection's members
+of lists, as a child of its own. `reduce` combines a collection's members
 into one value. The
 [language specification](https://github.com/hhenson/hgl_spec/blob/main/spec/language/functions-and-phases.md)
 says how a parameter takes a function (FN-17), how a pack is declared for
@@ -407,8 +407,14 @@ of `T?`.
   a new child, with fresh state. Removing and restoring a held key in
   one cycle leaves it out of the key set's delta (END-5), so the child
   keeps its state. An update of an entry keeps the
-  child. Over lists of a fixed size the `N` children are made where the
-  graph is built and live as long as it does.
+  child.
+
+  Over lists of a fixed size there is no child graph, and so no host (the
+  language's TIME-2). The `N` calls of `f` are made where the graph is
+  built (MAP-1), and their nodes are nodes of that graph and live as long
+  as it does. Equal calls in two of them are one node (the language's
+  FN-3). Where a rule of this chapter speaks of the child of a position,
+  it means the call for that position there.
 - **MAP-8.** A child sees a split input as invalid while that
   argument lacks the key or position. This can happen with `.outer`,
   `.left` or explicit `keys`. Where the `.inner` join chooses the
@@ -485,6 +491,29 @@ of `T?`.
   leaves the child waiting (MAP-8). A failure of `f` is a failure of the call.
   Proposed: an `f` that gives no result has no value candidate: value code
   writes a loop.
+- **MAP-12.** The members of one `map` have no order among themselves in a
+  cycle.
+
+  1. The order in which its children start, evaluate and stop in a cycle
+     is the implementation's. It may change from cycle to cycle, and they
+     may run at the same time. That holds over a dictionary and over a
+     growing list. Over lists of a fixed size the nodes of the calls have
+     the ranks of the graph around them (MAP-7).
+  2. Where two fail in one cycle, either may be the failure that is
+     reported, or that a capture around the `map` gives (the language's
+     ERR-17). The other members may have run in that cycle or not, and
+     what they completed stands.
+  3. Each record that a member logs (CAP-2) and each line that it prints
+     (DBG-7) is whole. The order of those of two members is not said.
+  4. What members see of each other's `put` is as CAP-6 says.
+
+  When the run ends a `map` with child graphs stops its members at its own
+  place (CRUN-6), in an order that is not said. Over lists of a fixed size
+  the nodes of the calls stop as the other nodes of the graph around them
+  do. Expected observation: where `shown` is a graph that prints its `i64`
+  with `debug_print("{}", x)` and returns it, `map(shown, prices)` with
+  `{"a": 1, "b": 2}` prints the lines `1` and `2` in that cycle, in either
+  order.
 
 ### Reduction
 
@@ -575,6 +604,19 @@ of `T?`.
   none. A `zero` of null given to the tree form counts as none given, in a
   graph too. The ordered form starts from the `zero` it is given, null where
   `L` takes null.
+- **RED-9.** Each step of a `reduce` in a graph is a child graph (the
+  language's TIME-2).
+
+  1. A step runs after the steps whose result it takes. So the ordered
+     form runs its steps in order. Between two other steps no order is
+     promised, as between two members of a `map` (MAP-12, CAP-6).
+  2. Over a growing list, a set or a dictionary the steps run at the rank
+     of the `reduce`. Over a list of a fixed size each step is a branch of
+     an `if` that core writes, and has a host of its own.
+
+  Expected observation: a combiner that prints its second argument, under
+  `{associative: false}` over the growing list `[1, 2, 3]`, prints 1, 2
+  and 3 in that order.
 
 ### Key sets
 

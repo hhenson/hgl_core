@@ -154,7 +154,40 @@ and set its next evaluation
   Reading or writing the store wakes no node and is no temporal input.
   It orders no two nodes. A `put` is seen by what is evaluated after it.
   What a node sees of a `put` by another node of the same rank in the
-  same cycle is undefined (TIME-2).
+  same cycle is undefined (TIME-2). For the nodes outside a child graph, a
+  `put` in it counts at the rank of its host. The members of one `map` have
+  no order in a cycle, and may run at the same time (MAP-12). Of the store
+  they are promised this, and no more:
+
+  1. One `get`, `has` or `put` is whole. A `get` gives a value that some
+     `put` stored, and never a mix of two.
+  2. A `put` made in an earlier cycle, or by a node that runs before the
+     `map`, is seen by every member, until another `put` of that key.
+  3. Whether a member sees what another member puts in that cycle is
+     undefined.
+  4. Where two members put one key, one of the two values is held
+     afterwards. Which one is not said.
+  5. A `get` and then a `put` of one key are two steps. Where two members
+     each add 1 so, the count may grow by 1.
+  6. A node that runs after the `map` sees what the members have put.
+
+  That is for a `map` with child graphs. Over lists of a fixed size it has
+  none (MAP-7): the nodes of its calls are nodes of the graph around it, and
+  their ranks say what one sees of another's `put`, as for any two nodes.
+
+  Within one member its own ranks order its nodes. To total over members,
+  each gives its amount and a `reduce` adds them.
+
+  Accepted illustration, bounded fragment. For two prices and then three
+  the trace of `total` is `[2, 3]`:
+
+  ```hgl
+  fn counted(price: f64) -> i64 { when { return 1 } }
+
+  fn total(prices: list<f64>) -> i64 =>
+      reduce{associative: false}(add_, map(counted, prices), 0)
+  ```
+
   The key `"run.output"` is the run's (CRUN-8): a
   program that names it is rejected, with code `store.reserved_key`.
   Proposed, with the language's TIME-12: in source where the program's

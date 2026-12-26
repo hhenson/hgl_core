@@ -92,7 +92,8 @@ impl const fn debug_print<...As, ...Ks>(
 - **DBG-7.** It changes nothing else a program can observe. Where several
   calls write in one cycle, their lines stand in the order their nodes are
   evaluated, which the language orders by what depends on what and not
-  otherwise.
+  otherwise. The members of one `map` may run at the same time: each line
+  is whole, and the order of the lines of two members is not said (MAP-12).
 - **DBG-8.** In a graph a call may give a trigger, `{trigger: beat}`: a
   connection taken as a signal. A line is then written in each cycle in
   which the trigger ticks, and in no other: a tick of an argument alone
