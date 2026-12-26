@@ -84,9 +84,10 @@ fn ordinary_designation_error(x: i64) -> str {
 }
 
 /**
-A connection given directly to the sink has a designation from the start.
-A reference result has one only when written. After a clear the sink can
-fail again on the next write even if the target still holds no value.
+The sink's input ticks on a new designation. A direct connection designates
+x at the start. Publishing 7 on x leaves the designation unchanged and
+cannot restart the failed sink. Clearing a reference leaves the sink
+ended too. The next designation restarts it even while x holds no value.
 
 Rules:
     ERR-5, ERR-7, ERR-8, FN-16, TIME-3, TIME-10, END-10

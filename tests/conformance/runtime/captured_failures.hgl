@@ -19,18 +19,19 @@ fn successful_attempts(value: i64) -> i64 {
 }
 
 /**
-A captured evaluation failure ends that pass and keeps the node's earlier effects.
-The failing second attempt has no value. The next input observes attempt
-three, so the child kept its state and advanced only when input arrived.
+A captured failure ends the attempt counter. Successive inputs count up
+until a negative input fails. The next input starts a fresh counter at one.
 
 Rules:
-    ERR-5, ERR-7, ERR-8
+    ERR-5, ERR-7, ERR-8, CTRL-2
 
 Status:
     agreed
 */
-test a_captured_failure_keeps_the_child_live {
-    assert eval successful_attempts(value: [8, -1, _, 9]) == [1, _, _, 3]
+test a_captured_failure_discards_the_attempt_count {
+    assert eval successful_attempts(value: [8, 9, -1]) == [1, 2]
+    # Restart not yet run (ERR-8, hgl-compiler#2135, #2138, #2149).
+    # assert eval successful_attempts(value: [8, -1, _, 9]) == [1, _, _, 1]
 }
 
 fn describe_error(failure: error, sample: i64) -> str {

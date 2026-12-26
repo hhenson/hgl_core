@@ -7712,6 +7712,690 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
                 )
                 self.assertEqual(inferred, expected_ret)
 
+    def test_865_repeated_type_param_inside_single_delta_rechecked(self) -> None:
+        """TYPE-16b / GEN-2b (#865 item 1): reject mixed-type pairs in `delta<tuple<T, T>>` in both orders."""
+        ccb = self.ccb
+
+        def make_auditor(cand: object, caller_generics: frozenset[str] = frozenset()) -> object:
+            index = ccb.CoreIndex(
+                files=[],
+                exported_operators=set(),
+                private_operators={cand.op},
+                core_types=set(ccb.BUILTIN_SCALAR_TYPES) | {"Shape", "Round", "Tiny"},
+                enum_types=set(),
+                native_types=set(),
+                struct_types={"Shape", "Round", "Tiny"},
+                struct_bases={"Tiny": "Round", "Round": "Shape"},
+                struct_fields={"Shape": {}, "Round": {}, "Tiny": {}},
+                struct_generic_params={},
+                plain_fns={},
+                operator_params={cand.op: cand.value_params},
+                operator_returns={cand.op: "i64"},
+                operator_generic_params={cand.op: cand.generic_type_params},
+                operator_generic_param_order={cand.op: tuple(sorted(cand.generic_type_params))},
+                candidates={cand.op: [cand]},
+                constant_types={},
+                constant_values={},
+            )
+            dummy_src = b"fn zz_caller() -> i64 => 1"
+            dummy_node = ccb.Node(kind="FnDecl", start=0, end=len(dummy_src), children=[])
+            sf = ccb.SourceFileInfo(
+                rel_path="zz_probe.hgl",
+                abs_path=Path("zz_probe.hgl"),
+                source_bytes=dummy_src,
+                line_starts=(0,),
+                root=dummy_node,
+            )
+            aud = ccb.BodyAuditor(index, sf, dummy_node, check_switch_eq=False)
+            aud.generic_params = caller_generics
+            return aud
+
+        cand_same_delta = ccb.CandidateSpec(
+            op="zz_pair_delta",
+            phase="temporal",
+            rel_path="zz_probe.hgl",
+            line=1,
+            signature="impl fn zz_pair_delta<T>(d: delta<tuple<T, T>>) -> i64",
+            generic_type_params=frozenset({"T"}),
+            const_generic_params=(),
+            config_params=(),
+            value_params=(ccb.ParamSpec("d", "delta<tuple<T, T>>", False, False, False, False),),
+            return_type="i64",
+            requires_expr=None,
+            is_native=False,
+        )
+        aud = make_auditor(cand_same_delta)
+
+        # Mixed pairs in either order must be rejected despite `T` first binding inside this arg.
+        for mixed in (
+            "delta<tuple<Round, Shape>>",
+            "delta<tuple<Shape, Round>>",
+            "delta<tuple<i64, f64>>",
+            "delta<tuple<f64, i64>>",
+        ):
+            with self.subTest(mixed=mixed):
+                self.assertIsNone(
+                    aud._unify_candidate_params(cand_same_delta, (mixed,), {}, allow_widening=True)
+                )
+                self.assertFalse(
+                    aud._temporal_candidate_may_match(cand_same_delta, (mixed,), {}, set(), {}, None)
+                )
+                direct_subst: dict[str, str] = {}
+                self.assertFalse(
+                    ccb.unify_type_pattern(
+                        "delta<tuple<T, T>>",
+                        mixed,
+                        frozenset({"T"}),
+                        direct_subst,
+                        allow_widening=True,
+                        struct_bases={"Tiny": "Round", "Round": "Shape"},
+                        struct_types={"Shape", "Round", "Tiny"},
+                    )
+                )
+                self.assertEqual(direct_subst, {})
+
+        # Homogeneous pairs match and bind `T` cleanly.
+        for homog, expected_t in (
+            ("delta<tuple<Round, Round>>", "Round"),
+            ("delta<tuple<Shape, Shape>>", "Shape"),
+            ("delta<tuple<i64, i64>>", "i64"),
+        ):
+            with self.subTest(homog=homog):
+                self.assertEqual(
+                    aud._unify_candidate_params(cand_same_delta, (homog,), {}, allow_widening=True),
+                    {"T": expected_t},
+                )
+                self.assertTrue(
+                    aud._temporal_candidate_may_match(cand_same_delta, (homog,), {}, set(), {}, None)
+                )
+
+        # Combining a non-invariant arg with a repeated-`T` delta arg:
+        # `(Round, delta<tuple<Shape, Shape>>)` widens `a: T` cleanly, while mixed deltas fail.
+        cand_a_and_pair = dataclasses.replace(
+            cand_same_delta,
+            value_params=(
+                ccb.ParamSpec("a", "T", False, False, False, False),
+                ccb.ParamSpec("d", "delta<tuple<T, T>>", False, False, False, False),
+            ),
+        )
+        aud_both = make_auditor(cand_a_and_pair)
+        self.assertEqual(
+            aud_both._unify_candidate_params(
+                cand_a_and_pair, ("Round", "delta<tuple<Shape, Shape>>"), {}, allow_widening=True
+            ),
+            {"T": "Shape"},
+        )
+        for bad_args in (
+            ("Tiny", "delta<tuple<Round, Shape>>"),
+            ("Round", "delta<tuple<Round, Shape>>"),
+            ("Shape", "delta<tuple<Round, Round>>"),
+        ):
+            with self.subTest(bad_args=bad_args):
+                self.assertIsNone(
+                    aud_both._unify_candidate_params(cand_a_and_pair, bad_args, {}, allow_widening=True)
+                )
+
+        # Single composite argument mixing invariant `delta<T>` and non-invariant `T`:
+        # `tuple<delta<T>, T>` cannot widen `T` after binding it inside `delta<T>`, whereas
+        # `tuple<T, delta<T>>` widens the first non-invariant element to match `delta<Shape>`.
+        cand_delta_then_t = dataclasses.replace(
+            cand_same_delta,
+            value_params=(ccb.ParamSpec("x", "tuple<delta<T>, T>", False, False, False, False),),
+        )
+        aud_dt = make_auditor(cand_delta_then_t)
+        self.assertIsNone(
+            aud_dt._unify_candidate_params(
+                cand_delta_then_t, ("tuple<delta<Round>, Shape>",), {}, allow_widening=True
+            )
+        )
+        self.assertEqual(
+            aud_dt._unify_candidate_params(
+                cand_delta_then_t, ("tuple<delta<Shape>, Round>",), {}, allow_widening=True
+            ),
+            {"T": "Shape"},
+        )
+        cand_t_then_delta = dataclasses.replace(
+            cand_same_delta,
+            value_params=(ccb.ParamSpec("x", "tuple<T, delta<T>>", False, False, False, False),),
+        )
+        aud_td = make_auditor(cand_t_then_delta)
+        self.assertEqual(
+            aud_td._unify_candidate_params(
+                cand_t_then_delta, ("tuple<Round, delta<Shape>>",), {}, allow_widening=True
+            ),
+            {"T": "Shape"},
+        )
+        self.assertIsNone(
+            aud_td._unify_candidate_params(
+                cand_t_then_delta, ("tuple<Shape, delta<Round>>",), {}, allow_widening=True
+            )
+        )
+
+        # Nullable own-delta widening (`delta<tuple<T, T>?>`) still rejects mixed pairs.
+        cand_nullable_delta = dataclasses.replace(
+            cand_same_delta,
+            value_params=(ccb.ParamSpec("d", "delta<tuple<T, T>?>", False, False, False, False),),
+        )
+        aud_nd = make_auditor(cand_nullable_delta)
+        self.assertEqual(
+            aud_nd._unify_candidate_params(
+                cand_nullable_delta, ("delta<tuple<Round, Round>>",), {}, allow_widening=True
+            ),
+            {"T": "Round"},
+        )
+        self.assertIsNone(
+            aud_nd._unify_candidate_params(
+                cand_nullable_delta, ("delta<tuple<Round, Shape>>",), {}, allow_widening=True
+            )
+        )
+
+        # Caller parameter sharing a callee parameter name (`T`) does not collide in recheck,
+        # tested directly without relying on the `_requires_types_equal` fallback.
+        direct_shadow_subst: dict[str, str] = {}
+        self.assertTrue(
+            ccb.unify_type_pattern(
+                "tuple<T, delta<tuple<T, U>>>",
+                "tuple<Round, delta<tuple<Shape, T>>>",
+                frozenset({"T", "U"}),
+                direct_shadow_subst,
+                allow_widening=True,
+                struct_bases={"Tiny": "Round", "Round": "Shape"},
+                struct_types={"Shape", "Round", "Tiny"},
+            )
+        )
+        self.assertEqual(direct_shadow_subst, {"T": "Shape", "U": "T"})
+
+        cand_tu = ccb.CandidateSpec(
+            op="zz_tu",
+            phase="temporal",
+            rel_path="zz_probe.hgl",
+            line=1,
+            signature="impl fn zz_tu<T, U>(a: T, d: delta<tuple<T, U>>) -> i64",
+            generic_type_params=frozenset({"T", "U"}),
+            const_generic_params=(),
+            config_params=(),
+            value_params=(
+                ccb.ParamSpec("a", "T", False, False, False, False),
+                ccb.ParamSpec("d", "delta<tuple<T, U>>", False, False, False, False),
+            ),
+            return_type="i64",
+            requires_expr=None,
+            is_native=False,
+        )
+        # Empty `caller_generics` ensures `_requires_types_equal` fallback is not invoked.
+        aud_shadow = make_auditor(cand_tu, caller_generics=frozenset())
+        self.assertEqual(
+            aud_shadow._unify_candidate_params(
+                cand_tu, ("Round", "delta<tuple<Shape, T>>"), {}, allow_widening=True
+            ),
+            {"T": "Shape", "U": "T"},
+        )
+        # Caller `const T: i64` in a fixed-list extent must not be re-substituted as `Shape`
+        # during the strict final recheck (P2 regression at #870).
+        aud_shadow.const_generic_names = frozenset({"T"})
+        self.assertEqual(
+            aud_shadow._unify_candidate_params(
+                cand_tu,
+                ("Round", "delta<tuple<Shape, list<i64, T>>>"),
+                {},
+                allow_widening=True,
+                allow_unknown_const=False,
+            ),
+            {"T": "Shape", "U": "list<i64, T>"},
+        )
+
+        # GEN-2e.4 constructor inference regression (P2 at #870):
+        # `struct Pair<T, U> { first: T, second: tuple<T, U> }` in a caller with `const T: i64`.
+        pair_index = ccb.CoreIndex(
+            files=[],
+            exported_operators=set(),
+            private_operators=set(),
+            core_types=set(ccb.BUILTIN_SCALAR_TYPES) | {"Shape", "Round", "Pair"},
+            enum_types=set(),
+            native_types=set(),
+            struct_types={"Shape", "Round", "Pair"},
+            struct_bases={"Round": "Shape"},
+            struct_fields={
+                "Shape": {},
+                "Round": {},
+                "Pair": {"first": "T", "second": "tuple<T, U>"},
+            },
+            struct_generic_params={"Pair": ("T", "U")},
+            plain_fns={},
+            operator_params={},
+            operator_returns={},
+            operator_generic_params={},
+            operator_generic_param_order={},
+            candidates={},
+            constant_types={},
+            constant_values={},
+        )
+        pair_src = b"const fn zz_pair_caller<const T: i64>() -> i64 => 1"
+        pair_node = ccb.Node(kind="FnDecl", start=0, end=len(pair_src), children=[])
+        pair_sf = ccb.SourceFileInfo(
+            rel_path="zz_probe.hgl",
+            abs_path=Path("zz_probe.hgl"),
+            source_bytes=pair_src,
+            line_starts=(0,),
+            root=pair_node,
+        )
+        aud_pair = ccb.BodyAuditor(pair_index, pair_sf, pair_node, check_switch_eq=False)
+        aud_pair.const_generic_names = frozenset({"T"})
+        self.assertEqual(
+            aud_pair._infer_struct_constructor("Pair", ["Round", "tuple<Shape, list<i64, T>>"], {}),
+            "Pair<Shape, list<i64, T>>",
+        )
+
+        # Direct strict unification with widening and a deferred const expression (P3 at #870):
+        # replay must allow deferral into a scratch list without erasing the pending check.
+        deferred_subst = {"T": "Round"}
+        deferred_checks: list[tuple[str, str]] = []
+        self.assertTrue(
+            ccb.unify_type_pattern(
+                "tuple<T, list<i64, N + 1>>",
+                "tuple<Shape, list<i64, 3>>",
+                frozenset({"T", "N"}),
+                deferred_subst,
+                allow_widening=True,
+                allow_unknown_const=False,
+                struct_bases={"Round": "Shape"},
+                struct_types={"Shape", "Round"},
+                deferred_const_checks=deferred_checks,
+            )
+        )
+        self.assertEqual(deferred_subst, {"T": "Shape"})
+        self.assertEqual(deferred_checks, [("N + 1", "3")])
+        deferred_subst["N"] = "2"
+        self.assertTrue(
+            all(
+                ccb._unify_const_type_arg(
+                    d_pat,
+                    d_con,
+                    frozenset({"T", "N"}),
+                    deferred_subst,
+                    allow_unknown_const=False,
+                    deferred=None,
+                )
+                for d_pat, d_con in deferred_checks
+            )
+        )
+
+    def test_865_pack_bounds_preserved_in_explicit_operator_return_and_member_access(self) -> None:
+        """GEN-10c / TYPE-9 / TYPE-16b / CORE-11 (#865 item 2): carry caller pack bounds into
+        `_resolve_explicit_operator_return` and `_visit_member` (including inherited structs)."""
+        ccb = self.ccb
+
+        def make_fn_decl(header: str) -> tuple[bytes, object]:
+            src = header.encode("utf-8")
+            lt = header.find("<")
+            gt = header.find(">", lt + 1) if lt != -1 else -1
+            children = []
+            if lt != -1 and gt != -1:
+                gp_children = []
+                cursor = lt + 1
+                for part in header[lt + 1 : gt].split(","):
+                    raw_start = header.index(part, cursor)
+                    trimmed = part.strip()
+                    p_start = raw_start + part.index(trimmed)
+                    p_end = p_start + len(trimmed)
+                    p_children = []
+                    if trimmed.startswith("..."):
+                        p_children.append(ccb.Node(kind="Ellipsis", start=p_start, end=p_start + 3, children=[]))
+                        rest = trimmed[3:]
+                        brace = rest.find("{")
+                        ident = rest[:brace].strip() if brace != -1 else rest.strip()
+                        i_start = p_start + 3 + rest.index(ident)
+                        p_children.append(ccb.Node(kind="Ident", start=i_start, end=i_start + len(ident), children=[]))
+                        if brace != -1:
+                            p_children.append(
+                                ccb.Node(kind="PackCardinality", start=p_start + 3 + brace, end=p_end, children=[])
+                            )
+                    else:
+                        p_children.append(ccb.Node(kind="Ident", start=p_start, end=p_end, children=[]))
+                    gp_children.append(ccb.Node(kind="GenericParam", start=p_start, end=p_end, children=p_children))
+                    cursor = raw_start + len(part) + 1
+                children.append(ccb.Node(kind="GenericParams", start=lt, end=gt + 1, children=gp_children))
+            return src, ccb.Node(kind="FnDecl", start=0, end=len(src), children=children)
+
+        def make_member_node(base_name: str, field_name: str) -> tuple[bytes, object]:
+            text = f"{base_name}.{field_name}".encode("utf-8")
+            dot = len(base_name)
+            base_node = ccb.Node(kind="NameExpr", start=0, end=dot, children=[])
+            dot_node = ccb.Node(kind="Dot", start=dot, end=dot + 1, children=[])
+            field_node = ccb.Node(kind="Ident", start=dot + 1, end=len(text), children=[])
+            return text, ccb.Node(kind="MemberExpr", start=0, end=len(text), children=[base_node, dot_node, field_node])
+
+        param_x = ccb.ParamSpec("x", "U", False, False, False, False)
+        index = ccb.CoreIndex(
+            files=[],
+            exported_operators={"wrap", "sink"},
+            private_operators=set(),
+            core_types=set(ccb.BUILTIN_SCALAR_TYPES) | {"Box", "SubBox", "WrapBox"},
+            enum_types=set(),
+            native_types=set(),
+            struct_types={"Box", "SubBox", "WrapBox"},
+            struct_bases={"SubBox": "Box<U>", "WrapBox": "Box<atomic<U>>"},
+            struct_fields={
+                "Box": {"value": "atomic<U>"},
+                "SubBox": {},
+                "WrapBox": {},
+            },
+            struct_generic_params={"Box": ("U",), "SubBox": ("U",), "WrapBox": ("U",)},
+            plain_fns={},
+            operator_params={"wrap": (param_x,), "sink": (param_x,)},
+            operator_returns={"wrap": "atomic<U>", "sink": "i64"},
+            operator_generic_params={"wrap": frozenset({"U"}), "sink": frozenset({"U"})},
+            operator_generic_param_order={"wrap": ("U",), "sink": ("U",)},
+            candidates={"wrap": [], "sink": []},
+            constant_types={},
+            constant_values={},
+        )
+
+        delta_ty = "delta<tuple<...Ts>>"
+        atomic_delta_ty = f"atomic<{delta_ty}>"
+
+        for decl_src, expect_collapsed in (
+            ("export const fn f<...Ts{1:*}>() -> i64", True),
+            ("export const fn f<...Ts{2}>() -> i64", True),
+            ("export const fn f<...Ts{0:*}>() -> i64", False),
+            ("export const fn f<...Ts>() -> i64", False),
+        ):
+            expected_ty = delta_ty if expect_collapsed else atomic_delta_ty
+            with self.subTest(decl=decl_src):
+                src_bytes, fn_node = make_fn_decl(decl_src)
+                sf = ccb.SourceFileInfo(
+                    rel_path="zz_probe.hgl",
+                    abs_path=Path("zz_probe.hgl"),
+                    source_bytes=src_bytes,
+                    line_starts=(0,),
+                    root=fn_node,
+                )
+                aud = ccb.BodyAuditor(index, sf, fn_node, check_switch_eq=False)
+
+                # 1. `_resolve_explicit_operator_return`: `wrap<delta<tuple<...Ts>>>(d)`
+                resolved_ret = aud._resolve_explicit_operator_return("wrap", [delta_ty])
+                self.assertEqual(resolved_ret, expected_ty)
+
+                # Direct requires-authorization comparison against `wrap(D) -> D` vs `wrap(D) -> atomic<D>`.
+                req_collapsed = [ccb.RequiredOp("wrap", (delta_ty,), delta_ty)]
+                req_atomic = [ccb.RequiredOp("wrap", (delta_ty,), atomic_delta_ty)]
+                self.assertEqual(
+                    ccb.is_authorized_by_requires(
+                        index, "wrap", (delta_ty,), delta_ty, resolved_ret, req_collapsed, aud.generic_params
+                    ),
+                    expect_collapsed,
+                )
+                self.assertEqual(
+                    ccb.is_authorized_by_requires(
+                        index, "wrap", (delta_ty,), delta_ty, resolved_ret, req_atomic, aud.generic_params
+                    ),
+                    not expect_collapsed,
+                )
+
+                # 2. `_visit_member`: direct field `Box<D>.value` and inherited `SubBox<D>.value` / `WrapBox<D>.value`.
+                for var_name, struct_ty in (
+                    ("box", f"Box<{delta_ty}>"),
+                    ("sub", f"SubBox<{delta_ty}>"),
+                    ("wbox", f"WrapBox<{delta_ty}>"),
+                ):
+                    with self.subTest(struct_ty=struct_ty):
+                        mem_src, mem_node = make_member_node(var_name, "value")
+                        aud.src = mem_src
+                        aud.env[var_name] = struct_ty
+                        mem_info = aud._visit_member(mem_node)
+                        self.assertEqual(mem_info.ty, expected_ty)
+
+                        # Passing `box.value` to required `sink(D) -> i64` vs `sink(atomic<D>) -> i64`.
+                        req_sink_collapsed = [ccb.RequiredOp("sink", (delta_ty,), "i64")]
+                        req_sink_atomic = [ccb.RequiredOp("sink", (atomic_delta_ty,), "i64")]
+                        self.assertEqual(
+                            ccb.is_authorized_by_requires(
+                                index, "sink", (mem_info.ty,), None, "i64", req_sink_collapsed, aud.generic_params
+                            ),
+                            expect_collapsed,
+                        )
+                        self.assertEqual(
+                            ccb.is_authorized_by_requires(
+                                index, "sink", (mem_info.ty,), None, "i64", req_sink_atomic, aud.generic_params
+                            ),
+                            not expect_collapsed,
+                        )
+
+                # 3. `WrapBox<D>` inherits `Box<atomic<U>>`, so it widens to `Box<D>` iff `Ts` has min >= 1.
+                self.assertEqual(
+                    ccb.concrete_type_may_widen_to(
+                        f"WrapBox<{delta_ty}>",
+                        f"Box<{delta_ty}>",
+                        index.struct_bases,
+                        aud.non_composite_named,
+                        index.struct_types,
+                        index.struct_generic_params,
+                        pack_bounds=aud.pack_bounds,
+                    ),
+                    expect_collapsed,
+                )
+
+                # 4. End-to-end `BodyAuditor.check_operator_call` with `requires` containing `D`:
+                # positive pack minimum authorizes both `wrap<D>(d)` and `sink(box.value)` cleanly;
+                # zero minimum / unbounded leaves `atomic<D>` and flags both against `D`-only requires.
+                aud.required_ops = [
+                    ccb.RequiredOp("wrap", (delta_ty,), delta_ty),
+                    ccb.RequiredOp("sink", (delta_ty,), "i64"),
+                ]
+                aud.findings.clear()
+                aud.unresolved_calls.clear()
+                aud.check_operator_call(
+                    fn_node,
+                    "wrap",
+                    (delta_ty,),
+                    {},
+                    set(),
+                    {},
+                    target_type=delta_ty,
+                    expected_type=resolved_ret,
+                    has_temporal_arg=False,
+                )
+                mem_src, mem_node = make_member_node("box", "value")
+                aud.src = mem_src
+                aud.env["box"] = f"Box<{delta_ty}>"
+                box_val_ty = aud._visit_member(mem_node).ty
+                aud.check_operator_call(
+                    fn_node,
+                    "sink",
+                    (box_val_ty,),
+                    {},
+                    set(),
+                    {},
+                    target_type=None,
+                    expected_type="i64",
+                    has_temporal_arg=False,
+                )
+                if expect_collapsed:
+                    self.assertEqual(aud.findings, [])
+                    self.assertEqual(aud.unresolved_calls, [])
+                else:
+                    self.assertEqual(len(aud.findings), 2)
+                    self.assertEqual(aud.unresolved_calls, [])
+
+        # 5. Uninstantiated struct declarations keep their own pack scope until substituted (P3 at #870):
+        # caller `<...Ts{1:*}, ...Us{0:*}>` must not strip `atomic<...>` on `Row<...Ts>` or
+        # inherited `SubRow<...Ts> : BaseBox<tuple<...Ts>>` before the struct's pack is instantiated.
+        row_index = ccb.CoreIndex(
+            files=[],
+            exported_operators=set(),
+            private_operators=set(),
+            core_types=set(ccb.BUILTIN_SCALAR_TYPES) | {"Row", "BaseBox", "SubRow"},
+            enum_types=set(),
+            native_types=set(),
+            struct_types={"Row", "BaseBox", "SubRow"},
+            struct_bases={"SubRow": "BaseBox<tuple<...Ts>>"},
+            struct_fields={
+                "Row": {"value": "atomic<delta<tuple<...Ts>>>"},
+                "BaseBox": {"value": "atomic<delta<U>>"},
+                "SubRow": {},
+            },
+            struct_generic_params={"Row": ("Ts",), "BaseBox": ("U",), "SubRow": ("Ts",)},
+            plain_fns={},
+            operator_params={},
+            operator_returns={},
+            operator_generic_params={},
+            operator_generic_param_order={},
+            candidates={},
+            constant_types={},
+            constant_values={},
+        )
+        row_src, row_node = make_fn_decl("export const fn f<...Ts{1:*}, ...Us{0:*}>() -> i64")
+        row_sf = ccb.SourceFileInfo(
+            rel_path="zz_probe.hgl",
+            abs_path=Path("zz_probe.hgl"),
+            source_bytes=row_src,
+            line_starts=(0,),
+            root=row_node,
+        )
+        aud_row = ccb.BodyAuditor(row_index, row_sf, row_node, check_switch_eq=False)
+        for struct_name in ("Row", "SubRow"):
+            with self.subTest(uninstantiated_struct=struct_name):
+                fields = aud_row._struct_constructor_fields(struct_name, {})
+                self.assertEqual(fields, {"value": "atomic<delta<tuple<...Ts>>>"})
+                # Instantiating with possibly-empty caller pack `Us` preserves `atomic<...>`.
+                self.assertEqual(
+                    ccb.substitute_type(
+                        fields["value"],
+                        {"Ts": "Us"},
+                        aud_row.non_composite_named,
+                        row_index.struct_types,
+                        pack_bounds=aud_row.pack_bounds,
+                    ),
+                    "atomic<delta<tuple<...Us>>>",
+                )
+                # Instantiating with guaranteed-nonempty caller pack `Ts` collapses `atomic<...>`.
+                self.assertEqual(
+                    ccb.substitute_type(
+                        fields["value"],
+                        {"Ts": "Ts"},
+                        aud_row.non_composite_named,
+                        row_index.struct_types,
+                        pack_bounds=aud_row.pack_bounds,
+                    ),
+                    "delta<tuple<...Ts>>",
+                )
+
+    def test_865_bare_body_auditor_via_new_defaults_pack_bounds(self) -> None:
+        """Gate-build regression (#870): `BodyAuditor` created via `__new__` without setting
+        `pack_bounds` must not raise `AttributeError` in candidate/member/return helpers."""
+        ccb = self.ccb
+
+        auditor = object.__new__(ccb.BodyAuditor)
+        auditor.index = SimpleNamespace(
+            struct_bases={},
+            struct_types={"Box"},
+            struct_fields={"Box": {"value": "atomic<U>"}},
+            struct_generic_params={"Box": ("U",)},
+            enum_types=set(),
+            operator_params={},
+            operator_returns={"wrap": "atomic<U>"},
+            operator_generic_params={"wrap": frozenset({"U"})},
+            operator_generic_param_order={"wrap": ("U",)},
+            candidates={},
+        )
+        auditor.non_composite_named = frozenset()
+        auditor.generic_params = frozenset()
+        auditor.const_generic_names = frozenset()
+        auditor.caller_type_eqs = {}
+        auditor.caller_type_neqs = {}
+        auditor.caller_type_in = {}
+        auditor.caller_const_eqs = {}
+        auditor.env = {"box": "Box<delta<tuple<...Ts>>>"}
+        auditor.temporal_vars = set()
+        auditor.tainted_vars = set()
+        auditor.uncertain_vars = set()
+        auditor.fn_param_names = set()
+        auditor.phase = "const"
+        auditor.in_runtime_hook = False
+        auditor.taint_events = 0
+        auditor.taint_marks = [0]
+
+        pack = ccb.ParamSpec(
+            "rest", "...f64", True, False, False, False, pack_element_type="f64{2}"
+        )
+        candidate = ccb.CandidateSpec(
+            op="pack",
+            phase="const",
+            rel_path="test.hgl",
+            line=1,
+            signature="pack",
+            generic_type_params=frozenset(),
+            const_generic_params=(),
+            config_params=(),
+            value_params=(pack,),
+            return_type="i64",
+            requires_expr=None,
+            is_native=False,
+        )
+        self.assertEqual(
+            auditor._candidate_bound_types(candidate, ("...i64", "...f64"), {}, None),
+            {"0": ("i64", "f64"), "1": ("f64", "f64")},
+        )
+        self.assertIsNone(auditor.pack_bounds)
+        self.assertTrue(
+            auditor._candidate_needs_float_widening(candidate, ("...i64",), {}, None)
+        )
+        self.assertFalse(
+            auditor._candidate_operands_certain(candidate, ("...f64",), {}, None)
+        )
+        auditor.index.operator_params = {"pack": (pack,)}
+        self.assertEqual(
+            auditor._candidate_declared_slot_types(candidate, (), {}, None),
+            ("f64",),
+        )
+        self.assertEqual(
+            auditor._candidate_declared_slot_types(candidate, ("...i64", "...f64"), {}, None),
+            ("f64", "f64"),
+        )
+
+        # Also exercise `_resolve_explicit_operator_return`, `_visit_member`,
+        # `_unify_candidate_params`, `_temporal_candidate_may_match`, and `_sequence_param_may_be_exact`.
+        self.assertEqual(
+            auditor._resolve_explicit_operator_return("wrap", ["delta<tuple<...Ts>>"]),
+            "atomic<delta<tuple<...Ts>>>",
+        )
+        mem_src = b"box.value"
+        auditor.src = mem_src
+        mem_node = ccb.Node(
+            kind="MemberExpr",
+            start=0,
+            end=len(mem_src),
+            children=[
+                ccb.Node(kind="NameExpr", start=0, end=3, children=[]),
+                ccb.Node(kind="Dot", start=3, end=4, children=[]),
+                ccb.Node(kind="Ident", start=4, end=len(mem_src), children=[]),
+            ],
+        )
+        self.assertEqual(auditor._visit_member(mem_node).ty, "atomic<delta<tuple<...Ts>>>")
+
+        gen_cand = ccb.CandidateSpec(
+            op="wrap",
+            phase="temporal",
+            rel_path="test.hgl",
+            line=1,
+            signature="impl fn wrap<U>(x: U) -> atomic<U>",
+            generic_type_params=frozenset({"U"}),
+            const_generic_params=(),
+            config_params=(),
+            value_params=(ccb.ParamSpec("x", "U", False, False, False, False),),
+            return_type="atomic<U>",
+            requires_expr=None,
+            is_native=False,
+        )
+        self.assertEqual(
+            auditor._unify_candidate_params(gen_cand, ("i64",), {}, allow_widening=True),
+            {"U": "i64"},
+        )
+        self.assertTrue(
+            auditor._temporal_candidate_may_match(gen_cand, ("i64",), {}, set(), {}, "i64")
+        )
+        self.assertTrue(auditor._sequence_param_may_be_exact("sequence<i64, 2>", "list<i64, 2>"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
