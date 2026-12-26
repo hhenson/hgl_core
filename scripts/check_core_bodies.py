@@ -2759,6 +2759,36 @@ def _invariant_type_may_equal(
     return False
 
 
+def _inherits_struct(
+    given: str,
+    exp: str,
+    struct_bases: dict[str, str],
+    non_composite_named: frozenset[str] | set[str],
+    struct_types: frozenset[str] | set[str],
+    struct_generic_params: dict[str, tuple[str, ...]] | None,
+    pack_bounds: dict[str, tuple[int, int | None]] | None,
+) -> bool:
+    # Struct inheritance (`Sub -> Base`).
+    cur = given
+    seen = {cur}
+    while True:
+        parent = _instantiated_struct_parent(
+            cur,
+            struct_bases,
+            non_composite_named,
+            struct_types,
+            struct_generic_params,
+            pack_bounds=pack_bounds,
+        )
+        if parent is None or parent in seen:
+            break
+        cur = parent
+        seen.add(cur)
+        if cur == exp:
+            return True
+    return False
+
+
 def concrete_type_may_widen_to(
     given: str,
     exp: str,
@@ -2894,24 +2924,10 @@ def concrete_type_may_widen_to(
                 g_gen[1][0], value_type, allow_unknown_const=allow_unknown_const
             )
         return False
-    # Struct inheritance (`Sub -> Base`).
-    cur = given
-    seen = {cur}
-    while True:
-        parent = _instantiated_struct_parent(
-            cur,
-            struct_bases,
-            non_composite_named,
-            struct_types,
-            struct_generic_params,
-            pack_bounds=pack_bounds,
-        )
-        if parent is None or parent in seen:
-            break
-        cur = parent
-        seen.add(cur)
-        if cur == exp:
-            return True
+    if _inherits_struct(
+        given, exp, struct_bases, non_composite_named, struct_types, struct_generic_params, pack_bounds
+    ):
+        return True
     # Parameterized types: allow elementwise widening when head and arity match.
     g_gen = split_generic_type(given)
     e_gen = split_generic_type(exp)
@@ -3093,16 +3109,29 @@ def unify_type_pattern(
                     pack_bounds=pack_bounds,
                 ):
                     return True
-                if concrete_type_may_widen_to(
-                    prev,
-                    concrete,
-                    sb,
-                    non_composite_named,
-                    struct_types,
-                    struct_generic_params,
-                    allow_unknown_const=unk_const,
-                    pack_bounds=pack_bounds,
-                ):
+                if invariant:
+                    if _invariant_type_may_equal(concrete, prev, allow_unknown_const=unk_const):
+                        return True
+                    # GEN-2b.6 permits only inheritance to change a decided
+                    # binding here, including when T itself is atomic<S>.
+                    left, right = unwrap_generic(prev, "atomic"), unwrap_generic(concrete, "atomic")
+                    child, parent = (left[0], right[0]) if left and right else (prev, concrete)
+                    can_change = _inherits_struct(
+                        child, parent, sb, non_composite_named, struct_types,
+                        struct_generic_params, pack_bounds,
+                    )
+                else:
+                    can_change = concrete_type_may_widen_to(
+                        prev,
+                        concrete,
+                        sb,
+                        non_composite_named,
+                        struct_types,
+                        struct_generic_params,
+                        allow_unknown_const=unk_const,
+                        pack_bounds=pack_bounds,
+                    )
+                if can_change:
                     subst[pattern] = concrete
                     if widened is not None:
                         widened.add(pattern)
@@ -3202,6 +3231,44 @@ def unify_type_pattern(
         )
     p_gen = split_generic_type(pattern)
     c_gen = split_generic_type(concrete)
+    if (
+        eff_widen
+        and p_gen is not None
+        and p_gen[0] == "delta"
+        and len(p_gen[1]) == 1
+        and (c_gen is None or c_gen[0] != "delta")
+        and type_identifiers(pattern) & generic_params
+    ):
+        # TYPE-16g.3 admits the non-nullable delta in a nullable delta's place.
+        inner = strip_nullable(p_gen[1][0])
+        members = unwrap_generic(inner, "tuple")
+        if members and c_gen and c_gen[0] == "tuple":
+            # TYPE-16c/d. Match the updated tuple, including each optional
+            # child delta, before comparing generic heads and arities.
+            pattern = tuple_delta_updated_type(
+                members, non_composite_named, struct_types, pack_bounds=pack_bounds
+            )
+            p_gen = split_generic_type(pattern)
+        elif inner in generic_params:
+            # TYPE-16a. A scalar is its own delta. A whole collection or
+            # struct is the delta of its atomic form, not of the collection.
+            if inner in subst:
+                resolved = substitute_type(
+                    pattern, subst, non_composite_named, struct_types, pack_bounds=pack_bounds
+                )
+                return concrete_type_may_widen_to(
+                    concrete, resolved, sb, non_composite_named, struct_types,
+                    struct_generic_params, allow_unknown_const=unk_const, pack_bounds=pack_bounds,
+                )
+            value = concrete
+            if _is_own_delta_inner(concrete, struct_types, pack_bounds=pack_bounds):
+                value = f"atomic<{concrete}>"
+            if normalize_type(
+                f"delta<{value}>", non_composite_named, struct_types, pack_bounds=pack_bounds
+            ) != concrete:
+                return False
+            subst[inner] = value
+            return True
     if sequence is not None and p_gen is not None:
         p_head, p_args = p_gen
         elem_ty, count = sequence
@@ -4758,6 +4825,7 @@ class BodyAuditor:
         option_values: dict[str, str | None] | None = None,
         allow_widening: bool = False,
         allow_trailing_pack: bool = False,
+        allow_delta_widening: bool = False,
         allow_unknown_const: bool | None = None,
     ) -> dict[str, str] | None:
         """Unify positional and named value arguments against `cand.value_params`."""
@@ -4778,6 +4846,15 @@ class BodyAuditor:
         unified_pairs: list[tuple[str, str]] = []
         subst_widened = False
 
+        def may_widen(pattern: str) -> bool:
+            # GEN-5: return inference also considers TYPE-16 conversions
+            # for a generic delta, without relaxing unrelated operands.
+            return allow_widening or (
+                allow_delta_widening
+                and pattern.startswith("delta<")
+                and bool(type_identifiers(pattern) & all_gen_params)
+            )
+
         def unify(pattern: str, concrete: str) -> bool:
             nonlocal subst_widened
             unified_pairs.append((pattern, concrete))
@@ -4789,7 +4866,7 @@ class BodyAuditor:
                 concrete,
                 all_gen_params,
                 subst,
-                allow_widening=allow_widening,
+                allow_widening=may_widen(pattern),
                 allow_unknown_const=unk_const,
                 struct_bases=sb,
                 deferred_const_checks=deferred,
@@ -4848,7 +4925,7 @@ class BodyAuditor:
                         d_con,
                         all_gen_params,
                         subst,
-                        allow_widening=allow_widening,
+                        allow_widening=may_widen(d_pat),
                         allow_unknown_const=unk_const,
                         struct_bases=sb,
                         deferred_const_checks=deferred,
@@ -4881,7 +4958,7 @@ class BodyAuditor:
                     deferred=None,
                 ):
                     return False
-            if allow_widening and subst_widened:
+            if subst_widened:
                 unbound_gen_params = all_gen_params - set(subst.keys())
                 for u_pat, u_con in unified_pairs:
                     resolved = substitute_type(
@@ -4897,7 +4974,7 @@ class BodyAuditor:
                         u_con,
                         unbound_gen_params,
                         recheck_subst,
-                        allow_widening=True,
+                        allow_widening=may_widen(u_pat),
                         allow_unknown_const=unk_const,
                         struct_bases=sb,
                         deferred_const_checks=None,
@@ -4924,19 +5001,12 @@ class BodyAuditor:
                     return False
             return True
 
-        for nname, nty in named_arg_types.items():
-            if nname in opt_names:
-                continue
-            param = params_by_name.get(nname)
-            if param is None:
-                return None
-            if nty in ("unknown", "...unknown"):
-                if allow_widening:
-                    continue
-                return None
-            if not unify(param.type_str, nty):
-                return None
+        # GEN-2b.1: bind named and positional operands in declaration order.
+        if named_arg_types.keys() - opt_names - params_by_name.keys():
+            return None
         positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
+        pack_param = None
+        fixed_params = positional_params
         if any(p.is_pack for p in positional_params):
             if not allow_trailing_pack:
                 return None
@@ -4947,16 +5017,23 @@ class BodyAuditor:
             if pack_param.is_named_pack or pack_param.pack_element_type is None:
                 return None
             fixed_params = positional_params[:-1]
-            req_fixed = sum(1 for p in fixed_params if not p.has_default)
-            if len(arg_types) < req_fixed:
+        elif len(arg_types) > len(fixed_params):
+            return None
+        if len(arg_types) < sum(1 for p in fixed_params if not p.has_default):
+            return None
+        supplied = {p.name: ty for p, ty in zip(fixed_params, arg_types)}
+        supplied.update((name, ty) for name, ty in named_arg_types.items() if name not in opt_names)
+        for param in cand.value_params:
+            if param.name not in supplied:
+                continue
+            given = supplied[param.name]
+            if given in ("unknown", "...unknown"):
+                if allow_widening:
+                    continue
                 return None
-            for given, param in zip(arg_types[: len(fixed_params)], fixed_params):
-                if given in ("unknown", "...unknown"):
-                    if allow_widening:
-                        continue
-                    return None
-                if not unify(param.type_str, given):
-                    return None
+            if not unify(param.type_str, given):
+                return None
+        if pack_param is not None:
             elem_ty = pack_param.pack_element_type
             card = _pack_cardinality(elem_ty)
             pack_args = arg_types[len(fixed_params) :]
@@ -4980,17 +5057,6 @@ class BodyAuditor:
                     g_elem = given_card[0]
                 if not unify(elem_ty, g_elem):
                     return None
-            return subst if resolve_deferred() else None
-        req_count = sum(1 for p in positional_params if not p.has_default)
-        if len(arg_types) < req_count or len(arg_types) > len(positional_params):
-            return None
-        for given, param in zip(arg_types, positional_params):
-            if given in ("unknown", "...unknown"):
-                if allow_widening:
-                    continue
-                return None
-            if not unify(param.type_str, given):
-                return None
         return subst if resolve_deferred() else None
 
     def _passed_param_idents(
@@ -6054,6 +6120,25 @@ class BodyAuditor:
         if fields is None or any(field_name not in fields for field_name in named_arg_types):
             return None
         subst: dict[str, str] = {}
+        widened: set[str] = set()
+        pairs: list[tuple[str, str]] = []
+
+        def match(field_ty: str, given: str, *, recheck: bool = False) -> bool:
+            return unify_type_pattern(
+                field_ty,
+                given,
+                frozenset() if recheck else frozenset(generic_params),
+                {} if recheck else subst,
+                allow_widening=True,
+                allow_unknown_const=False,
+                struct_bases=self.index.struct_bases,
+                non_composite_named=self.non_composite_named,
+                struct_types=self.index.struct_types,
+                struct_generic_params=self.index.struct_generic_params,
+                pack_bounds=self.pack_bounds,
+                widened=widened,
+            )
+
         pos_idx = 0
         for field_name, field_ty in fields.items():
             if field_name in named_arg_types:
@@ -6065,22 +6150,21 @@ class BodyAuditor:
                 continue
             if given in ("unknown", "...unknown"):
                 return None
-            if not unify_type_pattern(
-                field_ty,
-                given,
-                frozenset(generic_params),
-                subst,
-                allow_widening=True,
-                allow_unknown_const=False,
-                struct_bases=self.index.struct_bases,
-                non_composite_named=self.non_composite_named,
-                struct_types=self.index.struct_types,
-                struct_generic_params=self.index.struct_generic_params,
-                pack_bounds=self.pack_bounds,
-            ):
+            pairs.append((field_ty, given))
+            if not match(field_ty, given):
                 return None
         if pos_idx < len(pos_types) or any(param not in subst for param in generic_params):
             return None
+        # GEN-2e.3/4: a later field can widen T, but an earlier invariant
+        # field must still fit the final substitution.
+        if widened:
+            for field_ty, given in pairs:
+                resolved = substitute_type(
+                    field_ty, subst, self.non_composite_named, self.index.struct_types,
+                    pack_bounds=self.pack_bounds,
+                )
+                if not match(resolved, given, recheck=True):
+                    return None
         args = ", ".join(subst[param] for param in generic_params)
         return normalize_type(
             f"{name}<{args}>",
@@ -6668,6 +6752,7 @@ class BodyAuditor:
                     named_arg_types,
                     option_values=option_values,
                     allow_widening=has_sequence_args,
+                    allow_delta_widening=True,
                     allow_trailing_pack=True,
                 )
                 if subst is None:
@@ -6729,6 +6814,7 @@ class BodyAuditor:
                         named_arg_types,
                         option_values=option_values,
                         allow_widening=has_sequence_args,
+                        allow_delta_widening=True,
                         allow_trailing_pack=True,
                         allow_unknown_const=False,
                     )
@@ -6781,6 +6867,7 @@ class BodyAuditor:
                 named_arg_types,
                 option_values=option_values,
                 allow_widening=has_sequence_args,
+                allow_delta_widening=True,
                 allow_trailing_pack=True,
                 allow_unknown_const=False,
             )
@@ -6835,6 +6922,7 @@ class BodyAuditor:
                 arg_types,
                 named_arg_types,
                 option_values=option_values,
+                allow_delta_widening=True,
                 allow_trailing_pack=True,
                 allow_unknown_const=True,
             )
