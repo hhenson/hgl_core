@@ -7837,7 +7837,7 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
         source = "tuple<i64, str>"
         updated = "tuple<i64?, str?>"
         x = ccb.ParamSpec("x", "T", False, False, False, False)
-        for pattern in ("delta<T>", "delta<T?>"):
+        for pattern in ("delta<T>", "delta<T?>", "delta<T>?", "delta<T?>?"):
             d = dataclasses.replace(x, name="d", type_str=pattern)
             for params, args in (
                 ((d, x), (updated, source)),
@@ -7882,6 +7882,106 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
                 cand, ("Round", "atomic<Shape>"), {}, allow_widening=True,
                 expected_type="atomic<Round>",
             ))
+
+    def test_869_nullable_result_leaves_delta_source_to_operands(self) -> None:
+        ccb = self.ccb
+        d = ccb.ParamSpec("d", "delta<T>", False, False, False, False)
+        numeric = ccb.ReqIn("T", ("i64", "f64"))
+        for pattern, value, change, source, guard in (
+            ("delta<list<T>>", "delta<list<i64>>", "i64", "i64", None),
+            ("T", "i64", "i64", "i64", numeric),
+            ("T", "tuple<i64, str>", "tuple<i64?, str?>", "tuple<i64, str>", None),
+        ):
+            x = dataclasses.replace(d, name="x", type_str=pattern)
+            for params, args in (((d, x), (change, value)), ((x, d), (value, change))):
+                with self.subTest(pattern=pattern, args=args):
+                    cand = dataclasses.replace(
+                        self._delta_candidate(*params, result="T"), requires_expr=guard
+                    )
+                    aud = self._candidate_auditor(cand)
+                    aud.index.operator_returns.clear()
+                    requested = f"{source}?"
+                    self.assertTrue(aud._operator_call_is_temporal(
+                        cand.op, args, {}, set(), {}, requested, False
+                    ))
+                    self.assertEqual(
+                        aud._infer_operator_return(cand.op, args, {}, set(), {}, requested, False),
+                        source,
+                    )
+                    self.assertFalse(aud._temporal_candidate_may_match(
+                        cand, args, {}, set(), {}, "bool?"
+                    ))
+                    self.assertIsNone(aud._infer_operator_return(
+                        cand.op, args, {}, set(), {}, "bool?", False
+                    ))
+
+    def test_869_guaranteed_delta_source_uses_result_payload(self) -> None:
+        ccb = self.ccb
+        x = ccb.ParamSpec("x", "T", False, False, False, False)
+        d = dataclasses.replace(x, name="d", type_str="delta<T>")
+        for source, change in (("i64", "i64"), ("tuple<i64, str>", "tuple<i64?, str?>")):
+            requested = f"result<{source}, error>"
+            for params, args in (
+                ((d, x), (change, source)), ((x, d), (source, change)), ((d,), (change,)),
+            ):
+                with self.subTest(first=params[0].name, args=args):
+                    cand = self._delta_candidate(*params, result="T")
+                    aud = self._candidate_auditor(cand)
+                    aud.index.operator_returns.clear()
+                    self.assertFalse(aud._temporal_candidate_may_match(
+                        cand, args, {}, set(), {}, requested
+                    ))
+                    aud.index.operator_returns[cand.op] = "result<T, error>"
+                    self.assertTrue(aud._operator_call_is_temporal(
+                        cand.op, args, {}, set(), {}, requested, False
+                    ))
+                    self.assertEqual(
+                        aud._infer_operator_return(cand.op, args, {}, set(), {}, requested, False),
+                        source,
+                    )
+                    self.assertFalse(aud._temporal_candidate_may_match(
+                        cand, args, {}, set(), {}, "result<bool, error>"
+                    ))
+                    self.assertIsNone(aud._infer_operator_return(
+                        cand.op, args, {}, set(), {}, "result<bool, error>", False
+                    ))
+                    # A candidate that itself returns a result keeps the wrapper.
+                    aud.index.candidates[cand.op] = [dataclasses.replace(
+                        cand, return_type="result<T, error>"
+                    )]
+                    self.assertEqual(
+                        aud._infer_operator_return(cand.op, args, {}, set(), {}, requested, False),
+                        requested,
+                    )
+
+    def test_869_optional_delta_children_defer_to_window_source(self) -> None:
+        ccb = self.ccb
+        window = "rolling_window<i64, 3>"
+        x = ccb.ParamSpec("x", "T", False, False, False, False)
+        for pattern, change in (
+            ("delta<T>?", "i64?"),
+            ("delta<T?>?", "i64?"),
+            ("delta<tuple<T, str>>", "tuple<i64?, str?>"),
+            ("delta<tuple<T?, str>>?", "tuple<i64?, str?>?"),
+            ("delta<tuple<tuple<T, str>, bool>>", "tuple<tuple<i64?, str?>?, bool?>"),
+        ):
+            d = dataclasses.replace(x, name="d", type_str=pattern)
+            for params, args in (
+                ((d, x), (change, window)), ((x, d), (window, change)), ((d,), (change,)),
+            ):
+                cand = self._delta_candidate(*params, result="T")
+                aud = self._candidate_auditor(cand)
+                aud.index.operator_returns.clear()
+                for expected in (None, window):
+                    with self.subTest(pattern=pattern, args=args, expected=expected):
+                        inferred = window if expected or len(args) == 2 else "i64"
+                        self.assertTrue(aud._temporal_candidate_may_match(
+                            cand, args, {}, set(), {}, expected
+                        ))
+                        self.assertEqual(
+                            aud._infer_operator_return(cand.op, args, {}, set(), {}, expected, False),
+                            inferred,
+                        )
 
     def test_869_updated_tuple_retains_struct_ancestor_competitor(self) -> None:
         ccb = self.ccb

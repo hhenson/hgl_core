@@ -3028,20 +3028,37 @@ def _defer_normalized_deltas(
     pairs: list[tuple[str, str]], generic_params: frozenset[str],
 ) -> tuple[list[tuple[str, str]], set[str]]:
     """Delay ambiguous delta sources, preserving declaration order within each group."""
+    def ambiguous_sources(pattern: str, given: str) -> set[str]:
+        pattern = strip_nullable(pattern)
+        given = strip_nullable(given)
+        delta = unwrap_generic(pattern, "delta")
+        if delta and len(delta) == 1:
+            if unwrap_generic(given, "delta") is not None:
+                return set()  # An own delta still identifies its source.
+            source = strip_nullable(delta[0])
+            if source in generic_params:
+                return {source}
+            members = unwrap_generic(source, "tuple")
+            if not members:
+                return set()
+            # TYPE-16c/d: each updated position is itself an optional delta.
+            pattern = tuple_delta_updated_type(members)
+        patterns = unwrap_generic(pattern, "tuple")
+        values = unwrap_generic(given, "tuple")
+        if not patterns or not values or len(patterns) != len(values):
+            return set()
+        return set().union(*(ambiguous_sources(p, v) for p, v in zip(patterns, values)))
+
     direct = []
     deferred = []
     sources = set()
     for pattern, given in pairs:
-        # TYPE-16: a tuple can be an updated tuple or an atomic's whole
-        # value. A delta with its own identity still supplies its source.
-        delta = unwrap_generic(pattern, "delta") if pattern.startswith("delta<") else None
-        if delta and len(delta) == 1:
-            source = strip_nullable(delta[0])
-            if source in generic_params and unwrap_generic(strip_nullable(given), "delta") is None:
-                sources.add(source)
-                deferred.append((pattern, given))
-                continue
-        direct.append((pattern, given))
+        ambiguous = ambiguous_sources(pattern, given) if "delta<" in pattern else set()
+        if ambiguous:
+            sources.update(ambiguous)
+            deferred.append((pattern, given))
+        else:
+            direct.append((pattern, given))
     return direct + deferred, sources
 
 
@@ -4867,6 +4884,39 @@ class BodyAuditor:
             return None
         return result
 
+    def _bind_candidate_result(
+        self,
+        cand: CandidateSpec,
+        expected_type: str | None,
+        subst: dict[str, str],
+    ) -> bool:
+        """Bind only what the requested output decides, before checking the resolved return."""
+        pattern = cand.return_type
+        if not pattern or expected_type in (None, "unknown"):
+            return True
+        if not type_identifiers(pattern) & cand.generic_type_params:
+            return True
+        # GEN-5c.4 / GEN-6d.4: a guaranteed candidate supplies the payload.
+        result = unwrap_generic(expected_type, "result")
+        if (
+            result and len(result) == 2 and result[1] == "error"
+            and operator_declares_result(self.index, cand.op)
+            and unwrap_generic(pattern, "result") is None
+        ):
+            expected_type = result[0]
+        # GEN-2c.1: a nullable place takes either U or U?. For a bare T
+        # the operands decide which, and return_type_matches checks the fit.
+        if pattern in cand.generic_type_params and expected_type.endswith("?"):
+            return True
+        return unify_type_pattern(
+            pattern, expected_type, cand.all_generic_params, subst,
+            struct_bases=self.index.struct_bases,
+            non_composite_named=self.non_composite_named,
+            struct_types=self.index.struct_types,
+            struct_generic_params=self.index.struct_generic_params,
+            pack_bounds=self.pack_bounds,
+        )
+
     def _unify_candidate_params(
         self,
         cand: CandidateSpec,
@@ -5126,18 +5176,9 @@ class BodyAuditor:
         # operands, and a later operand cannot widen that decision.
         ordered, sources = _defer_normalized_deltas(unified_pairs, cand.generic_type_params)
         fixed: dict[str, str] = {}
-        if (
-            sources and expected_type not in (None, "unknown") and cand.return_type
-            and type_identifiers(cand.return_type) & sources
-        ):
+        if sources and cand.return_type and type_identifiers(cand.return_type) & sources:
             result_bindings: dict[str, str] = {}
-            if unify_type_pattern(
-                cand.return_type, expected_type, all_gen_params, result_bindings,
-                struct_bases=sb, non_composite_named=self.non_composite_named,
-                struct_types=self.index.struct_types,
-                struct_generic_params=self.index.struct_generic_params,
-                pack_bounds=self.pack_bounds,
-            ):
+            if self._bind_candidate_result(cand, expected_type, result_bindings):
                 fixed = {k: v for k, v in result_bindings.items() if k in sources}
                 subst.update(fixed)
         for pattern, given in ordered:
@@ -6127,23 +6168,7 @@ class BodyAuditor:
             ):
                 continue
             if v.return_type is not None:
-                if (
-                    expected_type is not None
-                    and expected_type != "unknown"
-                    and (type_identifiers(v.return_type) & v.all_generic_params)
-                    and not unify_type_pattern(
-                        v.return_type,
-                        expected_type,
-                        v.all_generic_params,
-                        subst,
-                        allow_widening=False,
-                        struct_bases=self.index.struct_bases,
-                        non_composite_named=self.non_composite_named,
-                        struct_types=self.index.struct_types,
-                        struct_generic_params=self.index.struct_generic_params,
-                        pack_bounds=self.pack_bounds,
-                    )
-                ):
+                if not self._bind_candidate_result(v, expected_type, subst):
                     continue
                 ret = substitute_type(
                     v.return_type,
@@ -6855,32 +6880,7 @@ class BodyAuditor:
                 )
                 if subst is None:
                     continue
-                ret = substitute_type(
-                    c.return_type,
-                    subst,
-                    self.non_composite_named,
-                    self.index.struct_types,
-                    pack_bounds=self.pack_bounds,
-                )
-                if (
-                    expected_type is not None
-                    and expected_type != "unknown"
-                    and (type_identifiers(c.return_type) & c.generic_type_params)
-                ):
-                    if not unify_type_pattern(
-                        c.return_type,
-                        expected_type,
-                        c.all_generic_params,
-                        subst,
-                        allow_widening=False,
-                        struct_bases=self.index.struct_bases,
-                        non_composite_named=self.non_composite_named,
-                        struct_types=self.index.struct_types,
-                        struct_generic_params=self.index.struct_generic_params,
-                        pack_bounds=self.pack_bounds,
-                    ):
-                        continue
-                elif not return_type_matches(ret, expected_type, op_declares_result=op_decl_res):
+                if not self._bind_candidate_result(c, expected_type, subst):
                     continue
                 ret = substitute_type(
                     c.return_type,
@@ -6889,6 +6889,10 @@ class BodyAuditor:
                     self.index.struct_types,
                     pack_bounds=self.pack_bounds,
                 )
+                if not (type_identifiers(ret) & c.all_generic_params) and not return_type_matches(
+                    ret, expected_type, op_declares_result=op_decl_res
+                ):
+                    continue
             guard = self._candidate_option_guard(
                 c,
                 arg_types,
@@ -6972,23 +6976,7 @@ class BodyAuditor:
                 allow_unknown_const=False,
             )
             if subst is not None:
-                if (
-                    expected_type is not None
-                    and expected_type != "unknown"
-                    and (type_identifiers(c.return_type) & c.generic_type_params)
-                    and not unify_type_pattern(
-                        c.return_type,
-                        expected_type,
-                        c.all_generic_params,
-                        subst,
-                        allow_widening=False,
-                        struct_bases=self.index.struct_bases,
-                        non_composite_named=self.non_composite_named,
-                        struct_types=self.index.struct_types,
-                        struct_generic_params=self.index.struct_generic_params,
-                        pack_bounds=self.pack_bounds,
-                    )
-                ):
+                if not self._bind_candidate_result(c, expected_type, subst):
                     continue
                 guard = self._candidate_option_guard(
                     c,
