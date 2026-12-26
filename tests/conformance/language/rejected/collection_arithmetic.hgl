@@ -273,6 +273,36 @@ const fn empty_literal_after_fixed_rows_asked_to_grow(rows: list<list<i64>, 2>) 
 }
 
 /**
+When every row has size zero, an empty literal fits both as a row to
+append and as a list of rows to join.
+
+Rules:
+    COLL-8, GEN-12
+
+Status:
+    proposed
+*/
+const fn empty_literal_after_fixed_empty_rows(rows: list<list<i64, 0>, 2>) {
+    # expect-error(operator, "operator.ambiguous")
+    let more = rows + []
+}
+
+/**
+A growing result still admits both readings of an empty literal after
+fixed rows of size zero.
+
+Rules:
+    COLL-8, GEN-12
+
+Status:
+    proposed
+*/
+const fn empty_literal_after_fixed_empty_rows_asked_to_grow(rows: list<list<i64, 0>, 2>) {
+    # expect-error(operator, "operator.ambiguous")
+    let more: list<list<i64, 0>> = rows + []
+}
+
+/**
 Rows written out are a list of a fixed size, and an empty literal added to them
 is ambiguous where the sum is asked to grow.
 

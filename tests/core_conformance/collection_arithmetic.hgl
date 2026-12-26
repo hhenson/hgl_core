@@ -450,7 +450,8 @@ const fn joined_sizes<T, N, M>(first: list<T, N>, second: list<T, M>) -> list<T,
 A list of a fixed size whose entries are lists is joined as any list is, to
 one of a fixed size or to one that grows, and takes a list as its last entry.
 
-An inner list of a fixed size is added whole too.
+An inner list of a fixed size is added whole too. For rows of size zero,
+a result size or a typed right operand distinguishes append from join.
 
 Rules:
     COLL-8, GEN-7
@@ -495,6 +496,22 @@ test a_fixed_list_of_lists_is_joined {
     let fixed_rows: list<list<i64, 2>, 1> = [[1, 2]]
     let more_rows: list<list<i64, 2>, 2> = fixed_rows + [3, 4]
     assert more_rows == [[1, 2], [3, 4]]
+
+    let empty_rows: list<list<i64, 0>, 2> = [[], []]
+    let joined_empty: list<list<i64, 0>, 2> = empty_rows + []
+    let appended: list<list<i64, 0>, 3> = empty_rows + []
+    assert joined_empty == empty_rows
+    assert appended == [[], [], []]
+    let empty_row: list<i64, 0> = []
+    let no_rows: list<list<i64, 0>, 0> = []
+    let with_empty_row = empty_rows + empty_row
+    let with_no_rows = empty_rows + no_rows
+    assert with_empty_row == appended
+    assert with_no_rows == joined_empty
+    let growing_entry: list<list<i64, 0>> = empty_rows + empty_row
+    let growing_join: list<list<i64, 0>> = empty_rows + no_rows
+    assert growing_entry == [[], [], []]
+    assert growing_join == [[], []]
 }
 
 fn fixed_wired(left: list<i64, 2>, right: list<i64, 1>) -> list<i64, 3> => left + right

@@ -21,9 +21,12 @@ FN-8).
 | `Marked<T>` | A value of T or none, and whether it ticked, for a place to show |
 
 The native declaration gives the value candidate and `Marked<T>`'s fields.
-The graph candidates' signatures are shown here for reference. A call
-that gives a `trigger` selects the second, which has no default for it
-(GEN-6).
+The first signature below covers both the input and the start candidates.
+With no arguments, give `sample` or `require_valid` to select the start
+candidate, as in `format{sample: 1}("open {engine_time}")`. Without either
+option or a trigger, an all-scalar call selects the value candidate
+(GEN-5o). A call that gives a `trigger` selects the second signature,
+which has no default for it (GEN-6).
 
 ```text
 impl fn format<...As, ...Ks>{

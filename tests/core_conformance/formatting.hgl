@@ -559,6 +559,28 @@ test graph_format_sample_below_one {
 }
 
 /**
+Without arguments or a trigger, the single text uses the graph's start
+time. A larger sample skips it and a sample below one fails at start.
+
+Rules:
+    FMT-6, FMT-8, FMT-9
+
+Status:
+    agreed
+*/
+test graph_format_without_arguments {
+    fn opened() -> str => format{sample: 1}("open")
+    fn instant() -> str => format{require_valid: true}("{engine_time}")
+    fn sampled{const n: i64}() -> str => format{sample: n}("open {engine_time:%H:%M}")
+    let opening = @2026-01-05T09:30:00Z
+    assert eval opened() == ["open"]
+    assert eval{start: opening} instant() == ["2026-01-05T09:30:00Z"]
+    assert eval{start: opening} sampled{n: 1}() == ["open 09:30"]
+    assert eval sampled{n: 2}() == []
+    assert raises("numeric.out_of_range") { eval sampled{n: 0}() }
+}
+
+/**
 With a trigger the text ticks in each cycle the trigger ticks and in no
 other, with the arguments as they stand; a marked place marks an argument
 that published in that cycle.
