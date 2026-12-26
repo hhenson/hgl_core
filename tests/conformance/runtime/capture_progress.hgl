@@ -25,10 +25,7 @@ fn describe_pass(x: i64, failure: error) -> str {
             }
             return "unexpected failure"
         }
-        if modified(x) {
-            if valid(failure) && x == 8 { return "8 after failure" }
-            return convert<str>(x)
-        }
+        if modified(x) { return convert<str>(x) }
         return "no change"
     }
 }
@@ -39,9 +36,10 @@ fn watch_pass(const d: i64, const move_wake: bool) -> str {
 }
 
 /**
-A captured failure leaves both the last write and a pending wake in place.
-The first wake publishes 4 on success. On failure the reader gets 7 and
-the error together. Moving the second wake at 1us puts it at 5us.
+A captured failure preserves the last write and cancels the pending wake.
+On success the second wake publishes 8 at 3us or, if moved, at 5us.
+On failure the reader gets 7 and the error together at 1us. The part
+takes no connection, so it stays ended.
 
 Rules:
     ERR-7, ERR-8, TIME-7, CAP-4
@@ -49,10 +47,12 @@ Rules:
 Status:
     agreed
 */
-test a_failed_pass_keeps_its_last_write_and_its_next_wake {
+test a_failed_pass_keeps_its_last_write_and_drops_its_next_wake {
     assert eval watch_pass(d: 3, move_wake: false) == [_, "4", _, "8"]
-    assert eval watch_pass(d: 0, move_wake: false) == [_, "7 and failure", _, "8 after failure"]
-    assert eval watch_pass(d: 0, move_wake: true) == [_, "7 and failure", _, _, _, "8 after failure"]
+    assert eval watch_pass(d: 3, move_wake: true) == [_, "4", _, _, _, "8"]
+    # Wake cancellation not yet run (ERR-8, hgl-compiler#2135, #2138, #2149).
+    # assert eval watch_pass(d: 0, move_wake: false) == [_, "7 and failure"]
+    # assert eval watch_pass(d: 0, move_wake: true) == [_, "7 and failure"]
 }
 
 fn yield_then_divide(const at: datetime, const d: i64) -> rolling_window<i64, 2us, 0s> {
