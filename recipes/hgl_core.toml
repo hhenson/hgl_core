@@ -17,7 +17,7 @@
 # Doc-only changes to spec/ run rule-heads and conformance-map. Root README or
 # explanations/ skip all steps.
 repo = "hgl_core"
-env = { HGL_HGRAPH_REPO = "hgraph", HGL_HGRAPH_TAG_FILE = "compiler:HGRAPH_TAG", HGL_HGRAPH_SCRIPTS_TREE = "9dc9f21c11eb09ba5f0dfff0eaf0304b2d552ec9", CARGO_TERM_COLOR = "never", HGL_NATIVE_CACHE = "$HGL_AI_BUILD_DIR/native-cache" }
+env = { HGL_HGRAPH_REPO = "hgraph", HGL_HGRAPH_TAG_FILE = "compiler:HGRAPH_TAG", HGL_HGRAPH_SCRIPTS_TREE = "56c6933602461867638b8f0f39f5d9ed6121c58d", CARGO_TERM_COLOR = "never", HGL_NATIVE_CACHE = "$HGL_AI_BUILD_DIR/native-cache" }
 
 # Linux steps may overlap once their dependencies pass.
 # Caps round up twice the measured peak, with a 2 GiB floor for small checks.
@@ -299,7 +299,6 @@ paths = [
   "tests/conformance/runtime/*.hgl",
   "recipes/**",
 ]
-# hgl-ai#1722: one CMake job at a time.
 env = { CXX = "g++-15", CMAKE_BUILD_PARALLEL_LEVEL = "8", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
 cargo_group = "conformance-cpp"
 parallel_safe = true
