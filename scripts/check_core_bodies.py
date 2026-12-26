@@ -773,7 +773,33 @@ def split_top_level(text: str, sep: str = ",") -> list[str]:
     return parts
 
 
+class _LiteralType(str):
+    """Keep literal context on call arguments without changing their type spelling."""
+
+    node: Node
+    members: list[str] | None = None
+
+
+def _argument_type(node: Node, ty: str | None) -> str:
+    if not ty:
+        return "unknown"
+    if node.kind != "TupleExpr" and not (node.kind == "Literal" and ty == "i64"):
+        return ty
+    literal = _LiteralType(ty)
+    literal.node = node
+    if node.kind == "TupleExpr":
+        members = unwrap_generic(ty, "tuple")
+        entries = [
+            c for c in node.significant_children() if c.kind not in ("LParen", "RParen", "Comma")
+        ]
+        if members and len(members) == len(entries):
+            literal.members = [_argument_type(c, m) for c, m in zip(entries, members)]
+    return literal
+
+
 def split_generic_type(ty: str) -> tuple[str, list[str]] | None:
+    if isinstance(ty, _LiteralType) and ty.members is not None:
+        return "tuple", ty.members
     lt_idx = ty.find("<")
     if lt_idx <= 0 or not ty.endswith(">"):
         return None
@@ -2808,6 +2834,14 @@ def _atomic_struct_inherits(
     )
 
 
+def _typed_integer_mismatch(given: str, expected: str) -> bool:
+    """EXPR-5: only an integer literal can take f64 from its place."""
+    return (
+        strip_nullable(given) == "i64" and not isinstance(given, _LiteralType)
+        and strip_nullable(expected) in ("f64", "delta<f64?>")
+    )
+
+
 def concrete_type_may_widen_to(
     given: str,
     exp: str,
@@ -2824,7 +2858,8 @@ def concrete_type_may_widen_to(
     Fail-closed on unknown types and unevaluated type const arguments; composes nullable,
     numeric, `any`, and struct-inheritance widenings.
     """
-    given = given.strip()
+    if not isinstance(given, _LiteralType):
+        given = given.strip()
     exp = exp.strip()
     sequence = _sequence_literal_parts(given)
     if sequence is not None and exp == "any":
@@ -2910,7 +2945,9 @@ def concrete_type_may_widen_to(
                 pack_bounds=pack_bounds,
             )
             if concrete_type_may_widen_to(
-                normalize_type(given, non_composite_named, struct_types, pack_bounds=pack_bounds),
+                given if isinstance(given, _LiteralType) else normalize_type(
+                    given, non_composite_named, struct_types, pack_bounds=pack_bounds
+                ),
                 non_nullable_delta,
                 struct_bases,
                 non_composite_named,
@@ -2923,17 +2960,25 @@ def concrete_type_may_widen_to(
         # TYPE-16c: a tuple of the type of `updated` is taken where the tuple's delta is expected.
         expected_members = unwrap_generic(value_type, "tuple")
         if expected_members and unwrap_generic(given, "tuple") is not None:
-            return concrete_type_may_widen_to(
-                given,
-                tuple_delta_updated_type(
-                    expected_members, non_composite_named, struct_types, pack_bounds=pack_bounds
-                ),
-                struct_bases,
-                non_composite_named,
-                struct_types,
-                struct_generic_params,
-                allow_unknown_const=allow_unknown_const,
-                pack_bounds=pack_bounds,
+            updated = tuple_delta_updated_type(
+                expected_members, non_composite_named, struct_types, pack_bounds=pack_bounds
+            )
+            # TYPE-16d.6: only a written tuple takes its entries' types from
+            # updated. A held tuple must have that exact type already.
+            if not isinstance(given, _LiteralType) or given.members is None:
+                return _invariant_type_may_equal(
+                    given, updated, allow_unknown_const=allow_unknown_const
+                )
+            entries = unwrap_generic(updated, "tuple")
+            values = given.members
+            return len(values) == len(entries) and all(
+                not _typed_integer_mismatch(value, entry)
+                and concrete_type_may_widen_to(
+                    value, entry, struct_bases, non_composite_named, struct_types,
+                    struct_generic_params, allow_unknown_const=allow_unknown_const,
+                    pack_bounds=pack_bounds,
+                )
+                for value, entry in zip(values, entries)
             )
         # TYPE-16b: an own-delta type is invariant in `T`; do not fall through to
         # elementwise generic argument widening.
@@ -3037,9 +3082,9 @@ def _tuple_delta_params(pattern: str, generic_params: frozenset[str]) -> set[str
 
 
 def _defer_normalized_deltas(
-    pairs: list[tuple[str, str]], generic_params: frozenset[str],
-) -> tuple[list[tuple[str, str]], set[str]]:
-    """Delay ambiguous delta sources, preserving declaration order within each group."""
+    pairs: list[tuple[str, str]], generic_params: frozenset[str], *, allow_nullable: bool = True,
+) -> tuple[list[tuple[str, str]], set[str], set[tuple[str, str]]]:
+    """Return ordered positions, ambiguous delta sources and positions requiring strict replay."""
     def ambiguous_sources(
         pattern: str, given: str, deciding: list[tuple[str, str]],
     ) -> set[str]:
@@ -3047,11 +3092,12 @@ def _defer_normalized_deltas(
         given = strip_nullable(given)
         delta = unwrap_generic(pattern, "delta")
         if delta and len(delta) == 1:
-            if unwrap_generic(given, "delta") is not None:
-                return set()  # An own delta still identifies its source.
             source = strip_nullable(delta[0])
             if source in generic_params:
+                # Even an explicit D = delta<V> can come from V, V? or D.
                 return {source}
+            if unwrap_generic(given, "delta") is not None:
+                return set()
             members = unwrap_generic(source, "tuple")
             if not members:
                 return set()
@@ -3077,21 +3123,32 @@ def _defer_normalized_deltas(
     direct = []
     deferred = []
     sources = set()
+    strict = set()
 
-    def collect(pattern: str, given: str) -> None:
-        if not _tuple_delta_params(pattern, generic_params):
+    def collect(pattern: str, given: str, *, sibling: bool = False) -> None:
+        has_delta = bool(_tuple_delta_params(pattern, generic_params))
+        if not has_delta and not sibling:
             direct.append((pattern, given))
             return
-        # In a written tuple, only the delta positions get their conversions.
-        # Preserve the original pair for the caller's post-widening recheck.
+        # Strip the outer nullable conversion separately so only delta
+        # positions get delta conversions, including on replay.
         members = unwrap_generic(strip_nullable(pattern), "tuple")
         values = unwrap_generic(strip_nullable(given), "tuple")
         if (
             members and values and len(members) == len(values)
-            and pattern.endswith("?") == given.endswith("?")
+            and (allow_nullable or pattern.endswith("?") == given.endswith("?"))
         ):
             for child, value in zip(members, values):
-                collect(child, value)
+                collect(child, value, sibling=True)
+            return
+        if not has_delta:
+            # A sibling cannot widen a held integer or change a list's
+            # element type (EXPR-5, GEN-2b.6).
+            if _typed_integer_mismatch(given, pattern) or (
+                unwrap_generic(pattern, "list") and unwrap_generic(given, "list")
+            ):
+                strict.add((pattern, given))
+            direct.append((pattern, given))
             return
         deciding: list[tuple[str, str]] = []
         ambiguous = ambiguous_sources(pattern, given, deciding)
@@ -3106,7 +3163,7 @@ def _defer_normalized_deltas(
 
     for pattern, given in pairs:
         collect(pattern, given)
-    return direct + deferred, sources
+    return direct + deferred, sources, strict
 
 
 def unify_type_pattern(
@@ -3186,7 +3243,8 @@ def unify_type_pattern(
                 return False
         return True
     pattern = pattern.strip()
-    concrete = concrete.strip()
+    if not isinstance(concrete, _LiteralType):
+        concrete = concrete.strip()
     sb = struct_bases or {}
     unk_const = allow_widening if allow_unknown_const is None else allow_unknown_const
     eff_widen = allow_widening and not invariant
@@ -3335,37 +3393,42 @@ def unify_type_pattern(
         )
     p_gen = split_generic_type(pattern)
     c_gen = split_generic_type(concrete)
+    tuple_delta = None
     if (
         eff_widen
         and p_gen is not None
         and p_gen[0] == "delta"
         and len(p_gen[1]) == 1
-        and (c_gen is None or c_gen[0] != "delta")
         and type_identifiers(pattern) & generic_params
     ):
         # TYPE-16g.3 admits the non-nullable delta in a nullable delta's place.
         inner = strip_nullable(p_gen[1][0])
+        if inner in subst:
+            # An explicit delta may also be its own source (TYPE-16b.3).
+            # Check the resolved delta before extracting its argument.
+            resolved = substitute_type(
+                pattern, subst, non_composite_named, struct_types, pack_bounds=pack_bounds
+            )
+            if _typed_integer_mismatch(concrete, resolved):
+                return False
+            if concrete_type_may_widen_to(
+                concrete, resolved, sb, non_composite_named, struct_types,
+                struct_generic_params, allow_unknown_const=unk_const, pack_bounds=pack_bounds,
+            ):
+                return True
         members = unwrap_generic(inner, "tuple")
         if members and c_gen and c_gen[0] == "tuple":
-            # TYPE-16c/d. Match the updated tuple, including each optional
-            # child delta, before comparing generic heads and arities.
+            # Infer through the updated positions, then check the complete
+            # tuple against the resolved delta below (TYPE-16d.6).
+            tuple_delta = pattern
             pattern = tuple_delta_updated_type(
                 members, non_composite_named, struct_types, pack_bounds=pack_bounds
             )
             p_gen = split_generic_type(pattern)
-        elif inner in generic_params:
+        elif inner in generic_params and (c_gen is None or c_gen[0] != "delta"):
             # TYPE-16a. A scalar is its own delta. A whole collection or
             # struct is the delta of its atomic form, not of the collection.
-            if inner in subst:
-                resolved = substitute_type(
-                    pattern, subst, non_composite_named, struct_types, pack_bounds=pack_bounds
-                )
-                if concrete_type_may_widen_to(
-                    concrete, resolved, sb, non_composite_named, struct_types,
-                    struct_generic_params, allow_unknown_const=unk_const, pack_bounds=pack_bounds,
-                ):
-                    return True
-            value = concrete
+            value = str(concrete)
             if _is_own_delta_inner(concrete, struct_types, pack_bounds=pack_bounds):
                 value = f"atomic<{concrete}>"
             if normalize_type(
@@ -3529,6 +3592,14 @@ def unify_type_pattern(
                     widened=widened,
                 ):
                     return False
+        if tuple_delta:
+            resolved = substitute_type(
+                tuple_delta, subst, non_composite_named, struct_types, pack_bounds=pack_bounds
+            )
+            return concrete_type_may_widen_to(
+                concrete, resolved, sb, non_composite_named, struct_types,
+                struct_generic_params, allow_unknown_const=unk_const, pack_bounds=pack_bounds,
+            )
         return True
     if eff_widen:
         return concrete_type_may_widen_to(
@@ -4817,7 +4888,7 @@ class BodyAuditor:
                     nname = asig[0].text(self.src)
                     exp_ty = expected_named.get(nname) if expected_named else None
                     info = self.visit_expr(asig[2], expected_type=exp_ty)
-                    named_arg_types[nname] = info.ty or "unknown"
+                    named_arg_types[nname] = _argument_type(asig[2], info.ty)
                     named_arg_values[nname] = self._resolve_arg_const_value(asig[2])
                     any_temp = any_temp or info.is_temporal
                 elif asig:
@@ -4827,7 +4898,7 @@ class BodyAuditor:
                         else None
                     )
                     info = self.visit_expr(asig[0], expected_type=exp_ty)
-                    pos_types.append(info.ty or "unknown")
+                    pos_types.append(_argument_type(asig[0], info.ty))
                     any_temp = any_temp or info.is_temporal
                     pos_idx += 1
             elif child.kind == "PackSpreadArg":
@@ -4943,6 +5014,14 @@ class BodyAuditor:
             return True
         if not type_identifiers(pattern) & cand.generic_type_params:
             return True
+        # ERR-15: a fallible candidate can connect through its payload.
+        # Keep the wrapper when checking the resolved return.
+        payload = unwrap_generic(pattern, "result")
+        if (
+            payload and len(payload) == 2 and payload[1] == "error"
+            and unwrap_generic(expected_type, "result") is None
+        ):
+            pattern = payload[0]
         # GEN-2c.1 applies to the place itself. A complete result still
         # decides its payload, even when that payload is nullable.
         if pattern in cand.generic_type_params and expected_type.endswith("?"):
@@ -4998,9 +5077,23 @@ class BodyAuditor:
         def may_widen(pattern: str, concrete: str) -> bool:
             # GEN-5: return inference also considers TYPE-16 conversions
             # for a generic delta, without relaxing unrelated operands.
+            if (pattern, concrete) in strict:
+                return False
+            if strip_nullable(concrete) == "i64" and _tuple_delta_params(pattern, all_gen_params):
+                resolved = substitute_type(
+                    pattern, subst, self.non_composite_named, self.index.struct_types,
+                    pack_bounds=self.pack_bounds,
+                )
+                if _typed_integer_mismatch(concrete, resolved):
+                    return False
             if allow_widening or not allow_delta_widening:
                 return allow_widening
             if _tuple_delta_params(pattern, all_gen_params):
+                return True
+            if (
+                sources and isinstance(concrete, _LiteralType)
+                and concrete == "i64" and strip_nullable(pattern) == "f64"
+            ):
                 return True
             if pattern in fixed and fixed[pattern] == f"{concrete}?":
                 return True  # TYPE-14: T was decided as nullable by the result.
@@ -5125,7 +5218,7 @@ class BodyAuditor:
                     return False
             if subst_widened:
                 unbound_gen_params = all_gen_params - set(subst.keys())
-                for u_pat, u_con in unified_pairs:
+                for u_pat, u_con in ordered:
                     resolved = substitute_type(
                         u_pat,
                         subst,
@@ -5223,7 +5316,10 @@ class BodyAuditor:
 
         # GEN-2b.1/7: the expected result decides a delta's source before
         # operands, and a later operand cannot widen that decision.
-        ordered, sources = _defer_normalized_deltas(unified_pairs, cand.generic_type_params)
+        ordered, sources, strict = _defer_normalized_deltas(
+            unified_pairs, cand.generic_type_params,
+            allow_nullable=allow_widening or allow_delta_widening,
+        )
         fixed: dict[str, str] = {}
         if sources and cand.return_type and type_identifiers(cand.return_type) & sources:
             result_bindings: dict[str, str] = {}
@@ -5550,14 +5646,16 @@ class BodyAuditor:
             return False
         caller_subst = {**self.caller_const_eqs, **self.caller_type_eqs}
         symbolic_params = self.generic_params | self.const_generic_names
-        for given, expected in bound.values():
+        for argument, expected in bound.values():
             given = substitute_type(
-                given,
+                argument,
                 caller_subst,
                 self.non_composite_named,
                 self.index.struct_types,
                 pack_bounds=self.pack_bounds,
             )
+            if isinstance(argument, _LiteralType):
+                given = _argument_type(argument.node, given)
             expected = substitute_type(
                 expected,
                 caller_subst,
@@ -6293,12 +6391,18 @@ class BodyAuditor:
         pairs: list[tuple[str, str]] = []
 
         def match(field_ty: str, given: str, *, recheck: bool = False) -> bool:
+            pattern = field_ty
+            if recheck:
+                pattern = substitute_type(
+                    field_ty, subst, self.non_composite_named, self.index.struct_types,
+                    pack_bounds=self.pack_bounds,
+                )
             return unify_type_pattern(
-                field_ty,
+                pattern,
                 given,
                 frozenset() if recheck else frozenset(generic_params),
                 {} if recheck else subst,
-                allow_widening=True,
+                allow_widening=(field_ty, given) not in strict,
                 allow_unknown_const=False,
                 struct_bases=self.index.struct_bases,
                 non_composite_named=self.non_composite_named,
@@ -6320,7 +6424,7 @@ class BodyAuditor:
             if given in ("unknown", "...unknown"):
                 return None
             pairs.append((field_ty, given))
-        ordered, _ = _defer_normalized_deltas(pairs, frozenset(generic_params))
+        ordered, _, strict = _defer_normalized_deltas(pairs, frozenset(generic_params))
         for field_ty, given in ordered:
             if not match(field_ty, given):
                 return None
@@ -6329,12 +6433,8 @@ class BodyAuditor:
         # GEN-2e.3/4: a later field can widen T, but an earlier invariant
         # field must still fit the final substitution.
         if widened:
-            for field_ty, given in pairs:
-                resolved = substitute_type(
-                    field_ty, subst, self.non_composite_named, self.index.struct_types,
-                    pack_bounds=self.pack_bounds,
-                )
-                if not match(resolved, given, recheck=True):
+            for field_ty, given in ordered:
+                if not match(field_ty, given, recheck=True):
                     return None
         args = ", ".join(subst[param] for param in generic_params)
         return normalize_type(
