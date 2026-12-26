@@ -70,6 +70,7 @@ native impl fn map<R, ...Ps, ...As, const key: str = "key">{
 }(f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> list<R>
     requires any arg in arg_keys(As) { As[arg] == list<Ps[arg]> }
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg]>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 
 # By position, for a parameter of `T?` given a `T` or a list of `T`.
 native impl fn map<R, ...Ps, ...As, const key: str = "key">{
@@ -79,6 +80,7 @@ native impl fn map<R, ...Ps, ...As, const key: str = "key">{
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
                                                    list<Ps[arg]>, list<strip_null(Ps[arg])>} }
           && !each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg]>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 
 # Keyed, for a function that gives no result: a child for each key, and no
 # result of the map (MAP-10).
@@ -107,6 +109,7 @@ native impl fn map<...Ps, ...As, const key: str = "key">{
 }(f: fn(...{Ps}), args: ...{As for f without key})
     requires any arg in arg_keys(As) { As[arg] == list<Ps[arg]> }
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg]>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 
 # The same, for a parameter of `T?` given a `T` or a list of `T`.
 native impl fn map<...Ps, ...As, const key: str = "key">{
@@ -116,6 +119,7 @@ native impl fn map<...Ps, ...As, const key: str = "key">{
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
                                                    list<Ps[arg]>, list<strip_null(Ps[arg])>} }
           && !each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg]>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 
 # By position, over lists of one fixed size: written in HGL. One call of
 # `f` for each position, each given a pack made from `f`'s own parameters.
@@ -124,6 +128,7 @@ impl fn map<R, N, ...Ps, ...As, const key: str = "key">{
 }(f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> list<R, N>
     requires any arg in arg_keys(As) { As[arg] == list<Ps[arg], N> }
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg], N>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 {
     return [for i in 0..<N:
         f(...{for arg in arg_keys(Ps):
@@ -137,6 +142,7 @@ impl fn map<const N: i64, ...Ps, ...As, const key: str = "key">{
 }(f: fn(...{Ps}), args: ...{As for f without key})
     requires any arg in arg_keys(As) { As[arg] == list<Ps[arg], N> }
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg], N>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 {
     for i in 0..<N {
         f(...{for arg in arg_keys(Ps):
@@ -155,6 +161,7 @@ impl fn map<R, N, ...Ps, ...As, const key: str = "key">{
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
                                                    list<Ps[arg], N>, list<strip_null(Ps[arg]), N>} }
           && !each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg], N>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 
 impl fn map<const N: i64, ...Ps, ...As, const key: str = "key">{
     const join: Join = .inner,
@@ -163,6 +170,7 @@ impl fn map<const N: i64, ...Ps, ...As, const key: str = "key">{
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
                                                    list<Ps[arg], N>, list<strip_null(Ps[arg]), N>} }
           && !each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg], N>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 
 # One argument at one position: its entry where it is split, itself where
 # it is whole, a function included (FN-17). The selection is built in: a

@@ -183,6 +183,10 @@ fn mapping_rejection_record_pair(first: i64, second: i64) { when {} }
 
 fn mapping_rejection_record_text_key(key: str, value: i64) { when {} }
 
+fn mapping_rejection_record_const_key(const key: str, value: i64) { when {} }
+
+fn mapping_rejection_record_const_position(const key: i64, value: i64) { when {} }
+
 /**
 A fixed-size map of a callback with no result cannot supply a value.
 
@@ -324,6 +328,62 @@ Status:
 fn map_resultless_keyed_with_a_wrong_key_type(items: dict<i64, i64>) {
     # expect-error(operator, "operator.no_candidate")
     map(mapping_rejection_record_text_key, items)
+}
+
+/**
+A resultless map over a growing list injects an `i64` position.
+
+Rules:
+    MAP-6, MAP-9, MAP-10
+
+Status:
+    agreed
+*/
+fn map_resultless_positional_with_a_wrong_key_type(items: list<i64>) {
+    # expect-error(operator, "operator.no_candidate")
+    map(mapping_rejection_record_text_key, items)
+}
+
+/**
+A resultless map over a fixed-size list also requires an `i64` position.
+
+Rules:
+    MAP-6, MAP-9, MAP-10
+
+Status:
+    agreed
+*/
+fn map_resultless_fixed_with_a_wrong_key_type(items: list<i64, 2>) {
+    # expect-error(operator, "operator.no_candidate")
+    map(mapping_rejection_record_text_key, items)
+}
+
+/**
+The dictionary key is a connection and cannot bind a `const` parameter.
+
+Rules:
+    MAP-9, MAP-10, FN-1
+
+Status:
+    agreed
+*/
+fn map_resultless_keyed_with_a_const_key(items: dict<str, i64>) {
+    # expect-error(phase, "connection.as_constant")
+    map(mapping_rejection_record_const_key, items)
+}
+
+/**
+The growing list's position is a connection and cannot bind a `const` parameter.
+
+Rules:
+    MAP-9, MAP-10, FN-1
+
+Status:
+    agreed
+*/
+fn map_resultless_positional_with_a_const_key(items: list<i64>) {
+    # expect-error(phase, "connection.as_constant")
+    map(mapping_rejection_record_const_position, items)
 }
 
 /**

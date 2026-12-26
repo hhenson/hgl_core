@@ -90,6 +90,7 @@ Type Args:
     As: The types of the arguments given to the child.
     key: The name of the parameter that receives the child's key or position.
         Its default is `"key"`. Leave that parameter out of the call.
+        Its type must be the dictionary's key type or `i64` for a list.
 
 Args:
     f: The child function, with its generic arguments where it needs them.
@@ -127,7 +128,8 @@ Validity:
     input from a published null with `valid`.
 
 Raises:
-    - `operator.no_candidate`: No argument splits, or the split arguments have incompatible collection types.
+    - `operator.no_candidate`: No argument splits, the split arguments have incompatible collection types, or the child's key parameter has the wrong type.
+    - `connection.as_constant`: In a graph, the child declares its injected key or position `const`.
     - `value.missing_key`, `value.index_out_of_range`: Proposed (MAP-11): in value code, or in a graph call with no connection, a split argument lacks a key, or a position, and its parameter takes no null.
 
 Examples:
@@ -225,6 +227,7 @@ impl fn map<R, N, ...Ps, ...As, const key: str = "key">{
 }(f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> list<R, N>
     requires any arg in arg_keys(As) { As[arg] == list<Ps[arg], N> }
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg], N>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 {
     return [for i in 0..<N:
         f(...{for arg in arg_keys(Ps):
@@ -243,6 +246,7 @@ impl fn map<const N: i64, ...Ps, ...As, const key: str = "key">{
 }(f: fn(...{Ps}), args: ...{As for f without key})
     requires any arg in arg_keys(As) { As[arg] == list<Ps[arg], N> }
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg], N>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 {
     for i in 0..<N {
         f(...{for arg in arg_keys(Ps):
@@ -261,6 +265,7 @@ impl fn map<R, N, ...Ps, ...As, const key: str = "key">{
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
                                                    list<Ps[arg], N>, list<strip_null(Ps[arg]), N>} }
           && !each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg], N>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 {
     return [for i in 0..<N:
         f(...{for arg in arg_keys(Ps):
@@ -282,6 +287,7 @@ impl fn map<const N: i64, ...Ps, ...As, const key: str = "key">{
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
                                                    list<Ps[arg], N>, list<strip_null(Ps[arg]), N>} }
           && !each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg], N>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 {
     for i in 0..<N {
         f(...{for arg in arg_keys(Ps):
