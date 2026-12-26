@@ -7889,7 +7889,22 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
             )
         )
 
-        # Caller generic parameter sharing a callee parameter name (`T`) does not collide in recheck.
+        # Caller parameter sharing a callee parameter name (`T`) does not collide in recheck,
+        # tested directly without relying on the `_requires_types_equal` fallback.
+        direct_shadow_subst: dict[str, str] = {}
+        self.assertTrue(
+            ccb.unify_type_pattern(
+                "tuple<T, delta<tuple<T, U>>>",
+                "tuple<Round, delta<tuple<Shape, T>>>",
+                frozenset({"T", "U"}),
+                direct_shadow_subst,
+                allow_widening=True,
+                struct_bases={"Tiny": "Round", "Round": "Shape"},
+                struct_types={"Shape", "Round", "Tiny"},
+            )
+        )
+        self.assertEqual(direct_shadow_subst, {"T": "Shape", "U": "T"})
+
         cand_tu = ccb.CandidateSpec(
             op="zz_tu",
             phase="temporal",
@@ -7907,12 +7922,102 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
             requires_expr=None,
             is_native=False,
         )
-        aud_shadow = make_auditor(cand_tu, caller_generics=frozenset({"T"}))
+        # Empty `caller_generics` ensures `_requires_types_equal` fallback is not invoked.
+        aud_shadow = make_auditor(cand_tu, caller_generics=frozenset())
         self.assertEqual(
             aud_shadow._unify_candidate_params(
                 cand_tu, ("Round", "delta<tuple<Shape, T>>"), {}, allow_widening=True
             ),
             {"T": "Shape", "U": "T"},
+        )
+        # Caller `const T: i64` in a fixed-list extent must not be re-substituted as `Shape`
+        # during the strict final recheck (P2 regression at #870).
+        aud_shadow.const_generic_names = frozenset({"T"})
+        self.assertEqual(
+            aud_shadow._unify_candidate_params(
+                cand_tu,
+                ("Round", "delta<tuple<Shape, list<i64, T>>>"),
+                {},
+                allow_widening=True,
+                allow_unknown_const=False,
+            ),
+            {"T": "Shape", "U": "list<i64, T>"},
+        )
+
+        # GEN-2e.4 constructor inference regression (P2 at #870):
+        # `struct Pair<T, U> { first: T, second: tuple<T, U> }` in a caller with `const T: i64`.
+        pair_index = ccb.CoreIndex(
+            files=[],
+            exported_operators=set(),
+            private_operators=set(),
+            core_types=set(ccb.BUILTIN_SCALAR_TYPES) | {"Shape", "Round", "Pair"},
+            enum_types=set(),
+            native_types=set(),
+            struct_types={"Shape", "Round", "Pair"},
+            struct_bases={"Round": "Shape"},
+            struct_fields={
+                "Shape": {},
+                "Round": {},
+                "Pair": {"first": "T", "second": "tuple<T, U>"},
+            },
+            struct_generic_params={"Pair": ("T", "U")},
+            plain_fns={},
+            operator_params={},
+            operator_returns={},
+            operator_generic_params={},
+            operator_generic_param_order={},
+            candidates={},
+            constant_types={},
+            constant_values={},
+        )
+        pair_src = b"const fn zz_pair_caller<const T: i64>() -> i64 => 1"
+        pair_node = ccb.Node(kind="FnDecl", start=0, end=len(pair_src), children=[])
+        pair_sf = ccb.SourceFileInfo(
+            rel_path="zz_probe.hgl",
+            abs_path=Path("zz_probe.hgl"),
+            source_bytes=pair_src,
+            line_starts=(0,),
+            root=pair_node,
+        )
+        aud_pair = ccb.BodyAuditor(pair_index, pair_sf, pair_node, check_switch_eq=False)
+        aud_pair.const_generic_names = frozenset({"T"})
+        self.assertEqual(
+            aud_pair._infer_struct_constructor("Pair", ["Round", "tuple<Shape, list<i64, T>>"], {}),
+            "Pair<Shape, list<i64, T>>",
+        )
+
+        # Direct strict unification with widening and a deferred const expression (P3 at #870):
+        # replay must allow deferral into a scratch list without erasing the pending check.
+        deferred_subst = {"T": "Round"}
+        deferred_checks: list[tuple[str, str]] = []
+        self.assertTrue(
+            ccb.unify_type_pattern(
+                "tuple<T, list<i64, N + 1>>",
+                "tuple<Shape, list<i64, 3>>",
+                frozenset({"T", "N"}),
+                deferred_subst,
+                allow_widening=True,
+                allow_unknown_const=False,
+                struct_bases={"Round": "Shape"},
+                struct_types={"Shape", "Round"},
+                deferred_const_checks=deferred_checks,
+            )
+        )
+        self.assertEqual(deferred_subst, {"T": "Shape"})
+        self.assertEqual(deferred_checks, [("N + 1", "3")])
+        deferred_subst["N"] = "2"
+        self.assertTrue(
+            all(
+                ccb._unify_const_type_arg(
+                    d_pat,
+                    d_con,
+                    frozenset({"T", "N"}),
+                    deferred_subst,
+                    allow_unknown_const=False,
+                    deferred=None,
+                )
+                for d_pat, d_con in deferred_checks
+            )
         )
 
     def test_865_pack_bounds_preserved_in_explicit_operator_return_and_member_access(self) -> None:
@@ -8111,6 +8216,69 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
                 else:
                     self.assertEqual(len(aud.findings), 2)
                     self.assertEqual(aud.unresolved_calls, [])
+
+        # 5. Uninstantiated struct declarations keep their own pack scope until substituted (P3 at #870):
+        # caller `<...Ts{1:*}, ...Us{0:*}>` must not strip `atomic<...>` on `Row<...Ts>` or
+        # inherited `SubRow<...Ts> : BaseBox<tuple<...Ts>>` before the struct's pack is instantiated.
+        row_index = ccb.CoreIndex(
+            files=[],
+            exported_operators=set(),
+            private_operators=set(),
+            core_types=set(ccb.BUILTIN_SCALAR_TYPES) | {"Row", "BaseBox", "SubRow"},
+            enum_types=set(),
+            native_types=set(),
+            struct_types={"Row", "BaseBox", "SubRow"},
+            struct_bases={"SubRow": "BaseBox<tuple<...Ts>>"},
+            struct_fields={
+                "Row": {"value": "atomic<delta<tuple<...Ts>>>"},
+                "BaseBox": {"value": "atomic<delta<U>>"},
+                "SubRow": {},
+            },
+            struct_generic_params={"Row": ("Ts",), "BaseBox": ("U",), "SubRow": ("Ts",)},
+            plain_fns={},
+            operator_params={},
+            operator_returns={},
+            operator_generic_params={},
+            operator_generic_param_order={},
+            candidates={},
+            constant_types={},
+            constant_values={},
+        )
+        row_src, row_node = make_fn_decl("export const fn f<...Ts{1:*}, ...Us{0:*}>() -> i64")
+        row_sf = ccb.SourceFileInfo(
+            rel_path="zz_probe.hgl",
+            abs_path=Path("zz_probe.hgl"),
+            source_bytes=row_src,
+            line_starts=(0,),
+            root=row_node,
+        )
+        aud_row = ccb.BodyAuditor(row_index, row_sf, row_node, check_switch_eq=False)
+        for struct_name in ("Row", "SubRow"):
+            with self.subTest(uninstantiated_struct=struct_name):
+                fields = aud_row._struct_constructor_fields(struct_name, {})
+                self.assertEqual(fields, {"value": "atomic<delta<tuple<...Ts>>>"})
+                # Instantiating with possibly-empty caller pack `Us` preserves `atomic<...>`.
+                self.assertEqual(
+                    ccb.substitute_type(
+                        fields["value"],
+                        {"Ts": "Us"},
+                        aud_row.non_composite_named,
+                        row_index.struct_types,
+                        pack_bounds=aud_row.pack_bounds,
+                    ),
+                    "atomic<delta<tuple<...Us>>>",
+                )
+                # Instantiating with guaranteed-nonempty caller pack `Ts` collapses `atomic<...>`.
+                self.assertEqual(
+                    ccb.substitute_type(
+                        fields["value"],
+                        {"Ts": "Ts"},
+                        aud_row.non_composite_named,
+                        row_index.struct_types,
+                        pack_bounds=aud_row.pack_bounds,
+                    ),
+                    "delta<tuple<...Ts>>",
+                )
 
 
 if __name__ == "__main__":

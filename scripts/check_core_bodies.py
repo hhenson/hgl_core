@@ -3046,13 +3046,13 @@ def unify_type_pattern(
                 resolved,
                 concrete,
                 unbound,
-                dict(subst),
+                {},
                 allow_widening=True,
                 allow_unknown_const=allow_unknown_const,
                 allow_list_decay=allow_list_decay,
                 invariant=invariant,
                 struct_bases=struct_bases,
-                deferred_const_checks=None,
+                deferred_const_checks=[] if deferred_const_checks is not None else None,
                 non_composite_named=non_composite_named,
                 struct_types=struct_types,
                 struct_generic_params=struct_generic_params,
@@ -3746,7 +3746,9 @@ class BodyAuditor:
         struct_name = next(
             c.text(self.src) for c in self.fn_decl.significant_children() if c.kind == "Ident"
         )
-        fields = self._struct_constructor_fields(struct_name, {}) or {}
+        fields = self._struct_constructor_fields(
+            struct_name, {}, pack_bounds=self.pack_bounds
+        ) or {}
         return fields.get(member.significant_children()[0].text(self.src))
 
     def visit_block(self, block: Node, expected_type: str | None = None) -> ExprInfo:
@@ -4194,7 +4196,9 @@ class BodyAuditor:
                 arguments = expected_gen[1] if expected_gen is not None else []
                 if len(parameters) == len(arguments):
                     struct_fields = self._struct_constructor_fields(
-                        expected_name, dict(zip(parameters, arguments))
+                        expected_name,
+                        dict(zip(parameters, arguments)),
+                        pack_bounds=self.pack_bounds if arguments else None,
                     ) or {}
             expected_element = (
                 expected_gen[1][0]
@@ -4885,7 +4889,7 @@ class BodyAuditor:
                         struct_types=self.index.struct_types,
                         pack_bounds=self.pack_bounds,
                     )
-                    recheck_subst = dict(subst)
+                    recheck_subst: dict[str, str] = {}
                     if unify_type_pattern(
                         resolved,
                         u_con,
@@ -5998,6 +6002,8 @@ class BodyAuditor:
         name: str,
         subst: dict[str, str],
         seen: frozenset[str] = frozenset(),
+        *,
+        pack_bounds: dict[str, tuple[int, int | None]] | None = None,
     ) -> dict[str, str] | None:
         if name in seen:
             return None
@@ -6009,7 +6015,7 @@ class BodyAuditor:
                 subst,
                 self.non_composite_named,
                 self.index.struct_types,
-                pack_bounds=self.pack_bounds,
+                pack_bounds=pack_bounds,
             )
             parent_gen = split_generic_type(parent_ty)
             parent_name = parent_gen[0] if parent_gen is not None else parent_ty
@@ -6018,7 +6024,7 @@ class BodyAuditor:
                 return None
             parent_subst = dict(zip(parent_params, parent_gen[1])) if parent_gen is not None else {}
             inherited = self._struct_constructor_fields(
-                parent_name, parent_subst, seen | {name}
+                parent_name, parent_subst, seen | {name}, pack_bounds=pack_bounds
             )
             if inherited is None:
                 return None
@@ -6029,7 +6035,7 @@ class BodyAuditor:
                 subst,
                 self.non_composite_named,
                 self.index.struct_types,
-                pack_bounds=self.pack_bounds,
+                pack_bounds=pack_bounds,
             )
         return fields
 
