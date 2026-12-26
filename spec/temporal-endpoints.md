@@ -73,8 +73,9 @@ selectors follow the language contract rather than this one-endpoint table.
   A struct's `removed` is a `set<str>` of field names and a tuple's a
   `set<i64>` of positions. Each names exactly the children that were
   valid before the cycle and are invalid after it, whether cleared by
-  `invalidate` (END-11), by a delta or by the loss of a connected
-  child's value. Losing a child while another remains valid gives a
+  `invalidate` (END-11), by a delta, by the loss of a connected
+  child's value or by the reader's move to another endpoint that holds
+  no value there (the language's CTRL-13). Losing a child while another remains valid gives a
   tick. Losing the last valid child invalidates the parent, with no
   tick or delta (END-4, END-7). Removing an invalid child does nothing.
   A field named `removed` keeps its name in the delta. The set of
@@ -129,6 +130,15 @@ selectors follow the language contract rather than this one-endpoint table.
   holds at an exit without an arrival. A struct or tuple gives null
   for the window. A list or dictionary omits it from `updated`. Neither
   a sample nor the loss of a value by age invalidates the window.
+  A reader that a branch, a reference, a key or an index moves from one
+  valid endpoint to another has the delta from what it held before the
+  cycle to what it holds now (the language's CTRL-13, TIME-10). Each child
+  that holds a value has an update, with an equal value too. Each child
+  that the reader held and holds no more is in `removed`, for a list, a
+  tuple and a struct as for a dictionary. A set names only the members
+  gained and lost, and a list its size only where that differs. A child
+  the reader never held is not named. Conformance planned for a list, a
+  tuple and a struct.
   An endpoint that does not tick has no delta.
   An admitted `delta_value(x)` takes its form from its place (ERR-14,
   ERR-15).
@@ -231,9 +241,8 @@ selectors follow the language contract rather than this one-endpoint table.
   evaluation time, even when the producer is silent (END-2; the language's
   CTRL-2). A reader outside a temporal `if` that selects a valid result
   gets the selection cycle's time too, because the selection samples the
-  result. With `tick_on_change: false` it gets the selected result's own
-  `last_modified` (the language's CTRL-13). If `w` last published at 2us
-  and `if open { w }` selects it at 3us, the two times are 3us and 2us.
+  result (the language's CTRL-13). If `w` last published at 2us
+  and `if open { w }` selects it at 3us, the time is 3us.
   A publication with a null payload has a timestamp.
 - **END-7.** `valid(x)` of a type with children returns true where any element,
   field or entry is valid. One that has no child is valid once published,
@@ -390,7 +399,8 @@ selectors follow the language contract rather than this one-endpoint table.
   ticking where it publishes.
   Where the result comes to designate another
   endpoint, the reader ticks in that cycle with the value that endpoint
-  holds, whether or not the endpoint publishes then; where the endpoint
+  holds, whether or not the endpoint publishes then, and with the delta
+  END-3 gives a reader that moves; where the endpoint
   holds none, the reader is not valid, and is silent, until it publishes;
   and the endpoint left behind no longer reaches it. A result given the
   designation it holds gives its reader no tick: the reader goes on
