@@ -7773,11 +7773,13 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
         pos, _, _, _ = aud._visit_arg_list(args)
         return pos[0]
 
-    def _written_pair(self, ty):
+    def _written_pair(self, ty, *, temporal=False):
         node = self.ccb.Node
         aud = self._candidate_auditor(self._delta_candidate())
         aud.src = b"(a, b)"
         aud.env["a"], aud.env["b"] = self.ccb.unwrap_generic(ty, "tuple")
+        if temporal:
+            aud.temporal_vars.add("a")
         return self._call_argument(aud, node("TupleExpr", 0, 6, [
             node("NameExpr", 1, 2), node("NameExpr", 4, 5)
         ]))
@@ -8082,12 +8084,7 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
 
     def _assert_pair_delta_source(self, aud, cand, args, source, valid) -> None:
         with self.subTest(args=args):
-            self.assertEqual(aud._temporal_candidate_may_match(
-                cand, args, {}, set(), {}, None
-            ), valid)
-            self.assertEqual(aud._infer_operator_return(
-                cand.op, args, {}, set(), {}, None, False
-            ), source if valid else None)
+            self._assert_delta_paths(aud, cand, args, None, source if valid else None)
             self.assertEqual(aud._infer_struct_constructor(
                 "Pair", list(args), {}
             ), f"Pair<{source}>" if valid else None)
@@ -8235,6 +8232,164 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
                     self.assertEqual(aud._infer_operator_return(
                         cand.op, args, {}, set(), {}, None, False
                     ), "i64" if valid else None)
+
+    def _assert_delta_paths(self, aud, cand, args, requested, inferred, *, temporal=False) -> None:
+        with self.subTest(path="temporal"):
+            self.assertEqual(aud._temporal_candidate_may_match(
+                cand, args, {}, set(), {}, requested
+            ), inferred is not None)
+        with self.subTest(path="return"):
+            self.assertEqual(aud._infer_operator_return(
+                cand.op, args, {}, set(), {}, requested, temporal
+            ), inferred)
+
+    def test_869_connection_keeps_exact_result_and_success(self) -> None:
+        result = "result<i64, error>"
+        for pattern in ("T", "delta<T>"):
+            param = self.ccb.ParamSpec("x", pattern, False, False, False, False)
+            cand = self._delta_candidate(param, result="T")
+            aud = self._candidate_auditor(cand)
+            aud.index.operator_returns[cand.op] = "T"
+            for given, request, inferred in (
+                (result, result, result), ("i64", result, "i64"),
+                ("result<str, error>", result, None), (result, "result<f64, error>", None),
+            ):
+                with self.subTest(pattern=pattern, given=given, request=request):
+                    aud.index.candidates[cand.op] = [cand]
+                    self._assert_delta_paths(aud, cand, (given,), request, inferred, temporal=True)
+                    aud.index.candidates[cand.op] = [dataclasses.replace(cand, phase="const")]
+                    self.assertEqual(aud._infer_operator_return(
+                        cand.op, (given,), {}, set(), {}, request, True
+                    ), inferred)
+
+    def test_869_list_can_decide_ancestor_without_changing_its_elements(self) -> None:
+        x = self.ccb.ParamSpec("x", "T", False, False, False, False)
+        xs = dataclasses.replace(x, name="xs", type_str="list<T>?")
+        d = dataclasses.replace(x, name="d", type_str="delta<T>")
+        for params in ((x, xs, d), (xs, x, d), (d, xs, x)):
+            cand = self._delta_candidate(*params, result="T")
+            aud = self._candidate_auditor(cand)
+            aud.index.operator_returns[cand.op] = "T"
+            aud.index.struct_generic_params["Box"] = ("T",)
+            aud.index.struct_fields["Box"] = {p.name: p.type_str for p in params}
+            for value, elem, valid in (
+                ("Round", "Shape", True), ("Round", "Round", False), ("Shape", "Round", False),
+            ):
+                given = {"x": value, "xs": f"list<{elem}>", "d": "delta<Shape>"}
+                args = tuple(given[p.name] for p in params)
+                with self.subTest(args=args):
+                    infer = aud._infer_struct_constructor
+                    self.assertEqual(infer("Box", list(args), {}), "Box<Shape>" if valid else None)
+                    self.assertIsNone(infer("Box", list(args), {}, "Box<Round>"))
+                    self._assert_delta_paths(aud, cand, args, None, "Shape" if valid else None)
+
+    def test_869_optional_list_with_explicit_list_delta(self) -> None:
+        xs = self.ccb.ParamSpec("xs", "list<T>?", False, False, False, False)
+        d = dataclasses.replace(xs, name="d", type_str="delta<list<T>>")
+        cand = self._delta_candidate(xs, d, result="T")
+        aud = self._candidate_auditor(cand)
+        aud.index.operator_returns[cand.op] = "T"
+        for elem, valid in (("Shape", True), ("Round", False)):
+            with self.subTest(elem=elem):
+                args = (f"list<{elem}>", "delta<list<Shape>>")
+                self._assert_delta_paths(aud, cand, args, None, "Shape" if valid else None)
+
+    def test_869_atomic_generic_struct_requires_same_application(self) -> None:
+        for pair in (False, True):
+            shape = "atomic<Wrap<Shape>>"
+            source = f"tuple<{shape}, str>" if pair else "T"
+            d = self.ccb.ParamSpec("d", f"delta<{source}>", False, False, False, False)
+            cand = self._delta_candidate(d, result="i64" if pair else "T")
+            if pair:
+                cand = dataclasses.replace(cand, generic_type_params=frozenset())
+            aud = self._candidate_auditor(cand)
+            aud.index.operator_returns.clear()
+            aud.index.struct_types.update(("Wrap", "Child"))
+            aud.index.struct_generic_params["Wrap"] = ("U",)
+            aud.index.struct_bases["Child"] = "Wrap<Shape>"
+            for given in ("Wrap<Round>", "Wrap<Shape>", "Child"):
+                with self.subTest(pair=pair, given=given):
+                    change = self._written_pair(f"tuple<{given}, str>") if pair else given
+                    requested = "i64" if pair else shape
+                    self._assert_delta_paths(
+                        aud, cand, (change,), requested,
+                        None if given == "Wrap<Round>" else requested,
+                    )
+
+    def test_869_written_update_has_its_own_outer_list_position(self) -> None:
+        for element, given, valid in (
+            ("T", "list<i64, 2>", True), ("T", "list<i64>", True),
+            ("list<T>", "list<list<i64>, 2>", True),
+            ("list<T>", "list<list<i64, 2>>", False),
+        ):
+            pattern = f"delta<tuple<atomic<list<{element}>>, str>>"
+            d = self.ccb.ParamSpec("d", pattern, False, False, False, False)
+            cand = self._delta_candidate(d, result="T")
+            aud = self._candidate_auditor(cand)
+            aud.index.operator_returns[cand.op] = "T"
+            aud.index.struct_generic_params["Pair"] = ("T",)
+            aud.index.struct_fields["Pair"] = {"d": pattern}
+            change = self._written_pair(f"tuple<{given}, str>", temporal=True)
+            with self.subTest(element=element, given=given):
+                self._assert_pair_delta_source(aud, cand, (change,), "i64", valid)
+                self._assert_pair_delta_source(aud, cand, (str(change),), "i64", False)
+
+    def test_869_written_sequence_keeps_literal_context_and_size(self) -> None:
+        node = self.ccb.Node
+        x = self.ccb.ParamSpec("x", "T", False, False, False, False)
+        d = dataclasses.replace(x, name="d", type_str="delta<T>")
+        cand = self._delta_candidate(x, d, result="T")
+        aud = self._candidate_auditor(cand)
+        aud.index.operator_returns[cand.op] = "T"
+        aud.src = b"i s"
+        aud.env.update(i="i64", s="str")
+        typed = node("NameExpr", 0, 1)
+        literal = node("Literal", 0, 0, [node("Int", 0, 0)])
+        floating = node("Literal", 0, 0, [node("Float", 0, 0)])
+        for values, target, valid in (
+            ([typed], "list<f64>", False), ([literal], "list<f64>", True),
+            ([floating, typed], "list<f64>", False), ([floating, literal], "list<f64>", True),
+            ([literal, typed], "list<f64>", False),
+            ([literal, literal], "list<i64, 2>", True),
+            ([literal], "list<i64, 2>", False), ([typed], "list<i64, 1>", True),
+        ):
+            source = f"tuple<{target}, str>"
+            change = self._call_argument(aud, node("TupleExpr", 0, 3, [
+                node("SequenceExpr", 0, 1, values), node("NameExpr", 2, 3)
+            ]))
+            args = (change, f"delta<{source}>")
+            with self.subTest(target=target, entries=values):
+                self._assert_delta_paths(aud, cand, args, source, source if valid else None)
+                aud.index.struct_generic_params["Box"] = ("T",)
+                aud.index.struct_fields["Box"] = {"x": "T", "d": "delta<T>"}
+                box = f"Box<{source}>"
+                self.assertEqual(aud._infer_struct_constructor(
+                    "Box", list(args), {}, box
+                ), box if valid else None)
+
+    def test_869_nullable_list_read_depends_on_which_operand_is_temporal(self) -> None:
+        for pattern in ("list<T>", "list<T>?"):
+            xs = self.ccb.ParamSpec("xs", pattern, False, False, False, False)
+            d = dataclasses.replace(xs, name="d", type_str="delta<T>")
+            for params in ((xs, d), (d, xs)):
+                cand = self._delta_candidate(*params, result="T")
+                aud = self._candidate_auditor(cand)
+                aud.index.operator_returns[cand.op] = "T"
+                aud.src = b"xs d"
+                aud.env.update(xs="list<i64>?", d="i64")
+                for temporal in ("xs", "d", None):
+                    aud.temporal_vars = {temporal} if temporal else set()
+                    values = {
+                        name: self._call_argument(aud, self.ccb.Node("NameExpr", start, end))
+                        for name, start, end in (("xs", 0, 2), ("d", 3, 4))
+                    }
+                    args = tuple(values[p.name] for p in params)
+                    valid = temporal != "xs" or pattern.endswith("?")
+                    with self.subTest(pattern=pattern, temporal=temporal, first=params[0].name):
+                        self._assert_delta_paths(
+                            aud, cand, args, None, "i64" if valid else None, temporal=bool(temporal)
+                        )
+                        self.assertEqual(aud._candidate_operands_certain(cand, (), values, {}), valid)
 
     def test_869_atomic_delta_preserves_held_list_elements(self) -> None:
         d = self.ccb.ParamSpec("d", "delta<T>", False, False, False, False)

@@ -376,6 +376,7 @@ class RequiredOp:
 class ExprInfo:
     ty: str | None
     is_temporal: bool = False
+    entries: tuple[str, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -773,16 +774,21 @@ def split_top_level(text: str, sep: str = ",") -> list[str]:
     return parts
 
 
+class _NullableConnection(str):
+    """ERR-15: this argument cannot use an ordinary nullable read."""
+
+
 class _LiteralType(str):
     """Keep literal context on call arguments without changing their type spelling."""
 
-    node: Node
     members: list[str] | None = None
+    elements: tuple[str, ...] = ()
 
 
-def _argument_type(node: Node, ty: str | None) -> str:
-    if not ty:
-        return "unknown"
+def _argument_type(node: Node, info: ExprInfo) -> str:
+    ty = info.ty or "unknown"
+    if info.is_temporal and ty.endswith("?"):
+        return _NullableConnection(ty)
     while node.kind == "ParenExpr":
         inner = next(
             (c for c in node.significant_children() if c.kind not in ("LParen", "RParen")), None
@@ -790,18 +796,37 @@ def _argument_type(node: Node, ty: str | None) -> str:
         if inner is None:
             return ty
         node = inner
-    if node.kind != "TupleExpr" and not (node.kind == "Literal" and ty == "i64"):
-        return ty
-    literal = _LiteralType(ty)
-    literal.node = node
-    if node.kind == "TupleExpr":
-        members = unwrap_generic(ty, "tuple")
-        entries = [
-            c for c in node.significant_children() if c.kind not in ("LParen", "RParen", "Comma")
+    if node.kind == "Literal" and ty == "i64":
+        return _LiteralType(ty)
+    if node.kind == "TupleExpr" or (node.kind == "SequenceExpr" and info.entries):
+        literal = _LiteralType(ty)
+        if node.kind == "TupleExpr":
+            literal.members = list(info.entries)
+        else:
+            literal.elements = info.entries
+        return literal
+    return ty
+
+
+def _argument_after_substitution(argument: str, resolved: str) -> str:
+    if argument == resolved:
+        return argument
+    if isinstance(argument, _NullableConnection) and resolved.endswith("?"):
+        return _NullableConnection(resolved)
+    if not isinstance(argument, _LiteralType):
+        return resolved
+    literal = _LiteralType(resolved)
+    literal.elements = argument.elements
+    members = unwrap_generic(resolved, "tuple")
+    if members and argument.members and len(members) == len(argument.members):
+        literal.members = [
+            _argument_after_substitution(entry, ty) for entry, ty in zip(argument.members, members)
         ]
-        if members and len(members) == len(entries):
-            literal.members = [_argument_type(c, m) for c, m in zip(entries, members)]
     return literal
+
+
+def _reads_nullable_list(given: str, expected: str) -> bool:
+    return isinstance(given, _NullableConnection) and unwrap_generic(expected, "list") is not None
 
 
 def split_generic_type(ty: str) -> tuple[str, list[str]] | None:
@@ -2854,7 +2879,7 @@ def _typed_integer_mismatch(given: str, expected: str) -> bool:
 
 def _decided_type_mismatch(given: str, expected: str, *, allow_unknown_const: bool) -> bool:
     """Check held values without losing the context of written tuple entries."""
-    if _typed_integer_mismatch(given, expected):
+    if _reads_nullable_list(given, expected) or _typed_integer_mismatch(given, expected):
         return True
     given, expected = strip_nullable(given), strip_nullable(expected)
     entries = unwrap_generic(expected, "tuple")
@@ -2870,6 +2895,13 @@ def _decided_type_mismatch(given: str, expected: str, *, allow_unknown_const: bo
         )
     actual = unwrap_generic(given, "list")
     target = unwrap_generic(expected, "list")
+    if target and isinstance(given, _LiteralType) and given.elements:
+        # EXPR-5/9: a joined element type would lose both literal context
+        # and the original type of an entry in a mixed sequence.
+        return any(
+            _decided_type_mismatch(entry, target[0], allow_unknown_const=allow_unknown_const)
+            for entry in given.elements
+        )
     if not actual or not target:
         return False
     return not _invariant_type_may_equal(
@@ -2893,9 +2925,11 @@ def concrete_type_may_widen_to(
     Fail-closed on unknown types and unevaluated type const arguments; composes nullable,
     numeric, `any`, and struct-inheritance widenings.
     """
+    exp = exp.strip()
+    if _reads_nullable_list(given, exp):
+        return False
     if not isinstance(given, _LiteralType):
         given = given.strip()
-    exp = exp.strip()
     sequence = _sequence_literal_parts(given)
     if sequence is not None and exp == "any":
         return True
@@ -2914,6 +2948,8 @@ def concrete_type_may_widen_to(
         elem_ty, count = sequence
         expected_gen = split_generic_type(exp)
         if expected_gen is None or expected_gen[0] not in ("list", "set"):
+            return False
+        if _decided_type_mismatch(given, exp, allow_unknown_const=allow_unknown_const):
             return False
         if not concrete_type_may_widen_to(
             elem_ty,
@@ -3034,6 +3070,10 @@ def concrete_type_may_widen_to(
         g_head, g_args = g_gen
         e_head, e_args = e_gen
         if g_head == e_head:
+            # TYPE-3 / ERR-15 require the same type arguments for a
+            # generic struct application or a whole result connection.
+            if g_head in struct_types or g_head == "result":
+                return _invariant_type_may_equal(given, exp, allow_unknown_const=allow_unknown_const)
             if g_head == "list" and len(g_args) == 2 and len(e_args) == 1:
                 g_args = g_args[:1]
             if g_head == "rolling_window":
@@ -3173,22 +3213,9 @@ def _defer_normalized_deltas(
     sources = set()
     strict = set()
     held_tuples = []
-    has_delta_operand = any(_tuple_delta_params(p, generic_params) for p, _ in pairs)
 
     def collect(pattern: str, given: str, *, sibling: bool = False) -> None:
         has_delta = bool(_tuple_delta_params(pattern, generic_params))
-        # A separate list<T>? can decide T before a normalized delta,
-        # just like a list in a written tuple. Match the list itself
-        # strictly after dealing with its outer optional conversion.
-        if has_delta_operand and (
-            unwrap_generic(strip_nullable(pattern), "list")
-            and unwrap_generic(strip_nullable(given), "list")
-        ):
-            if allow_nullable:
-                pattern, given = strip_nullable(pattern), strip_nullable(given)
-            strict.add((pattern, given))
-            direct.append((pattern, given))
-            return
         if not has_delta and not sibling:
             direct.append((pattern, given))
             return
@@ -3314,6 +3341,8 @@ def unify_type_pattern(
                 return False
         return True
     pattern = pattern.strip()
+    if _reads_nullable_list(concrete, subst.get(pattern, pattern)):
+        return False
     if not isinstance(concrete, _LiteralType):
         concrete = concrete.strip()
     sb = struct_bases or {}
@@ -3323,16 +3352,22 @@ def unify_type_pattern(
         return True
     sequence = _sequence_literal_parts(concrete)
     if pattern in generic_params:
-        concrete = _decay_unsized_sequences(concrete)
-        sequence = None
-    if pattern in generic_params:
         prev = subst.get(pattern)
+        # Check written entries against a decided place before decay
+        # loses the count of a sequence or its literal context.
+        written = isinstance(concrete, _LiteralType)
+        if prev is not None and written and _decided_type_mismatch(
+            concrete, prev, allow_unknown_const=unk_const
+        ):
+            return False
+        argument = concrete
+        concrete = _decay_unsized_sequences(concrete)
         if prev is not None:
             if prev == concrete:
                 return True
             if allow_widening:
                 if not invariant and concrete_type_may_widen_to(
-                    concrete,
+                    argument if written else concrete,
                     prev,
                     sb,
                     non_composite_named,
@@ -3523,6 +3558,12 @@ def unify_type_pattern(
     if sequence is not None and p_gen is not None:
         p_head, p_args = p_gen
         elem_ty, count = sequence
+        if not type_identifiers(pattern) & (generic_params - subst.keys()):
+            target = substitute_type(
+                pattern, subst, non_composite_named, struct_types, pack_bounds=pack_bounds
+            )
+            if _decided_type_mismatch(concrete, target, allow_unknown_const=unk_const):
+                return False
         if p_head == "set" and len(p_args) == 1 and eff_widen:
             return unify_type_pattern(
                 p_args[0],
@@ -3654,9 +3695,10 @@ def unify_type_pattern(
                     subst,
                     allow_widening=allow_widening,
                     allow_unknown_const=unk_const,
-                    # TYPE-10 permits decay at the declared outer list only.
-                    allow_list_decay=False,
-                    invariant=invariant,
+                    # Each written tuple entry has its own outer place.
+                    # TYPE-10 does not erase sizes inside a held list.
+                    allow_list_decay=p_head == "tuple" and isinstance(concrete, _LiteralType),
+                    invariant=invariant or p_head in ("list", "result") or p_head in struct_types,
                     struct_bases=sb,
                     deferred_const_checks=deferred_const_checks,
                     non_composite_named=non_composite_named,
@@ -4506,14 +4548,15 @@ class BodyAuditor:
             for c in node.significant_children():
                 if c.kind not in ("LParen", "RParen", "Comma"):
                     info = self.visit_expr(c)
-                    elem_types.append(info.ty or "unknown")
+                    elem_types.append(_argument_type(c, info))
                     any_temp = any_temp or info.is_temporal
-            return ExprInfo(f"tuple<{', '.join(elem_types)}>", any_temp)
+            return ExprInfo(f"tuple<{', '.join(elem_types)}>", any_temp, tuple(elem_types))
         if k in ("SequenceExpr", "SetExpr", "KeyedExpr"):
             any_temp = False
             temporal_key = False
             has_pairs = k == "KeyedExpr"
             element_types: list[str | None] = []
+            entries: list[str] = []
             key_types: list[str | None] = []
             value_types: list[str | None] = []
             expected_shape = strip_nullable(expected_type) if expected_type is not None else ""
@@ -4561,6 +4604,8 @@ class BodyAuditor:
                         continue
                     info = self.visit_expr(c, expected_type=expected_element)
                     element_types.append(info.ty)
+                    if k == "SequenceExpr":
+                        entries.append(_argument_type(c, info))
                     any_temp = any_temp or info.is_temporal
             if struct_literal:
                 return ExprInfo(expected_type, any_temp)
@@ -4649,7 +4694,7 @@ class BodyAuditor:
                 if joined is not None:
                     if k == "SetExpr":
                         return ExprInfo(f"set<{joined}>", any_temp)
-                    return ExprInfo(f"sequence<{joined}, {len(element_types)}>", any_temp)
+                    return ExprInfo(f"sequence<{joined}, {len(element_types)}>", any_temp, tuple(entries))
             return ExprInfo(expected_type, any_temp)
         if k == "RangeExpr":
             for c in node.significant_children():
@@ -4963,7 +5008,7 @@ class BodyAuditor:
                     nname = asig[0].text(self.src)
                     exp_ty = expected_named.get(nname) if expected_named else None
                     info = self.visit_expr(asig[2], expected_type=exp_ty)
-                    named_arg_types[nname] = _argument_type(asig[2], info.ty)
+                    named_arg_types[nname] = _argument_type(asig[2], info)
                     named_arg_values[nname] = self._resolve_arg_const_value(asig[2])
                     any_temp = any_temp or info.is_temporal
                 elif asig:
@@ -4973,7 +5018,7 @@ class BodyAuditor:
                         else None
                     )
                     info = self.visit_expr(asig[0], expected_type=exp_ty)
-                    pos_types.append(_argument_type(asig[0], info.ty))
+                    pos_types.append(_argument_type(asig[0], info))
                     any_temp = any_temp or info.is_temporal
                     pos_idx += 1
             elif child.kind == "PackSpreadArg":
@@ -5107,6 +5152,9 @@ class BodyAuditor:
                 return True
             if not pattern.endswith("?"):
                 expected_type = strip_nullable(expected_type)
+        # A connection can already have the complete requested result.
+        if subst.get(pattern) == expected_type:
+            return True
         # GEN-5c.3–4: connections and ordinary guarantees supply the payload.
         result = unwrap_generic(expected_type, "result")
         if (
@@ -5157,16 +5205,16 @@ class BodyAuditor:
         inferred_consts = cand.inferred_const_params
         sb = self.index.struct_bases
         unk_const = allow_widening if allow_unknown_const is None else allow_unknown_const
-        subst: dict[str, str] = {}
+        initial: dict[str, str] = {}
         if option_values:
             for cname in inferred_consts:
                 val = option_values.get(cname)
                 if val is not None:
-                    subst[cname] = normalize_type_const_arg(val)
-        deferred: list[tuple[str, str]] = []
-        deferred_types: list[tuple[str, str]] = []
+                    initial[cname] = normalize_type_const_arg(val)
         unified_pairs: list[tuple[str, str]] = []
-        subst_widened = False
+        shared_delta_params = set().union(*(
+            _tuple_delta_params(p.type_str, all_gen_params) for p in cand.value_params
+        ))
 
         def may_widen(pattern: str, concrete: str) -> bool:
             # GEN-5: return inference also considers TYPE-16 conversions
@@ -5174,6 +5222,14 @@ class BodyAuditor:
             if (pattern, concrete) in operands.strict:
                 return False
             delta_params = _tuple_delta_params(pattern, all_gen_params)
+            # The outer list may take an optional or supply an ancestor
+            # for a delta source. Its elements remain invariant on replay.
+            if (
+                unwrap_generic(strip_nullable(pattern), "list")
+                and unwrap_generic(strip_nullable(concrete), "list")
+                and type_identifiers(pattern) & shared_delta_params
+            ):
+                return allow_widening or allow_delta_widening
             if (
                 (operands.sources or delta_params)
                 and (strip_nullable(concrete) == "i64" or concrete.startswith(("list<", "tuple<")))
@@ -5200,10 +5256,7 @@ class BodyAuditor:
             # A bare T shared with a delta can supply the struct ancestor
             # or be checked against that ancestor on replay (GEN-2b.6).
             bound = subst.get(pattern)
-            if bound is None or not any(
-                pattern in _tuple_delta_params(p.type_str, all_gen_params)
-                for p in cand.value_params
-            ):
+            if bound is None or pattern not in shared_delta_params:
                 return False
             return any(
                 inherits(
@@ -5420,20 +5473,31 @@ class BodyAuditor:
             unified_pairs, cand.generic_type_params,
             allow_nullable=allow_widening or allow_delta_widening,
         )
-        fixed: dict[str, str] = {}
+        choices = []
+        if (
+            cand.return_type in operands.sources and (cand.phase == "temporal" or lifted)
+            and expected_type and unwrap_generic(expected_type, "result")
+        ):
+            # Try an exact result connection before its success payload.
+            # TYPE-16a makes the whole result a possible delta source.
+            choices.append({cand.return_type: expected_type})
+        result_bindings: dict[str, str] = {}
         if cand.return_type and operands.sources & type_identifiers(cand.return_type):
-            result_bindings: dict[str, str] = {}
-            if self._bind_candidate_result(cand, expected_type, result_bindings, lifted=lifted):
-                fixed = {k: v for k, v in result_bindings.items() if k in operands.sources}
-                subst.update(fixed)
-        for pattern, given in operands.ordered:
-            if not unify(pattern, given):
-                return None
-        if not resolve_deferred() or any(subst.get(k) != v for k, v in fixed.items()):
-            return None
-        if not self._held_tuples_fit(operands, subst, allow_unknown_const=unk_const):
-            return None
-        return subst
+            if not self._bind_candidate_result(cand, expected_type, result_bindings, lifted=lifted):
+                result_bindings.clear()
+        choices.append({k: v for k, v in result_bindings.items() if k in operands.sources})
+        for fixed in choices:
+            subst = {**initial, **fixed}
+            deferred: list[tuple[str, str]] = []
+            deferred_types: list[tuple[str, str]] = []
+            subst_widened = False
+            if not all(unify(pattern, given) for pattern, given in operands.ordered):
+                continue
+            if not resolve_deferred() or any(subst.get(k) != v for k, v in fixed.items()):
+                continue
+            if self._held_tuples_fit(operands, subst, allow_unknown_const=unk_const):
+                return subst
+        return None
 
     def _passed_param_idents(
         self,
@@ -5570,9 +5634,7 @@ class BodyAuditor:
             return False
 
         def param_ok(given: str, exp: str) -> bool:
-            g = self._resolve_caller_type(given)
-            if isinstance(given, _LiteralType):
-                g = _argument_type(given.node, g)
+            g = _argument_after_substitution(given, self._resolve_caller_type(given))
             if self.generic_params and (type_identifiers(g) & self.generic_params):
                 if (
                     _requires_types_equal(
@@ -5770,8 +5832,7 @@ class BodyAuditor:
                 self.index.struct_types,
                 pack_bounds=self.pack_bounds,
             )
-            if isinstance(argument, _LiteralType):
-                given = _argument_type(argument.node, given)
+            given = _argument_after_substitution(argument, given)
             expected = substitute_type(
                 expected,
                 caller_subst,
