@@ -3024,11 +3024,25 @@ def _unify_const_type_arg(
     return False
 
 
+def _tuple_delta_params(pattern: str, generic_params: frozenset[str]) -> set[str]:
+    """Parameters inside a delta, including optional deltas in tuple positions."""
+    if "delta<" not in pattern:
+        return set()
+    pattern = strip_nullable(pattern)
+    delta = unwrap_generic(pattern, "delta")
+    if delta and len(delta) == 1:
+        return type_identifiers(delta[0]) & generic_params
+    members = unwrap_generic(pattern, "tuple") or ()
+    return set().union(*(_tuple_delta_params(m, generic_params) for m in members))
+
+
 def _defer_normalized_deltas(
     pairs: list[tuple[str, str]], generic_params: frozenset[str],
 ) -> tuple[list[tuple[str, str]], set[str]]:
     """Delay ambiguous delta sources, preserving declaration order within each group."""
-    def ambiguous_sources(pattern: str, given: str) -> set[str]:
+    def ambiguous_sources(
+        pattern: str, given: str, deciding: list[tuple[str, str]],
+    ) -> set[str]:
         pattern = strip_nullable(pattern)
         given = strip_nullable(given)
         delta = unwrap_generic(pattern, "delta")
@@ -3047,18 +3061,51 @@ def _defer_normalized_deltas(
         values = unwrap_generic(given, "tuple")
         if not patterns or not values or len(patterns) != len(values):
             return set()
-        return set().union(*(ambiguous_sources(p, v) for p, v in zip(patterns, values)))
+        ambiguous = set()
+        for child, value in zip(patterns, values):
+            if not type_identifiers(child) & generic_params:
+                continue
+            nested: list[tuple[str, str]] = []
+            child_sources = ambiguous_sources(child, value, nested)
+            if child_sources:
+                ambiguous.update(child_sources)
+                deciding.extend(nested)
+            else:
+                deciding.append((child, value))
+        return ambiguous
 
     direct = []
     deferred = []
     sources = set()
-    for pattern, given in pairs:
-        ambiguous = ambiguous_sources(pattern, given) if "delta<" in pattern else set()
+
+    def collect(pattern: str, given: str) -> None:
+        if not _tuple_delta_params(pattern, generic_params):
+            direct.append((pattern, given))
+            return
+        # In a written tuple, only the delta positions get their conversions.
+        # Preserve the original pair for the caller's post-widening recheck.
+        members = unwrap_generic(strip_nullable(pattern), "tuple")
+        values = unwrap_generic(strip_nullable(given), "tuple")
+        if (
+            members and values and len(members) == len(values)
+            and pattern.endswith("?") == given.endswith("?")
+        ):
+            for child, value in zip(members, values):
+                collect(child, value)
+            return
+        deciding: list[tuple[str, str]] = []
+        ambiguous = ambiguous_sources(pattern, given, deciding)
         if ambiguous:
+            # A sibling such as delta<list<T>>? can already decide T.
+            # Check the entire tuple after binding those children.
+            direct.extend(deciding)
             sources.update(ambiguous)
             deferred.append((pattern, given))
         else:
             direct.append((pattern, given))
+
+    for pattern, given in pairs:
+        collect(pattern, given)
     return direct + deferred, sources
 
 
@@ -4896,6 +4943,10 @@ class BodyAuditor:
             return True
         if not type_identifiers(pattern) & cand.generic_type_params:
             return True
+        # GEN-2c.1 applies to the place itself. A complete result still
+        # decides its payload, even when that payload is nullable.
+        if pattern in cand.generic_type_params and expected_type.endswith("?"):
+            return True
         # GEN-5c.4 / GEN-6d.4: a guaranteed candidate supplies the payload.
         result = unwrap_generic(expected_type, "result")
         if (
@@ -4904,10 +4955,6 @@ class BodyAuditor:
             and unwrap_generic(pattern, "result") is None
         ):
             expected_type = result[0]
-        # GEN-2c.1: a nullable place takes either U or U?. For a bare T
-        # the operands decide which, and return_type_matches checks the fit.
-        if pattern in cand.generic_type_params and expected_type.endswith("?"):
-            return True
         return unify_type_pattern(
             pattern, expected_type, cand.all_generic_params, subst,
             struct_bases=self.index.struct_bases,
@@ -4953,13 +5000,15 @@ class BodyAuditor:
             # for a generic delta, without relaxing unrelated operands.
             if allow_widening or not allow_delta_widening:
                 return allow_widening
-            if pattern.startswith("delta<"):
-                return bool(type_identifiers(pattern) & all_gen_params)
+            if _tuple_delta_params(pattern, all_gen_params):
+                return True
+            if pattern in fixed and fixed[pattern] == f"{concrete}?":
+                return True  # TYPE-14: T was decided as nullable by the result.
             # A bare T shared with a delta can supply the struct ancestor
             # or be checked against that ancestor on replay (GEN-2b.6).
             bound = subst.get(pattern)
             if bound is None or not any(
-                p.type_str.startswith("delta<") and pattern in type_identifiers(p.type_str)
+                pattern in _tuple_delta_params(p.type_str, all_gen_params)
                 for p in cand.value_params
             ):
                 return False
