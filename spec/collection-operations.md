@@ -6,9 +6,9 @@ declarations: `hgl/` declares `len`, `has` (with the store's candidate of
 [capabilities](capabilities.md) CAP-6, and the dictionary and set
 candidates shown), `remove` (its operator without `var` until
 hgl-compiler#1052 and hgl_core#187; each candidate marks `var`),
-`make_set_` and `make_dict_` with the candidates shown, `add_` for lists
-and dictionaries and `sub_` for dictionaries, and none of `in_`, nor
-`add_` or `sub_` for a set.
+`make_set_` and `make_dict_` with the candidates shown, `add_` for lists,
+sets and dictionaries and `sub_` for sets and dictionaries, and none of
+`in_`.
 
 ## Scope and API
 
@@ -66,13 +66,19 @@ impl const fn make_set_<T>(members: ...T) -> set<T>
 export operator make_dict_<K, V>(entries: ...tuple<K, V>) -> dict<K, V>
 impl const fn make_dict_<K, V>(entries: ...tuple<K, V>) -> dict<K, V>
 
-# COLL-8, two lists or two sets, and one with an entry more. Of each two,
-# the first is the more specific at `rhs` and the second at `lhs`, so
-# neither outranks the other (the language's GEN-12a).
+# COLL-8, two lists, and one with an entry more. The first is the more
+# specific at `rhs` and the second at `lhs`, so neither outranks the other
+# (the language's GEN-12a).
 impl const fn add_<C, T>(lhs: C, rhs: list<T>) -> list<T> requires C == list<T>
 impl const fn add_<T>(lhs: list<T>, rhs: T) -> list<T>
-impl const fn add_<C, T>(lhs: C, rhs: set<T>) -> set<T> requires C == set<T>
+
+# COLL-8, two sets, and one with a member more. The left operand binds T, so
+# `marks + {,}` is read as its type. The third is the second for a member that
+# is a set: it is more specific than the first at `lhs`, and the first than it
+# at `rhs`, so `groups + []` and `groups + {,}` are ambiguous.
+impl const fn add_<T>(lhs: set<T>, rhs: set<T>) -> set<T>
 impl const fn add_<T>(lhs: set<T>, rhs: T) -> set<T>
+impl const fn add_<T, E>(lhs: set<set<T>>, rhs: E) -> set<set<T>> requires E == set<T>
 
 # COLL-8: `prices + [2]` for a `list<f64>`. The left operand binds T, so the
 # literal is read as its type. An entry that is a list has no such candidate.
@@ -100,9 +106,11 @@ impl const fn add_<T, E>(lhs: list<list<T, 0>>, rhs: E) -> list<list<T, 0>>
 
 impl const fn add_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
 
-# COLL-9. The two of a set are declared as COLL-8's are. Proposed: the second.
-impl const fn sub_<C, T>(lhs: C, rhs: set<T>) -> set<T> requires C == set<T>
+# COLL-9. Those of a set are declared as COLL-8's are. Proposed: the second
+# and the third.
+impl const fn sub_<T>(lhs: set<T>, rhs: set<T>) -> set<T>
 impl const fn sub_<T>(lhs: set<T>, rhs: T) -> set<T>
+impl const fn sub_<T, E>(lhs: set<set<T>>, rhs: E) -> set<set<T>> requires E == set<T>
 impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
 ```
 
@@ -396,9 +404,8 @@ set written out with two entries that are one constant, where
 (`dict.duplicate_key`), where `make_dict_(("a", 2.0), ("a", 1.0))`
 holds 1.0 under `"a"`.
 
-Accepted illustration of COLL-8 to COLL-10, a fragment. Its lists and
-dictionaries are core conformance (`collection_arithmetic`); its sets wait
-for core's candidates:
+Accepted illustration of COLL-8 to COLL-10, a fragment. Its cases are core
+conformance (`collection_arithmetic`):
 
 ```hgl
 test joined {
@@ -446,4 +453,5 @@ fn with_changes(limits: dict<str, i64>, changes: dict<str, i64>) -> dict<str, i6
 
 Deliberate source rejections: `3 + xs`, `xs - ys` for two lists and
 `limits + ("a", 1)` (`operator.no_candidate`), and `rows + []` for a
-`list<list<i64>>` or a `list<list<i64>, 2>` (`operator.ambiguous`).
+`list<list<i64>>` or a `list<list<i64>, 2>` and `groups + {,}` for a
+`set<set<i64>>` (`operator.ambiguous`).
