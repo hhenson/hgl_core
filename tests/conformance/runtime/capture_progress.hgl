@@ -50,6 +50,7 @@ Status:
 test a_failed_pass_keeps_its_last_write_and_drops_its_next_wake {
     assert eval watch_pass(d: 3, move_wake: false) == [_, "4", _, "8"]
     assert eval watch_pass(d: 3, move_wake: true) == [_, "4", _, _, _, "8"]
+    assert eval{length: 2us} watch_pass(d: 0, move_wake: false) == [_, "7 and failure"]
     # Wake cancellation not yet run (ERR-8, hgl-compiler#2135, #2138, #2149).
     # assert eval watch_pass(d: 0, move_wake: false) == [_, "7 and failure"]
     # assert eval watch_pass(d: 0, move_wake: true) == [_, "7 and failure"]

@@ -209,8 +209,5 @@ Status:
     agreed
 */
 test only_the_captured_reader_reports_the_failed_read {
-    assert eval required_inside([5, 9]) == [5, 0]
-    assert eval required_inside([5, -1]) == [5, -1]
-    # Reader restarts not yet run (ERR-8, hgl-compiler#2135, #2138, #2149).
-    # assert eval required_inside([5, 9, -1, -1, _, 7]) == [5, 0, -1, -1, _, 7]
+    assert eval required_inside([5, 9, -1, -1, _, 7]) == [5, 0, -1, -1, _, 7]
 }

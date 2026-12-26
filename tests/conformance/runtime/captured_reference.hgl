@@ -96,10 +96,7 @@ Status:
     agreed
 */
 test a_captured_sink_fails_only_on_designations {
-    assert eval ordinary_designation_error([7]) == ["designated"]
-    assert eval observed_designation_errors([0, 1], [_, _]) == [_, "designated"]
-    # Restart on designation not yet run (ERR-8, hgl-compiler#2135, #2138, #2149).
-    # assert eval ordinary_designation_error([_, _, 7]) == ["designated", _, _]
-    # assert eval observed_designation_errors([0, 1, 3, 1, _], [_, _, _, _, 7]) ==
-    #     [_, "designated", _, "designated", _]
+    assert eval ordinary_designation_error([_, _, 7]) == ["designated", _, _]
+    assert eval observed_designation_errors([0, 1, 3, 1, _], [_, _, _, _, 7]) ==
+        [_, "designated", _, "designated", _]
 }
