@@ -7767,6 +7767,71 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
                 ), matches)
                 self.assertEqual(subst, {"T": binding})
 
+    def test_869_normalized_delta_widens_atomic_struct_in_either_order(self) -> None:
+        ccb = self.ccb
+        for patterns, args in (
+            (("delta<tuple<T, T>>",), ("tuple<Round?, Shape?>",)),
+            (("delta<tuple<T, T>>",), ("tuple<Shape?, Round?>",)),
+            (("delta<T?>", "delta<T?>"), ("Round", "Shape")),
+            (("delta<T?>", "delta<T?>"), ("Shape", "Round")),
+            (("T", "delta<T?>"), ("atomic<Round>", "Shape")),
+            (("delta<T?>", "T"), ("Shape", "atomic<Round>")),
+            (("T", "delta<T?>"), ("atomic<Shape>", "Round")),
+            (("delta<T?>", "T"), ("Round", "atomic<Shape>")),
+        ):
+            with self.subTest(patterns=patterns, args=args):
+                fields = dict(zip(("first", "second"), patterns))
+                cand = self._delta_candidate(*(
+                    ccb.ParamSpec(name, ty, False, False, False, False)
+                    for name, ty in fields.items()
+                ), result="T")
+                aud = self._candidate_auditor(cand)
+                aud.index.struct_generic_params["Pair"] = ("T",)
+                aud.index.struct_fields["Pair"] = fields
+                aud.index.operator_returns.clear()
+                self.assertEqual(
+                    aud._unify_candidate_params(cand, args, {}, allow_widening=True),
+                    {"T": "atomic<Shape>"},
+                )
+                self.assertEqual(
+                    aud._infer_struct_constructor("Pair", list(args), {}), "Pair<atomic<Shape>>"
+                )
+                self.assertTrue(aud._temporal_candidate_may_match(
+                    cand, args, {}, set(), {}, "atomic<Shape>"
+                ))
+                self.assertEqual(
+                    aud._infer_operator_return(cand.op, args, {}, set(), {}, None, False),
+                    "atomic<Shape>",
+                )
+
+    def test_869_normalized_delta_widening_rechecks_invariant_operands(self) -> None:
+        ccb = self.ccb
+        first = ccb.ParamSpec("a", "delta<list<T>>", False, False, False, False)
+        second = dataclasses.replace(first, name="d", type_str="delta<T?>")
+        cand = self._delta_candidate(first, second)
+        aud = self._candidate_auditor(cand)
+        aud.index.struct_generic_params["Pair"] = ("T",)
+        aud.index.struct_fields["Pair"] = {"a": first.type_str, "d": second.type_str}
+        args = ("delta<list<atomic<Round>>>", "Shape")
+        self.assertIsNone(aud._unify_candidate_params(cand, args, {}, allow_widening=True))
+        self.assertIsNone(aud._infer_struct_constructor("Pair", list(args), {}))
+        subst = {}
+        self.assertFalse(ccb.unify_type_pattern(
+            "tuple<delta<list<T>>, delta<T?>>", f"tuple<{', '.join(args)}>",
+            cand.generic_type_params, subst, allow_widening=True,
+            struct_types=aud.index.struct_types, struct_bases=aud.index.struct_bases,
+        ))
+        self.assertEqual(subst, {})
+        for prev, given in (("i64", "f64"), ("Round", "Shape"), ("atomic<Round>", "Square")):
+            with self.subTest(prev=prev, given=given):
+                subst = {"T": prev}
+                self.assertFalse(ccb.unify_type_pattern(
+                    second.type_str, given, cand.generic_type_params, subst,
+                    allow_widening=True, struct_types=aud.index.struct_types,
+                    struct_bases=aud.index.struct_bases,
+                ))
+                self.assertEqual(subst, {"T": prev})
+
     def test_869_candidate_substitution_uses_caller_pack_bounds(self) -> None:
         ccb = self.ccb
         x = ccb.ParamSpec("x", "T", False, False, False, False)

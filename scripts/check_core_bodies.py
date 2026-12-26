@@ -2789,6 +2789,25 @@ def _inherits_struct(
     return False
 
 
+def _atomic_struct_inherits(
+    given: str,
+    exp: str,
+    struct_bases: dict[str, str],
+    non_composite_named: frozenset[str] | set[str],
+    struct_types: frozenset[str] | set[str],
+    struct_generic_params: dict[str, tuple[str, ...]] | None,
+    pack_bounds: dict[str, tuple[int, int | None]] | None,
+) -> bool:
+    child = unwrap_generic(given, "atomic")
+    parent = unwrap_generic(exp, "atomic")
+    if not child or not parent:
+        return False
+    return _inherits_struct(
+        child[0], parent[0], struct_bases, non_composite_named, struct_types,
+        struct_generic_params, pack_bounds,
+    )
+
+
 def concrete_type_may_widen_to(
     given: str,
     exp: str,
@@ -3256,10 +3275,11 @@ def unify_type_pattern(
                 resolved = substitute_type(
                     pattern, subst, non_composite_named, struct_types, pack_bounds=pack_bounds
                 )
-                return concrete_type_may_widen_to(
+                if concrete_type_may_widen_to(
                     concrete, resolved, sb, non_composite_named, struct_types,
                     struct_generic_params, allow_unknown_const=unk_const, pack_bounds=pack_bounds,
-                )
+                ):
+                    return True
             value = concrete
             if _is_own_delta_inner(concrete, struct_types, pack_bounds=pack_bounds):
                 value = f"atomic<{concrete}>"
@@ -3267,6 +3287,16 @@ def unify_type_pattern(
                 f"delta<{value}>", non_composite_named, struct_types, pack_bounds=pack_bounds
             ) != concrete:
                 return False
+            if inner in subst:
+                # GEN-2b.6: compare the atomic sources, then replay earlier
+                # operands with the ancestor, including invariant deltas.
+                if not _atomic_struct_inherits(
+                    subst[inner], value, sb, non_composite_named, struct_types,
+                    struct_generic_params, pack_bounds,
+                ):
+                    return False
+                if widened is not None:
+                    widened.add(inner)
             subst[inner] = value
             return True
     if sequence is not None and p_gen is not None:
@@ -4846,13 +4876,27 @@ class BodyAuditor:
         unified_pairs: list[tuple[str, str]] = []
         subst_widened = False
 
-        def may_widen(pattern: str) -> bool:
+        def may_widen(pattern: str, concrete: str) -> bool:
             # GEN-5: return inference also considers TYPE-16 conversions
             # for a generic delta, without relaxing unrelated operands.
-            return allow_widening or (
-                allow_delta_widening
-                and pattern.startswith("delta<")
-                and bool(type_identifiers(pattern) & all_gen_params)
+            if allow_widening or not allow_delta_widening:
+                return allow_widening
+            if pattern.startswith("delta<"):
+                return bool(type_identifiers(pattern) & all_gen_params)
+            # A bare T shared with a delta can supply the atomic ancestor
+            # or be checked against that ancestor on replay (GEN-2b.6).
+            bound = subst.get(pattern)
+            if bound is None or not any(
+                p.type_str.startswith("delta<") and pattern in type_identifiers(p.type_str)
+                for p in cand.value_params
+            ):
+                return False
+            return any(
+                _atomic_struct_inherits(
+                    child, parent, sb, self.non_composite_named,
+                    self.index.struct_types, self.index.struct_generic_params, self.pack_bounds,
+                )
+                for child, parent in ((concrete, bound), (bound, concrete))
             )
 
         def unify(pattern: str, concrete: str) -> bool:
@@ -4866,7 +4910,7 @@ class BodyAuditor:
                 concrete,
                 all_gen_params,
                 subst,
-                allow_widening=may_widen(pattern),
+                allow_widening=may_widen(pattern, concrete),
                 allow_unknown_const=unk_const,
                 struct_bases=sb,
                 deferred_const_checks=deferred,
@@ -4925,7 +4969,7 @@ class BodyAuditor:
                         d_con,
                         all_gen_params,
                         subst,
-                        allow_widening=may_widen(d_pat),
+                        allow_widening=may_widen(d_pat, d_con),
                         allow_unknown_const=unk_const,
                         struct_bases=sb,
                         deferred_const_checks=deferred,
@@ -4974,7 +5018,7 @@ class BodyAuditor:
                         u_con,
                         unbound_gen_params,
                         recheck_subst,
-                        allow_widening=may_widen(u_pat),
+                        allow_widening=may_widen(u_pat, u_con),
                         allow_unknown_const=unk_const,
                         struct_bases=sb,
                         deferred_const_checks=None,
