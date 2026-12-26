@@ -81,6 +81,28 @@ test reverse_scaling {
 }
 
 /**
+Scaling rounds to the nearest microsecond, with ties to even.
+A NaN or infinite factor or divisor raises `numeric.out_of_range`.
+
+Rules:
+    OPS-10
+
+Status:
+    agreed
+*/
+test duration_scaling_rounds_to_microseconds {
+    assert 1us * 0.5 == 0us
+    assert 3us * 0.5 == 2us
+    assert -3us * 0.5 == -2us
+    assert 1us / 3 == 0us
+    assert 2us / 3 == 1us
+    assert raises("numeric.out_of_range") { 1us * CONST_NAN }
+    assert raises("numeric.out_of_range") { 1us / CONST_NAN }
+    assert raises("numeric.out_of_range") { 1us * CONST_POS_INF }
+    assert raises("numeric.out_of_range") { 1us / CONST_POS_INF }
+}
+
+/**
 A text repeated zero times is empty, and one repeated below zero times
 is an error, in either operand order.
 

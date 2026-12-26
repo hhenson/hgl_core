@@ -172,6 +172,7 @@ test text_is_read_as_a_float {
 /**
 Text and a `bool`, text and bytes, and a `date` and a `datetime` convert
 as the conversion table says.
+The two UTF-8 octets of é decode together. Each alone gives `convert.invalid`.
 
 Rules:
     OPS-6, OPS-7, OPS-8
@@ -184,6 +185,18 @@ test the_other_conversions {
     assert is_err(convert<bool>("True")) && is_err(convert<bool>(""))
     assert raises("convert.invalid") { convert<bool>("yes", invalid: .fail) }
     assert convert<str>(convert<bytes>("h\u{e9}llo"), invalid: .fail) == "h\u{e9}llo"
+    let lead = encode_int_bytes(195, 1, .big, false)
+    let continuation = encode_int_bytes(169, 1, .big, false)
+    let decoded = convert<str>(lead + continuation)
+    assert is_ok(decoded)
+    if is_ok(decoded) { assert decoded.value == "\u{e9}" }
+    assert convert<str>(lead + continuation, invalid: .fail) == "\u{e9}"
+    for octet in [lead, continuation] {
+        let invalid = convert<str>(octet)
+        assert is_err(invalid)
+        if is_err(invalid) { assert invalid.error.code == "convert.invalid" }
+        assert raises("convert.invalid") { convert<str>(octet, invalid: .fail) }
+    }
     assert convert<datetime>(@2026-03-01) == @2026-03-01T00:00:00Z
     assert convert<date>(@2026-03-01T23:59:59Z) == @2026-03-01
 }
