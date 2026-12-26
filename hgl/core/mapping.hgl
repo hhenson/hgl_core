@@ -62,7 +62,7 @@ export enum Join {
 }
 
 /**
-Apply a function to each key or position as its own child graph.
+Apply a function to each key or position, as a child of its own.
 
 An argument of the corresponding parameter's type goes whole to every
 child. A collection of that type is split so each child receives only
@@ -75,6 +75,9 @@ a member is never narrowed from `T?` to `T`.
 | Dictionaries sharing a key type | A dictionary with the same key type |
 | Lists of one fixed size | A list of that size |
 | Lists whose sizes can change | A list whose size can change |
+
+Rely on no order between the children in one cycle. Over dictionaries, or lists
+whose sizes can change, they may run at the same time.
 
 In value code it maps ordinary collections by the same forms, and `f` is a value
 function that gives a result. A split argument that lacks a key or a position
@@ -209,7 +212,7 @@ Examples:
     ~~~
 
 Rules:
-    MAP-1, MAP-2, MAP-3, MAP-4, MAP-5, MAP-6, MAP-7, MAP-8, MAP-9, MAP-10, MAP-11, SET-1
+    MAP-1, MAP-2, MAP-3, MAP-4, MAP-5, MAP-6, MAP-7, MAP-8, MAP-9, MAP-10, MAP-11, MAP-12, SET-1
 */
 export operator map<R, C, ...Ps, ...As, const key: str = "key">{
     const join: Join = .inner,

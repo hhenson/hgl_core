@@ -66,13 +66,19 @@ ends, and what it gives back.
   not schedule its time: that time is scheduled only where something else
   is due at it (CAP-4). The same entry, arguments and configuration give
   the same cycles and the same publications, where no node reads the host
-  clock.
+  clock and none depends on an order that is left open, as that of two
+  nodes of one rank (the language's TIME-2), of two members of one `map`
+  (MAP-12) or of two steps of a `reduce` (RED-9).
 - **CRUN-5.** In real time a cycle runs when the host clock reaches its
   scheduled time, and at once when that time has passed. An arrival from
   outside makes a cycle due as well, at the time CSVC-1 gives.
-- **CRUN-6.** However a run ends, every node that started is stopped, in the
-  reverse of the order they started in. A failure in constructing,
-  starting, evaluating or stopping a node names that node and the phase.
+- **CRUN-6.** However a run ends, every node that started is stopped. A
+  graph stops its nodes in the reverse of the order they started in, and a
+  node that holds child graphs stops those at its own place in that order.
+  The order between two children of one node is not said: two members of a
+  `map` (MAP-12), or two steps of a `reduce` that RED-9 leaves open. A
+  failure in constructing, starting, evaluating or stopping a node names
+  that node and the phase.
   An error that is raised again names the node and the phase it first
   failed in, not the node that raises it (the language's ERR-4, ERR-5).
   A failure in evaluating an entry argument or its default (CRUN-1) is
