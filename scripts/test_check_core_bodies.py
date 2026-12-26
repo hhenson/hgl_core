@@ -8280,6 +8280,122 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
                     "delta<tuple<...Ts>>",
                 )
 
+    def test_865_bare_body_auditor_via_new_defaults_pack_bounds(self) -> None:
+        """Gate-build regression (#870): `BodyAuditor` created via `__new__` without setting
+        `pack_bounds` must not raise `AttributeError` in candidate/member/return helpers."""
+        ccb = self.ccb
+
+        auditor = object.__new__(ccb.BodyAuditor)
+        auditor.index = SimpleNamespace(
+            struct_bases={},
+            struct_types={"Box"},
+            struct_fields={"Box": {"value": "atomic<U>"}},
+            struct_generic_params={"Box": ("U",)},
+            enum_types=set(),
+            operator_params={},
+            operator_returns={"wrap": "atomic<U>"},
+            operator_generic_params={"wrap": frozenset({"U"})},
+            operator_generic_param_order={"wrap": ("U",)},
+            candidates={},
+        )
+        auditor.non_composite_named = frozenset()
+        auditor.generic_params = frozenset()
+        auditor.const_generic_names = frozenset()
+        auditor.caller_type_eqs = {}
+        auditor.caller_type_neqs = {}
+        auditor.caller_type_in = {}
+        auditor.caller_const_eqs = {}
+        auditor.env = {"box": "Box<delta<tuple<...Ts>>>"}
+        auditor.temporal_vars = set()
+        auditor.tainted_vars = set()
+        auditor.uncertain_vars = set()
+        auditor.fn_param_names = set()
+        auditor.phase = "const"
+        auditor.in_runtime_hook = False
+        auditor.taint_events = 0
+        auditor.taint_marks = [0]
+
+        pack = ccb.ParamSpec(
+            "rest", "...f64", True, False, False, False, pack_element_type="f64{2}"
+        )
+        candidate = ccb.CandidateSpec(
+            op="pack",
+            phase="const",
+            rel_path="test.hgl",
+            line=1,
+            signature="pack",
+            generic_type_params=frozenset(),
+            const_generic_params=(),
+            config_params=(),
+            value_params=(pack,),
+            return_type="i64",
+            requires_expr=None,
+            is_native=False,
+        )
+        self.assertEqual(
+            auditor._candidate_bound_types(candidate, ("...i64", "...f64"), {}, None),
+            {"0": ("i64", "f64"), "1": ("f64", "f64")},
+        )
+        self.assertIsNone(auditor.pack_bounds)
+        self.assertTrue(
+            auditor._candidate_needs_float_widening(candidate, ("...i64",), {}, None)
+        )
+        self.assertFalse(
+            auditor._candidate_operands_certain(candidate, ("...f64",), {}, None)
+        )
+        auditor.index.operator_params = {"pack": (pack,)}
+        self.assertEqual(
+            auditor._candidate_declared_slot_types(candidate, (), {}, None),
+            ("f64",),
+        )
+        self.assertEqual(
+            auditor._candidate_declared_slot_types(candidate, ("...i64", "...f64"), {}, None),
+            ("f64", "f64"),
+        )
+
+        # Also exercise `_resolve_explicit_operator_return`, `_visit_member`,
+        # `_unify_candidate_params`, `_temporal_candidate_may_match`, and `_sequence_param_may_be_exact`.
+        self.assertEqual(
+            auditor._resolve_explicit_operator_return("wrap", ["delta<tuple<...Ts>>"]),
+            "atomic<delta<tuple<...Ts>>>",
+        )
+        mem_src = b"box.value"
+        auditor.src = mem_src
+        mem_node = ccb.Node(
+            kind="MemberExpr",
+            start=0,
+            end=len(mem_src),
+            children=[
+                ccb.Node(kind="NameExpr", start=0, end=3, children=[]),
+                ccb.Node(kind="Dot", start=3, end=4, children=[]),
+                ccb.Node(kind="Ident", start=4, end=len(mem_src), children=[]),
+            ],
+        )
+        self.assertEqual(auditor._visit_member(mem_node).ty, "atomic<delta<tuple<...Ts>>>")
+
+        gen_cand = ccb.CandidateSpec(
+            op="wrap",
+            phase="temporal",
+            rel_path="test.hgl",
+            line=1,
+            signature="impl fn wrap<U>(x: U) -> atomic<U>",
+            generic_type_params=frozenset({"U"}),
+            const_generic_params=(),
+            config_params=(),
+            value_params=(ccb.ParamSpec("x", "U", False, False, False, False),),
+            return_type="atomic<U>",
+            requires_expr=None,
+            is_native=False,
+        )
+        self.assertEqual(
+            auditor._unify_candidate_params(gen_cand, ("i64",), {}, allow_widening=True),
+            {"U": "i64"},
+        )
+        self.assertTrue(
+            auditor._temporal_candidate_may_match(gen_cand, ("i64",), {}, set(), {}, "i64")
+        )
+        self.assertTrue(auditor._sequence_param_may_be_exact("sequence<i64, 2>", "list<i64, 2>"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

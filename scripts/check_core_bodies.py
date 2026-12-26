@@ -3547,6 +3547,8 @@ def format_generic_candidates(
 
 
 class BodyAuditor:
+    pack_bounds: dict[str, tuple[int, int | None]] | None = None
+
     def __init__(
         self,
         index: CoreIndex,
