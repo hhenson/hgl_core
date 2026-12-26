@@ -1,7 +1,7 @@
 module core part collections
 
 # The operators a set and a dictionary written out with connections are
-# the calls of (the language's EXPR-33), and `+` and `-` of lists and
+# the calls of (the language's EXPR-33), and `+` and `-` of lists, sets and
 # dictionaries. Contract: spec/collection-operations.md, COLL-7 to COLL-10.
 
 /**
@@ -243,4 +243,58 @@ impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V> {
         if kept[key] { rest[key] = value }
     }
     return rest
+}
+
+# COLL-8, two sets, and a set and a member. The left operand binds T, so a
+# literal on the right is read as its type: `marks + {,}`. For a member that is
+# a set the third is selected over the second. It is more specific than the
+# first at `lhs`, and the first than it at `rhs`, so `groups + []` and
+# `groups + {,}` for a `set<set<i64>>` are ambiguous (GEN-12a).
+impl const fn add_<T>(lhs: set<T>, rhs: set<T>) -> set<T> {
+    var held = marked(lhs)
+    for member in rhs { held[member] = true }
+    return _dict_keys(held)
+}
+impl const fn add_<T>(lhs: set<T>, rhs: T) -> set<T> =>
+    with_member(lhs, rhs)
+impl const fn add_<T, E>(lhs: set<set<T>>, rhs: E) -> set<set<T>>
+    requires E == set<T> && same_operand(E) -> set<T> =>
+    with_member(lhs, same_operand(rhs))
+
+# COLL-9, two sets, and a set and a member. They are declared as the sums are.
+impl const fn sub_<T>(lhs: set<T>, rhs: set<T>) -> set<T> {
+    var held = marked(lhs)
+    for member in rhs { held[member] = false }
+    return still_marked(held)
+}
+impl const fn sub_<T>(lhs: set<T>, rhs: T) -> set<T> =>
+    without_member(lhs, rhs)
+impl const fn sub_<T, E>(lhs: set<set<T>>, rhs: E) -> set<set<T>>
+    requires E == set<T> && same_operand(E) -> set<T> =>
+    without_member(lhs, same_operand(rhs))
+
+const fn with_member<T>(members: set<T>, member: T) -> set<T> {
+    var held = marked(members)
+    held[member] = true
+    return _dict_keys(held)
+}
+
+const fn without_member<T>(members: set<T>, member: T) -> set<T> {
+    var held = marked(members)
+    held[member] = false
+    return still_marked(held)
+}
+
+const fn marked<T>(members: set<T>) -> dict<T, bool> {
+    var held: dict<T, bool> = {:}
+    for member in members { held[member] = true }
+    return held
+}
+
+const fn still_marked<T>(held: dict<T, bool>) -> set<T> {
+    var rest: dict<T, bool> = {:}
+    for member, is_held in held {
+        if is_held { rest[member] = true }
+    }
+    return _dict_keys(rest)
 }

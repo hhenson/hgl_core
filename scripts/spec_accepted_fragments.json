@@ -73,23 +73,6 @@
         }
       ]
     },
-    "spec/collection-operations.md#3": {
-      "unsupported": "Core's candidates of `+` and `-` for a set are hgl_core#751, slice 2.",
-      "diagnostics": [
-        {
-          "code": "operator.no_candidate",
-          "line": 17
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 18
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 19
-        }
-      ]
-    },
     "spec/compound-assignment.md#1": {
       "unsupported": "The compound identities and their candidates are hgl_core#187; configured compound parsing and binding are hgl-compiler#1051.",
       "diagnostics": [
@@ -104,14 +87,6 @@
         {
           "code": "syntax.expected_token",
           "line": 7
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 16
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 17
         },
         {
           "code": "operator.no_candidate",
