@@ -2571,8 +2571,9 @@ def return_type_matches(
     # GEN-5 / TYPE-14: a candidate giving `T` meets a requested `T?` equally.
     if requested.endswith("?") and cand_return == requested[:-1]:
         return True
-    # GEN-5 / GEN-6: a guaranteed `T` meets `result<T, error>` only when the operator declares `result<..., error>`.
-    if op_declares_result and requested == f"result<{cand_return}, error>":
+    # GEN-5c.3–4: a connection becomes a success directly. For an
+    # ordinary value the operator must declare the result wrapper.
+    if (connection or op_declares_result) and requested == f"result<{cand_return}, error>":
         return True
     return False
 
@@ -2852,11 +2853,23 @@ def _typed_integer_mismatch(given: str, expected: str) -> bool:
 
 
 def _decided_type_mismatch(given: str, expected: str, *, allow_unknown_const: bool) -> bool:
-    """A decided source cannot convert a held integer or widen list elements."""
+    """Check held values without losing the context of written tuple entries."""
     if _typed_integer_mismatch(given, expected):
         return True
-    actual = unwrap_generic(strip_nullable(given), "list")
-    target = unwrap_generic(strip_nullable(expected), "list")
+    given, expected = strip_nullable(given), strip_nullable(expected)
+    entries = unwrap_generic(expected, "tuple")
+    values = unwrap_generic(given, "tuple")
+    if entries and values:
+        if not isinstance(given, _LiteralType):
+            return not _invariant_type_may_equal(
+                given, expected, allow_unknown_const=allow_unknown_const
+            )
+        return len(entries) != len(values) or any(
+            _decided_type_mismatch(value, entry, allow_unknown_const=allow_unknown_const)
+            for value, entry in zip(values, entries)
+        )
+    actual = unwrap_generic(given, "list")
+    target = unwrap_generic(expected, "list")
     if not actual or not target:
         return False
     return not _invariant_type_may_equal(
@@ -2994,7 +3007,7 @@ def concrete_type_may_widen_to(
             entries = unwrap_generic(updated, "tuple")
             values = given.members
             return len(values) == len(entries) and all(
-                not _typed_integer_mismatch(value, entry)
+                not _decided_type_mismatch(value, entry, allow_unknown_const=allow_unknown_const)
                 and concrete_type_may_widen_to(
                     value, entry, struct_bases, non_composite_named, struct_types,
                     struct_generic_params, allow_unknown_const=allow_unknown_const,
@@ -3144,6 +3157,10 @@ def _defer_normalized_deltas(
             nested: list[tuple[str, str]] = []
             child_sources = ambiguous_sources(child, value, nested)
             if child_sources:
+                # An explicit child can decide the source of an earlier
+                # normalized sibling. Still validate the complete update.
+                if unwrap_generic(strip_nullable(value), "delta"):
+                    explicit.append((child, value))
                 ambiguous.update(child_sources)
                 deciding.extend(nested)
             else:
@@ -3156,9 +3173,22 @@ def _defer_normalized_deltas(
     sources = set()
     strict = set()
     held_tuples = []
+    has_delta_operand = any(_tuple_delta_params(p, generic_params) for p, _ in pairs)
 
     def collect(pattern: str, given: str, *, sibling: bool = False) -> None:
         has_delta = bool(_tuple_delta_params(pattern, generic_params))
+        # A separate list<T>? can decide T before a normalized delta,
+        # just like a list in a written tuple. Match the list itself
+        # strictly after dealing with its outer optional conversion.
+        if has_delta_operand and (
+            unwrap_generic(strip_nullable(pattern), "list")
+            and unwrap_generic(strip_nullable(given), "list")
+        ):
+            if allow_nullable:
+                pattern, given = strip_nullable(pattern), strip_nullable(given)
+            strict.add((pattern, given))
+            direct.append((pattern, given))
+            return
         if not has_delta and not sibling:
             direct.append((pattern, given))
             return
@@ -3178,16 +3208,13 @@ def _defer_normalized_deltas(
                 collect(child, value, sibling=True)
             return
         if not has_delta:
-            # A sibling cannot widen a held integer or change a list's
-            # element type (EXPR-5, GEN-2b.6).
-            if (
-                unwrap_generic(strip_nullable(pattern), "list")
-                and unwrap_generic(strip_nullable(given), "list")
-            ):
-                if allow_nullable:
-                    pattern, given = strip_nullable(pattern), strip_nullable(given)
-                strict.add((pattern, given))
-            elif _typed_integer_mismatch(given, pattern):
+            # A written entry can acquire its outer optional. A held
+            # tuple is also checked as a whole after substitution.
+            if allow_nullable and pattern.endswith("?") and not given.endswith("?"):
+                if given == "null":
+                    return  # A written null fits but cannot decide a parameter.
+                pattern = strip_nullable(pattern)
+            if _typed_integer_mismatch(given, pattern):
                 strict.add((pattern, given))
             direct.append((pattern, given))
             return
@@ -3627,7 +3654,8 @@ def unify_type_pattern(
                     subst,
                     allow_widening=allow_widening,
                     allow_unknown_const=unk_const,
-                    allow_list_decay=allow_list_decay,
+                    # TYPE-10 permits decay at the declared outer list only.
+                    allow_list_decay=False,
                     invariant=invariant,
                     struct_bases=sb,
                     deferred_const_checks=deferred_const_checks,
@@ -5054,6 +5082,8 @@ class BodyAuditor:
         cand: CandidateSpec,
         expected_type: str | None,
         subst: dict[str, str],
+        *,
+        lifted: bool = False,
     ) -> bool:
         """Bind only what the requested output decides, before checking the resolved return."""
         pattern = cand.return_type
@@ -5077,11 +5107,11 @@ class BodyAuditor:
                 return True
             if not pattern.endswith("?"):
                 expected_type = strip_nullable(expected_type)
-        # GEN-5c.4 / GEN-6d.4: a guaranteed candidate supplies the payload.
+        # GEN-5c.3–4: connections and ordinary guarantees supply the payload.
         result = unwrap_generic(expected_type, "result")
         if (
             result and len(result) == 2 and result[1] == "error"
-            and operator_declares_result(self.index, cand.op)
+            and (cand.phase == "temporal" or lifted or operator_declares_result(self.index, cand.op))
             and unwrap_generic(pattern, "result") is None
         ):
             expected_type = result[0]
@@ -5118,6 +5148,7 @@ class BodyAuditor:
         allow_delta_widening: bool = False,
         allow_unknown_const: bool | None = None,
         expected_type: str | None = None,
+        lifted: bool = False,
     ) -> dict[str, str] | None:
         """Unify positional and named value arguments against `cand.value_params`."""
         params_by_name = {p.name: p for p in cand.value_params}
@@ -5142,8 +5173,11 @@ class BodyAuditor:
             # for a generic delta, without relaxing unrelated operands.
             if (pattern, concrete) in operands.strict:
                 return False
-            if (operands.sources or _tuple_delta_params(pattern, all_gen_params)) and (
-                strip_nullable(concrete) == "i64" or concrete.startswith("list<")
+            delta_params = _tuple_delta_params(pattern, all_gen_params)
+            if (
+                (operands.sources or delta_params)
+                and (strip_nullable(concrete) == "i64" or concrete.startswith(("list<", "tuple<")))
+                and not type_identifiers(pattern) & (all_gen_params - subst.keys())
             ):
                 resolved = substitute_type(
                     pattern, subst, self.non_composite_named, self.index.struct_types,
@@ -5153,11 +5187,13 @@ class BodyAuditor:
                     concrete, resolved, allow_unknown_const=unk_const
                 ):
                     return False
-                if isinstance(concrete, _LiteralType) and strip_nullable(resolved) == "f64":
+                if isinstance(concrete, _LiteralType) and (
+                    strip_nullable(resolved) == "f64" or resolved.startswith("tuple<")
+                ):
                     return allow_widening or allow_delta_widening
             if allow_widening or not allow_delta_widening:
                 return allow_widening
-            if _tuple_delta_params(pattern, all_gen_params):
+            if delta_params:
                 return True
             if pattern in fixed and fixed[pattern] == f"{concrete}?":
                 return True  # TYPE-14: T was decided as nullable by the result.
@@ -5387,7 +5423,7 @@ class BodyAuditor:
         fixed: dict[str, str] = {}
         if cand.return_type and operands.sources & type_identifiers(cand.return_type):
             result_bindings: dict[str, str] = {}
-            if self._bind_candidate_result(cand, expected_type, result_bindings):
+            if self._bind_candidate_result(cand, expected_type, result_bindings, lifted=lifted):
                 fixed = {k: v for k, v in result_bindings.items() if k in operands.sources}
                 subst.update(fixed)
         for pattern, given in operands.ordered:
@@ -5627,6 +5663,7 @@ class BodyAuditor:
         option_values: dict[str, str | None] | None,
         *,
         expected_result: str | None = None,
+        lifted: bool = False,
     ) -> dict[str, tuple[str, str]] | None:
         subst: dict[str, str] = {}
         if not cand.is_concrete:
@@ -5636,6 +5673,7 @@ class BodyAuditor:
                 named_arg_types,
                 option_values=option_values,
                 expected_type=expected_result,
+                lifted=lifted,
                 allow_widening=True,
                 allow_trailing_pack=True,
                 allow_unknown_const=True,
@@ -5691,6 +5729,7 @@ class BodyAuditor:
         option_values: dict[str, str | None] | None,
         *,
         expected_result: str | None = None,
+        lifted: bool = False,
     ) -> bool:
         positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
         if any(given.startswith("...") for given in arg_types) and any(
@@ -5716,7 +5755,8 @@ class BodyAuditor:
                 ):
                     return False
         bound = self._candidate_bound_types(
-            cand, arg_types, named_arg_types, option_values, expected_result=expected_result
+            cand, arg_types, named_arg_types, option_values,
+            expected_result=expected_result, lifted=lifted,
         )
         if bound is None:
             return False
@@ -7100,6 +7140,18 @@ class BodyAuditor:
             _sequence_literal_parts(ty) is not None
             for ty in (*arg_types, *named_arg_types.values())
         )
+
+        def bindings(
+            cand: CandidateSpec, *, allow_unknown_const: bool | None = None,
+            allow_widening: bool = has_sequence_args,
+        ) -> dict[str, str] | None:
+            return self._unify_candidate_params(
+                cand, arg_types, named_arg_types, option_values=option_values,
+                expected_type=expected_type, lifted=lifted, allow_widening=allow_widening,
+                allow_delta_widening=True, allow_trailing_pack=True,
+                allow_unknown_const=allow_unknown_const,
+            )
+
         eligible_candidates = []
         certain_candidates: set[int] = set()
         for c in self.index.candidates.get(op, []):
@@ -7120,19 +7172,10 @@ class BodyAuditor:
                 ):
                     continue
             else:
-                subst = self._unify_candidate_params(
-                    c,
-                    arg_types,
-                    named_arg_types,
-                    option_values=option_values,
-                    expected_type=expected_type,
-                    allow_widening=has_sequence_args,
-                    allow_delta_widening=True,
-                    allow_trailing_pack=True,
-                )
+                subst = bindings(c)
                 if subst is None:
                     continue
-                if not self._bind_candidate_result(c, expected_type, subst):
+                if not self._bind_candidate_result(c, expected_type, subst, lifted=lifted):
                     continue
                 ret = substitute_type(
                     c.return_type,
@@ -7155,22 +7198,13 @@ class BodyAuditor:
                 continue
             eligible_candidates.append(c)
             if guard is True and self._candidate_operands_certain(
-                c, arg_types, named_arg_types, option_values, expected_result=expected_type
+                c, arg_types, named_arg_types, option_values,
+                expected_result=expected_type, lifted=lifted,
             ):
                 if c.is_concrete:
                     certain_candidates.add(id(c))
                 else:
-                    certain_subst = self._unify_candidate_params(
-                        c,
-                        arg_types,
-                        named_arg_types,
-                        option_values=option_values,
-                        expected_type=expected_type,
-                        allow_widening=has_sequence_args,
-                        allow_delta_widening=True,
-                        allow_trailing_pack=True,
-                        allow_unknown_const=False,
-                    )
+                    certain_subst = bindings(c, allow_unknown_const=False)
                     if certain_subst is not None and self._candidate_option_guard(
                         c,
                         arg_types,
@@ -7194,19 +7228,9 @@ class BodyAuditor:
                 else:
                     uncertain_guard_returns.add(c.return_type)
                 continue
-            subst = self._unify_candidate_params(
-                c,
-                arg_types,
-                named_arg_types,
-                option_values=option_values,
-                expected_type=expected_type,
-                allow_widening=has_sequence_args,
-                allow_delta_widening=True,
-                allow_trailing_pack=True,
-                allow_unknown_const=False,
-            )
+            subst = bindings(c, allow_unknown_const=False)
             if subst is not None:
-                if not self._bind_candidate_result(c, expected_type, subst):
+                if not self._bind_candidate_result(c, expected_type, subst, lifted=lifted):
                     continue
                 guard = self._candidate_option_guard(
                     c,
@@ -7235,16 +7259,7 @@ class BodyAuditor:
                 else:
                     uncertain_guard_returns.add(ret)
                 continue
-            subst_unk = self._unify_candidate_params(
-                c,
-                arg_types,
-                named_arg_types,
-                option_values=option_values,
-                expected_type=expected_type,
-                allow_delta_widening=True,
-                allow_trailing_pack=True,
-                allow_unknown_const=True,
-            )
+            subst_unk = bindings(c, allow_unknown_const=True, allow_widening=False)
             if subst_unk is not None:
                 guard = self._candidate_option_guard(
                     c,
@@ -7276,6 +7291,13 @@ class BodyAuditor:
         op_ret = self.index.operator_returns.get(op)
         op_gens = self.index.operator_generic_params.get(op, frozenset())
         if op_ret is not None and not (type_identifiers(op_ret) & op_gens):
+            # A fixed declaration cannot rescue an incompatible success
+            # conversion, e.g. half(count) into result<i64, error>.
+            if unwrap_generic(expected_type or "", "result") and not return_type_matches(
+                op_ret, expected_type, op_declares_result=op_decl_res,
+                connection=lifted or any(c.phase == "temporal" for c in eligible_candidates),
+            ):
+                return None
             return op_ret
 
         # 5. Otherwise fail closed (None -> "unknown") rather than guessing.
