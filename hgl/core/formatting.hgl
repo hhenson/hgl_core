@@ -138,6 +138,63 @@ impl fn format<...As, ...Ks>{
 }
 
 /**
+Format a text once at graph start without inputs or a trigger.
+
+Give `sample` or `require_valid` to select this candidate, even at its
+default. `{engine_time}` gives the start time of this graph.
+
+Type Args:
+    As: The empty pack of positional input types.
+    Ks: The empty pack of named input types.
+
+Args:
+    fmt_str: The constant format string.
+    args: No positional inputs.
+    kwargs: No named inputs.
+
+Options:
+    - `require_valid`: Defaults to true. Either setting admits the text.
+    - `not_valid`: Defaults to `"<not valid>"`. There are no missing inputs.
+    - `ticked`: Defaults to `"*"`. There are no inputs to mark.
+    - `sample`: Defaults to 1. A larger value skips the only text.
+
+Returns:
+    The formatted string.
+
+Raises:
+    - `numeric.out_of_range`: A sample below 1 fails the node at start.
+
+Ticks:
+    Once at graph start if `sample` is 1.
+
+Validity:
+    There are no inputs to wait for.
+
+Examples:
+    ~~~hgl
+    fn opened() -> str => format{sample: 1}("open {engine_time:%H:%M}")
+    assert eval{start: @2026-01-05T09:30:00Z} opened() == ["open 09:30"]
+    ~~~
+
+Rules:
+    FMT-6, FMT-8, FMT-9, TIME-7, TIME-8
+*/
+impl fn format<...As, ...Ks>{
+    const require_valid: bool = true,
+    const not_valid: str = "<not valid>",
+    const ticked: str = "*",
+    const sample: i64 = 1,
+}(const fmt_str: str, args: ...As{0}, kwargs: ...{Ks}{0}) -> str {
+    inject clock
+    inject scheduler
+    start {
+        let count: i64 = _at_least_one(sample)
+        if count == 1 { schedule(scheduler, 0s) }
+    }
+    when scheduled() { return _format(fmt_str, clock) }
+}
+
+/**
 Format the scalar inputs as they stand when the trigger ticks.
 
 A call that gives `{trigger: beat}` selects this graph candidate (FMT-8).

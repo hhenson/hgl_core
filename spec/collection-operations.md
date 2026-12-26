@@ -91,6 +91,13 @@ impl const fn add_<T, N>(lhs: list<list<T>, N>, rhs: list<T>) -> list<list<T>, N
 impl const fn add_<T, N, E>(lhs: list<list<T>, N>, rhs: E) -> list<list<T>>
     requires E == list<T>
 
+# COLL-8, a row of fixed size zero. Proposed. The outer size N prefers
+# the fixed result for a typed row. Both leave a join more specific at rhs.
+impl const fn add_<T, N, E>(lhs: list<list<T, 0>, N>, rhs: E) -> list<list<T, 0>, N + 1>
+    requires E == list<T, 0>
+impl const fn add_<T, E>(lhs: list<list<T, 0>>, rhs: E) -> list<list<T, 0>>
+    requires E == list<T, 0>
+
 impl const fn add_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
 
 # COLL-9. The two of a set are declared as COLL-8's are. Proposed: the second.
@@ -201,10 +208,11 @@ candidates of `make_set_` and `make_dict_` are written in HGL; that of
   `list<T, N>` and a `list<T, M>` give a `list<T, N + M>`, a `list<T, N>` and
   an entry a `list<T, N + 1>`, and a list of a fixed size with one that grows
   a `list<T>`, as does any sum of lists where a `list<T>` is asked for.
-  Proposed: for an `f: list<list<i64>, 2>`, `f + []` is ambiguous
-  (`operator.ambiguous`), as `rows + []` is, with no type asked of the sum and
-  with a `list<list<i64>>`. A size asked for settles it: 2 joins the two, and
-  3 adds the entry. For a list whose entries are `list<i64>?`, `[]` is the
+  Proposed: for an `f: list<list<i64>, 2>` or `f: list<list<i64, 0>, 2>`,
+  `f + []` is ambiguous (`operator.ambiguous`), as `rows + []` is, with no
+  type asked of the sum and with a growing list of the same rows. A size
+  asked for settles it: 2 joins the two, and 3 adds the entry. For a list
+  whose entries are `list<i64>?`, `[]` is the
   list to join: as an entry it would be widened (the language's GEN-5l).
 - **COLL-9.** `a - b` of two sets of one type has the members `a` has and `b`
   has not, as `difference` does (SET-3). Of two dictionaries of one type it
