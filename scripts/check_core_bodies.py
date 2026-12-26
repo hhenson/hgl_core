@@ -3024,6 +3024,27 @@ def _unify_const_type_arg(
     return False
 
 
+def _defer_normalized_deltas(
+    pairs: list[tuple[str, str]], generic_params: frozenset[str],
+) -> tuple[list[tuple[str, str]], set[str]]:
+    """Delay ambiguous delta sources, preserving declaration order within each group."""
+    direct = []
+    deferred = []
+    sources = set()
+    for pattern, given in pairs:
+        # TYPE-16: a tuple can be an updated tuple or an atomic's whole
+        # value. A delta with its own identity still supplies its source.
+        delta = unwrap_generic(pattern, "delta") if pattern.startswith("delta<") else None
+        if delta and len(delta) == 1:
+            source = strip_nullable(delta[0])
+            if source in generic_params and unwrap_generic(strip_nullable(given), "delta") is None:
+                sources.add(source)
+                deferred.append((pattern, given))
+                continue
+        direct.append((pattern, given))
+    return direct + deferred, sources
+
+
 def unify_type_pattern(
     pattern: str,
     concrete: str,
@@ -4857,6 +4878,7 @@ class BodyAuditor:
         allow_trailing_pack: bool = False,
         allow_delta_widening: bool = False,
         allow_unknown_const: bool | None = None,
+        expected_type: str | None = None,
     ) -> dict[str, str] | None:
         """Unify positional and named value arguments against `cand.value_params`."""
         params_by_name = {p.name: p for p in cand.value_params}
@@ -4883,7 +4905,7 @@ class BodyAuditor:
                 return allow_widening
             if pattern.startswith("delta<"):
                 return bool(type_identifiers(pattern) & all_gen_params)
-            # A bare T shared with a delta can supply the atomic ancestor
+            # A bare T shared with a delta can supply the struct ancestor
             # or be checked against that ancestor on replay (GEN-2b.6).
             bound = subst.get(pattern)
             if bound is None or not any(
@@ -4892,16 +4914,16 @@ class BodyAuditor:
             ):
                 return False
             return any(
-                _atomic_struct_inherits(
+                inherits(
                     child, parent, sb, self.non_composite_named,
                     self.index.struct_types, self.index.struct_generic_params, self.pack_bounds,
                 )
                 for child, parent in ((concrete, bound), (bound, concrete))
+                for inherits in (_inherits_struct, _atomic_struct_inherits)
             )
 
         def unify(pattern: str, concrete: str) -> bool:
             nonlocal subst_widened
-            unified_pairs.append((pattern, concrete))
             before = dict(subst)
             const_count = len(deferred)
             call_widened: set[str] = set()
@@ -5075,8 +5097,7 @@ class BodyAuditor:
                 if allow_widening:
                     continue
                 return None
-            if not unify(param.type_str, given):
-                return None
+            unified_pairs.append((param.type_str, given))
         if pack_param is not None:
             elem_ty = pack_param.pack_element_type
             card = _pack_cardinality(elem_ty)
@@ -5099,9 +5120,32 @@ class BodyAuditor:
                 given_card = _pack_cardinality(g_elem)
                 if given_card is not None:
                     g_elem = given_card[0]
-                if not unify(elem_ty, g_elem):
-                    return None
-        return subst if resolve_deferred() else None
+                unified_pairs.append((elem_ty, g_elem))
+
+        # GEN-2b.1/7: the expected result decides a delta's source before
+        # operands, and a later operand cannot widen that decision.
+        ordered, sources = _defer_normalized_deltas(unified_pairs, cand.generic_type_params)
+        fixed: dict[str, str] = {}
+        if (
+            sources and expected_type not in (None, "unknown") and cand.return_type
+            and type_identifiers(cand.return_type) & sources
+        ):
+            result_bindings: dict[str, str] = {}
+            if unify_type_pattern(
+                cand.return_type, expected_type, all_gen_params, result_bindings,
+                struct_bases=sb, non_composite_named=self.non_composite_named,
+                struct_types=self.index.struct_types,
+                struct_generic_params=self.index.struct_generic_params,
+                pack_bounds=self.pack_bounds,
+            ):
+                fixed = {k: v for k, v in result_bindings.items() if k in sources}
+                subst.update(fixed)
+        for pattern, given in ordered:
+            if not unify(pattern, given):
+                return None
+        if not resolve_deferred() or any(subst.get(k) != v for k, v in fixed.items()):
+            return None
+        return subst
 
     def _passed_param_idents(
         self,
@@ -5319,6 +5363,8 @@ class BodyAuditor:
         arg_types: tuple[str, ...],
         named_arg_types: dict[str, str],
         option_values: dict[str, str | None] | None,
+        *,
+        expected_result: str | None = None,
     ) -> dict[str, tuple[str, str]] | None:
         subst: dict[str, str] = {}
         if not cand.is_concrete:
@@ -5327,6 +5373,7 @@ class BodyAuditor:
                 arg_types,
                 named_arg_types,
                 option_values=option_values,
+                expected_type=expected_result,
                 allow_widening=True,
                 allow_trailing_pack=True,
                 allow_unknown_const=True,
@@ -5380,6 +5427,8 @@ class BodyAuditor:
         arg_types: tuple[str, ...],
         named_arg_types: dict[str, str],
         option_values: dict[str, str | None] | None,
+        *,
+        expected_result: str | None = None,
     ) -> bool:
         positional_params = [p for p in cand.value_params if p.name not in named_arg_types]
         if any(given.startswith("...") for given in arg_types) and any(
@@ -5404,7 +5453,9 @@ class BodyAuditor:
                     or (maximum is not None and len(pack_args) > maximum)
                 ):
                     return False
-        bound = self._candidate_bound_types(cand, arg_types, named_arg_types, option_values)
+        bound = self._candidate_bound_types(
+            cand, arg_types, named_arg_types, option_values, expected_result=expected_result
+        )
         if bound is None:
             return False
         caller_subst = {**self.caller_const_eqs, **self.caller_type_eqs}
@@ -5688,8 +5739,7 @@ class BodyAuditor:
                 allow_widening=True,
             )
 
-        # Generic temporal candidate: unify operands first so inferred type and const-generic
-        # parameters bind before option defaults and `requires` guard evaluation.
+        # Bind inferred parameters before option defaults and guard evaluation.
         if any(p.is_pack for p in cand.value_params if p.name not in named_arg_types):
             guard = self._candidate_option_guard(
                 cand, arg_types, named_arg_types, config_names, option_values, inferred_subst=None
@@ -5700,6 +5750,7 @@ class BodyAuditor:
             arg_types,
             named_arg_types,
             option_values=option_values,
+            expected_type=expected_type,
             allow_widening=True,
         )
         if subst is None:
@@ -6195,6 +6246,8 @@ class BodyAuditor:
             if given in ("unknown", "...unknown"):
                 return None
             pairs.append((field_ty, given))
+        ordered, _ = _defer_normalized_deltas(pairs, frozenset(generic_params))
+        for field_ty, given in ordered:
             if not match(field_ty, given):
                 return None
         if pos_idx < len(pos_types) or any(param not in subst for param in generic_params):
@@ -6795,6 +6848,7 @@ class BodyAuditor:
                     arg_types,
                     named_arg_types,
                     option_values=option_values,
+                    expected_type=expected_type,
                     allow_widening=has_sequence_args,
                     allow_delta_widening=True,
                     allow_trailing_pack=True,
@@ -6847,7 +6901,7 @@ class BodyAuditor:
                 continue
             eligible_candidates.append(c)
             if guard is True and self._candidate_operands_certain(
-                c, arg_types, named_arg_types, option_values
+                c, arg_types, named_arg_types, option_values, expected_result=expected_type
             ):
                 if c.is_concrete:
                     certain_candidates.add(id(c))
@@ -6857,6 +6911,7 @@ class BodyAuditor:
                         arg_types,
                         named_arg_types,
                         option_values=option_values,
+                        expected_type=expected_type,
                         allow_widening=has_sequence_args,
                         allow_delta_widening=True,
                         allow_trailing_pack=True,
@@ -6910,6 +6965,7 @@ class BodyAuditor:
                 arg_types,
                 named_arg_types,
                 option_values=option_values,
+                expected_type=expected_type,
                 allow_widening=has_sequence_args,
                 allow_delta_widening=True,
                 allow_trailing_pack=True,
@@ -6966,6 +7022,7 @@ class BodyAuditor:
                 arg_types,
                 named_arg_types,
                 option_values=option_values,
+                expected_type=expected_type,
                 allow_delta_widening=True,
                 allow_trailing_pack=True,
                 allow_unknown_const=True,

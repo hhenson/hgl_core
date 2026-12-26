@@ -7832,6 +7832,82 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
                 ))
                 self.assertEqual(subst, {"T": prev})
 
+    def test_869_updated_tuple_uses_deciding_result_or_operand(self) -> None:
+        ccb = self.ccb
+        source = "tuple<i64, str>"
+        updated = "tuple<i64?, str?>"
+        x = ccb.ParamSpec("x", "T", False, False, False, False)
+        for pattern in ("delta<T>", "delta<T?>"):
+            d = dataclasses.replace(x, name="d", type_str=pattern)
+            for params, args in (
+                ((d, x), (updated, source)),
+                ((x, d), (source, updated)),
+                ((d,), (updated,)),
+            ):
+                with self.subTest(pattern=pattern, args=args):
+                    cand = self._delta_candidate(*params, result="T")
+                    aud = self._candidate_auditor(cand)
+                    aud.index.operator_returns.clear()
+                    self.assertTrue(aud._operator_call_is_temporal(
+                        cand.op, args, {}, set(), {}, source, False
+                    ))
+                    self.assertEqual(
+                        aud._infer_operator_return(cand.op, args, {}, set(), {}, source, False),
+                        source,
+                    )
+                    # With no result context, the other argument can decide
+                    # T. Only the standalone tuple needs an atomic source.
+                    inferred = source if len(params) == 2 else f"atomic<{updated}>"
+                    self.assertEqual(
+                        aud._unify_candidate_params(cand, args, {}, allow_widening=True),
+                        {"T": inferred},
+                    )
+                    self.assertEqual(
+                        aud._infer_operator_return(cand.op, args, {}, set(), {}, None, False),
+                        inferred,
+                    )
+                    aud.index.struct_generic_params["Pair"] = ("T",)
+                    aud.index.struct_fields["Pair"] = {p.name: p.type_str for p in params}
+                    self.assertEqual(
+                        aud._infer_struct_constructor("Pair", list(args), {}), f"Pair<{inferred}>"
+                    )
+                    self.assertFalse(aud._temporal_candidate_may_match(
+                        cand, args, {}, set(), {}, "tuple<bool, str>"
+                    ))
+
+            # A deciding result cannot be widened by a later argument.
+            cand = self._delta_candidate(d, x, result="T")
+            aud = self._candidate_auditor(cand)
+            self.assertIsNone(aud._unify_candidate_params(
+                cand, ("Round", "atomic<Shape>"), {}, allow_widening=True,
+                expected_type="atomic<Round>",
+            ))
+
+    def test_869_updated_tuple_retains_struct_ancestor_competitor(self) -> None:
+        ccb = self.ccb
+        a = ccb.ParamSpec("a", "T", False, False, False, False)
+        d = dataclasses.replace(a, name="d", type_str="delta<tuple<T, str>>")
+        for params in ((a, d), (d, a)):
+            for value, child, matches in (("Round", "Shape", True), ("Shape", "Round", False)):
+                with self.subTest(first=params[0].name, value=value, child=child):
+                    given = {"a": value, "d": f"tuple<delta<{child}>?, str?>"}
+                    args = tuple(given[p.name] for p in params)
+                    cand = self._delta_candidate(*params)
+                    aud = self._candidate_auditor(cand)
+                    aud.index.operator_returns.clear()
+                    aud.index.candidates[cand.op].append(dataclasses.replace(
+                        cand, phase="const", generic_type_params=frozenset(), return_type="str",
+                        value_params=tuple(dataclasses.replace(p, type_str=given[p.name]) for p in params),
+                    ))
+                    self.assertEqual(
+                        aud._infer_operator_return(cand.op, args, {}, set(), {}, None, False),
+                        None if matches else "str",
+                    )
+                    self.assertEqual(
+                        aud._unify_candidate_params(cand, args, {}, allow_delta_widening=True),
+                        {"T": "Shape"} if matches else None,
+                    )
+
     def test_869_candidate_substitution_uses_caller_pack_bounds(self) -> None:
         ccb = self.ccb
         x = ccb.ParamSpec("x", "T", False, False, False, False)
