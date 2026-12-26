@@ -1,0 +1,150 @@
+module core_conformance part reduction_members
+
+const fn count_reduced_book(total: i64, book: dict<str, tuple<i64, i64>>?) -> i64 =>
+    if book == null { total + 100 } else { total + len(book) }
+
+/**
+A lifted combiner waits for a partial dictionary entry. Removing the
+member before it completes supplies null once.
+
+The hgraph target cannot yet write nullable dictionaries (hgl-compiler#2587).
+
+Examples:
+    ~~~hgl no-run
+    let partial = delta<dict<str, tuple<i64, i64>>>(updated: {"a": (3, null)})
+    let finish = delta<dict<str, tuple<i64, i64>>>(updated: {"a": (null, 4)})
+    let first = delta<list<dict<str, tuple<i64, i64>>, 1>>(updated: {0: partial})
+    assert eval reduced_books(items: [
+        first,
+        delta<list<dict<str, tuple<i64, i64>>, 1>>(updated: {0: finish}),
+    ]) == [_, 1]
+    assert eval reduced_books(items: [
+        first,
+        delta<list<dict<str, tuple<i64, i64>>, 1>>(removed: {0,}),
+    ]) == [_, 100]
+    ~~~
+
+Agreed (RED-2, END-8, TIME-1, LIFT-11).
+*/
+fn reduced_books(items: list<dict<str, tuple<i64, i64>>, 1>) -> i64 =>
+    reduce(count_reduced_book, items, 0)
+
+const fn count_reduced_row(total: i64, row: list<i64>?) -> i64 =>
+    if row == null { total + 100 } else { total + len(row) }
+
+fn observe_reduced_row(total: i64, row: list<i64>?) -> i64 {
+    when {
+        if row == null { return total + 100 }
+        return total + 1
+    }
+}
+
+fn observed_rows_with_gaps(items: list<list<i64>, 1>) -> i64 =>
+    reduce(observe_reduced_row, items, 0)
+
+/**
+A valid row reaches the lifted combiner. A gap in it fails the whole
+read of the row. A node sees the row as present until removal.
+
+The hgraph target cannot yet write nullable lists (hgl-compiler#2587).
+
+Examples:
+    ~~~hgl no-run
+    let first = delta<list<list<i64>, 1>>(updated: {0: delta<list<i64>>(updated: {1: 2})})
+    assert raises("value.unset_read") { eval reduced_rows_with_gaps(items: [first]) }
+    assert eval observed_rows_with_gaps(items: [
+        first,
+        delta<list<list<i64>, 1>>(removed: {0,}),
+    ]) == [1, 100]
+    ~~~
+
+Agreed (RED-2, END-8, TIME-1, FN-12).
+*/
+fn reduced_rows_with_gaps(items: list<list<i64>, 1>) -> i64 =>
+    reduce(count_reduced_row, items, 0)
+
+const fn sum_zero_pairs(a: tuple<i64, i64>, b: tuple<i64, i64>) -> tuple<i64, i64> =>
+    (a[0] + b[0], a[1] + b[1])
+
+/**
+A tree with no positions forwards each part of its zero as it arrives.
+
+The hgraph target cannot yet write deltas to nullable tuples (hgl-compiler#1605).
+
+Examples:
+    ~~~hgl no-run
+    let first: delta<tuple<i64, i64>> = (0, null)
+    let second: delta<tuple<i64, i64>> = (null, 0)
+    assert eval empty_pair_tree(items: [_], zero: [
+        delta<tuple<i64, i64>?>(value: first),
+        delta<tuple<i64, i64>?>(value: second),
+    ]) == [first, second]
+    ~~~
+
+Agreed (RED-2, RED-3, END-8, TIME-1, TIME-7).
+*/
+fn empty_pair_tree(items: list<tuple<i64, i64>, 0>, zero: tuple<i64, i64>?) -> tuple<i64, i64> =>
+    reduce{associative: true}(sum_zero_pairs, items, zero)
+
+fn discard_reduction_pair<T>(left: T, right: T) -> T {
+    inject out
+    when { invalidate(out) }
+}
+
+fn nested_list_tree(items: list<list<list<i64>>, 3>) -> list<list<i64>> =>
+    reduce{associative: true}(discard_reduction_pair, items)
+
+/**
+A gap inside a growing list does not delay a callback. When the callback
+invalidates the first pair, the next pair forwards the third member.
+
+The hgraph target cannot yet write the nullable collection for zero (hgl-compiler#2587).
+
+Examples:
+    ~~~hgl no-run
+    let one = delta<list<i64>>(updated: {0: 1})
+    let three = delta<list<i64>>(updated: {0: 3})
+    let gap = delta<list<i64>>(updated: {1: 2})
+    assert eval nested_list_tree(items: [
+        delta<list<list<list<i64>>, 3>>(updated: {
+            0: delta<list<list<i64>>>(updated: {0: one}),
+            1: delta<list<list<i64>>>(updated: {0: gap}),
+            2: delta<list<list<i64>>>(updated: {0: three}),
+        }),
+    ]) == [[[3]]]
+    assert eval nested_book_tree(items: [
+        delta<list<dict<str, list<i64>>, 3>>(updated: {
+            0: delta<dict<str, list<i64>>>(updated: {"a": one}),
+            1: delta<dict<str, list<i64>>>(updated: {"b": gap}),
+            2: delta<dict<str, list<i64>>>(updated: {"c": three}),
+        }),
+    ]) == [{"c": [3]}]
+    ~~~
+
+Agreed (RED-2, RED-3, END-4, END-7, FN-12).
+*/
+fn nested_book_tree(items: list<dict<str, list<i64>>, 3>) -> dict<str, list<i64>> =>
+    reduce{associative: true}(discard_reduction_pair, items)
+
+fn pair_zero_present(value: tuple<i64, i64>, tick: i64) -> bool {
+    when valid(tick) { return valid(value) }
+}
+
+fn empty_pair_present(items: list<tuple<i64, i64>, 0>, tick: i64, zero: tuple<i64, i64>?) -> bool =>
+    pair_zero_present(empty_pair_tree(items, zero), tick)
+
+/**
+An empty tree follows a composite zero across a null and its return.
+
+Rules:
+    RED-2, RED-3, END-4, TIME-7
+
+Status:
+    agreed
+*/
+test empty_tree_follows_a_nullable_pair_zero {
+    assert eval empty_pair_tree(items: [_], zero: [(0, 0), null, (0, 0)]) == [(0, 0), _, (0, 0)]
+    assert eval empty_pair_present(
+        items: [_], tick: [1, 2, 3], zero: [(0, 0), null, (0, 0)],
+    ) == [true, false, true]
+}

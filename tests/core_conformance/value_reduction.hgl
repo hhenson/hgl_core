@@ -203,6 +203,50 @@ test value_reduce_takes_a_nullable_combiner {
     assert nullable_last([2, 3]) == 3
 }
 
+const fn growing_nullable_digits(digits: list<i64>) -> i64 => reduce(reduced_nullable_digit, digits, 1)
+const fn growing_nullable_last(items: list<i64>) -> i64? =>
+    reduce{associative: true}(reduced_last, items)
+
+const fn reduced_nullable_total(a: i64?, b: i64?) -> i64? {
+    if a == null || b == null { return null }
+    return a + b
+}
+
+const fn growing_nullable_total(items: list<i64>) -> i64? =>
+    reduce{associative: true}(reduced_nullable_total, items, 0)
+
+/**
+A growing list gives each position to a nullable combiner. Only the
+ordered fold starts from its seed. An empty list gives the supplied zero.
+
+Rules:
+    RED-2, RED-3, RED-5, RED-8
+
+Status:
+    agreed
+*/
+test value_reduce_growing_list_takes_a_nullable_combiner {
+    assert growing_nullable_digits([]) == 1
+    assert growing_nullable_digits([2, 3]) == 123
+    assert growing_nullable_last([4]) == 4
+    assert growing_nullable_last([2, 3, 4]) == 4
+    assert growing_nullable_total([]) == 0
+    assert growing_nullable_total([2, 3]) == 5
+}
+
+/**
+With no member or zero a nullable tree in value code fails at its first read.
+
+Rules:
+    RED-8
+
+Status:
+    proposed
+*/
+test empty_growing_nullable_tree_has_no_first_member {
+    assert raises("value.index_out_of_range") { growing_nullable_last([]) }
+}
+
 const fn quotient(divisors: list<i64>) -> i64 => reduce(reduced_quotient, divisors, 12)
 
 /**
