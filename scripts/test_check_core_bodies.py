@@ -8262,6 +8262,59 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
                         cand.op, (given,), {}, set(), {}, request, True
                     ), inferred)
 
+    def test_869_nullable_connection_cannot_supply_exact_result_delta(self) -> None:
+        result = "result<i64, error>"
+        d = self.ccb.ParamSpec("d", "delta<T>", False, False, False, False)
+        cand = self._delta_candidate(d, result="T")
+        aud = self._candidate_auditor(cand)
+        aud.index.operator_returns[cand.op] = "T"
+        aud.src = b"d"
+        for given, connection, valid in (
+            (result, True, True), (result + "?", True, False), (result + "?", False, True),
+        ):
+            aud.env["d"] = given
+            aud.temporal_vars = {"d"} if connection else set()
+            args = (self._call_argument(aud, self.ccb.Node("NameExpr", 0, 1)),)
+            with self.subTest(given=given, connection=connection):
+                expected = result if valid else None
+                aud.index.candidates[cand.op] = [cand]
+                self._assert_delta_paths(aud, cand, args, result, expected, temporal=connection)
+                with self.subTest(path="certainty"):
+                    self.assertEqual(aud._candidate_operands_certain(
+                        cand, args, {}, {}, expected_result=result
+                    ), valid)
+                if connection:
+                    lifted = dataclasses.replace(cand, phase="const")
+                    aud.index.candidates[cand.op] = [lifted]
+                    with self.subTest(path="lifted return"):
+                        self.assertEqual(aud._infer_operator_return(
+                            cand.op, args, {}, set(), {}, result, True
+                        ), expected)
+                    with self.subTest(path="lifted certainty"):
+                        self.assertEqual(aud._candidate_operands_certain(
+                            lifted, args, {}, {}, expected_result=result, lifted=True
+                        ), valid)
+
+    def test_869_optional_delta_keeps_nullable_connection(self) -> None:
+        result = "result<i64, error>"
+        for pattern, given, request in (
+            ("delta<T>", result, result),
+            ("tuple<delta<T>?, str>", "tuple<i64?, str>", "i64"),
+        ):
+            for suffix in ("", "?"):
+                d = self.ccb.ParamSpec("d", pattern + suffix, False, False, False, False)
+                cand = self._delta_candidate(d, result="T")
+                aud = self._candidate_auditor(cand)
+                aud.index.operator_returns[cand.op] = "T"
+                aud.src = b"d"
+                aud.env["d"] = given + "?"
+                aud.temporal_vars.add("d")
+                value = self._call_argument(aud, self.ccb.Node("NameExpr", 0, 1))
+                with self.subTest(pattern=d.type_str):
+                    self._assert_delta_paths(
+                        aud, cand, (value,), request, request if suffix else None, temporal=True
+                    )
+
     def test_869_list_can_decide_ancestor_without_changing_its_elements(self) -> None:
         x = self.ccb.ParamSpec("x", "T", False, False, False, False)
         xs = dataclasses.replace(x, name="xs", type_str="list<T>?")
@@ -8293,6 +8346,36 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
             with self.subTest(elem=elem):
                 args = (f"list<{elem}>", "delta<list<Shape>>")
                 self._assert_delta_paths(aud, cand, args, None, "Shape" if valid else None)
+
+    def test_869_independent_list_keeps_outer_conversions(self) -> None:
+        d = self.ccb.ParamSpec("d", "delta<T>", False, False, False, False)
+        for pattern, given, valid in (
+            ("list<i64>?", "list<i64>", True),
+            ("list<i64>?", "list<i64, 2>", True),
+            ("list<i64>?", "list<i64, 2>?", True),
+            ("list<i64>?", "list<str>", False),
+            ("list<f64>?", "list<i64>", False),
+            ("list<Shape>?", "list<Round>", False),
+            ("list<i64>", "list<i64>?", False),
+        ):
+            xs = dataclasses.replace(d, name="xs", type_str=pattern)
+            for params in ((xs, d), (d, xs)):
+                cand = self._delta_candidate(*params, result="T")
+                aud = self._candidate_auditor(cand)
+                aud.index.operator_returns[cand.op] = "T"
+                aud.src = b"xs 1"
+                aud.env["xs"] = given
+                aud.temporal_vars.add("xs")
+                node = self.ccb.Node
+                values = {
+                    "xs": self._call_argument(aud, node("NameExpr", 0, 2)),
+                    "d": self._call_argument(aud, node("Literal", 3, 4, [node("Int", 3, 4)])),
+                }
+                args = tuple(values[p.name] for p in params)
+                with self.subTest(pattern=pattern, given=given, first=params[0].name):
+                    self._assert_delta_paths(
+                        aud, cand, args, None, "i64" if valid else None, temporal=True
+                    )
 
     def test_869_atomic_generic_struct_requires_same_application(self) -> None:
         for pair in (False, True):
@@ -8334,19 +8417,39 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
                 self._assert_pair_delta_source(aud, cand, (change,), "i64", valid)
                 self._assert_pair_delta_source(aud, cand, (str(change),), "i64", False)
 
-    def test_869_written_sequence_keeps_literal_context_and_size(self) -> None:
-        node = self.ccb.Node
+    def _sequence_candidate(self):
         x = self.ccb.ParamSpec("x", "T", False, False, False, False)
         d = dataclasses.replace(x, name="d", type_str="delta<T>")
         cand = self._delta_candidate(x, d, result="T")
         aud = self._candidate_auditor(cand)
         aud.index.operator_returns[cand.op] = "T"
-        aud.src = b"i s"
-        aud.env.update(i="i64", s="str")
+        aud.index.struct_generic_params["Box"] = ("T",)
+        aud.index.struct_fields["Box"] = {"x": "T", "d": "delta<T>"}
+        return aud, cand
+
+    def _assert_sequence_context(self, aud, cand, value, source, valid) -> None:
+        args = (value, f"delta<{source}>")
+        self._assert_delta_paths(aud, cand, args, source, source if valid else None)
+        box = f"Box<{source}>"
+        self.assertEqual(aud._infer_struct_constructor(
+            "Box", list(args), {}, box
+        ), box if valid else None)
+
+    def test_869_written_sequence_keeps_literal_context_and_size(self) -> None:
+        node = self.ccb.Node
+        aud, cand = self._sequence_candidate()
+        aud.env.update(i="i64", s="str", n="i64?")
+        aud.src = b"i s n"
+        nullable = node("NameExpr", 4, 5)
         typed = node("NameExpr", 0, 1)
         literal = node("Literal", 0, 0, [node("Int", 0, 0)])
         floating = node("Literal", 0, 0, [node("Float", 0, 0)])
+        null = node("Literal", 0, 0, [node("KwNull", 0, 0)])
         for values, target, valid in (
+            ([literal, nullable], "list<i64, 2>", True),
+            ([literal, null], "list<i64, 2>", False), ([null, literal], "list<i64>", False),
+            ([literal, null], "list<i64?, 2>", True), ([null, literal], "list<i64?>", True),
+            ([literal, null], "set<i64>", False),
             ([typed], "list<f64>", False), ([literal], "list<f64>", True),
             ([floating, typed], "list<f64>", False), ([floating, literal], "list<f64>", True),
             ([literal, typed], "list<f64>", False),
@@ -8357,15 +8460,20 @@ class Type16TupleDeltaUnitTests(unittest.TestCase):
             change = self._call_argument(aud, node("TupleExpr", 0, 3, [
                 node("SequenceExpr", 0, 1, values), node("NameExpr", 2, 3)
             ]))
-            args = (change, f"delta<{source}>")
             with self.subTest(target=target, entries=values):
-                self._assert_delta_paths(aud, cand, args, source, source if valid else None)
-                aud.index.struct_generic_params["Box"] = ("T",)
-                aud.index.struct_fields["Box"] = {"x": "T", "d": "delta<T>"}
-                box = f"Box<{source}>"
-                self.assertEqual(aud._infer_struct_constructor(
-                    "Box", list(args), {}, box
-                ), box if valid else None)
+                self._assert_sequence_context(aud, cand, change, source, valid)
+
+    def test_869_written_set_preserves_held_list_elements(self) -> None:
+        node = self.ccb.Node
+        aud, cand = self._sequence_candidate()
+        aud.src = b"[xs]"
+        for given, valid in (
+            ("list<Shape>", True), ("list<Shape, 2>", True), ("list<Round>", False),
+        ):
+            aud.env["xs"] = given
+            value = self._call_argument(aud, node("SequenceExpr", 0, 4, [node("NameExpr", 1, 3)]))
+            with self.subTest(given=given):
+                self._assert_sequence_context(aud, cand, value, "set<list<Shape>>", valid)
 
     def test_869_nullable_list_read_depends_on_which_operand_is_temporal(self) -> None:
         for pattern in ("list<T>", "list<T>?"):

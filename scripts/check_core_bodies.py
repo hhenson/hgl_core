@@ -825,8 +825,13 @@ def _argument_after_substitution(argument: str, resolved: str) -> str:
     return literal
 
 
-def _reads_nullable_list(given: str, expected: str) -> bool:
-    return isinstance(given, _NullableConnection) and unwrap_generic(expected, "list") is not None
+def _reads_nullable_connection(given: str, expected: str) -> bool:
+    # ERR-12/15: a connection cannot use a nullable read. Boxing and
+    # making a success of the whole nullable value do not read it.
+    return (
+        isinstance(given, _NullableConnection) and not expected.endswith("?")
+        and expected not in ("any", "unknown", f"result<{given}, error>")
+    )
 
 
 def split_generic_type(ty: str) -> tuple[str, list[str]] | None:
@@ -2879,7 +2884,9 @@ def _typed_integer_mismatch(given: str, expected: str) -> bool:
 
 def _decided_type_mismatch(given: str, expected: str, *, allow_unknown_const: bool) -> bool:
     """Check held values without losing the context of written tuple entries."""
-    if _reads_nullable_list(given, expected) or _typed_integer_mismatch(given, expected):
+    if given == "null":
+        return not expected.endswith("?")  # TYPE-14: no ordinary read of a literal null.
+    if _reads_nullable_connection(given, expected) or _typed_integer_mismatch(given, expected):
         return True
     given, expected = strip_nullable(given), strip_nullable(expected)
     entries = unwrap_generic(expected, "tuple")
@@ -2895,13 +2902,15 @@ def _decided_type_mismatch(given: str, expected: str, *, allow_unknown_const: bo
         )
     actual = unwrap_generic(given, "list")
     target = unwrap_generic(expected, "list")
-    if target and isinstance(given, _LiteralType) and given.elements:
-        # EXPR-5/9: a joined element type would lose both literal context
-        # and the original type of an entry in a mixed sequence.
-        return any(
-            _decided_type_mismatch(entry, target[0], allow_unknown_const=allow_unknown_const)
-            for entry in given.elements
-        )
+    if isinstance(given, _LiteralType) and given.elements:
+        # EXPR-5/9: check each written entry. The joined element type
+        # can hide a literal null or a held value's original type.
+        elements = target or unwrap_generic(expected, "set")
+        if elements:
+            return any(
+                _decided_type_mismatch(entry, elements[0], allow_unknown_const=allow_unknown_const)
+                for entry in given.elements
+            )
     if not actual or not target:
         return False
     return not _invariant_type_may_equal(
@@ -2926,7 +2935,7 @@ def concrete_type_may_widen_to(
     numeric, `any`, and struct-inheritance widenings.
     """
     exp = exp.strip()
-    if _reads_nullable_list(given, exp):
+    if _reads_nullable_connection(given, exp):
         return False
     if not isinstance(given, _LiteralType):
         given = given.strip()
@@ -3225,6 +3234,7 @@ def _defer_normalized_deltas(
         values = unwrap_generic(strip_nullable(given), "tuple")
         if (
             members and values and len(members) == len(values)
+            and not _reads_nullable_connection(given, pattern)
             and (allow_nullable or pattern.endswith("?") == given.endswith("?"))
         ):
             # Infer through the positions, but only a written tuple can
@@ -3341,8 +3351,16 @@ def unify_type_pattern(
                 return False
         return True
     pattern = pattern.strip()
-    if _reads_nullable_list(concrete, subst.get(pattern, pattern)):
-        return False
+    if isinstance(concrete, _NullableConnection) and (
+        pattern not in generic_params or pattern in subst
+    ):
+        # Resolve delta<T> before stripping the argument's connection marker.
+        # An unbound bare T can still bind to the nullable type itself.
+        place = substitute_type(
+            pattern, subst, non_composite_named, struct_types, pack_bounds=pack_bounds
+        )
+        if _reads_nullable_connection(concrete, place):
+            return False
     if not isinstance(concrete, _LiteralType):
         concrete = concrete.strip()
     sb = struct_bases or {}
@@ -5222,12 +5240,12 @@ class BodyAuditor:
             if (pattern, concrete) in operands.strict:
                 return False
             delta_params = _tuple_delta_params(pattern, all_gen_params)
-            # The outer list may take an optional or supply an ancestor
-            # for a delta source. Its elements remain invariant on replay.
+            # GEN-5d: outer list conversions apply independently of which
+            # parameters a delta mentions. Elements remain invariant.
             if (
-                unwrap_generic(strip_nullable(pattern), "list")
+                shared_delta_params
+                and unwrap_generic(strip_nullable(pattern), "list")
                 and unwrap_generic(strip_nullable(concrete), "list")
-                and type_identifiers(pattern) & shared_delta_params
             ):
                 return allow_widening or allow_delta_widening
             if (
