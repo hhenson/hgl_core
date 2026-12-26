@@ -206,6 +206,17 @@ impl const fn add_<T, N, E>(lhs: list<list<T>, N>, rhs: E) -> list<list<T>>
     requires E == list<T> && same_operand(E) -> list<T> =>
     with_last(lhs, same_operand(rhs))
 
+# An empty row of fixed size also fits `[]`. Both entry candidates are more
+# specific than the joins at the inner list and less specific at `rhs`.
+# For a typed row, the outer size N prefers the fixed result (GEN-12a).
+impl const fn add_<T, N, E>(lhs: list<list<T, 0>, N>, rhs: E) -> list<list<T, 0>, N + 1>
+    requires E == list<T, 0> && same_operand(E) -> list<T, 0> =>
+    of_fixed_size(with_last(lhs, same_operand(rhs)))
+
+impl const fn add_<T, E>(lhs: list<list<T, 0>>, rhs: E) -> list<list<T, 0>>
+    requires E == list<T, 0> && same_operand(E) -> list<T, 0> =>
+    with_last(lhs, same_operand(rhs))
+
 # `entries` has N entries, N being the size asked of the result.
 const fn of_fixed_size<T, N>(entries: list<T>) -> list<T, N> =>
     [for i in 0..<N: entries[i]]
