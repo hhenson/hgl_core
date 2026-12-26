@@ -23,9 +23,10 @@ read-only properties, and the operations on it.
 | `run_config` | `RunConfig` | `start: datetime?`, `end: datetime?`, `length: duration?` | None |
 | `buffer_pool` | `BufferPool` | `used_bytes: i64`, `kept_bytes: i64` | None |
 
-The types and the native operations are declared in
-`hgl/native/capabilities.hgl`; `LogLevel`, the `log_*` functions, and the
-operators `schedule`, `get`, `has`, and `put` in `hgl/core/core.hgl`. Each
+The types, the native operations, and `make_buffer_pool` (CAP-9) are
+declared in `hgl/native/capabilities.hgl`; `LogLevel`, the `log_*`
+functions, and the operators `schedule`, `get`, `has`, and `put` in
+`hgl/core/core.hgl`. Each
 of the four is an operator: its name has a meaning beyond one capability.
 `schedule` states its domain, a scheduler or an alarm and a duration or a
 datetime, `requires C in {Scheduler, Alarm} && W in {duration, datetime}`
@@ -199,6 +200,23 @@ is due 3us into the run (CAP-4, CAP-5).
   out in buffers of `buffer_size` octets, and a larger value is a chain of
   them. A value written with `+=` may be kept in memory of its own while it is
   shorter than a buffer. No program may rely on where one ends (TYPE-24).
+
+  ```hgl
+  export native const fn make_buffer_pool{
+      buffer_size: i64 = 8_192,
+      low_water_mark: i64 = 2_097_152,
+      high_water_mark: i64 = 4_194_304
+  }() -> BufferPool
+  ```
+
+  `make_buffer_pool` constructs a new `BufferPool` for each run, whatever
+  options it is given, and is the only function that gives a `BufferPool`
+  (TIME-13). `buffer_size`, `low_water_mark`, and `high_water_mark` are
+  configuration parameters (the language's FN-18): they are given by name in
+  braces only, never positionally (`argument.unexpected`) or by name in
+  parentheses (`argument.unknown`), with defaults `8_192`, `2_097_152`, and
+  `4_194_304`. Any option may be omitted, and braces may be omitted when all
+  three take their defaults.
   1. A buffer goes back to its pool by itself, when the last value that uses
      it is gone. It may then be used again.
   2. `low_water_mark` is the memory that a pool takes when it is first used,
@@ -206,13 +224,18 @@ is due 3us into the run (CAP-4, CAP-5).
      buffer comes from the operating system and goes straight back when it is
      no longer used. A pool never refuses memory, and nothing waits for it.
   3. `inject buffer_pool` gives the run's own pool, which has the defaults
-     that `make_buffer_pool` declares. What names no pool uses it.
+     that `make_buffer_pool` declares (`buffer_size: 8_192`,
+     `low_water_mark: 2_097_152`, `high_water_mark: 4_194_304`). What names
+     no pool uses it.
   4. `used_bytes` is the size of all the buffers that are in use, those above
      the high mark among them. `kept_bytes` is the size of the buffers that
      the pool keeps, in use or not. Either may change between two reads in one
      evaluation, as `clock.now` may.
   5. A `buffer_size` below 1, a mark below zero, and a low mark above the high
-     one each fail the call, with `numeric.out_of_range`.
+     one (whether given explicitly or against a default mark) each fail the
+     call, with `numeric.out_of_range`. In a constant declaration (UNIT-13) or
+     an adaptor option's default (UNIT-8, SVC-10), this fails as a
+     required-constant failure (`constant.failure`, ERR-9).
   6. In simulation no native adaptor is started (CSVC-8), so a pool that a
      program makes takes no memory there.
   7. A pool lives until its last buffer is back, also where the run has ended.
