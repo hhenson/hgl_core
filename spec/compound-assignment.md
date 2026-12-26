@@ -42,8 +42,10 @@ impl const fn iadd_<T, R>(var lhs: T, rhs: R)
 native impl const fn iadd_<T, R>(var lhs: endpoint<T>, rhs: R)
     requires iadd_(var T, R)
 
-# ASG-6: text grows in place.
+# ASG-6: text and bytes grow in place.
 native impl const fn iadd_(var lhs: str, rhs: str)
+native impl const fn iadd_(var lhs: bytes, rhs: bytes)       # with the `str` one, when #187 declares the identities
+export native const fn contiguous(data: bytes) -> bytes      # declared now, in hgl/native/scalar_operators.hgl
 
 # ASG-4: an entry is appended, a collection of the place's type extends it.
 impl const fn iadd_<C, T>(var lhs: C, rhs: T)
@@ -129,8 +131,9 @@ impl const fn ifloordiv_<const zero: ZeroPolicy>(var lhs: result<i64, error>, rh
   candidate is, so for a type whose `iadd_` requires `mode`,
   `out +={mode: .fast} rhs` is admitted and `out += rhs` rejects, as
   each does of a `var`.
-- **ASG-6.** `text += piece` appends in place, at the cost of the piece
-  (the language's TYPE-1).
+- **ASG-6.** `text += piece` and `data += piece`, of a `str` and of a
+  `bytes`, append in place, at the cost of the piece (the language's
+  TYPE-1). A value taken from the place before is as it was.
 - **ASG-7.** `/=`, `//=` and `%=` take `zero` as their symbol does
   (NUM-12). Core declares a candidate of each for each result type its
   symbol has, with the policies that give that type and the symbol's

@@ -9,7 +9,8 @@ source is `hgl/`.
 
 | Part | What it checks |
 | --- | --- |
-| `scalar_operator_wrappers` | Operand order, numeric precision, tolerance options, special values and text repeated a count |
+| `scalar_operator_wrappers` | Operand order, numeric precision, tolerance options, special values, text repeated a count and `bytes` joined |
+| `bytes_in_blocks` | `contiguous`, `is_contiguous`, `+=` of a `bytes` on `var` and `state`, and equality, ordering, dictionary keys and set members for multi-piece `bytes` |
 | `absolute_value` | `abs` of the three types, their least values, signed zero, NaN and infinity, beside the option `abs`, lifted, and for a program's type |
 | `abs_always_less` | Isolated module (`core_conformance.abs_always_less`) checking `abs` with test-scoped `lt_` and `le_` for its three types returning true, and `compare_` for two `f64` and two durations returning `less` |
 | `abs_never_less` | Isolated module (`core_conformance.abs_never_less`) checking `abs` with test-scoped `lt_` and `le_` for its three types returning false, and `compare_` for two `f64` and two durations returning `greater` |
@@ -24,6 +25,7 @@ source is `hgl/`.
 | `cmp_result_always_equal` | Isolated module (`core_conformance.cmp_result_always_equal`) checking OPS-12 defaults with a test-scoped `eq_(CmpResult, CmpResult)` returning true |
 | `identity_arithmetic` | Addition and subtraction under the identity policy, null operands, `atomic` operands, ordinary lifting and generic candidates |
 | `lists` | Append, extend, independence of an earlier list value, and an index outside a list |
+| `collection_operations` | `len` of lists, fixed lists, sets, dictionaries, `str` and `bytes`, `has` of dictionaries and sets, `remove` on places and node `state`, and lifted `has` and `len` |
 | `collection_construction` | `make_set_` and `make_dict_` called by name with values and lifted over connections |
 | `collection_arithmetic` | Module of its own (`core_conformance.collection_arithmetic`), since `identity_arithmetic` declares a `+` for the same lists and dictionaries: `+` of lists, of a list and an entry and of dictionaries, `-` of dictionaries, their compound forms, lifted, under `.identity` and in a reduction |
 | `tuple_arithmetic` | Module of its own (`core_conformance.tuple_arithmetic`), with test-scoped operators for its own structs: `+`, `-`, `*`, `/`, `//`, `%` and unary `-` of a tuple part by part, one value for every part, nested tuples, collection and null parts, a program's own candidates, compound forms, and lifted |
@@ -35,6 +37,7 @@ source is `hgl/`.
 | `recorded_ticks` | Absolute recording times for published nullable deltas |
 | `record_eval` | Empty recordings and retention of earlier recorded deltas |
 | `conversions` | Rounding, scalar text and number conversions, enum names and numbers, and conversion failures |
+| `number_bytes` | Conversions between `i64` and `bytes` for sizes 1 to 8, byte orders, signedness, multi-piece `bytes`, lifted calls, `ByteOrder` conversions and failure messages |
 | `type_values` | Canonical type text, identity, cold defaults and ordinary Type fields |
 | `formatting` | Direct formatting and the formatting reference examples |
 | `structural_conversion` | Collection text, component conversions and iteration order |

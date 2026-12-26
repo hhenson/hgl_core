@@ -179,6 +179,10 @@ fn map_positional_with_keys(prices: list<f64, 2>, factor: f64, selected: set<str
 
 fn mapping_rejection_record(value: i64) { when {} }
 
+fn mapping_rejection_record_pair(first: i64, second: i64) { when {} }
+
+fn mapping_rejection_record_text_key(key: str, value: i64) { when {} }
+
 /**
 A fixed-size map of a callback with no result cannot supply a value.
 
@@ -194,6 +198,64 @@ fn map_resultless_as_value(values: list<i64, 2>) -> list<i64, 2> {
 }
 
 /**
+A keyed map of a callback with no result cannot supply a dictionary result.
+
+Rules:
+    MAP-10, GEN-1
+
+Status:
+    agreed
+*/
+fn map_resultless_keyed_as_value(prices: dict<str, i64>) -> dict<str, i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(mapping_rejection_record, prices)
+}
+
+/**
+A positional map over a growing list of a callback with no result cannot
+supply a list result.
+
+Rules:
+    MAP-10, GEN-1
+
+Status:
+    agreed
+*/
+fn map_resultless_positional_as_value(items: list<i64>) -> list<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(mapping_rejection_record, items)
+}
+
+/**
+A keyed map of a callback with no result gives no value to bind.
+
+Rules:
+    MAP-10
+
+Status:
+    agreed
+*/
+fn map_resultless_keyed_bound_to_let(prices: dict<str, i64>) {
+    # expect-error(type, "type.mismatch")
+    let x = map(mapping_rejection_record_text_key, prices)
+}
+
+/**
+A resultless map never narrows a member: a function of `i64` takes no
+`dict<str, i64?>`.
+
+Rules:
+    MAP-2, MAP-10
+
+Status:
+    agreed
+*/
+fn map_resultless_narrowing_nullable_members(prices: dict<str, i64?>) {
+    # expect-error(operator, "operator.no_candidate")
+    map(mapping_rejection_record, prices)
+}
+
+/**
 A resultless map still requires an argument that splits.
 
 Rules:
@@ -205,6 +267,63 @@ Status:
 fn map_resultless_without_a_split(value: i64) {
     # expect-error(operator, "operator.no_candidate")
     map(mapping_rejection_record, value)
+}
+
+/**
+A resultless map with explicit `keys` still requires an argument that splits.
+
+Rules:
+    MAP-3, MAP-10
+
+Status:
+    agreed
+*/
+fn map_resultless_with_keys_without_a_split(value: i64, selected: set<str>) {
+    # expect-error(operator, "operator.no_candidate")
+    map{keys: selected}(mapping_rejection_record, value)
+}
+
+/**
+A resultless map rejects when its split arguments mix a dictionary and a list.
+
+Rules:
+    MAP-1, MAP-10
+
+Status:
+    agreed
+*/
+fn map_resultless_mixed_split_shapes(prices: dict<str, i64>, items: list<i64>) {
+    # expect-error(operator, "operator.no_candidate")
+    map(mapping_rejection_record_pair, prices, items)
+}
+
+/**
+A resultless positional map does not accept an explicit set of keys.
+
+Rules:
+    MAP-1, MAP-5, MAP-10
+
+Status:
+    agreed
+*/
+fn map_resultless_positional_with_keys(items: list<i64>, selected: set<str>) {
+    # expect-error(operator, "operator.no_candidate")
+    map{keys: selected}(mapping_rejection_record, items)
+}
+
+/**
+A resultless keyed map requires the injected `key` parameter to match the
+dictionary's key type.
+
+Rules:
+    MAP-4, MAP-9, MAP-10
+
+Status:
+    agreed
+*/
+fn map_resultless_keyed_with_a_wrong_key_type(items: dict<i64, i64>) {
+    # expect-error(operator, "operator.no_candidate")
+    map(mapping_rejection_record_text_key, items)
 }
 
 /**

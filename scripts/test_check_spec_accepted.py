@@ -93,7 +93,7 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             set(entries),
         )
         self.assertEqual(check_spec_accepted.manifest_errors(fragments, entries), [])
-        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 10)
+        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 9)
         self.assertEqual(sum(entry.scope is not None for entry in entries.values()), 7)
         self.assertIn("hgl_core#185", entries["spec/indexing-and-members.md#3"].unsupported)
         self.assertEqual(
@@ -110,13 +110,13 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         self.assertNotIn("spec/value-function-lifting.md#3", entries)
         self.assertIn("spec/temporal-endpoints.md#1", entries)
         for location, links in {
-            "spec/collection-operations.md#1": ("hgl_core#281", "#282", "hgl-compiler#1339"),
+            "spec/collection-operations.md#1": ("hgl_core#282", "hgl-compiler#1339"),
             "spec/compound-assignment.md#1": ("hgl_core#187", "hgl-compiler#1051"),
             "spec/diagnostics.md#1": ("hgl_core#423",),
         }.items():
             for link in links:
                 self.assertIn(link, entries[location].unsupported)
-        self.assertEqual(len(entries["spec/collection-operations.md#1"].diagnostics), 29)
+        self.assertEqual(len(entries["spec/collection-operations.md#1"].diagnostics), 17)
         self.assertEqual(len(entries["spec/compound-assignment.md#1"].diagnostics), 11)
         self.assertEqual(len(entries["spec/diagnostics.md#1"].diagnostics), 1)
         self.assertEqual(len(entries["spec/scalar-operators.md#4"].diagnostics), 16)

@@ -98,8 +98,7 @@ Options:
 
 Returns:
     One entry for each child from the cycle it starts. A failure leaving a
-    child leaves the map. A fixed-size map gives no result when its child
-    gives none.
+    child leaves the map. A map gives no result when its child gives none.
 
 Ticks:
     An entry ticks when its child publishes. Its key belongs to `keys` of
@@ -186,6 +185,14 @@ Examples:
     fn double_item(item: i64) -> i64 => item * 2
     fn double_items(items: list<i64>) -> list<i64> => map(double_item, items)
     assert eval double_items(items: [[2, 3]]) == [[4, 6]]
+    ~~~
+
+    A map of a function that gives no result gives none itself. The
+    hgraph target does not yet write the native resultless map.
+
+    ~~~hgl no-run
+    fn noted(key: str, price: i64) { when { debug_print("{} {}", key, price) } }
+    fn note_all(prices: dict<str, i64>) { map(noted, prices) }
     ~~~
 
     A value function maps ordinary collections.

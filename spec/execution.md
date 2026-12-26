@@ -73,9 +73,13 @@ ends, and what it gives back.
 - **CRUN-6.** However a run ends, every node that started is stopped, in the
   reverse of the order they started in. A failure in constructing,
   starting, evaluating or stopping a node names that node and the phase.
+  An error that is raised again names the node and the phase it first
+  failed in, not the node that raises it (the language's ERR-4, ERR-5).
   A failure in evaluating an entry argument or its default (CRUN-1) is
   reported as construction, at the resolved start of the run. One in
-  wiring is reported as construction too (the language's RUN-4). A run
+  wiring is reported as construction too (the language's RUN-4). Each of
+  these reports names the place as well, the file and the line of the
+  operation that failed (the language's ERR-17). A run
   that failed has no output.
 
   For example, suppose evaluating an entry argument would divide by
