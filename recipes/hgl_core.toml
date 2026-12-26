@@ -2,8 +2,8 @@
 # Linux runs the audits, conformance and native tests. Both platforms
 # run the script and body-checker regressions selected below.
 #
-# Compiler pin: hgl-compiler main at 2b742100ba74ab369ce6b9d3a37fa594a1f4971e
-# (after release 2026.12.14, HGRAPH_TAG 0.9.41), so Core pull requests are gated against
+# Compiler pin: hgl-compiler main at 0cdf108fdd655ef7aa9bef5e81cd0a0ac3269501
+# (after release 2026.12.15, HGRAPH_TAG 0.9.41), so Core pull requests are gated against
 # the current compiler. Its Core spec gitlink is the core pin below.
 #
 # The compiler step builds hgl with --release (hgl-ai#1723): the rejection
@@ -33,14 +33,14 @@ sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
 [[git]]
 name = "compiler"
 repo = "hgl-compiler"
-rev = "2b742100ba74ab369ce6b9d3a37fa594a1f4971e"
+rev = "0cdf108fdd655ef7aa9bef5e81cd0a0ac3269501"
 cargo = true
 
 [[git]]
 name = "core"
 repo = "hgl_core"
 # The spec/hgl_core gitlink at the compiler pin above.
-rev = "ef0a44df066a2f21128aaa530127069adf97cafc"
+rev = "3a89eaca2e4d0144519ee09e9b4742615a435665"
 
 # hgl-ai#1750: the generated rule-to-case map and the step whose --check fails when it is
 # stale. A clean review carries over a change in these files alone when that step passed
