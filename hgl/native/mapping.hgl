@@ -24,8 +24,8 @@ native impl fn map<K, R, ...Ps, ...As, const key: str = "key">{
           && !each arg in arg_keys(As) { As[arg] in {Ps[arg], dict<K, Ps[arg]>} }
           && (!(key in arg_keys(Ps)) || Ps[key] == K)
 
-# Keyed, for a call that splits a set: each child reads its own key as the
-# member. Every other argument is as in the first keyed candidate.
+# Keyed, for a call that splits a set: each child reads the member that the set
+# holds under its key. Every other argument is as in the first keyed candidate.
 native impl fn map<K, R, ...Ps, ...As, const key: str = "key">{
     const join: Join = .inner,
     keys: set<K>? = null,

@@ -69,31 +69,8 @@ native impl fn map<K, R, ...Ps, ...As, const key: str = "key">{
           && !each arg in arg_keys(As) { As[arg] in {Ps[arg], dict<K, Ps[arg]>} }
           && (!(key in arg_keys(Ps)) || Ps[key] == K)
 
-# Keyed, for a call that splits a set: each child reads its own key as the
-# member. Every other argument is as in the first keyed candidate.
-native impl fn map<K, R, ...Ps, ...As, const key: str = "key">{
-    const join: Join = .inner,
-    keys: set<K>? = null,
-}(f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> dict<K, R>
-    requires any arg in arg_keys(As) { As[arg] in {dict<K, Ps[arg]>, set<K>} }
-          && any arg in arg_keys(As) { As[arg] == set<K> && Ps[arg] in {K, atomic<K>} }
-          && each arg in arg_keys(As) { As[arg] in {Ps[arg], dict<K, Ps[arg]>, set<K>} }
-          && each arg in arg_keys(As) { !(As[arg] == set<K>) || Ps[arg] in {set<K>, K, atomic<K>} }
-          && (!(key in arg_keys(Ps)) || Ps[key] == K)
-
-# The same, for a parameter of `T?`: a call the candidate above does not take.
-native impl fn map<K, R, ...Ps, ...As, const key: str = "key">{
-    const join: Join = .inner,
-    keys: set<K>? = null,
-}(f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> dict<K, R>
-    requires any arg in arg_keys(As) { As[arg] in {dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>, set<K>} }
-          && any arg in arg_keys(As) { As[arg] == set<K> && strip_null(Ps[arg]) in {K, atomic<K>} }
-          && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
-                                                   dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>, set<K>} }
-          && each arg in arg_keys(As) { !(As[arg] == set<K>) || strip_null(Ps[arg]) in {set<K>, K, atomic<K>} }
-          && !each arg in arg_keys(As) { As[arg] in {Ps[arg], dict<K, Ps[arg]>}
-                                         || As[arg] == set<K> && Ps[arg] in {K, atomic<K>} }
-          && (!(key in arg_keys(Ps)) || Ps[key] == K)
+# Keyed, for a call that splits a set (MAP-2): two more, in
+# hgl/native/mapping.hgl.
 
 # By position: the same of a list.
 native impl fn map<R, ...Ps, ...As, const key: str = "key">{
@@ -134,30 +111,8 @@ native impl fn map<K, ...Ps, ...As, const key: str = "key">{
           && !each arg in arg_keys(As) { As[arg] in {Ps[arg], dict<K, Ps[arg]>} }
           && (!(key in arg_keys(Ps)) || Ps[key] == K)
 
-# Keyed, for a call that splits a set, and a function that gives no result.
-native impl fn map<K, ...Ps, ...As, const key: str = "key">{
-    const join: Join = .inner,
-    keys: set<K>? = null,
-}(f: fn(...{Ps}), args: ...{As for f without key})
-    requires any arg in arg_keys(As) { As[arg] in {dict<K, Ps[arg]>, set<K>} }
-          && any arg in arg_keys(As) { As[arg] == set<K> && Ps[arg] in {K, atomic<K>} }
-          && each arg in arg_keys(As) { As[arg] in {Ps[arg], dict<K, Ps[arg]>, set<K>} }
-          && each arg in arg_keys(As) { !(As[arg] == set<K>) || Ps[arg] in {set<K>, K, atomic<K>} }
-          && (!(key in arg_keys(Ps)) || Ps[key] == K)
-
-# The same, for a parameter of `T?`: a call the candidate above does not take.
-native impl fn map<K, ...Ps, ...As, const key: str = "key">{
-    const join: Join = .inner,
-    keys: set<K>? = null,
-}(f: fn(...{Ps}), args: ...{As for f without key})
-    requires any arg in arg_keys(As) { As[arg] in {dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>, set<K>} }
-          && any arg in arg_keys(As) { As[arg] == set<K> && strip_null(Ps[arg]) in {K, atomic<K>} }
-          && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
-                                                   dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>, set<K>} }
-          && each arg in arg_keys(As) { !(As[arg] == set<K>) || strip_null(Ps[arg]) in {set<K>, K, atomic<K>} }
-          && !each arg in arg_keys(As) { As[arg] in {Ps[arg], dict<K, Ps[arg]>}
-                                         || As[arg] == set<K> && Ps[arg] in {K, atomic<K>} }
-          && (!(key in arg_keys(Ps)) || Ps[key] == K)
+# Keyed, for a call that splits a set, and a function that gives no result:
+# two more, in hgl/native/mapping.hgl.
 
 # By position, for a function that gives no result (MAP-10).
 native impl fn map<...Ps, ...As, const key: str = "key">{
@@ -367,8 +322,11 @@ given a `T` or a collection of `T` (MAP-2). Its `requires` names that `T`
 as `strip_null(Ps[arg])` (the language's GEN-3, GEN-10), and its `!each`
 conjunct leaves to the first candidate every call that one takes, so no
 call has two. The keyed form has the same pair again for a call that
-splits a set (MAP-2). Its first `any` gives K (the language's GEN-10b), and
-its second asks for a set that is split, which the other pair never takes.
+splits a set (MAP-2), once for a function with a result and once for one
+without. [`hgl/native/mapping.hgl`](../hgl/native/mapping.hgl) declares
+these four and has their exact `requires`. The first `any` there gives K
+(the language's GEN-10b), and the second asks for a set that is split, which
+the other pair never takes.
 `at_position` is core's own: an operator is private unless
 exported (the language's UNIT-3). A compiler selects it by type, giving
 an argument of type `P` whole and one of type `list<P, N>` its entry at
@@ -397,14 +355,16 @@ of `T?`.
   parameter that is a K or an `atomic<K>` is split too. It reads as the
   dictionary that has each member as the entry of its own key, `{"a", "b"}`
   as `{"a": "a", "b": "b"}`, and the rules of the keyed form hold of it as
-  of that dictionary. So the child of a member reads its own key there, and
-  that input ticks as the child starts or, later, as the member enters. A
-  `set<K>` for a parameter that is a `set<K>` is given whole. The types are
-  exact, as a dictionary's are: with `struct Leaf : Thing` a `set<Leaf>` is
-  not split for a `Thing`, nor for an `atomic<Thing>`. Where the set goes by
-  a part of a struct, `set<Option with key {.id}>`, the parameter is an
-  `Option` or an `atomic<Option>`, and the result a
-  `dict<Option with key {.id}, R>` (the language's TYPE-25). Proposed: a
+  of that dictionary. So a child reads there the member that the set holds
+  under its key, and that input ticks as the child starts or, later, as the
+  member enters. A `set<K>` for a parameter that is a `set<K>` is given
+  whole. The types are exact, as a dictionary's are: with
+  `struct Leaf : Thing` a `set<Leaf>` is not split for a `Thing`, nor for an
+  `atomic<Thing>`. Where the set goes by a part of a struct,
+  `set<Option with key {.id}>`, the parameter is an `Option` or an
+  `atomic<Option>`, and the result a `dict<Option with key {.id}, R>` (the
+  language's TYPE-25). Two such sets can hold two options of one `id`: a
+  call that splits both gives the child each set's own. Proposed: a
   function given bare as `f`, an operator or a generic function, prefers the member
   type of a dictionary or list and the whole type of any other argument
   (FN-17, GEN-34, GEN-35), so `map(add_, a, b)` over two `list<i64, N>` selects

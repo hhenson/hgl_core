@@ -71,9 +71,11 @@ A parameter of `T?` also takes a `T` whole and a collection of `T` split;
 a member is never narrowed from `T?` to `T`.
 
 A set is split for a parameter that is its member type or the `atomic` of it.
-It reads as the dictionary that has each member as the entry of its own key,
-so there is a child for each member while it is there, and the child is given
-its member. For a parameter that is a set of that type it goes whole.
+It reads as the dictionary that has each member as the entry of its own key: a
+child is given the member that the set holds under the child's key. Where the
+set is the only split argument and no `keys` are given, there is a child for
+each member while it is there. Otherwise `keys` or `join` chooses the children.
+For a parameter that is a set of that type it goes whole.
 
 | Split arguments | Result |
 | --- | --- |
