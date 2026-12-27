@@ -30,6 +30,7 @@ native impl fn map<R, ...Ps, ...As, const key: str = "key">{
 }(f: fn(...{Ps}) -> R, args: ...{As for f without key}) -> list<R>
     requires any arg in arg_keys(As) { As[arg] == list<Ps[arg]> }
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg]>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 
 # By position, for a parameter of `T?` given a `T` or a list of `T`.
 native impl fn map<R, ...Ps, ...As, const key: str = "key">{
@@ -39,6 +40,7 @@ native impl fn map<R, ...Ps, ...As, const key: str = "key">{
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
                                                    list<Ps[arg]>, list<strip_null(Ps[arg])>} }
           && !each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg]>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 
 # Keyed, for a function that gives no result: a child for each key, and no
 # result of the map (MAP-10).
@@ -67,6 +69,7 @@ native impl fn map<...Ps, ...As, const key: str = "key">{
 }(f: fn(...{Ps}), args: ...{As for f without key})
     requires any arg in arg_keys(As) { As[arg] == list<Ps[arg]> }
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg]>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 
 # The same, for a parameter of `T?` given a `T` or a list of `T`.
 native impl fn map<...Ps, ...As, const key: str = "key">{
@@ -76,6 +79,7 @@ native impl fn map<...Ps, ...As, const key: str = "key">{
           && each arg in arg_keys(As) { As[arg] in {Ps[arg], strip_null(Ps[arg]),
                                                    list<Ps[arg]>, list<strip_null(Ps[arg])>} }
           && !each arg in arg_keys(As) { As[arg] in {Ps[arg], list<Ps[arg]>} }
+          && (!(key in arg_keys(Ps)) || Ps[key] == i64)
 
 # Tree, over a list: the members in order, in any grouping.
 native impl fn reduce<V, const associative: bool = associative(f)>(

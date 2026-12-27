@@ -180,7 +180,9 @@ Status:
 test value_map_takes_given_keys {
     assert chosen_sums({"x": 1, "y": 2}, {"y": 10}, {"y", "q"}) == {"y": 12, "q": 0}
     assert chosen_sums({"x": 1}, {:}, {,}) == {:}
+    assert chosen_sums({"x": 1}, {"x": 10}, {,}) == {:}
     assert chosen_of_one({"x": 1, "y": null}, {"x", "y", "q"}) == {"x": 1, "y": 0, "q": 0}
+    assert chosen_of_one({"x": 1, "y": null}, {"q",}) == {"q": 0}
 }
 
 const fn mapped_right_or(first: i64, second: i64?) -> i64 => first + mapped_or_zero(second)
@@ -262,10 +264,10 @@ const fn even_members(members: list<i64>) -> list<i64?> => map(mapped_even, memb
 
 /**
 A parameter of `T?` takes a `T` whole and splits a collection of `T` or of
-`T?`, and a function may give null.
+`T?`, and a function may give null. A null result keeps its dictionary key.
 
 Rules:
-    MAP-11, MAP-2
+    MAP-11, MAP-2, COLL-2
 
 Status:
     agreed
@@ -274,6 +276,11 @@ test value_map_takes_nullable_members {
     assert nullable_sums([1, null], 5) == [6, 5]
     assert pair_nullable_sums([1, null], [10, 20]) == [11, 20]
     assert even_members([1, 2]) == [null, 2]
+    let numbers: dict<str, i64> = {"odd": 1, "even": 2}
+    let mapped: dict<str, i64?> = map(mapped_even, numbers)
+    assert has(mapped, "odd") && has(mapped, "even")
+    assert mapped["odd"] == null
+    assert mapped["even"] == 2
 }
 
 const fn quotients(divisors: list<i64>) -> list<i64> => map(mapped_quotient, divisors)
