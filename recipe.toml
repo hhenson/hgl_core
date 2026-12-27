@@ -3,8 +3,8 @@
 # v2 does not read this file: its recipe is recipes/hgl_core.toml. Written from that
 # recipe's active revision 808443. Until v3 replaces v2, a change there comes here too.
 #
-# v3 does not read `paths` yet (hgl-ai#3548). They are v2's, with this file and tests.toml
-# in place of recipes/.
+# Keep the compiler's paths in sync with all consumers in tests.toml. A step cannot
+# declare a dependency on a step in the other file.
 repo = "hgl_core"
 unit = "repository"
 env = { HGL_HGRAPH_REPO = "hgraph", HGL_HGRAPH_TAG_FILE = "compiler:HGRAPH_TAG", HGL_HGRAPH_SCRIPTS_TREE = "56c6933602461867638b8f0f39f5d9ed6121c58d", CARGO_TERM_COLOR = "never" }
@@ -174,6 +174,7 @@ cat > "$t/core-conformance-cpp" <<'SH'
 # own list of unsupported cases, with that reason.
 set -eu
 gaps=toolchain/unsupported_cases.toml
+[ -f "$gaps" ] || { echo "core-conformance-cpp: missing unsupported list at $gaps" >&2; exit 1; }
 out="$HGL_AI_BUILD_DIR/core-conformance-cpp.out"
 set +e
 toolchain/bin/hgl test hgl tests/core_conformance --target hgraph >"$out" 2>&1
@@ -228,10 +229,26 @@ chmod +x "$t/with-sdk" "$t/core-conformance-cpp"
 tar -cf "$HGL_AI_BUILD_DIR/hgl.tar" hgl -C "$pack" \
   toolchain/bin toolchain/unsupported_cases.toml toolchain/with-sdk toolchain/core-conformance-cpp
 tar -cf "$HGL_AI_BUILD_DIR/sdk.tar" -C "$pack" toolchain/sdk
+# Check both archives before collection. The builder fails the step if a file
+# exceeds the remaining artifact budget (hgl-ai#3897).
+tar -tf "$HGL_AI_BUILD_DIR/hgl.tar" hgl toolchain/bin/hgl toolchain/unsupported_cases.toml \
+  toolchain/with-sdk toolchain/core-conformance-cpp >/dev/null
+tar -tf "$HGL_AI_BUILD_DIR/sdk.tar" toolchain/sdk/hgl-sdk.txt >/dev/null
 rm -rf "$src" "$target" "$pack"
 '''
 platforms = ["linux", "macos"]
-paths = ["hgl/**", "native/**", "tests/**/*.hgl", "scripts/check_core_bodies.py", "scripts/test_check_core_bodies.py", "scripts/known_redirectable_calls.json", "recipe.toml", "tests.toml"]
+paths = [
+  "hgl/**",
+  "native/**",
+  "tests/**/*.hgl",
+  "tests/core_conformance/run_output.json",
+  "scripts/check_run_output.py",
+  "scripts/check_core_bodies.py",
+  "scripts/test_check_core_bodies.py",
+  "scripts/known_redirectable_calls.json",
+  "recipe.toml",
+  "tests.toml",
+]
 cargo_group = "compiler"
 parallel_safe = true
 memory_per_job_mib = 512
