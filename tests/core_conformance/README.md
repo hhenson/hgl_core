@@ -32,6 +32,7 @@ source is `hgl/`.
 | `join` | Separator configuration in the list and positional-pack forms |
 | `mapping` | Fixed-size and keyed mapping, callback arguments and lifetimes, fixed-size reduction and growing ordered folds |
 | `value_mapping` | `map` in value code: each collection, whole arguments, the key or position, each join, given `keys`, null members, a function that fails, and the graph form beside it |
+| `reduction_members` | Composite tree zeros with and without positions. The compiler checks the graph fixtures for partial members and growing-list gaps. It neither checks nor runs their `no-run` traces (hgl-compiler#1605 and #2587). |
 | `value_reduction` | `reduce` in value code: each collection and form, no member with and without `zero`, the laws given, and a combiner that fails |
 | `dense_traces` | Empty frames, leading and trailing silence, and recording through the last publication |
 | `recorded_ticks` | Absolute recording times for published nullable deltas |
