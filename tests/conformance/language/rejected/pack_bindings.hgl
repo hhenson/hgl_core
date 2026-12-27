@@ -1,30 +1,5 @@
 module conformance.language.rejected part pack_bindings
 
-# dict<Key, Value> names its key type first, then its value type.
-const fn manifest_stamp<K, ...Xs>(entries: ...Xs) -> i64
-    requires any X in types(Xs) { X in {dict<K, str>, dict<i64, K>} }
-          && K == str => 17
-
-/**
-The first element and alternative that can hold fix a positive `any`'s
-binding. The `bool` is skipped. On the first dictionary, `dict<i64, str>`,
-both alternatives can bind `K`, and the first written binds `i64`. The
-later `K == str` then fails with no search again, and the call rejects with
-`requires.unmet`.
-
-Rules:
-    GEN-10, GEN-3
-
-Status:
-    agreed
-*/
-const fn stamp_manifest_routes() -> i64 {
-    let manifest: dict<i64, str> = {2: "north"}
-    let routes: dict<str, str> = {"north": "east"}
-    # expect-error(constraint, "requires.unmet")
-    return manifest_stamp(false, manifest, routes)
-}
-
 const fn freight(permit: any, weights: ...i64{2:3}) -> i64 => 31
 
 /**

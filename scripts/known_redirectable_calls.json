@@ -1,6 +1,0 @@
-{
-  "version": 1,
-  "tracking_issue": "https://github.com/hhenson/hgl_core/issues/203",
-  "notes": "Pre-existing exported-operator calls in hgl/core/ answered only by generic core candidates (GEN-5). New redirectable calls fail validation immediately; fixed sites fail as stale entries until removed here.",
-  "entries": []
-}

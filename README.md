@@ -105,13 +105,10 @@ fragment can also exclude its pending operation from a second compilation of
 the supported remainder. Run its regression
 suite with `python3 -B scripts/test_check_spec_accepted.py`.
 
-Run `python3 scripts/check_core_bodies.py` (with `hgl` on `PATH` or `--hgl`) to
-audit core HGL bodies in `hgl/`, and the `expect` conditions, defaults and
-constant values of its declarations, for exported-operator calls that a concrete
-program candidate can redirect under GEN-5 (`scripts/known_redirectable_calls.json`
-tracks pre-existing sites under #203; pass `--no-baseline` for the full list and
-`--check-switch-eq` for CTRL-6 `switch` checks). Run
-`python3 scripts/test_check_core_bodies.py` for the checker's regression suite.
+Run `hgl check --open-calls hgl` to list operator calls a program could
+redirect (CORE-11). The compiler reports findings in JSON. The gate runs
+`python3 -B scripts/check_open_calls.py hgl` and fails on any `open` or
+`undecided` call.
 
 Run `python3 -B scripts/check_case_names.py HEAD...` (or `--pulls` for every
 fetched `refs/pull/N/head`) before a batch opens and at Ready of a case pull
