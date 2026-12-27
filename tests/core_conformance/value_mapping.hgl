@@ -346,3 +346,105 @@ test wired_map_keeps_its_children {
     assert eval wired_doubled(members: [[1, 2], delta<list<i64>>(updated: {1: 5})]) ==
         [[2, 4], delta<list<i64>>(updated: {1: 10})]
 }
+
+const fn mapped_length(id: str) -> i64 => len(id)
+
+const fn mapped_length_by(id: str, by: i64) -> i64 => len(id) * by
+
+const fn mapped_key_and_member(key: str, id: str) -> str => key + id
+
+const fn mapped_length_or(id: str?, size: i64?) -> i64 =>
+    if id == null { mapped_or_zero(size) } else { len(id) * 100 + mapped_or_zero(size) }
+
+const fn mapped_two_ids(first: str, second: str) -> str => first + second
+
+const fn mapped_held(id: str, all: set<str>) -> bool => has(all, id)
+
+struct MappedPair {
+    first: i64
+    second: i64
+}
+
+const fn mapped_pair_first(pair: MappedPair) -> i64 => pair.first
+
+/**
+A set reads as the dictionary that has each member as the entry of its own key.
+
+A second set, for a parameter of its own type, goes whole and joins nothing.
+
+Rules:
+    MAP-11, MAP-2, MAP-5, MAP-9
+
+Status:
+    agreed
+*/
+test value_map_over_a_set {
+    let wanted: set<str> = {"a", "bb"}
+    let none: set<str> = {,}
+    let pairs: set<MappedPair> = {MappedPair(first: 1, second: 2), MappedPair(first: 3, second: 4)}
+    assert map(mapped_length, wanted) == {"a": 1, "bb": 2}
+    assert map(mapped_length, none) == {:}
+    assert map(mapped_length_by, wanted, 3) == {"a": 3, "bb": 6}
+    assert map(mapped_key_and_member, wanted) == {"a": "aa", "bb": "bbbb"}
+    assert map(mapped_pair_first, pairs) ==
+        {MappedPair(first: 1, second: 2): 1, MappedPair(first: 3, second: 4): 3}
+    assert map(mapped_held, wanted, {"a",}) == {"a": true, "bb": false}
+}
+
+/**
+A set takes part in a join, beside a dictionary and beside another set, and a key
+that it lacks gives null.
+
+Rules:
+    MAP-11, MAP-5, MAP-2
+
+Status:
+    agreed
+*/
+test value_map_joins_a_set {
+    let wanted: set<str> = {"a", "bb"}
+    let sizes: dict<str, i64> = {"bb": 5, "z": 1}
+    assert map(mapped_length_by, wanted, sizes) == {"bb": 10}
+    assert map{join: .outer}(mapped_length_or, wanted, sizes) == {"a": 100, "bb": 205, "z": 1}
+    assert map{join: .left}(mapped_length_or, wanted, sizes) == {"a": 100, "bb": 205}
+    assert map(mapped_two_ids, wanted, {"a", "z"}) == {"a": "aa"}
+    assert map{keys: {"a", "q"}}(mapped_length_or, wanted, sizes) == {"a": 100, "q": 0}
+}
+
+/**
+A key that a set lacks fails the call where the parameter takes no null.
+
+Rules:
+    MAP-11, MAP-5
+
+Status:
+    proposed
+*/
+test value_map_reads_a_member_that_is_not_there {
+    let wanted: set<str> = {"a", "bb"}
+    assert raises("value.missing_key") { map{join: .outer}(mapped_two_ids, wanted, {"a", "z"}) }
+    assert raises("value.missing_key") { map{keys: {"q",}}(mapped_length, wanted) }
+    assert map{keys: {"bb",}}(mapped_length, wanted) == {"bb": 2}
+}
+
+const fn mapped_member_of<T>(member: T, all: set<T>) -> bool => has(all, member)
+
+const fn mapped_beside<T>(id: str, other: T) -> T => other
+
+/**
+A function given bare takes a set whole beside a split dictionary. Beside a split
+set it takes a dictionary by its entries.
+
+Rules:
+    MAP-11, MAP-2
+
+Status:
+    proposed
+*/
+test value_map_gives_a_bare_function_a_set {
+    let wanted: set<str> = {"a", "bb"}
+    let sizes: dict<str, i64> = {"bb": 5, "z": 1}
+    assert map(mapped_member_of, sizes, {1, 2}) == {"bb": false, "z": true}
+    let entries = map(mapped_beside, wanted, sizes)
+    assert entries == {"bb": 5}
+}
