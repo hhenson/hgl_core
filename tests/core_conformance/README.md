@@ -25,6 +25,7 @@ source is `hgl/`.
 | `cmp_result_always_equal` | Isolated module (`core_conformance.cmp_result_always_equal`) checking OPS-12 defaults with a test-scoped `eq_(CmpResult, CmpResult)` returning true |
 | `identity_arithmetic` | Addition and subtraction under the identity policy, null operands, `atomic` operands, ordinary lifting and generic candidates |
 | `lists` | Append, extend, independence of an earlier list value, and an index outside a list |
+| `slices` | `slice` of a `str`, a `bytes`, a list and a program's type: against Python's slices, ends and steps at the limits of an `i64`, a step of 0, each `closed`, joined `bytes`, and what the lifted call waits for and publishes |
 | `collection_operations` | `len` of lists, fixed lists, sets, dictionaries, `str` and `bytes`, `has` of dictionaries and sets, `remove` on places and node `state`, and lifted `has` and `len` |
 | `collection_construction` | `make_set_` and `make_dict_` called by name with values and lifted over connections |
 | `collection_arithmetic` | Module of its own (`core_conformance.collection_arithmetic`), since `identity_arithmetic` declares a `+` for the same collections: `+` of lists, of a list and an entry, of sets, of a set and a member and of dictionaries, `-` of sets, of a set and a member and of dictionaries, their compound forms, lifted, under `.identity` and in a reduction |
@@ -32,6 +33,7 @@ source is `hgl/`.
 | `join` | Separator configuration in the list and positional-pack forms |
 | `mapping` | Fixed-size and keyed mapping, callback arguments and lifetimes, fixed-size reduction and growing ordered folds |
 | `value_mapping` | `map` in value code: each collection, whole arguments, the key or position, each join, given `keys`, null members, a function that fails, and the graph form beside it |
+| `reduction_members` | Composite tree zeros with and without positions. The compiler checks the graph fixtures for partial members and growing-list gaps. It neither checks nor runs their `no-run` traces (hgl-compiler#1605 and #2587). |
 | `value_reduction` | `reduce` in value code: each collection and form, no member with and without `zero`, the laws given, and a combiner that fails |
 | `dense_traces` | Empty frames, leading and trailing silence, and recording through the last publication |
 | `recorded_ticks` | Absolute recording times for published nullable deltas |

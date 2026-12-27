@@ -1,0 +1,11 @@
+module core part slice_natives
+
+# The parts core's candidates of `slice` are written with (IDX-10). None is
+# exported. The ends come last, as parameters that may be null do (UNIT-8).
+
+native const fn slice_str(text: str, step: i64, closed: ClosedEnds, begin: i64?, end: i64?) -> str
+native const fn slice_bytes(data: bytes, step: i64, closed: ClosedEnds, begin: i64?, end: i64?) -> bytes
+
+# The first position a slice of `values` takes and how many it takes, both 0
+# where it takes none.
+native const fn slice_walk<T>(values: list<T>, step: i64, closed: ClosedEnds, begin: i64?, end: i64?) -> tuple<i64, i64>
