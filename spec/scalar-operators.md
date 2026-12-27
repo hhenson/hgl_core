@@ -100,7 +100,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   call `any_`. Core's candidates apply `and_` or `or_` from left to right.
   In value and runtime code a symbol short-circuits, a chain as well as
   a single link. A call by name evaluates every argument in written
-  order (EXPR-2, EXPR-6, EXPR-20).
+  order (EXPR-2, EXPR-6, EXPR-20). A link that carries a configuration
+  is a call of its own: it joins no chain, and evaluates both its
+  operands (EXPR-20). Core's own candidates have no option, so such a
+  link calls a candidate of a program or a library.
 - **OPS-6.** Core's conversions yield what the third table below says.
   The text of a number is all of the text: nothing stands before or
   after it, a space among them. The text a number converts to converts back
