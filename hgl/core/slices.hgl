@@ -1,0 +1,210 @@
+module core part slices
+
+/**
+Which of the elements at its two ends a slice takes: the `closed` option of `slice`.
+
+It is a configuration parameter, written in braces on the call:
+`slice{closed: .both}(row, 2, 4)`. With none given it is `.begin`, and a
+slice in brackets always has that. It says whether the elements at `begin`
+and at `end` are taken where the walk comes to them. An element is left out
+at the position written, and not at the nearest one: where `begin` is null
+or outside the row, the first element the walk meets is taken. An `end` that
+the walk steps over is not taken.
+
+Examples:
+    ~~~hgl
+    let row = [0, 1, 2, 3, 4, 5]
+    assert slice(row, 1, 3) == [1, 2]
+    assert slice{closed: .end}(row, 1, 3) == [2, 3]
+    assert slice{closed: .both}(row, 1, 3) == [1, 2, 3]
+    assert slice{closed: .neither}(row, 1, 3) == [2]
+    ~~~
+
+    A begin outside the row leaves nothing out.
+
+    ~~~hgl
+    let row = [0, 1, 2, 3, 4, 5]
+    assert slice{closed: .end}(row, 10, null, -2) == [5, 3, 1]
+    ~~~
+
+Rules:
+    IDX-10, EXPR-35, GEN-19f
+*/
+export enum ClosedEnds {
+    /**
+    The element at `begin` is taken and the one at `end` is not; it is the default.
+
+    Rules:
+        IDX-10
+    */
+    begin,
+    /**
+    The element at `end` is taken and the one at `begin` is not.
+
+    Rules:
+        IDX-10
+    */
+    end,
+    /**
+    The elements at `begin` and at `end` are both taken.
+
+    Rules:
+        IDX-10
+    */
+    both,
+    /**
+    Neither the element at `begin` nor the one at `end` is taken.
+
+    Rules:
+        IDX-10
+    */
+    neither,
+}
+
+/**
+Take the elements of a row from one position to another: `row[1:3]` is `slice(row, 1, 3)`.
+
+Brackets are the usual form, `row[1:3]`, `row[-2:]` or `row[::2]`, and what is
+left out there is left out in the call. The call by name is for `closed`. The
+elements are those that Python's slice takes. The walk begins at `begin`, goes
+on by `step` positions at a time, and stops before it reaches or passes `end`,
+or where it leaves the row. No element is asked for outside the row, so a
+slice can be short or empty and never fails for where its ends are.
+
+| Given | Meaning |
+| --- | --- |
+| `begin` or `end` below zero | Counted from the row's end: -1 is the last position |
+| `begin` null or left out | The first position, or the last for a `step` below zero |
+| `end` null or left out | Beyond the row's other end |
+| `begin` before the row on the way | The walk begins at the first position in the row: of six elements `slice(row, 10, null, -2)` takes 5, 3 and 1 |
+| `step` below zero | The walk goes back |
+
+| Row | Slice | A position counts |
+| --- | --- | --- |
+| `str` | `str` | Unicode scalar values; the call walks the text from its start |
+| `bytes` | `bytes` | Octets |
+| `list<T>` | `list<T>` | Entries |
+| `list<T, N>` | `list<T>`, or a `list<T, M>` as below | Entries |
+
+The slice of a `list<T, N>` can have a size, where its ends, `step` and
+`closed` are compile-time constants that take M entries:
+
+- Of an ordinary list it is a `list<T, M>` where one is expected, and else a
+  `list<T>`.
+- Of a connection it is always a `list<T, M>`: the children taken, with no
+  node.
+
+On the hgraph target a slice of a `bytes` with a `step` of 1 shares the row's
+blocks, but for a piece at either end that is at most an eighth of its block,
+which is copied. No program may rely on where a block ends.
+
+A window's slice is its list's, and a tuple's is a tuple the compiler
+gives, whose ends, `step` and `closed` are compile-time constants. A program
+gives its own type slices by a candidate of `slice`, which says itself what
+its ends and its step mean. A generic function that wants its own type back
+asks for it: `requires slice(S, i64) -> S`.
+
+Type Args:
+    S: The type of the row. It is inferred.
+    R: The type of the slice. It is inferred.
+
+Args:
+    sequence: The row whose elements are taken.
+    begin: The position the walk begins at.
+    end: The position it stops before.
+    step: How many positions it goes on by. It is 1 when none is given.
+
+Options:
+    - `closed`: which of the elements at `begin` and at `end` are taken, a
+      `ClosedEnds`. It is `.begin` when none is given. Every row takes it. A
+      call writes it in braces, `slice{closed: .both}(row, 2, 4)`.
+
+Returns:
+    The elements taken, in the order of the walk.
+
+Raises:
+    - `numeric.out_of_range`: `step` is 0 as the program runs, for an empty
+      row too. A `step` that is a compile-time constant 0 does not compile
+      (`slice.step`). For a type of a program's own its candidate says what a
+      step of 0 is.
+
+Ticks:
+    - A lifted call is made when any connection it is given ticks and those
+      it waits for are valid. Each call publishes: an equal `str` or `bytes`
+      ticks, and an empty list after an empty list does not.
+    - Where a `list<T, N>` is a connection and the ends, `step` and `closed`
+      are not, no call is made: the slice ticks when one of the children it
+      takes does. One that takes none ticks once, when the graph starts.
+
+Validity:
+    - The row of a lifted call must be valid, and a `list<T, N>` or a window
+      all valid. So must each struct, tuple, `list<T, N>` or window in it that
+      is valid.
+    - A `begin` of type `i64` is waited for, and with it an `end` of type
+      `i64`: `slice(row, n)` and `slice(row, m, n)`.
+    - An `end` without a `begin`, and a `step`, are not:
+      `slice(row, end: n)` goes to the row's end, and `slice(row, step: n)`
+      has a step of 1, until `n` has a value. Brackets wait, `row[:n]` and
+      `row[::n]` (GEN-21h).
+    - An end of type `i64?` that has no value is a null in both forms.
+
+Examples:
+    ~~~hgl
+    let row = [0, 1, 2, 3, 4, 5]
+    assert slice(row, 1, 3) == [1, 2]
+    assert slice(row, -2) == [4, 5]
+    assert slice(row, step: -2) == [5, 3, 1]
+    assert slice{closed: .end}(row, 0, 5, 2) == [2, 4]
+    ~~~
+
+    Ends outside the row take what there is of it.
+
+    ~~~hgl
+    assert slice("abcdef", 4, 99) == "ef"
+    assert slice("née", end: 2) == "né"
+    assert slice(convert<bytes>("PING"), 1, 3) == convert<bytes>("IN")
+    assert slice([1, 2, 3], 3, 1) == []
+    ~~~
+
+    A begin is waited for, and an end alone is not.
+
+    ~~~hgl
+    fn after(line: str, n: i64) -> str => slice(line, n)
+    fn before(line: str, n: i64) -> str => slice(line, end: n)
+    assert eval after(line: ["abc", _], n: [_, 1]) == [_, "bc"]
+    assert eval before(line: ["abc", _], n: [_, 1]) == ["abc", "a"]
+    ~~~
+
+Rules:
+    IDX-10, EXPR-35, GEN-19f, GEN-21h, FN-6, FN-11, TYPE-24
+*/
+export operator slice<S, R>{closed: ClosedEnds = .begin}(sequence: S, begin: i64? = null, end: i64? = null, step: i64 = 1) -> R
+
+# Three candidates for each row: a lifted call waits for an end that is an
+# `i64` parameter with no default (FN-11).
+
+impl const fn slice{closed: ClosedEnds = .begin}(sequence: str, begin: i64? = null, end: i64? = null, step: i64 = 1) -> str =>
+    slice_str(sequence, step, closed, begin, end)
+impl const fn slice{closed: ClosedEnds = .begin}(sequence: str, begin: i64, end: i64? = null, step: i64 = 1) -> str =>
+    slice_str(sequence, step, closed, begin, end)
+impl const fn slice{closed: ClosedEnds = .begin}(sequence: str, begin: i64, end: i64, step: i64 = 1) -> str =>
+    slice_str(sequence, step, closed, begin, end)
+
+impl const fn slice{closed: ClosedEnds = .begin}(sequence: bytes, begin: i64? = null, end: i64? = null, step: i64 = 1) -> bytes =>
+    slice_bytes(sequence, step, closed, begin, end)
+impl const fn slice{closed: ClosedEnds = .begin}(sequence: bytes, begin: i64, end: i64? = null, step: i64 = 1) -> bytes =>
+    slice_bytes(sequence, step, closed, begin, end)
+impl const fn slice{closed: ClosedEnds = .begin}(sequence: bytes, begin: i64, end: i64, step: i64 = 1) -> bytes =>
+    slice_bytes(sequence, step, closed, begin, end)
+
+impl const fn slice<T>{closed: ClosedEnds = .begin}(sequence: list<T>, begin: i64? = null, end: i64? = null, step: i64 = 1) -> list<T> =>
+    walked(sequence, step, slice_walk(sequence, step, closed, begin, end))
+impl const fn slice<T>{closed: ClosedEnds = .begin}(sequence: list<T>, begin: i64, end: i64? = null, step: i64 = 1) -> list<T> =>
+    walked(sequence, step, slice_walk(sequence, step, closed, begin, end))
+impl const fn slice<T>{closed: ClosedEnds = .begin}(sequence: list<T>, begin: i64, end: i64, step: i64 = 1) -> list<T> =>
+    walked(sequence, step, slice_walk(sequence, step, closed, begin, end))
+
+# The entries a walk takes: `taken` has its first position and their number.
+# Every position is in the list, so none overflows.
+const fn walked<T>(entries: list<T>, step: i64, taken: tuple<i64, i64>) -> list<T> =>
+    [for index in 0..<taken[1]: entries[taken[0] + index * step]]
