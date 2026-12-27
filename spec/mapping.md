@@ -691,8 +691,10 @@ of `T?`.
   has `a`'s. Its wakes and publications follow SET-2. If `b` first gives
   `{"sat",}` while `a` is invalid, the call publishes a valid empty set.
   When `a` then gives `{"mon", "sat"}`, the call adds `mon`. A member of
-  the result is the value that `a` holds, also as it enters because `b` has
-  lost its key (COLL-11).
+  the result is the value that `a` holds as the member enters, also where it
+  enters because `b` has lost its key (COLL-11). It then stays while the
+  result has the key, as in SET-2: a switch of `a` to a set that has the
+  same keys, with other values, gives no tick.
 
 ## Examples
 

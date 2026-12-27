@@ -248,9 +248,13 @@ candidates of `make_set_` and `make_dict_` are written in HGL; that of
   does: for a list and a set by ASG-4's candidates, and for a dictionary by
   ASG-3's default, which is also what `-=` is of a set and of a dictionary.
 - **COLL-11.** Two values are one member of a set, or one key of a
-  dictionary, as the language says: where they are the same in every field
-  (TYPE-1), or in the parts that the collection's type names,
-  `set<Option with key {.id}>` (TYPE-25). A `compare_` or an `eq_` that a
+  dictionary, as the language says: where they are of one type, two structs
+  of one struct, and the same at every depth (TYPE-1), or, where the
+  collection's type names the parts of its key, the same in exactly those
+  (TYPE-25). Let `Share` and `Bond` inherit from `Instrument` and add no
+  field to its `id`. A share and a bond of one `id` are then two members of
+  a `set<Instrument>` and of a `set<Instrument with key {type, .id}>`, and
+  one of a `set<Instrument with key {.id}>`. A `compare_` or an `eq_` that a
   program declares for them does not count (OPS-12). `has`, `in_` and
   `remove` find what is held by any value of its key: where `low` and
   `high` have one `id`, `remove(held, high)` takes `low` out of `held`. An
@@ -265,8 +269,8 @@ candidates of `make_set_` and `make_dict_` are written in HGL; that of
   `a`'s.
 
   A call that is lifted writes its collection whole at each evaluation, and
-  a key that the node holds then keeps its value (TYPE-25, 5). So where `b`
-  alone had a key of `a + b` and `a` takes another value of it, the
+  a key that the node held before it then keeps its value (END-5). So where
+  `b` alone had a key of `a + b` and `a` takes another value of it, the
   published sum goes on holding `b`'s.
 
 ## Examples
@@ -461,7 +465,9 @@ test the_first_value_is_held {
     let book: dict<Option with key {.id}, i64> = make_dict_((low, 1), (high, 2))
     let later: dict<Option with key {.id}, i64> = {high: 3}
     assert book[high] == 2
-    for what, count in book + later {
+    let sum = book + later
+    assert len(sum) == 1
+    for what, count in sum {
         assert what == low
         assert count == 3
     }
