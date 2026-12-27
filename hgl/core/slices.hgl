@@ -82,8 +82,21 @@ slice can be short or empty and never fails for where its ends are.
 | Row | Slice | A position counts |
 | --- | --- | --- |
 | `str` | `str` | Unicode scalar values; the call walks the text from its start |
-| `bytes` | `bytes` | Octets; with a `step` of 1 the slice can share the row's octets |
-| `list<T>`, `list<T, N>` | `list<T>` | Entries |
+| `bytes` | `bytes` | Octets |
+| `list<T>` | `list<T>` | Entries |
+| `list<T, N>` | `list<T>`, or a `list<T, M>` as below | Entries |
+
+The slice of a `list<T, N>` can have a size, where its ends, `step` and
+`closed` are compile-time constants that take M entries:
+
+- Of an ordinary list it is a `list<T, M>` where one is expected, and else a
+  `list<T>`.
+- Of a connection it is always a `list<T, M>`: the children taken, with no
+  node.
+
+On the hgraph target a slice of a `bytes` with a `step` of 1 shares the row's
+blocks, but for a piece at either end that is at most an eighth of its block,
+which is copied. No program may rely on where a block ends.
 
 A window's slice is its list's, and a tuple's is a tuple the compiler
 gives, whose ends, `step` and `closed` are compile-time constants. A program
@@ -110,13 +123,23 @@ Returns:
     The elements taken, in the order of the walk.
 
 Raises:
-    - `numeric.out_of_range`: `step` is 0, for an empty row too.
+    - `numeric.out_of_range`: `step` is 0 as the program runs, for an empty
+      row too. A `step` that is a compile-time constant 0 does not compile
+      (`slice.step`). For a type of a program's own its candidate says what a
+      step of 0 is.
 
 Ticks:
-    A lifted call is made when any connection it is given ticks.
+    - A lifted call is made when any connection it is given ticks and those
+      it waits for are valid. Each call publishes: an equal `str` or `bytes`
+      ticks, and an empty list after an empty list does not.
+    - Where a `list<T, N>` is a connection and the ends, `step` and `closed`
+      are not, no call is made: the slice ticks when one of the children it
+      takes does. One that takes none ticks once, when the graph starts.
 
 Validity:
-    - The row must be valid.
+    - The row of a lifted call must be valid, and a `list<T, N>` or a window
+      all valid. So must each struct, tuple, `list<T, N>` or window in it that
+      is valid.
     - A `begin` of type `i64` is waited for, and with it an `end` of type
       `i64`: `slice(row, n)` and `slice(row, m, n)`.
     - An `end` without a `begin`, and a `step`, are not:
@@ -153,7 +176,7 @@ Examples:
     ~~~
 
 Rules:
-    IDX-10, EXPR-35, GEN-19f, GEN-21h, FN-6, FN-11
+    IDX-10, EXPR-35, GEN-19f, GEN-21h, FN-6, FN-11, TYPE-24
 */
 export operator slice<S, R>{closed: ClosedEnds = .begin}(sequence: S, begin: i64? = null, end: i64? = null, step: i64 = 1) -> R
 

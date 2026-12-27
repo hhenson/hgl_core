@@ -16,6 +16,9 @@ const fn all_but_first<S>(row: S) -> S
 fn from_begin(line: str, n: i64) -> str => slice(line, n)
 fn to_end(line: str, n: i64) -> str => slice(line, end: n)
 fn between(line: str, m: i64, n: i64) -> str => slice(line, m, n)
+fn between_entries(entries: list<i64>, m: i64, n: i64) -> list<i64> => slice(entries, m, n)
+fn between_octets(data: bytes, m: i64, n: i64) -> bytes => slice(data, m, n)
+fn both_ends(line: str, m: i64, n: i64) -> str => slice{closed: .both}(line, m, n)
 fn stepped(line: str, n: i64) -> str => slice(line, step: n)
 fn from_nullable(line: str, n: i64?) -> str => slice(line, n)
 fn entries_from(entries: list<i64>, n: i64) -> list<i64> => slice(entries, n)
@@ -217,9 +220,29 @@ Status:
 test a_lifted_slice_waits_for_its_begin {
     assert eval from_begin(line: ["abc", _, _], n: [_, 1, 2]) == [_, "bc", "c"]
     assert eval between(line: ["abc", _, _], m: [_, 1, _], n: [_, _, 2]) == [_, _, "b"]
+    assert eval between_entries(entries: [[1, 2, 3], _, _], m: [_, 1, _], n: [_, _, 2]) == [_, _, [2]]
+    assert eval between_octets(data: [convert<bytes>("PING"), _, _], m: [_, 1, _], n: [_, _, 3]) == [_, _, convert<bytes>("IN")]
     assert eval to_end(line: ["abc", _], n: [_, 1]) == ["abc", "a"]
     assert eval stepped(line: ["abc", _], n: [_, 2]) == ["abc", "ac"]
     assert eval from_nullable(line: ["abc", _], n: [_, 1]) == ["abc", "bc"]
     assert eval entries_from(entries: [[1, 2, 3], _], n: [_, 1]) == [_, [2, 3]]
     assert eval octets_from(data: [convert<bytes>("PING"), _], n: [_, 2]) == [_, convert<bytes>("NG")]
+}
+
+/**
+A lifted slice is made again when the row alone ticks, with the ends it was
+last given. An equal text is a tick, and an empty list after an empty list is
+none.
+
+Rules:
+    IDX-10
+
+Status:
+    agreed
+*/
+test a_lifted_slice_publishes_at_each_tick_of_its_row {
+    assert eval from_begin(line: ["abc", "xbc"], n: [1, _]) == ["bc", "bc"]
+    assert eval from_begin(line: ["abc", "abc", _, "x"], n: [_, 1, _, _]) == [_, "bc", _, ""]
+    assert eval both_ends(line: ["abcdef", _, "xy"], m: [1, 2, _], n: [2, _, _]) == ["bc", "c", ""]
+    assert eval entries_from(entries: [[1], [2], [3, 4]], n: [1, _, _]) == [[], _, [4]]
 }
