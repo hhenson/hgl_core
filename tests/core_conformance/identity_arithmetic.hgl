@@ -133,7 +133,7 @@ test identity_arithmetic_takes_an_integer_literal_as_a_price {
 # type, so its integers are `f64` here (EXPR-5, OPS-9). These graphs are checked
 # and no test runs them: the hgraph target does not write a constant connection
 # of these types yet (hgl-compiler#449).
-# `+` of a list and of a dictionary is core's (COLL-8). A candidate declared
+# `+` of a list, a set or a dictionary is core's (COLL-8). A candidate declared
 # outside a test would replace it in every module of the program, so the cases
 # that need another `+` declare it in a test.
 impl const fn sub_(lhs: list<f64>, rhs: list<f64>) -> list<f64> => lhs

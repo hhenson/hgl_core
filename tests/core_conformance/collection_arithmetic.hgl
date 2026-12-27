@@ -206,6 +206,228 @@ test compound_forms_assign_the_result {
     assert seen == [1, 2, 3, 4]
 }
 
+/**
+Two sets give the members either has, and a set and a member the set with that
+member.
+
+A member already there changes nothing. Neither operand changes.
+
+Rules:
+    COLL-8
+
+Status:
+    agreed
+*/
+test sets_are_united {
+    let marks: set<i64> = {1, 2}
+    let others: set<i64> = {2, 3}
+    let none: set<i64> = {,}
+    let all: set<i64> = {1, 2, 3}
+    let before: set<i64> = {1, 2}
+    assert marks + others == all
+    assert others + marks == all
+    assert marks + none == marks
+    assert none + marks == marks
+    assert marks + 3 == all
+    assert marks + 2 == marks
+    assert marks == before
+}
+
+/**
+Two sets differ by the members the left has and the right has not.
+
+Rules:
+    COLL-9
+
+Status:
+    agreed
+*/
+test sets_are_subtracted {
+    let marks: set<i64> = {1, 2}
+    let others: set<i64> = {2, 3}
+    let none: set<i64> = {,}
+    let mine: set<i64> = {1,}
+    let before: set<i64> = {1, 2}
+    assert marks - others == mine
+    assert marks - none == marks
+    assert none - marks == none
+    assert marks - marks == none
+    assert marks == before
+}
+
+/**
+A set less a member is the set without it, and one it has not leaves it as it
+was.
+
+Rules:
+    COLL-9
+
+Status:
+    proposed
+*/
+test a_member_is_taken_from_a_set {
+    let marks: set<i64> = {1, 2}
+    let mine: set<i64> = {1,}
+    assert marks - 2 == mine
+    assert marks - 3 == marks
+}
+
+/**
+A set written out on the right is read as the left's type, an empty one too.
+
+Rules:
+    COLL-8, COLL-9, EXPR-9
+
+Status:
+    proposed
+*/
+test a_set_literal_takes_the_type_of_the_left {
+    let marks: set<i64> = {1, 2}
+    let all: set<i64> = {1, 2, 3}
+    let mine: set<i64> = {1,}
+    assert marks + {,} == marks
+    assert marks + [] == marks
+    assert marks + {2, 3} == all
+    assert marks - {,} == marks
+    assert marks - [] == marks
+    assert marks - {2, 3} == mine
+
+    let pairs: set<tuple<i64, i64?>> = {(1, 2),}
+    let more: set<tuple<i64, i64?>> = {(1, 2), (1, null)}
+    assert pairs + {(1, null),} == more
+}
+
+/**
+A set of sets is united with another, and takes a set as a member.
+
+Rules:
+    COLL-8
+
+Status:
+    agreed
+*/
+test a_set_is_added_to_a_set_of_sets {
+    let one: set<i64> = {1,}
+    let two: set<i64> = {2,}
+    let first: set<set<i64>> = {one,}
+    let second: set<set<i64>> = {two,}
+    let both: set<set<i64>> = {one, two}
+    assert first + second == both
+    assert first + two == both
+    assert both - second == first
+}
+
+/**
+Empty brackets added to a set of lists are the list, and so its member.
+
+A set reading also fits, and the compiler warns of it
+(`operator.sequence_reading`).
+
+Rules:
+    COLL-8, GEN-5
+
+Status:
+    agreed
+*/
+test empty_brackets_are_a_member_of_a_set_of_lists {
+    let one: list<i64> = [1]
+    let none: list<i64> = []
+    let rows: set<list<i64>> = {one,}
+    let both: set<list<i64>> = {one, none}
+    assert rows + [] == both
+}
+
+/**
+A set is taken from a set of sets as a member.
+
+Rules:
+    COLL-9
+
+Status:
+    proposed
+*/
+test a_set_is_taken_from_a_set_of_sets {
+    let one: set<i64> = {1,}
+    let two: set<i64> = {2,}
+    let first: set<set<i64>> = {one,}
+    let both: set<set<i64>> = {one, two}
+    assert both - two == first
+    assert first - two == first
+}
+
+/**
+`+=` and `-=` of a set assign what `+` and `-` give.
+
+Rules:
+    COLL-10, ASG-3, ASG-4
+
+Status:
+    agreed
+*/
+test compound_forms_assign_a_set {
+    var marks: set<i64> = {1, 2}
+    let before = marks
+    let others: set<i64> = {2, 3}
+    let all: set<i64> = {1, 2, 3, 4}
+    let left: set<i64> = {1, 4}
+    let first: set<i64> = {1, 2}
+    marks += others
+    marks += 4
+    assert marks == all
+    marks -= others
+    assert marks == left
+    assert before == first
+}
+
+fn sets_wired(left: set<i64>, right: set<i64>) -> set<i64> => left + right
+
+fn sets_less(left: set<i64>, right: set<i64>) -> set<i64> => left - right
+
+fn member_wired(left: set<i64>, right: i64) -> set<i64> => left + right
+
+/**
+A sum and a difference of two sets, and a sum with a member, given connections
+are lifted, and publish nothing until both operands are valid.
+
+Each publishes its change from the set held, and one that leaves it as it was
+is no tick.
+
+Rules:
+    COLL-10, COLL-8, COLL-9, FN-6, FN-11, TIME-7
+
+Status:
+    agreed
+*/
+test a_set_sum_and_difference_are_lifted {
+    let three_added = delta<set<i64>>(added: {3,})
+    assert eval sets_wired(left: [{1, 2}, _, _, three_added], right: [_, {2,}, three_added, _]) ==
+        [_, {1, 2}, three_added, _]
+    assert eval sets_less(left: [{1, 2}, _, _], right: [_, {2,}, delta<set<i64>>(removed: {2,})]) ==
+        [_, {1,}, delta<set<i64>>(added: {2,})]
+    assert eval member_wired(left: [{1, 2}, _, _], right: [_, 3, 2]) ==
+        [_, {1, 2, 3}, delta<set<i64>>(removed: {3,})]
+}
+
+fn sets_identity(left: set<i64>, right: set<i64>) -> set<i64> =>
+    left +{invalid: .identity} right
+
+/**
+Under `.identity` a sum of two sets gives the one that is valid, and unites the
+two when both are.
+
+Rules:
+    COLL-10, OPS-9
+
+Status:
+    agreed
+*/
+test a_set_sum_under_identity_gives_the_valid_operand {
+    assert eval sets_identity(left: [{1,}, _], right: [_, {2,}]) ==
+        [{1,}, delta<set<i64>>(added: {2,})]
+    assert eval sets_identity(left: [_, {1,}], right: [{2,}, _]) ==
+        [{2,}, delta<set<i64>>(added: {1,})]
+}
+
 fn lists_wired(left: list<i64>, right: list<i64>) -> list<i64> => left + right
 
 fn entry_wired(left: list<i64>, right: i64) -> list<i64> => left + right
@@ -450,7 +672,8 @@ const fn joined_sizes<T, N, M>(first: list<T, N>, second: list<T, M>) -> list<T,
 A list of a fixed size whose entries are lists is joined as any list is, to
 one of a fixed size or to one that grows, and takes a list as its last entry.
 
-An inner list of a fixed size is added whole too.
+An inner list of a fixed size is added whole too. For rows of size zero,
+a result size or a typed right operand distinguishes append from join.
 
 Rules:
     COLL-8, GEN-7
@@ -495,6 +718,22 @@ test a_fixed_list_of_lists_is_joined {
     let fixed_rows: list<list<i64, 2>, 1> = [[1, 2]]
     let more_rows: list<list<i64, 2>, 2> = fixed_rows + [3, 4]
     assert more_rows == [[1, 2], [3, 4]]
+
+    let empty_rows: list<list<i64, 0>, 2> = [[], []]
+    let joined_empty: list<list<i64, 0>, 2> = empty_rows + []
+    let appended: list<list<i64, 0>, 3> = empty_rows + []
+    assert joined_empty == empty_rows
+    assert appended == [[], [], []]
+    let empty_row: list<i64, 0> = []
+    let no_rows: list<list<i64, 0>, 0> = []
+    let with_empty_row = empty_rows + empty_row
+    let with_no_rows = empty_rows + no_rows
+    assert with_empty_row == appended
+    assert with_no_rows == joined_empty
+    let growing_entry: list<list<i64, 0>> = empty_rows + empty_row
+    let growing_join: list<list<i64, 0>> = empty_rows + no_rows
+    assert growing_entry == [[], [], []]
+    assert growing_join == [[], []]
 }
 
 fn fixed_wired(left: list<i64, 2>, right: list<i64, 1>) -> list<i64, 3> => left + right

@@ -133,10 +133,13 @@ fn runtime_eq_f64(lhs: f64, rhs: f64) -> bool => lhs == rhs
 fn runtime_ne_f64(lhs: f64, rhs: f64) -> bool => lhs != rhs
 fn runtime_eq_abs(lhs: f64, rhs: f64) -> bool => lhs =={abs: 0.01} rhs
 fn runtime_eq_rel(lhs: f64, rhs: f64) -> bool => lhs =={rel: 0.01} rhs
+fn runtime_ne_rel(lhs: f64, rhs: f64) -> bool => lhs !={rel: 0.01} rhs
 fn runtime_invalid_eq(lhs: f64, rhs: f64) -> bool => lhs =={abs: -0.01} rhs
 fn runtime_invalid_ne(lhs: f64, rhs: f64) -> bool => lhs !={rel: -0.01} rhs
 fn runtime_nonfinite_tolerance(lhs: f64, rhs: f64) -> bool =>
     lhs =={abs: CONST_POS_INF} rhs
+fn runtime_nan_abs(lhs: f64, rhs: f64) -> bool => lhs =={abs: CONST_NAN} rhs
+fn runtime_infinite_rel(lhs: f64, rhs: f64) -> bool => lhs !={rel: CONST_POS_INF} rhs
 fn runtime_lt(lhs: i64, rhs: i64) -> bool => lhs < rhs
 fn runtime_lt_mixed(lhs: f64, rhs: i64) -> bool => lhs < rhs
 fn runtime_lt_f64(lhs: f64, rhs: f64) -> bool => lhs < rhs
@@ -418,6 +421,7 @@ test const_checked_division_matches_runtime {
 
 /**
 Folded, constant, and node equality agree on mixed precision, NaN, signed zero, and tolerances.
+With relative tolerance, an infinity equals only itself and NaN equals nothing.
 Invalid negative and non-finite tolerances raise `numeric.invalid_tolerance` in both phases.
 
 Rules:
@@ -437,6 +441,19 @@ test const_equality_matches_runtime {
     assert eval runtime_eq_abs(lhs: [1.0], rhs: [1.005]) == [CONST_EQ_ABS]
     assert eval runtime_eq_rel(lhs: [1.0], rhs: [1.005]) == [CONST_EQ_REL]
     assert CONST_EQ_ABS && CONST_EQ_REL
+    assert eq_{rel: 0.01}(CONST_POS_INF, CONST_POS_INF) == true
+    assert eq_{rel: 0.01}(CONST_NEG_INF, CONST_NEG_INF) == true
+    assert eq_{rel: 0.01}(CONST_POS_INF, CONST_NEG_INF) == false
+    assert eq_{rel: 0.01}(CONST_POS_INF, 1.0) == false
+    assert eq_{rel: 0.01}(1.0, CONST_POS_INF) == false
+    assert eq_{rel: 0.01}(CONST_NAN, CONST_NAN) == false
+    assert eq_{rel: 0.01}(CONST_NAN, CONST_POS_INF) == false
+    assert eval runtime_eq_rel(
+        lhs: [CONST_POS_INF, CONST_NEG_INF, CONST_POS_INF],
+        rhs: [CONST_POS_INF, CONST_NEG_INF, CONST_NEG_INF]) == [true, true, false]
+    assert eval runtime_eq_rel(
+        lhs: [CONST_POS_INF, 1.0, CONST_NAN, CONST_NAN],
+        rhs: [1.0, CONST_POS_INF, CONST_NAN, CONST_POS_INF]) == [false, false, false, false]
     assert raises("numeric.invalid_tolerance") { 1.0 =={abs: -0.01} 1.0 }
     assert raises("numeric.invalid_tolerance") {
         eval runtime_invalid_eq(lhs: [1.0], rhs: [1.0])
@@ -445,11 +462,16 @@ test const_equality_matches_runtime {
     assert raises("numeric.invalid_tolerance") {
         eval runtime_nonfinite_tolerance(lhs: [1.0], rhs: [1.0])
     }
+    assert raises("numeric.invalid_tolerance") { 1.0 =={abs: CONST_NAN} 1.0 }
+    assert raises("numeric.invalid_tolerance") {
+        eval runtime_nan_abs(lhs: [1.0], rhs: [1.0])
+    }
 }
 
 /**
 Folded, constant, and node inequality agree on mixed precision, NaN, and signed zero.
-A negative relative tolerance raises `numeric.invalid_tolerance` in both phases.
+With relative tolerance, inequality complements equality for infinities and NaN.
+A negative or infinite relative tolerance raises `numeric.invalid_tolerance` in both phases.
 
 Rules:
     NUM-2, NUM-4, NUM-5, NUM-8, NUM-11, GEN-8, GEN-13, UNIT-13
@@ -465,9 +487,26 @@ test const_inequality_matches_runtime {
     assert eval runtime_ne_f64(lhs: [CONST_NAN], rhs: [CONST_NAN]) == [CONST_NE_NAN]
     assert folded_bool<CONST_NE_ZERO>() == CONST_NE_ZERO
     assert eval runtime_ne_f64(lhs: [-0.0], rhs: [0.0]) == [CONST_NE_ZERO]
+    assert ne_{rel: 0.01}(CONST_POS_INF, CONST_POS_INF) == false
+    assert ne_{rel: 0.01}(CONST_NEG_INF, CONST_NEG_INF) == false
+    assert ne_{rel: 0.01}(CONST_POS_INF, CONST_NEG_INF) == true
+    assert ne_{rel: 0.01}(CONST_POS_INF, 1.0) == true
+    assert ne_{rel: 0.01}(1.0, CONST_POS_INF) == true
+    assert ne_{rel: 0.01}(CONST_NAN, CONST_NAN) == true
+    assert ne_{rel: 0.01}(CONST_NAN, CONST_POS_INF) == true
+    assert eval runtime_ne_rel(
+        lhs: [CONST_POS_INF, CONST_NEG_INF, CONST_POS_INF],
+        rhs: [CONST_POS_INF, CONST_NEG_INF, CONST_NEG_INF]) == [false, false, true]
+    assert eval runtime_ne_rel(
+        lhs: [CONST_POS_INF, 1.0, CONST_NAN, CONST_NAN],
+        rhs: [1.0, CONST_POS_INF, CONST_NAN, CONST_POS_INF]) == [true, true, true, true]
     assert raises("numeric.invalid_tolerance") { 1.0 !={rel: -0.01} 1.0 }
     assert raises("numeric.invalid_tolerance") {
         eval runtime_invalid_ne(lhs: [1.0], rhs: [1.0])
+    }
+    assert raises("numeric.invalid_tolerance") { 1.0 !={rel: CONST_POS_INF} 1.0 }
+    assert raises("numeric.invalid_tolerance") {
+        eval runtime_infinite_rel(lhs: [1.0], rhs: [1.0])
     }
 }
 

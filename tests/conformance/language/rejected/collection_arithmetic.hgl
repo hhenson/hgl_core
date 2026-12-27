@@ -273,6 +273,36 @@ const fn empty_literal_after_fixed_rows_asked_to_grow(rows: list<list<i64>, 2>) 
 }
 
 /**
+When every row has size zero, an empty literal fits both as a row to
+append and as a list of rows to join.
+
+Rules:
+    COLL-8, GEN-12
+
+Status:
+    proposed
+*/
+const fn empty_literal_after_fixed_empty_rows(rows: list<list<i64, 0>, 2>) {
+    # expect-error(operator, "operator.ambiguous")
+    let more = rows + []
+}
+
+/**
+A growing result still admits both readings of an empty literal after
+fixed rows of size zero.
+
+Rules:
+    COLL-8, GEN-12
+
+Status:
+    proposed
+*/
+const fn empty_literal_after_fixed_empty_rows_asked_to_grow(rows: list<list<i64, 0>, 2>) {
+    # expect-error(operator, "operator.ambiguous")
+    let more: list<list<i64, 0>> = rows + []
+}
+
+/**
 Rows written out are a list of a fixed size, and an empty literal added to them
 is ambiguous where the sum is asked to grow.
 
@@ -285,4 +315,103 @@ Status:
 const fn empty_literal_after_written_rows() {
     # expect-error(operator, "operator.ambiguous")
     let more: list<list<i64>> = [[1], [2]] + []
+}
+
+/**
+An empty set added to a set of sets is a set to join and a member to add, so it
+is ambiguous.
+
+Rules:
+    COLL-8, GEN-12
+
+Status:
+    agreed
+*/
+const fn empty_set_and_groups(groups: set<set<i64>>) -> set<set<i64>> {
+    # expect-error(operator, "operator.ambiguous")
+    return groups + {,}
+}
+
+/**
+Empty brackets added to a set of sets are as ambiguous.
+
+Rules:
+    COLL-8, GEN-5, GEN-12
+
+Status:
+    agreed
+*/
+const fn empty_brackets_and_groups(groups: set<set<i64>>) -> set<set<i64>> {
+    # expect-error(operator, "operator.ambiguous")
+    return groups + []
+}
+
+/**
+An empty set taken from a set of sets is as ambiguous.
+
+Rules:
+    COLL-9, GEN-12
+
+Status:
+    proposed
+*/
+const fn groups_less_an_empty_set(groups: set<set<i64>>) -> set<set<i64>> {
+    # expect-error(operator, "operator.ambiguous")
+    return groups - {,}
+}
+
+/**
+Empty brackets taken from a set of sets are as ambiguous.
+
+Rules:
+    COLL-9, GEN-5, GEN-12
+
+Status:
+    proposed
+*/
+const fn groups_less_empty_brackets(groups: set<set<i64>>) -> set<set<i64>> {
+    # expect-error(operator, "operator.ambiguous")
+    return groups - []
+}
+
+/**
+A set and a member are added with the set on the left.
+
+Rules:
+    COLL-8
+
+Status:
+    agreed
+*/
+const fn member_on_the_left(marks: set<i64>) -> set<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return 3 + marks
+}
+
+/**
+A set has no unary `-`, so a difference of two has no `.identity` form.
+
+Rules:
+    COLL-10, TADD-2, OPS-9
+
+Status:
+    agreed
+*/
+fn identity_difference_of_sets(left: set<i64>, right: set<i64>) -> set<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return left -{invalid: .identity} right
+}
+
+/**
+A set and a member are of two types, so their sum has no `.identity` form.
+
+Rules:
+    COLL-10, OPS-9
+
+Status:
+    agreed
+*/
+fn identity_of_a_set_and_a_member(marks: set<i64>, mark: i64) -> set<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return marks +{invalid: .identity} mark
 }
