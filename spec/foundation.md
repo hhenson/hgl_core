@@ -114,5 +114,5 @@ proposed. Core is defined by this charter and the contracts the
   }
   ```
 
-  `scripts/check_core_bodies.py` checks the four ways. Its baseline lists
-  the calls not yet closed.
+  `hgl check --open-calls hgl` checks the four ways. The gate fails on
+  any `open` or `undecided` call.
