@@ -362,9 +362,13 @@ Validity:
     Over a list of nonnullable members, a nullable combiner receives every
     position, with null for an invalid endpoint. Over a list of nullable
     members, a published null is a valid member and an invalid endpoint
-    is skipped. The nullable tree starts on the list's first publication
-    and takes no part of `zero`. The temporal candidates for nullable
-    combiners over growing lists await hgl-compiler#3672.
+    is skipped. Over a fixed-size list the nullable tree starts on the
+    list's first publication and takes no part of `zero`. In value code
+    an empty growing list gives the supplied non-null `zero`.
+
+    A graph over a growing list with a nullable combiner can currently
+    lift the value candidate. It waits for a valid list and reads it
+    whole. A gap in a list of `f64` then gives NaN in place of null.
 
     A member of which one part has a value and another has none is valid and
     is given as it is. One that has parts left and a value in none of them is
@@ -373,6 +377,7 @@ Validity:
     until that is whole.
 
 Raises:
+    - `value.unset_read`: A lifted whole-list read encounters a gap with no value for it, as in a growing list of `i64`.
     - `operator.no_candidate`: An ordered reduction omits its zero or a set or dictionary lacks the required tree laws.
     - `value.index_out_of_range`: Proposed (RED-8): in value code, the tree form has no member, and its `zero` is left out or null.
 
@@ -498,6 +503,16 @@ Examples:
     ]) == [1, 127, 1247, 127]
     ~~~
 
+    Giving null for a gap in a growing list needs the temporal
+    candidate (hgl-compiler#3672). The lifted call fails on this gap.
+
+    ~~~hgl no-run
+    const fn with_missing(total: i64, digit: i64?) -> i64 =>
+        total * 10 + (if digit == null { 5 } else { digit })
+    fn digits_or_fives(items: list<i64>) -> i64 => reduce(with_missing, items, 1)
+    assert eval digits_or_fives(items: [delta<list<i64>>(updated: {1: 7})]) == [157]
+    ~~~
+
     A value function reduces an ordinary collection.
 
     ~~~hgl
@@ -571,60 +586,37 @@ fn reduce_tree_pair<V>(f: fn(V, V) -> V, waits: bool, left: V, right: V) -> V {
 
 fn no_reduction_waits() -> bool => false
 
-# Whether a step waits for a member to be whole: an earlier one does, or `f` was
-# given a side that is valid in part and has no result. A callback that
-# invalidates its result over whole sides does not wait.
-operator reduction_waits<V>(before: bool, sides: list<V, 2>, combined: V) -> bool
-
-# Only these types can hold back a lifted call (FN-11), also inside
-# growing lists and dictionaries. A gap at any depth may fail a whole
-# read without holding back the call (FN-12).
-operator reduction_can_wait<T>(value: T) -> bool
-impl const fn reduction_can_wait<T>(value: T) -> bool
-    requires T in struct || T in abstract struct => true
-impl const fn reduction_can_wait<...Ts>(value: tuple<...Ts>) -> bool => true
-impl const fn reduction_can_wait<T, N>(value: list<T, N>) -> bool => true
-impl fn reduction_can_wait<T, Max, Min>(value: rolling_window<T, Max, Min>) -> bool => true
-impl const fn reduction_can_wait<T>(value: list<T>) -> bool
-    requires reduction_can_wait(strip_null(T)) -> bool => true
-impl const fn reduction_can_wait<K, T>(value: dict<K, T>) -> bool
-    requires reduction_can_wait(strip_null(T)) -> bool => true
-
-impl fn reduction_waits<V>(before: bool, sides: list<V, 2>, combined: V) -> bool
-    requires !reduction_can_wait(strip_null(V)) -> bool
-{
-    when valid([]) { return valid(before) && before }
-}
-
-# A read at an index worked out at run time gives an err for an
-# incomplete aggregate (ERR-14). Keep the gap check for growing lists.
-impl fn reduction_waits<V>(before: bool, sides: list<V, 2>, combined: V) -> bool
-    requires reduction_can_wait(strip_null(V)) -> bool
-{
+# Tick the probe only when both sides were given to the callback but
+# there is no result. The callback alone can change that condition.
+fn pending_reduction_pair<V>(before: bool, left: V, right: V, combined: V) -> bool {
+    inject out
     when valid([]) {
-        if valid(before) && before { return true }
-        if valid(combined) || !all_valid(sides) { return false }
-        for i in 0..<2 {
-            let side: result<V, error> = sides[i]
-            if !is_ok(side) { return true }
+        if !(valid(before) && before) && valid(left) && valid(right) && !valid(combined) {
+            return true
         }
-        return false
+        invalidate(out)
     }
 }
-# A gap in a growing list holds nothing back, though the list may have no whole
-# value (FN-12). A list with no gap has none where an element is valid in part.
-impl fn reduction_waits<T>(before: bool, sides: list<list<T>, 2>, combined: list<T>) -> bool
-    requires reduction_can_wait(strip_null(T)) -> bool
-{
+
+# Let lifting test for an incomplete aggregate at any depth (FN-11).
+# The value candidate takes the held types, including lists for windows
+# inside a composite. A gap alone permits invocation but can fail the
+# whole read (FN-12). Capture only this probe, never the user's callback.
+operator admitted_pair<T>(left: T, right: T, tick: bool) -> bool
+impl const fn admitted_pair<T>(left: T, right: T, tick: bool) -> bool => true
+
+# Either a result or an error means the pair was admitted this tick.
+fn pair_waits(before: bool, pending: bool, admitted: bool, failed: error) -> bool {
     when valid([]) {
         if valid(before) && before { return true }
-        if valid(combined) || !all_valid(sides) { return false }
-        for i in 0..<2 {
-            let side: result<list<T>, error> = sides[i]
-            if !is_ok(side) && all_valid(sides[i]) { return true }
-        }
-        return false
+        return valid(pending) && !modified(admitted) && !modified(failed)
     }
+}
+
+fn reduction_waits<V>(before: bool, left: V, right: V, combined: V) -> bool {
+    let pending = pending_reduction_pair(before, left, right, combined)
+    let attempt = capture(admitted_pair, left, right, pending)
+    return pair_waits(before, pending, attempt.value, attempt.error)
 }
 
 # `zero` wakes this where no member has published.
@@ -632,18 +624,10 @@ fn tree_reduction_has_member(has_member: bool, zero: signal) -> bool {
     when valid([]) { return valid(has_member) && has_member }
 }
 
-# Forward the parts that arrived, even while the zero has no whole value.
-fn tree_reduction_zero<V>(zero: V?) -> V {
-    inject out
-    when valid([]) {
-        if !valid(zero) || zero == null { invalidate(out) }
-        else if modified(zero) {
-            let change = delta_value(zero)
-            let update: delta<V> = change.value
-            return update
-        }
-    }
-}
+# A branch change samples the connection, including any held size.
+# Null or loss selects the empty branch (CTRL-2, CTRL-3, CTRL-13).
+fn tree_reduction_zero<V>(zero: V?) -> V =>
+    if zero != null { zero }
 
 # A fixed-size tree keeps the first valid member and combines the rest.
 impl fn reduce<V, N, const associative: bool = associative(f)>(
@@ -655,8 +639,7 @@ impl fn reduce<V, N, const associative: bool = associative(f)>(
     var waits = no_reduction_waits()
     for i in 1..<N {
         let combined = reduce_tree_pair(f, waits, accumulated, items[i])
-        let sides: list<V, 2> = [accumulated, items[i]]
-        waits = reduction_waits(waits, sides, combined)
+        waits = reduction_waits(waits, accumulated, items[i], combined)
         accumulated = combined
         has_member = reduction_has_member(has_member, items[i])
     }
@@ -748,20 +731,16 @@ fn readable_reduction_member<V>(position: list<V, 1>, const at: i64, wake: signa
     }
 }
 
-# A nullable whole read can turn a valid collection into null. Forward
-# its change, including the initial change on activation (END-3).
-fn valid_reduction_member<V>(member: V, wake: signal) -> V? {
-    state was_present: bool = false
-    inject out
-    when valid([]) {
-        let present = valid(member)
-        if publishes_reduction_member(valid(out), was_present, present, modified(member)) {
-            was_present = present
-            if !present { return null }
-            if modified(member) { return delta<V?>(value: delta_value(member)) }
-        }
-    }
+# Wake also selects null for a position that has never published.
+fn reduction_member_present<V>(member: V, wake: signal) -> bool {
+    when valid([]) { return valid(member) }
 }
+
+# Select the connection itself. A returning member is sampled with its
+# held size, including any trailing gaps. Repeating the selection adds
+# no tick (CTRL-2, CTRL-13).
+fn valid_reduction_member<V>(member: V, wake: signal) -> V? =>
+    if reduction_member_present(member, wake) { member } else { null }
 
 fn reduce_tree_nullable_pair<V>(f: fn(V?, V?) -> V?, left: V?, right: V?) -> V? {
     # The next pair waits for the preceding pair to publish, including null.

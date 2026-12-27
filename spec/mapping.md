@@ -8,8 +8,11 @@ MAP-11. Those of MAP-11 do not yet take a call that gives a function whole
 proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
 `reduce` and defines their fixed-size candidates and the value candidates.
 The temporal candidates for nullable combiners over growing lists await
-hgl-compiler#3672. The other candidates declare native implementation
-obligations. `hgl/` declares `keys`, and not yet `union`, `intersection` or `difference`. The
+hgl-compiler#3672. In a graph a lifted value candidate reads the growing
+list whole (FN-12). A gap in a list of `i64` fails the read and one in
+a list of `f64` gives NaN instead of the null RED-2 calls for.
+The other candidates declare native implementation obligations. `hgl/`
+declares `keys`, and not yet `union`, `intersection` or `difference`. The
 properties of `add_` and `mul_` are declared under RED-7. The fixed-size
 bodies follow RED-2 for invalid positions and nullable combiners, but that
 they still give a nullable combiner null for a struct, a tuple or a
@@ -216,35 +219,16 @@ fn reduction_is_valid<V>(value: V) -> bool {
     when valid([]) { return valid(value) }
 }
 
-# The private pair and zero helpers are in hgl/core/mapping.hgl.
-# The tree forwards a non-null zero by its delta, including a partial
-# first publication. A missing pair result counts as a wait only where
-# a member can hold back the call (FN-11). Gaps alone do not (FN-12).
-# A fixed-size tree keeps the first valid member and combines the rest.
+# Fixed-size tree (RED-2, RED-3). The bodies in hgl/core/mapping.hgl
+# forward the non-null zero when there is no valid member. A gap alone
+# does not hold back a pair (FN-11, FN-12).
 impl fn reduce<V, N, const associative: bool = associative(f)>(
     f: fn(V, V) -> V, items: list<V, N>, zero: V? = null) -> V
     requires associative && N != 0
-{
-    var accumulated = items[0]
-    var has_member = reduction_is_valid(items[0])
-    var waits = no_reduction_waits()
-    for i in 1..<N {
-        let combined = reduce_tree_pair(f, waits, accumulated, items[i])
-        let sides: list<V, 2> = [accumulated, items[i]]
-        waits = reduction_waits(waits, sides, combined)
-        accumulated = combined
-        has_member = reduction_has_member(has_member, items[i])
-    }
-    return if tree_reduction_has_member(has_member, zero) {
-        accumulated
-    } else { tree_reduction_zero(zero) }
-}
 
-# A list of no positions has no member: its `zero`, where given (RED-2).
 impl fn reduce<V, N, const associative: bool = associative(f)>(
     f: fn(V, V) -> V, items: list<V, N>, zero: V? = null) -> V
     requires associative && N == 0
-=> tree_reduction_zero(zero)
 
 fn ordered_reduction_ready<L, R>(accumulated: L, member: R) -> bool {
     when valid([]) { return valid(accumulated) && valid(member) }
@@ -559,9 +543,10 @@ of `T?`.
   Over a list of a fixed size the tree form folds in position order from
   the first member that is valid, and does not combine a `zero` (RED-6). A
   list of no positions has no member: the result is `zero`, where given, and
-  is otherwise not valid (RED-2). The nullable tree starts on the list's first
-  publication and takes no part of `zero`. Its call over a fixed-size
-  list of no positions rejects.
+  is otherwise not valid (RED-2). Over a fixed-size list the nullable
+  tree starts on the list's first publication and takes no part of
+  `zero`. It rejects a fixed-size list of no positions. In value code
+  an empty growing list gives `zero` where given (RED-8).
 - **RED-4.** Over a `set` or a `dict`, which have no order, the
   candidates require `commutative` too, which is `commutative(f)` unless
   the call gives it. A call that meets neither has no candidate, and

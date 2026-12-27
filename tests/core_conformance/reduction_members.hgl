@@ -63,6 +63,43 @@ Agreed (RED-2, END-8, TIME-1, FN-12).
 fn reduced_rows_with_gaps(items: list<list<i64>, 1>) -> i64 =>
     reduce(count_reduced_row, items, 0)
 
+fn row_state(total: i64, row: list<i64>?) -> i64 =>
+    if row != null { zero_state(row, total) } else { -1 }
+
+fn zero_state(row: list<i64>, tick: i64) -> i64 {
+    when valid(tick) {
+        if !valid(row) { return -1 }
+        if all_valid(row) { return 1 }
+        return 0
+    }
+}
+
+/**
+A returning row keeps its trailing gaps unless it shrank. Observe the
+same row as a nullable member and as the zero of a tree with no members.
+The hgraph target cannot yet write nullable lists (hgl-compiler#2587).
+
+Examples:
+    ~~~hgl no-run
+    let first = delta<list<i64>>(updated: {2: 1}, size_modified: 3)
+    let again = delta<list<i64>>(updated: {0: 9})
+    assert eval returning_row(
+        row: [first, delta<list<i64>>(removed: {2,}), again], tick: [1, 2, 3],
+    ) == [[0, 0], [-1, -1], [0, 0]]
+    assert eval returning_row(
+        row: [first, delta<list<i64>>(size_modified: 1), again], tick: [1, 2, 3],
+    ) == [[0, 0], [-1, -1], [1, 1]]
+    ~~~
+
+Agreed (RED-2, TIME-7, END-3, END-4, END-5, TYPE-16e).
+*/
+fn returning_row(row: list<i64>, tick: i64) -> list<i64, 2> {
+    let single: list<list<i64>, 1> = [row]
+    let none: list<list<i64>, 0> = []
+    let zero: list<i64> = reduce{associative: true}(add_, none, row)
+    return [reduce(row_state, single, 0), zero_state(zero, tick)]
+}
+
 const fn sum_zero_pairs(a: tuple<i64, i64>, b: tuple<i64, i64>) -> tuple<i64, i64> =>
     (a[0] + b[0], a[1] + b[1])
 
@@ -126,6 +163,40 @@ Agreed (RED-2, RED-3, END-4, END-7, FN-12).
 fn nested_book_tree(items: list<dict<str, list<i64>>, 3>) -> dict<str, list<i64>> =>
     reduce{associative: true}(discard_reduction_pair, items)
 
+fn nested_pair_tree(items: list<list<list<tuple<i64, i64>>>, 3>) -> list<list<tuple<i64, i64>>> =>
+    reduce{associative: true}(discard_reduction_pair, items)
+
+/**
+The tuples at published positions are complete. The gap before the second
+tuple holds nothing back, even inside another collection. The hgraph
+target cannot yet write the nullable zero (hgl-compiler#2587).
+
+Examples:
+    ~~~hgl no-run
+    let one = delta<list<tuple<i64, i64>>>(updated: {0: (1, 1)})
+    let gap = delta<list<tuple<i64, i64>>>(updated: {1: (2, 2)})
+    let three = delta<list<tuple<i64, i64>>>(updated: {0: (3, 3)})
+    assert eval nested_pair_tree(items: [
+        delta<list<list<list<tuple<i64, i64>>>, 3>>(updated: {
+            0: delta<list<list<tuple<i64, i64>>>>(updated: {0: one}),
+            1: delta<list<list<tuple<i64, i64>>>>(updated: {0: gap}),
+            2: delta<list<list<tuple<i64, i64>>>>(updated: {0: three}),
+        }),
+    ]) == [[[(3, 3)]]]
+    assert eval book_pair_tree(items: [
+        delta<list<dict<str, list<tuple<i64, i64>>>, 3>>(updated: {
+            0: delta<dict<str, list<tuple<i64, i64>>>>(updated: {"a": one}),
+            1: delta<dict<str, list<tuple<i64, i64>>>>(updated: {"b": gap}),
+            2: delta<dict<str, list<tuple<i64, i64>>>>(updated: {"c": three}),
+        }),
+    ]) == [{"c": [(3, 3)]}]
+    ~~~
+
+Agreed (RED-2, RED-3, END-4, END-7, FN-12).
+*/
+fn book_pair_tree(items: list<dict<str, list<tuple<i64, i64>>>, 3>) -> dict<str, list<tuple<i64, i64>>> =>
+    reduce{associative: true}(discard_reduction_pair, items)
+
 fn pair_zero_present(value: tuple<i64, i64>, tick: i64) -> bool {
     when valid(tick) { return valid(value) }
 }
@@ -147,4 +218,33 @@ test empty_tree_follows_a_nullable_pair_zero {
     assert eval empty_pair_present(
         items: [_], tick: [1, 2, 3], zero: [(0, 0), null, (0, 0)],
     ) == [true, false, true]
+}
+
+fn live_pair_tree(items: list<tuple<i64, i64>, 2>, zero: tuple<i64, i64>?) -> tuple<i64, i64> =>
+    reduce{associative: true}(sum_zero_pairs, items, zero)
+
+fn live_pair_present(items: list<tuple<i64, i64>, 2>, tick: i64, zero: tuple<i64, i64>?) -> bool =>
+    pair_zero_present(live_pair_tree(items, zero), tick)
+
+/**
+After the last member leaves, the tree samples its held zero. A null
+withdraws the result until the zero returns.
+
+Rules:
+    RED-2, RED-3, END-4, CTRL-13
+
+Status:
+    agreed
+*/
+test tree_samples_its_pair_zero_after_withdrawal {
+    let clear = delta<list<tuple<i64, i64>, 2>>(removed: {0, 1})
+    assert eval live_pair_tree(
+        items: [[(1, 2), (3, 4)], clear, _, _],
+        zero: [(0, 0), _, null, (0, 0)],
+    ) == [(4, 6), (0, 0), _, (0, 0)]
+    assert eval live_pair_present(
+        items: [[(1, 2), (3, 4)], clear, _, _],
+        tick: [1, 2, 3, 4],
+        zero: [(0, 0), _, null, (0, 0)],
+    ) == [true, true, false, true]
 }

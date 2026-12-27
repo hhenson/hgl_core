@@ -245,6 +245,10 @@ Status:
 */
 test empty_growing_nullable_tree_has_no_first_member {
     assert raises("value.index_out_of_range") { growing_nullable_last([]) }
+    let empty: list<i64> = []
+    assert raises("value.index_out_of_range") {
+        reduce{associative: true}(reduced_last, empty, null)
+    }
 }
 
 const fn quotient(divisors: list<i64>) -> i64 => reduce(reduced_quotient, divisors, 12)
@@ -276,6 +280,10 @@ test value_reduce_is_selected_in_a_test {
     let sizes: list<i64> = [1, 2, 4]
     assert reduce(add_, sizes) == 7
     assert reduce(reduced_digit, sizes, 0) == 124
+    assert reduce(reduced_nullable_digit, sizes, 1) == 1124
+    assert reduce{associative: true}(reduced_last, sizes) == 4
+    let empty: list<i64> = []
+    assert reduce{associative: true}(reduced_nullable_total, empty, 0) == 0
     let none: list<i64, 0> = []
     assert reduce(add_, none, 4) == 4
 }
