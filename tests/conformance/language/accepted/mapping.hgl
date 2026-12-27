@@ -278,7 +278,7 @@ Status:
     agreed
 */
 test map_over_a_set_without_a_result_is_accepted {
-    fn recorded(wanted: set<str>, chosen: set<str>) {
+    fn without_a_result(wanted: set<str>, chosen: set<str>) {
         map(map_over_a_set_record, wanted)
         map{keys: chosen}(map_over_a_set_record, wanted)
     }
