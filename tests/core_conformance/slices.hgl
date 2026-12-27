@@ -1,0 +1,225 @@
+module core_conformance part slices
+
+# A type of this program's own, which `slice` takes by the candidate below.
+struct Word {
+    text: str
+}
+
+impl const fn slice{closed: ClosedEnds = .begin}(sequence: Word, begin: i64? = null, end: i64? = null, step: i64 = 1) -> Word =>
+    Word(text: slice{closed: closed}(sequence.text, begin, end, step))
+
+# Asks for its own type back.
+const fn all_but_first<S>(row: S) -> S
+    requires slice(S, i64) -> S =>
+    slice(row, 1)
+
+fn from_begin(line: str, n: i64) -> str => slice(line, n)
+fn to_end(line: str, n: i64) -> str => slice(line, end: n)
+fn between(line: str, m: i64, n: i64) -> str => slice(line, m, n)
+fn stepped(line: str, n: i64) -> str => slice(line, step: n)
+fn from_nullable(line: str, n: i64?) -> str => slice(line, n)
+fn entries_from(entries: list<i64>, n: i64) -> list<i64> => slice(entries, n)
+fn octets_from(data: bytes, n: i64) -> bytes => slice(data, n)
+
+const LEAST: i64 = -9223372036854775807 - 1
+const MOST: i64 = 9223372036854775807
+
+# One number for the slices of rows of 0 to 5 entries, 10 and on, by each pair
+# of `ends` and each of `steps`. The tests' numbers are what this gives with
+# Python 3's own slices.
+const fn slices_number(ends: list<i64?>, steps: list<i64>) -> i64 {
+    var number = 7
+    for size in 0..<6 {
+        let row = [for index in 0..<size: 10 + index]
+        for begin in ends { for end in ends { for step in steps {
+            let taken = slice(row, begin, end, step)
+            number = (number * 31 + len(taken) + 1) % 1000003
+            for value in taken { number = (number * 31 + value) % 1000003 }
+        } } }
+    }
+    return number
+}
+
+/**
+A slice takes the entries Python's does, for rows of 0 to 5 entries, ends from
+-6 to 6 or null, and steps from -3 to 3.
+
+Rules:
+    IDX-10
+
+Status:
+    agreed
+*/
+test a_slice_takes_what_pythons_does {
+    var ends: list<i64?> = [null]
+    for end in -6..<7 { append(ends, end) }
+    assert slices_number(ends, [-3, -2, -1, 1, 2, 3]) == 824143
+}
+
+/**
+No `i64` is too large or too small to be an end, or, but for 0, a step.
+
+Rules:
+    IDX-10
+
+Status:
+    agreed
+*/
+test a_slice_takes_any_i64_as_an_end_and_a_step {
+    let ends: list<i64?> = [null, LEAST, LEAST + 1, -1, 0, 2, MOST - 1, MOST]
+    assert slices_number(ends, [LEAST, LEAST + 1, -1, 1, MOST - 1, MOST]) == 704836
+    assert slice("abc", LEAST, MOST) == "abc"
+    assert slice("abc", step: LEAST) == "c"
+    assert slice(convert<bytes>("abc"), step: MOST) == convert<bytes>("a")
+}
+
+/**
+A step of 0 fails, of an empty row too.
+
+Rules:
+    IDX-10
+
+Status:
+    agreed
+*/
+test a_step_of_zero_fails {
+    let none: list<i64> = []
+    let zero = len(none)
+    assert raises("numeric.out_of_range") { let taken = slice([1, 2], step: zero) }
+    assert raises("numeric.out_of_range") { let taken = slice(none, step: zero) }
+    assert raises("numeric.out_of_range") { let taken = slice("", step: zero) }
+    assert raises("numeric.out_of_range") { let taken = slice(convert<bytes>(""), step: zero) }
+}
+
+/**
+`closed` says whether the elements at `begin` and at `end` are taken.
+
+Rules:
+    IDX-10
+
+Status:
+    agreed
+*/
+test closed_says_which_ends_are_taken {
+    assert slice("abcdef", 2, 5) == "cde"
+    assert slice{closed: .begin}("abcdef", 2, 5) == "cde"
+    assert slice{closed: .end}("abcdef", 2, 5) == "def"
+    assert slice{closed: .both}("abcdef", 2, 5) == "cdef"
+    assert slice{closed: .neither}("abcdef", 2, 5) == "de"
+    assert slice{closed: .both}("abcdef", 3, 3) == "d"
+    assert slice{closed: .neither}("abcdef", 3, 4) == ""
+    assert slice{closed: .both}("", 0, 0) == ""
+    assert slice{closed: .end}([1, 2, 3], 0, 1) == [2]
+    assert slice{closed: .end}(convert<bytes>("PING"), 0, 1) == convert<bytes>("I")
+}
+
+/**
+With a step the elements at the ends are taken where the walk comes to them.
+
+Rules:
+    IDX-10
+
+Status:
+    agreed
+*/
+test closed_with_a_step_takes_an_end_the_walk_comes_to {
+    let row = [0, 1, 2, 3, 4, 5, 6]
+    assert slice{closed: .begin}(row, 0, 6, 2) == [0, 2, 4]
+    assert slice{closed: .end}(row, 0, 6, 2) == [2, 4, 6]
+    assert slice{closed: .both}(row, 0, 6, 2) == [0, 2, 4, 6]
+    assert slice{closed: .neither}(row, 0, 6, 2) == [2, 4]
+    assert slice{closed: .both}(row, 0, 5, 2) == [0, 2, 4]
+    assert slice{closed: .both}(row, 6, 0, -3) == [6, 3, 0]
+    assert slice{closed: .neither}(row, 6, 0, -3) == [3]
+}
+
+/**
+An element is left out at the position written, and not at the nearest one.
+
+Rules:
+    IDX-10
+
+Status:
+    agreed
+*/
+test closed_leaves_out_the_position_written {
+    assert slice{closed: .end}([0, 1, 2, 3, 4, 5], 10, null, -2) == [5, 3, 1]
+    assert slice{closed: .end}("abcdef", -99, 2) == "abc"
+    assert slice{closed: .neither}("abcdef") == "abcdef"
+    assert slice{closed: .end}("abcdef", 4) == "f"
+}
+
+/**
+A position in a `str` counts Unicode scalar values, both ways.
+
+Rules:
+    IDX-10
+
+Status:
+    agreed
+*/
+test a_position_in_a_str_counts_scalar_values {
+    assert slice("é→ü=", 1, 3) == "→ü"
+    assert slice("a😀b", -1) == "b"
+    assert slice("a😀b→", step: 2) == "ab"
+    assert slice("a😀b→", step: -1) == "→b😀a"
+    assert slice("e\u{301}x", 0, 1) == "e"
+}
+
+/**
+A position in a `bytes` counts octets, wherever its pieces were joined.
+
+Rules:
+    IDX-10
+
+Status:
+    agreed
+*/
+test a_slice_of_joined_bytes_crosses_the_join {
+    let data = convert<bytes>("a" * 600) + convert<bytes>("b" * 600) + convert<bytes>("c" * 600)
+    assert slice(data, 0, 600) == convert<bytes>("a" * 600)
+    assert slice(data, 598, 602) == convert<bytes>("aabb")
+    assert slice(data, 599, 1201) == convert<bytes>("a" + "b" * 600 + "c")
+    assert slice(data, step: 600) == convert<bytes>("abc")
+    assert slice(data, step: -600) == convert<bytes>("cba")
+    assert slice(data, 602, 597, -1) == convert<bytes>("bbbaa")
+}
+
+/**
+A program gives its own type slices by a candidate, and a generic function
+can ask for one that gives its own type back.
+
+Rules:
+    IDX-10
+
+Status:
+    agreed
+*/
+test a_programs_own_type_has_slices_by_its_candidate {
+    assert slice(Word(text: "abcdef"), 2, 5) == Word(text: "cde")
+    assert slice{closed: .end}(Word(text: "abcdef"), 2) == Word(text: "def")
+    assert all_but_first(Word(text: "abc")) == Word(text: "bc")
+    assert all_but_first("abc") == "bc"
+    assert all_but_first([1, 2, 3]) == [2, 3]
+}
+
+/**
+Called by name on connections, `slice` waits for a `begin` that is an `i64`
+and for an `end` beside it. It does not wait for an `end` alone, a `step` or
+an end that may be null.
+
+Rules:
+    IDX-10
+
+Status:
+    agreed
+*/
+test a_lifted_slice_waits_for_its_begin {
+    assert eval from_begin(line: ["abc", _, _], n: [_, 1, 2]) == [_, "bc", "c"]
+    assert eval between(line: ["abc", _, _], m: [_, 1, _], n: [_, _, 2]) == [_, _, "b"]
+    assert eval to_end(line: ["abc", _], n: [_, 1]) == ["abc", "a"]
+    assert eval stepped(line: ["abc", _], n: [_, 2]) == ["abc", "ac"]
+    assert eval from_nullable(line: ["abc", _], n: [_, 1]) == ["abc", "bc"]
+    assert eval entries_from(entries: [[1, 2, 3], _], n: [_, 1]) == [_, [2, 3]]
+    assert eval octets_from(data: [convert<bytes>("PING"), _], n: [_, 2]) == [_, convert<bytes>("NG")]
+}

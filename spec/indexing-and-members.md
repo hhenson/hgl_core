@@ -1,6 +1,6 @@
 # Indexing and members
 
-Status: IDX-1 through IDX-9 are agreed, with two proposals: the `list.index`
+Status: IDX-1 through IDX-10 are agreed, with two proposals: the `list.index`
 fixed-list read and write rejection code in IDX-6 and IDX-7 (GEN-33), and the
 write option's name, kind and values (GEN-26).
 `hgl/` exports `getitem_` and `getattr_`, and does not yet declare core's
@@ -18,13 +18,14 @@ from its place (ERR-6, ERR-15), and how temporal reads follow dynamic
 selections (TIME-10). This contract defines core's two exported read
 identities and their read obligations, what `get` reads of a dictionary
 (IDX-4), and core's structural dictionary/list writes, nested missing-entry
-and atomic member writes, and list-write option (IDX-7);
+and atomic member writes, list-write option (IDX-7), and slices (IDX-10);
 [capabilities](capabilities.md) names the operator.
 
 | Syntax | Identity | Contract |
 | --- | --- | --- |
 | `x[k]` | `getitem_(x, k)` | Element or value at index or key `k` |
 | `x.name` | `getattr_(x, "name")` | Member `name` (`const name: str`) of `x` |
+| `x[a:b:c]` | `slice(x, a, b, c)` | The elements from `a` up to `b`, every `c`-th of them (EXPR-35, GEN-19f); IDX-10 |
 | `x[k] = v` | `setitem_(x, k, v)` | Write at index or key `k` (GEN-20, GEN-21); IDX-7 for structural dictionary/list and atomic writes, and the value/temporal list-write option |
 | `x.name = v` | `setattr_(x, "name", v)` | Write member `name` (GEN-20, GEN-21); IDX-7 for nested missing-entry and atomic member writes |
 
@@ -33,6 +34,13 @@ Exported declarations in `hgl/core/core.hgl`:
 ```hgl
 export operator getitem_<C, K, V>(container: C, key: K) -> V
 export operator getattr_<S, V>(value: S, const name: str) -> V
+```
+
+and in `hgl/core/slices.hgl`:
+
+```hgl
+export enum ClosedEnds { begin, end, both, neither }
+export operator slice<S, R>{closed: ClosedEnds = .begin}(sequence: S, begin: i64? = null, end: i64? = null, step: i64 = 1) -> R
 ```
 
 ## Rules
@@ -298,6 +306,37 @@ export operator getattr_<S, V>(value: S, const name: str) -> V
   describes. It is read-only: no candidate of `setattr_` writes it (GEN-20).
   The read of a connection lifts the candidate (IDX-6), and ticks with the
   input.
+- **IDX-10.** Slices. Core supplies value candidates of `slice` for a `str`,
+  a `bytes` and a `list<T>`. Each gives the elements that the language's
+  EXPR-35 takes, as a value of the row's kind; a `list<T, N>` gives a
+  `list<T>`. A position counts Unicode scalar values, octets or entries. A
+  `step` of 0 fails with `numeric.out_of_range`, of an empty row too, and no
+  other `i64` given as an end or the step fails. The compiler gives a tuple's
+  slice its type (GEN-19f).
+
+  The option `closed` says which of the elements at `begin` and at `end` are
+  taken, where the walk comes to them. It leaves out the element at the
+  position written, not the nearest one: `slice{closed: .end}(xs, 10, null, -2)`
+  of six elements takes 5, 3 and 1.
+
+  | `closed` | At `begin` | At `end` |
+  | --- | --- | --- |
+  | `.begin`, the default | Taken | Left out |
+  | `.end` | Left out | Taken |
+  | `.both` | Taken | Taken |
+  | `.neither` | Left out | Left out |
+
+  Each row has three candidates, so that a lifted call by name waits (FN-11)
+  for a `begin` that is an `i64`, and for an `i64` `end` beside one. An `end`
+  alone and a `step` are not waited for: until they have a value the slice
+  goes to the row's end, or has a step of 1. An end of type `i64?` with no
+  value is a null. What brackets wait for is GEN-21h's.
+
+  | Candidate's ends | The call |
+  | --- | --- |
+  | `begin: i64? = null, end: i64? = null` | `slice(xs)`, `slice(xs, end: n)`, `slice(xs, step: n)` |
+  | `begin: i64, end: i64? = null` | `slice(xs, n)` |
+  | `begin: i64, end: i64` | `slice(xs, m, n)` |
 
 ## Examples
 
