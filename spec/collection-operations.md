@@ -1,6 +1,6 @@
 # Collection operations
 
-Status: COLL-1 through COLL-10 are agreed, but for the sentences of COLL-8
+Status: COLL-1 through COLL-11 are agreed, but for the sentences of COLL-8
 and COLL-9 that begin "Proposed:". The declarations are reference
 declarations: `hgl/` declares `len`, `has` (with the store's candidate of
 [capabilities](capabilities.md) CAP-6, and the dictionary and set
@@ -173,8 +173,8 @@ candidates of `make_set_` and `make_dict_` are written in HGL; that of
   `d2: dict<tuple<str, i64>, bool>`, `("a", 1) in d2` tests that tuple as
   a key alone.
 - **COLL-7.** `make_set_(members...)` is the set of its arguments: two
-  arguments of one value are one member, and none gives the empty set.
-  `make_dict_(entries...)` is the dictionary of its arguments, each a
+  arguments of one value are one member (COLL-11), and none gives the empty
+  set. `make_dict_(entries...)` is the dictionary of its arguments, each a
   `tuple<K, V>` of a key and its value: of two pairs with one key, the
   value written last is held, and none gives the empty dictionary. A set
   written out with an entry that is a connection, `{bid, ask}`, is
@@ -247,6 +247,27 @@ candidates of `make_set_` and `make_dict_` are written in HGL; that of
   valid as one with no members (SET-3). `xs += ys` gives what `xs = xs + ys`
   does: for a list and a set by ASG-4's candidates, and for a dictionary by
   ASG-3's default, which is also what `-=` is of a set and of a dictionary.
+- **COLL-11.** Two values are one member of a set, or one key of a
+  dictionary, as the language says: where they are the same in every field
+  (TYPE-1), or in the parts that the collection's type names,
+  `set<Option with key {.id}>` (TYPE-25). A `compare_` or an `eq_` that a
+  program declares for them does not count (OPS-12). `has`, `in_` and
+  `remove` find what is held by any value of its key: where `low` and
+  `high` have one `id`, `remove(held, high)` takes `low` out of `held`. An
+  entry of a list is found by `==` (COLL-6).
+
+  The value held is the one that came first, for as long as its key is
+  there (TYPE-25, 4). Of two arguments with one key, `make_set_` and
+  `make_dict_` hold the first as the member or the key, and `make_dict_`
+  the last one's value under it. Of a key that both have, `a + b` holds
+  `a`'s, and in a dictionary the value of `b` under it. `a - b` has none of
+  the keys that `b` has, whichever value `b` holds, and what is left is
+  `a`'s.
+
+  A call that is lifted writes its collection whole at each evaluation, and
+  a key that the node holds then keeps its value (TYPE-25, 5). So where `b`
+  alone had a key of `a + b` and `a` takes another value of it, the
+  published sum goes on holding `b`'s.
 
 ## Examples
 
@@ -403,6 +424,49 @@ set written out with two entries that are one constant, where
 `make_set_(1, 1)` is `{1,}`; and `{"a": 2.0, "a": 1.0}`
 (`dict.duplicate_key`), where `make_dict_(("a", 2.0), ("a", 1.0))`
 holds 1.0 under `"a"`.
+
+Accepted illustration of COLL-11, complete module. Conformance planned: no
+compiler reads `with key` yet
+([hgl-compiler#3884](https://github.com/hhenson/hgl-compiler/issues/3884)).
+
+```hgl
+module examples.keys_by_part
+
+struct Option {
+    id: str
+    strike: f64
+}
+
+const fn strikes(held: set<Option with key {.id}>) -> list<f64> {
+    var found: list<f64> = []
+    for what in held { append(found, what.strike) }
+    return found
+}
+
+test the_first_value_is_held {
+    let low = Option(id: "a", strike: 1.0)
+    let high = Option(id: "a", strike: 2.0)
+    let held: set<Option with key {.id}> = make_set_(low, high)
+    let other: set<Option with key {.id}> = {high,}
+    assert strikes(held) == [1.0]
+    assert strikes(held + other) == [1.0]
+    assert strikes(other + held) == [2.0]
+    assert len(held - other) == 0
+
+    assert low != high && has(held, high)
+    var rest = held
+    remove(rest, high)
+    assert len(rest) == 0
+
+    let book: dict<Option with key {.id}, i64> = make_dict_((low, 1), (high, 2))
+    let later: dict<Option with key {.id}, i64> = {high: 3}
+    assert book[high] == 2
+    for what, count in book + later {
+        assert what == low
+        assert count == 3
+    }
+}
+```
 
 Accepted illustration of COLL-8 to COLL-10, a fragment. Its cases are core
 conformance (`collection_arithmetic`):

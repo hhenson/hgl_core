@@ -200,6 +200,10 @@ selectors follow the language contract rather than this one-endpoint table.
   a write that leaves it valid gives the TYPE-16 delta of the last
   value written, even on a repeat (END-2). A set reports only changes
   in membership. A list reports its final size where it changed (END-3).
+  Where a set or a dictionary goes by a part of a struct, another value
+  of a key it holds is no change of its keys, also where that value
+  restores one removed in the same evaluation. The value held stays (the
+  language's TYPE-25).
 
   At each level the parent's delta reports a child that lost its
   value as removed. For a child that ends valid, the parent reports
