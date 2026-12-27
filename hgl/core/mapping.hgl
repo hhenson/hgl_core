@@ -624,10 +624,38 @@ fn tree_reduction_has_member(has_member: bool, zero: signal) -> bool {
     when valid([]) { return valid(has_member) && has_member }
 }
 
-# A branch change samples the connection, including any held size.
-# Null or loss selects the empty branch (CTRL-2, CTRL-3, CTRL-13).
-fn tree_reduction_zero<V>(zero: V?) -> V =>
-    if zero != null { zero }
+# A lifted null test waits for a partial tuple and reads a gapped list
+# whole (FN-11, FN-12). A node asks for presence alone.
+fn tree_zero_is_present<V>(zero: V?) -> bool {
+    when valid([]) { return valid(zero) && zero != null }
+}
+
+# Starting with its branch, the node first has all the zero holds, with
+# the size of a list (CTRL-2). It then passes on each change. It takes
+# no type that is or holds a window: the delta of an optional one has
+# no value to unwrap (TYPE-16a, GEN-16b).
+operator tree_zero_changes<V>(zero: V?) -> V
+impl fn tree_zero_changes<V>(zero: V?) -> V
+    requires same_operand(V) -> V
+{
+    when modified(zero) {
+        if zero != null {
+            let change = delta_value(zero)
+            let update: delta<V> = change.value
+            return update
+        }
+    }
+}
+
+# Null or loss selects the empty branch (CTRL-3, CTRL-13). A zero that
+# the node does not take is given as its connection.
+operator tree_reduction_zero<V>(zero: V?) -> V
+impl fn tree_reduction_zero<V>(zero: V?) -> V
+    requires tree_zero_changes(V?) -> V
+=> if tree_zero_is_present(zero) { tree_zero_changes(zero) }
+impl fn tree_reduction_zero<V>(zero: V?) -> V
+    requires !tree_zero_changes(V?) -> V
+=> if zero != null { zero }
 
 # A fixed-size tree keeps the first valid member and combines the rest.
 impl fn reduce<V, N, const associative: bool = associative(f)>(

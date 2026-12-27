@@ -63,8 +63,12 @@ Agreed (RED-2, END-8, TIME-1, FN-12).
 fn reduced_rows_with_gaps(items: list<list<i64>, 1>) -> i64 =>
     reduce(count_reduced_row, items, 0)
 
+fn row_is_present(row: list<i64>?) -> bool {
+    when valid([]) { return valid(row) && row != null }
+}
+
 fn row_state(total: i64, row: list<i64>?) -> i64 =>
-    if row != null { zero_state(row, total) } else { -1 }
+    if row_is_present(row) { zero_state(not_null(row), total) } else { -1 }
 
 fn zero_state(row: list<i64>, tick: i64) -> i64 {
     when valid(tick) {
