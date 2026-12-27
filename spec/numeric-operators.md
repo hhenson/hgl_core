@@ -18,14 +18,27 @@ Core owns numerical domains, public configuration, results, and errors.
   NUM-9 defines the configured division result types.
   Unary negation preserves the numeric type. Integer floor division rounds
   toward negative infinity; modulo has the divisor's sign when nonzero. So
-  do `//` and `%` of finite f64 operands. That `//` is a whole number found
-  by way of the remainder, as HGraph and Python find it, each step rounded
-  to binary64: up to 2^51 in size it is the exact floor, and beyond that it
-  can be a neighbour of it, as `9007199254740994.0 // 3.0` is
-  `3002399751580330.0`, one below. Where an f64 operand is an infinity or
-  NaN and the divisor is not zero, `//` is the floor of the IEEE quotient
-  and `%` what IEEE `fmod` gives: a remainder by an infinity is the
-  numerator as it is, whatever its sign.
+  do `//` and `%` of finite f64 operands. Where the divisor is not zero
+  (NUM-12), that `x // y` is found as HGraph and Python find it, in these
+  steps, each operation rounded to binary64:
+
+  1. `r` is the IEEE `fmod` of `x` by `y`. It is exact and has the sign of
+     `x`, where `x % y` has that of `y`: `9007199254740998.0 // -3.0` is
+     `-3002399751580333.0`, and with `x % y` for `r` it would be
+     `-3002399751580334.0`.
+  2. `q` is `(x - r) / y`, less 1 where `r` is not zero and its sign is not
+     that of `y`.
+  3. The result is the whole number nearest to `q`, the lower one at a tie.
+     A zero has the sign of `x / y`. An infinite `q` is the result as it
+     is: `1e308 // 0.5` is infinity (NUM-2).
+
+  So a finite result is a whole number. Up to 2^51 in size it is the exact
+  floor. Beyond that it can be a neighbour of it:
+  `9007199254740994.0 // 3.0` is `3002399751580330.0`, one below.
+
+  Where an f64 operand is an infinity or NaN and the divisor is not zero,
+  `//` is the floor of the IEEE quotient and `%` what IEEE `fmod` gives: a
+  remainder by an infinity is the numerator as it is, whatever its sign.
 - **NUM-2.** An unrepresentable i64 result produces an HGL error with code
   `numeric.out_of_range`; it neither wraps nor silently promotes. Floating
   arithmetic rounds to binary64 and
