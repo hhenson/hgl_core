@@ -165,3 +165,241 @@ test anonymous_function_and_publish_resultless_maps_are_accepted {
         map(map_resultless_audit, prices)
     }
 }
+
+subscribe map_over_a_set_price(id: str) -> f64
+
+struct MapSetPair {
+    first: i64
+    second: i64
+}
+
+subscribe map_over_a_set_worth(what: atomic<MapSetPair>) -> f64
+
+fn map_over_a_set_valued(id: str, size: f64) -> f64 { when { return size } }
+
+fn map_over_a_set_first(pair: MapSetPair) -> i64 { when modified(pair.first) { return pair.first } }
+
+fn map_over_a_set_optional(id: str?, size: f64?) -> i64 { when valid([]) { return 1 } }
+
+fn map_over_a_set_joined(first: str, second: str) -> str => first + second
+
+fn map_over_a_set_record(id: str) { when { debug_print("{}", id) } }
+
+fn map_over_a_set_record_optional(id: str?) { when { debug_print("{}", valid(id)) } }
+
+/**
+A set splits for a parameter that is its member type or the `atomic` of it, and
+gives a dictionary by its members.
+
+The function may be a node, a graph, an anonymous function or a service that is
+asked by its key, and the set may be a constant.
+
+Rules:
+    MAP-1, MAP-2, MAP-4, MAP-5, FN-17, SVC-42
+
+Status:
+    agreed
+*/
+test map_over_a_set_forms_are_accepted {
+    fn of_a_service(wanted: set<str>) -> dict<str, f64> => map(map_over_a_set_price, wanted)
+
+    fn of_an_atomic_key(wanted: set<MapSetPair>) -> dict<MapSetPair, f64> =>
+        map(map_over_a_set_worth, wanted)
+
+    fn of_a_struct(wanted: set<MapSetPair>) -> dict<MapSetPair, i64> => map(map_over_a_set_first, wanted)
+
+    fn of_an_anonymous_function(wanted: set<str>) -> dict<str, str> => map(fn(id: str) => id, wanted)
+
+    fn of_a_constant(tick: i64) -> dict<str, f64> => map(map_over_a_set_price, {"east", "west"})
+
+    fn of_a_set_of_sets(wanted: set<set<i64>>) -> dict<set<i64>, set<i64>> =>
+        map(fn(members: set<i64>) => members, wanted)
+
+    fn without_a_type_expected(wanted: set<str>) -> dict<str, f64> {
+        let prices = map(map_over_a_set_price, wanted)
+        return prices
+    }
+}
+
+/**
+A set takes part in a join beside dictionaries and other sets, and `keys`
+chooses the keys as it does over dictionaries.
+
+Rules:
+    MAP-1, MAP-2, MAP-4, MAP-5
+
+Status:
+    agreed
+*/
+test map_over_a_set_joins_are_accepted {
+    fn beside_a_dictionary(wanted: set<str>, sizes: dict<str, f64>) -> dict<str, f64> =>
+        map(map_over_a_set_valued, wanted, sizes)
+
+    fn beside_a_whole_argument(wanted: set<str>, size: f64) -> dict<str, f64> =>
+        map(map_over_a_set_valued, wanted, size)
+
+    fn with_join(wanted: set<str>, sizes: dict<str, f64>) -> dict<str, f64> {
+        let outer = map{join: .outer}(map_over_a_set_valued, wanted, sizes)
+        return map{join: .left}(map_over_a_set_valued, wanted, outer)
+    }
+
+    fn of_two_sets(first: set<str>, second: set<str>) -> dict<str, str> =>
+        map{join: .outer}(map_over_a_set_joined, first, second)
+
+    fn with_keys(wanted: set<str>, chosen: set<str>) -> dict<str, f64> =>
+        map{keys: chosen}(map_over_a_set_price, wanted)
+}
+
+/**
+A nullable parameter splits a set of its type without the `?`.
+
+Rules:
+    MAP-2, MAP-8
+
+Status:
+    agreed
+*/
+test map_over_a_set_for_nullable_parameters_is_accepted {
+    fn nullable(wanted: set<str>, sizes: dict<str, f64>) -> dict<str, i64> =>
+        map{join: .outer}(map_over_a_set_optional, wanted, sizes)
+
+    fn resultless(wanted: set<str>) {
+        map(map_over_a_set_record_optional, wanted)
+    }
+}
+
+/**
+A map over a set takes a function that gives no result.
+
+Rules:
+    MAP-1, MAP-2, MAP-10
+
+Status:
+    agreed
+*/
+test map_over_a_set_without_a_result_is_accepted {
+    fn without_a_result(wanted: set<str>, chosen: set<str>) {
+        map(map_over_a_set_record, wanted)
+        map{keys: chosen}(map_over_a_set_record, wanted)
+    }
+}
+
+fn map_over_a_set_by_its_key(key: str) -> str { when { return key } }
+
+/**
+A renamed key leaves a parameter named `key` to the members.
+
+Rules:
+    MAP-9, MAP-2
+
+Status:
+    agreed
+*/
+test map_over_a_set_with_a_renamed_key_is_accepted {
+    fn renamed(wanted: set<str>) -> dict<str, str> => map{key: "member"}(map_over_a_set_by_its_key, wanted)
+}
+
+fn map_over_a_set_asked(what: atomic<MapSetPair>, size: f64) -> f64 => map_over_a_set_worth(what) * size
+
+/**
+The key set of a dictionary, split beside it, gives a child its struct key as an
+`atomic`, by which it can ask a service.
+
+Rules:
+    MAP-9, MAP-2, MAP-5, SVC-42
+
+Status:
+    agreed
+*/
+test map_over_the_keys_of_a_dictionary_is_accepted {
+    fn asked(book: dict<MapSetPair, f64>) -> dict<MapSetPair, f64> =>
+        map(map_over_a_set_asked, keys(book), book)
+}
+
+fn map_beside_a_whole_set(price: f64, all: set<str>) -> bool { when { return has(all, "east") } }
+
+fn map_after_a_whole_set(all: set<i64>, id: str) -> i64 { when { return 1 } }
+
+/**
+A set for a parameter of its own type goes whole to every child, beside a
+dictionary or a set that is split.
+
+A whole set gives no key type, whatever its place among the arguments.
+
+Rules:
+    MAP-2, MAP-3, MAP-4
+
+Status:
+    agreed
+*/
+test map_keeps_a_whole_set_whole {
+    fn beside_a_dictionary(prices: dict<str, f64>, all: set<str>) -> dict<str, bool> =>
+        map(map_beside_a_whole_set, prices, all)
+
+    fn before_a_split_set(all: set<i64>, wanted: set<str>) -> dict<str, i64> =>
+        map(map_after_a_whole_set, all, wanted)
+}
+
+operator map_set_contains<A, B>(member: A, all: B) -> bool
+
+impl fn map_set_contains<T>(member: T, all: set<T>) -> bool { when { return has(all, member) } }
+
+fn map_set_two_types<T, U>(first: T, second: U) -> i64 { when { return 1 } }
+
+fn map_set_second<T, U>(first: T, second: U) -> U => second
+
+fn map_set_beside<T>(id: str, other: T) -> T => other
+
+fn map_set_wide<T>(member: T) -> i64 { when { return 1 } }
+
+/**
+A set gives a function given bare no member type, so beside a split dictionary
+it goes whole.
+
+Rules:
+    MAP-2, MAP-3, FN-17, GEN-34, GEN-35
+
+Status:
+    proposed
+*/
+test a_function_given_bare_takes_a_set_whole {
+    fn by_an_operator(sizes: dict<str, i64>, all: set<i64>) -> dict<str, bool> =>
+        map(map_set_contains, sizes, all)
+
+    fn by_two_types(sizes: dict<str, i64>, all: set<i64>) -> dict<str, i64> =>
+        map(map_set_two_types, sizes, all)
+
+    fn with_the_set_first(all: set<i64>, sizes: dict<i64, i64>) -> dict<i64, i64> =>
+        map(map_set_two_types, all, sizes)
+
+    fn by_its_result(sizes: dict<i64, i64>, all: set<i64>) -> dict<i64, set<i64>> {
+        let seconds = map(map_set_second, sizes, all)
+        return seconds
+    }
+}
+
+/**
+A set splits for a function given bare where the declaration, a generic
+argument written or the result expected gives the parameter its member type. The
+other arguments are read as they are over dictionaries.
+
+Rules:
+    MAP-2, FN-17, GEN-34, GEN-35
+
+Status:
+    proposed
+*/
+test a_function_given_bare_splits_a_set_by_a_known_type {
+    fn by_the_declaration(wanted: set<str>, sizes: dict<str, f64>) -> dict<str, f64> {
+        let split = map(map_set_beside, wanted, sizes)
+        return split
+    }
+
+    fn by_a_written_argument(wanted: set<str>) -> dict<str, i64> => map(map_set_wide<str>, wanted)
+
+    fn by_the_result(sizes: dict<i64, i64>, wanted: set<i64>) -> dict<i64, i64> =>
+        map(map_set_second, sizes, wanted)
+
+    fn by_an_anonymous_function(wanted: set<str>) -> dict<str, i64> =>
+        map(fn(id: str) => map_set_wide(id), wanted)
+}
