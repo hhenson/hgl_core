@@ -399,6 +399,10 @@ of `T?`.
   member type, and a call that splits one with another has no candidate. A
   set given whole gives no K: with `after(all: set<i64>, id: str)`, the
   children of `map(after, sizes, wanted)` go by the `str` of `wanted`.
+  The parts that a key goes by belong to its type (the language's TYPE-25),
+  so a call that splits a `dict<Option with key {.id}, f64>` with a
+  `dict<Option with key {type, .id}, f64>` has no candidate. The parameter
+  of `f` that takes the key is without them, an `Option` (MAP-9).
 - **MAP-5.** In the keyed form the key set is `keys`, where given.
   Otherwise it is the join of the key sets of the split arguments, where
   that of a set is the set itself: `.inner`, the keys every one has;
@@ -408,6 +412,12 @@ of `T?`.
   both have.
   Proposed: A supplied `keys` connection that is not valid gives no keys,
   and one that publishes null uses the join until it next publishes a set.
+  Where two split arguments hold two values of one key (TYPE-25), the key
+  of the child, and of its entry in the result, is that of the first
+  argument, in the order of `f`'s parameters, that has the key as the child
+  starts. Where the key set is `keys`, it is the value that `keys` holds
+  then. It stays while the child lives, also where the key set changes from
+  the join to `keys` or back.
 - **MAP-6.** In the form by position the positions are `0` to `n - 1`,
   where `n` is the join of the split lists' lengths: `.inner`, the
   shortest; `.outer`, the longest; `.left`, the first's. Lists of a fixed
@@ -665,7 +675,11 @@ of `T?`.
   first wake it publishes the result, even when empty. The empty set
   then becomes valid and wakes its readers (TIME-7). In each later
   cycle the call publishes once if the resulting membership changes
-  and is silent otherwise.
+  and is silent otherwise. COLL-11 says when two values are one member.
+  Where the inputs hold two values of one key (TYPE-25), the result takes
+  `a`'s as the key enters it, or `b`'s where `a` has not the key. That value
+  stays while the result has the key: a `union` that has it from `b` goes on
+  with `b`'s as `a` takes the key too, and as `b` then loses it.
 - **SET-3.** `difference(a, b)` has the members `a` has and `b` has not.
   It has a value candidate and a temporal candidate (the language's
   GEN-5, R8). A call given two ordinary sets selects the value candidate,
@@ -676,7 +690,11 @@ of `T?`.
   no members: with `a` not valid it has none, and with `b` not valid it
   has `a`'s. Its wakes and publications follow SET-2. If `b` first gives
   `{"sat",}` while `a` is invalid, the call publishes a valid empty set.
-  When `a` then gives `{"mon", "sat"}`, the call adds `mon`.
+  When `a` then gives `{"mon", "sat"}`, the call adds `mon`. A member of
+  the result is the value that `a` holds as the member enters, also where it
+  enters because `b` has lost its key (COLL-11). It then stays while the
+  result has the key, as in SET-2: a switch of `a` to a set that has the
+  same keys, with other values, gives no tick.
 
 ## Examples
 
@@ -834,3 +852,55 @@ test reduced_in_value_code {
     assert number([4, 0, 2]) == 402                 # in order (RED-5)
 }
 ```
+
+Accepted illustration of MAP-2, MAP-5 and SET-2, complete module. Conformance
+planned: no compiler reads `with key` yet
+([hgl-compiler#3884](https://github.com/hhenson/hgl-compiler/issues/3884)).
+
+```hgl
+module examples.keys_from_two_inputs
+
+struct Option {
+    id: str
+    strike: f64
+}
+
+const fn strike_of(key: Option, first: f64?, second: f64?) -> f64 => key.strike
+
+const fn rise(a: Option, b: Option) -> f64 => b.strike - a.strike
+
+const fn strike_in(held: set<Option with key {.id}>, ask: bool) -> f64 {
+    for what in held { return what.strike }
+    return 0.0
+}
+
+fn strike_held(
+    a: set<Option with key {.id}>, b: set<Option with key {.id}>, ask: bool
+) -> f64 => strike_in(union(a, b), ask)
+
+test the_first_argument_gives_the_key {
+    let low = Option(id: "a", strike: 1.0)
+    let high = Option(id: "a", strike: 2.0)
+    let other = Option(id: "b", strike: 3.0)
+    let mine: dict<Option with key {.id}, f64> = {low: 10.0}
+    let theirs: dict<Option with key {.id}, f64> = {high: 20.0, other: 30.0}
+    let from_mine: dict<Option with key {.id}, f64> = {low: 1.0, other: 3.0}
+    let from_theirs: dict<Option with key {.id}, f64> = {high: 2.0, other: 3.0}
+    assert map{join: .outer}(strike_of, mine, theirs) == from_mine
+    assert map{join: .outer}(strike_of, theirs, mine) == from_theirs
+    let before: set<Option with key {.id}> = {low,}
+    let after: set<Option with key {.id}> = {high,}
+    let risen: dict<Option with key {.id}, f64> = {low: 1.0}
+    assert map(rise, before, after) == risen
+    assert eval strike_held(
+        a: [_, {high,}, _, {,}],
+        b: [{low,}, _, {,}, _],
+        ask: [true, true, true, true]
+    ) == [1.0, 1.0, 1.0, 0.0]
+}
+```
+
+`rise` is given the option that each set holds, not the child's key twice. In
+the second cycle of `strike_held`, `a` takes the key that the union has from
+`b`, and in the third `b` loses it. The union holds `low` until the fourth,
+when neither has the key.
