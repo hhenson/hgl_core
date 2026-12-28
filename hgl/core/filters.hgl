@@ -175,11 +175,11 @@ fn last_not_null<T>(value: T?) -> list<T, 1> {
         if !valid(value) { invalidate(out) }
         else if value == null { after_null = true }
         else if modified(value) {
-            if after_null { out = delta<list<T, 1>>(removed: [0]) }
+            if after_null { out = delta<list<T, 1>>(removed: {0,}) }
             after_null = false
             let change = delta_value(value)
             let update: delta<T> = change.value
-            out = delta<list<T, 1>>(updated: [0: update])
+            out = delta<list<T, 1>>(updated: {0: update})
         }
     }
 }
