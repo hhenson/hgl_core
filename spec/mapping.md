@@ -4,14 +4,15 @@ Status: MAP-1 through MAP-12, RED-1 through RED-9 and SET-1 through SET-3
 are agreed, but for the sentences of MAP-2, MAP-5, MAP-11, RED-2 and RED-8
 that begin "Proposed:". `hgl/` declares the value candidates of RED-8 and
 MAP-11. Those of MAP-11 do not yet take a call that gives a function whole
-(hgl_core#804). MAP-2's two, the selection of a function given bare, stay
+(hgl_core#804). MAP-2's three, the selection of a function given bare, stay
 proposed with the language's GEN-34 and GEN-35. `hgl/` declares `map` and
 `reduce` and defines their fixed-size candidates and the value candidates.
 The temporal candidates for nullable combiners over growing lists await
 hgl-compiler#3672. In a graph a lifted value candidate reads the growing
 list whole (FN-12). A gap in a list of `i64` fails the read and one in
 a list of `f64` gives NaN instead of the null RED-2 calls for.
-The other candidates declare native implementation obligations. `hgl/`
+The other candidates declare native implementation obligations. The hgraph
+target writes no `map` over a set in a graph yet (hgl-compiler#3895). `hgl/`
 declares `keys`, and not yet `union`, `intersection` or `difference`. The
 properties of `add_` and `mul_` are declared under RED-7. The fixed-size
 bodies follow RED-2 for invalid positions and nullable combiners, but that
@@ -20,9 +21,9 @@ fixed-size list that cannot be read whole.
 
 ## Scope and API
 
-`map` applies a function to each key of dictionaries, or to each position
-of lists, as a child of its own. `reduce` combines a collection's members
-into one value. The
+`map` applies a function to each key of dictionaries, to each member of a
+set, or to each position of lists, as a child of its own. `reduce` combines
+a collection's members into one value. The
 [language specification](https://github.com/hhenson/hgl_spec/blob/main/spec/language/functions-and-phases.md)
 says how a parameter takes a function (FN-17), how a pack is declared for
 that function's call (FN-8), how a declaration takes configuration in
@@ -32,7 +33,7 @@ while the program runs (CTRL-7): these operators do.
 
 | Core API | Contract |
 | --- | --- |
-| `map{key, join, keys}(f, args...)` | One child of `f` for each key, or each position |
+| `map{key, join, keys}(f, args...)` | One child of `f` for each key, each member, or each position |
 | `reduce{associative, commutative}(f, items, zero)` | The members of `items` combined by `f` |
 | `keys(dictionary)` | The set of a dictionary's keys |
 | `union(a, b)`, `intersection(a, b)` | The members either set has, and those both have |
@@ -67,6 +68,9 @@ native impl fn map<K, R, ...Ps, ...As, const key: str = "key">{
                                                    dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
           && !each arg in arg_keys(As) { As[arg] in {Ps[arg], dict<K, Ps[arg]>} }
           && (!(key in arg_keys(Ps)) || Ps[key] == K)
+
+# Keyed, for a call that splits a set (MAP-2): two more, in
+# hgl/native/mapping.hgl.
 
 # By position: the same of a list.
 native impl fn map<R, ...Ps, ...As, const key: str = "key">{
@@ -106,6 +110,9 @@ native impl fn map<K, ...Ps, ...As, const key: str = "key">{
                                                    dict<K, Ps[arg]>, dict<K, strip_null(Ps[arg])>} }
           && !each arg in arg_keys(As) { As[arg] in {Ps[arg], dict<K, Ps[arg]>} }
           && (!(key in arg_keys(Ps)) || Ps[key] == K)
+
+# Keyed, for a call that splits a set, and a function that gives no result:
+# two more, in hgl/native/mapping.hgl.
 
 # By position, for a function that gives no result (MAP-10).
 native impl fn map<...Ps, ...As, const key: str = "key">{
@@ -314,7 +321,13 @@ rest are native. Each form has a second candidate for a parameter of `T?`
 given a `T` or a collection of `T` (MAP-2). Its `requires` names that `T`
 as `strip_null(Ps[arg])` (the language's GEN-3, GEN-10), and its `!each`
 conjunct leaves to the first candidate every call that one takes, so no
-call has two. `at_position` is core's own: an operator is private unless
+call has two. The keyed form has the same pair again for a call that
+splits a set (MAP-2), once for a function with a result and once for one
+without. [`hgl/native/mapping.hgl`](../hgl/native/mapping.hgl) declares
+these four and has their exact `requires`. The first `any` there gives K
+(the language's GEN-10b), and the second asks for a set that is split, which
+the other pair never takes.
+`at_position` is core's own: an operator is private unless
 exported (the language's UNIT-3). A compiler selects it by type, giving
 an argument of type `P` whole and one of type `list<P, N>` its entry at
 `at` (MAP-2). No candidate could give a whole function, which a candidate
@@ -327,32 +340,52 @@ of `T?`.
 ### Mapping
 
 - **MAP-1.** `map` has three collection forms. In the keyed form every argument
-  that is split is a dictionary, and the result is a `dict<K, R>`. In the
-  form by position every argument that is split is a list, and the result
-  is a `list<R>`; where the lists are of one fixed size, `list<P, N>`, the
-  result is a `list<R, N>`. A call that splits two of those kinds has no
-  candidate. `keys` is the keyed form's alone. The candidate over lists
-  of a fixed size is written in HGL: it calls `f` once for each position,
-  where the graph is built.
+  that is split is a dictionary or a set, and the result is a `dict<K, R>`.
+  In the form by position every argument that is split is a list, and the
+  result is a `list<R>`; where the lists are of one fixed size,
+  `list<P, N>`, the result is a `list<R, N>`. A call that splits arguments
+  of two of those forms has no candidate. `keys` is the keyed form's alone.
+  The candidate over lists of a fixed size is written in HGL: it calls `f`
+  once for each position, where the graph is built.
 - **MAP-2.** The arguments after `f` are those of `f`'s own call,
   positional or named (the language's FN-8). One whose type is its
   parameter's type is given whole to every child. One that is a
   `dict<K, P>`, a `list<P>`, or a `list<P, N>`, for a parameter of type `P` is split: each
-  child reads the entry of its own key, or position. Proposed: a function
-  given bare as `f`, an operator or a generic function, prefers the member
+  child reads the entry of its own key, or position. A `set<K>` for a
+  parameter that is a K or an `atomic<K>` is split too. It reads as the
+  dictionary that has each member as the entry of its own key, `{"a", "b"}`
+  as `{"a": "a", "b": "b"}`, and the rules of the keyed form hold of it as
+  of that dictionary. So a child reads there the member that the set holds
+  under its key, and that input ticks as the child starts or, later, as the
+  member enters. A `set<K>` for a parameter that is a `set<K>` is given
+  whole. The types are exact, as a dictionary's are: with
+  `struct Leaf : Thing` a `set<Leaf>` is not split for a `Thing`, nor for an
+  `atomic<Thing>`. Where the set goes by a part of a struct,
+  `set<Option with key {.id}>`, the parameter is an `Option` or an
+  `atomic<Option>`, and the result a `dict<Option with key {.id}, R>` (the
+  language's TYPE-25). Two such sets can hold two options of one `id`: a
+  call that splits both gives the child each set's own. Proposed: a
+  function given bare as `f`, an operator or a generic function, prefers the member
   type of a dictionary or list and the whole type of any other argument
   (FN-17, GEN-34, GEN-35), so `map(add_, a, b)` over two `list<i64, N>` selects
   `add_`'s candidate for two `i64`. Proposed: where a more specific member
   choice contradicts the call's known types, the best compatible choice
   may pass a collection whole. At least one argument still splits (MAP-3).
+  Proposed: a set gives a function given bare no member type. It is split
+  where the function's declaration, generic arguments written or the result
+  expected make its parameter a K or an `atomic<K>`. With
+  `wide<T>(x: T) -> i64` and `wanted` a `set<str>`, `map(wide, wanted)` has
+  no candidate, and `map(wide<str>, wanted)` and
+  `map(fn(id: str) => wide(id), wanted)` have one.
   A caller can also select a whole argument directly by writing the
   function's generic arguments. For a fixed-size list, each position
   selects from the forwarded arguments. A split argument supplies its
   entry at that position. A whole argument supplies the original
   argument, including a function for a child parameter that takes it
   (FN-17). A parameter of `T?` also takes a `T` whole, and splits a
-  `dict<K, T>`, a `list<T>` or a `list<T, N>`, as a call gives a `T` to
-  a parameter of `T?`: `map(sum_or, xs, ys)`, with
+  `dict<K, T>`, a `list<T>` or a `list<T, N>`, and a `set<K>` where T is a K
+  or an `atomic<K>`, as a call gives a `T` to a parameter of `T?`:
+  `map(sum_or, xs, ys)`, with
   `sum_or(a: i64?, b: i64?)`, takes two `dict<str, i64>`. A member is
   never narrowed: a function of `i64` over a `dict<str, i64?>` has no
   candidate.
@@ -360,16 +393,31 @@ of `T?`.
   requires. A call in which every argument is whole has no candidate,
   with `keys` given or not.
 - **MAP-4.** The key type K is the member type of `keys`, where `keys` is
-  given. Otherwise it is the key type of the first split dictionary, in the
-  order of `f`'s parameters: the first argument the candidate's `any`
-  holds for. Every split dictionary has that key type, and one that has
-  another has no candidate.
+  given. Otherwise it is that of the first split argument, in the order of
+  `f`'s parameters: the key type of a dictionary, or the member type of a
+  set. Every split dictionary has that key type and every split set that
+  member type, and a call that splits one with another has no candidate. A
+  set given whole gives no K: with `after(all: set<i64>, id: str)`, the
+  children of `map(after, sizes, wanted)` go by the `str` of `wanted`.
+  The parts that a key goes by belong to its type (the language's TYPE-25),
+  so a call that splits a `dict<Option with key {.id}, f64>` with a
+  `dict<Option with key {type, .id}, f64>` has no candidate. The parameter
+  of `f` that takes the key is without them, an `Option` (MAP-9).
 - **MAP-5.** In the keyed form the key set is `keys`, where given.
-  Otherwise it is the join of the split dictionaries' key sets: `.inner`,
-  the keys every one has; `.outer`, the keys any has; `.left`, the keys of
-  the first, in the order of `f`'s parameters. The default is `.inner`.
+  Otherwise it is the join of the key sets of the split arguments, where
+  that of a set is the set itself: `.inner`, the keys every one has;
+  `.outer`, the keys any has; `.left`, the keys of the first, in the order
+  of `f`'s parameters. The default is `.inner`. So a set alone is the key
+  set, and beside a dictionary `map(valued, wanted, sizes)` has the keys
+  both have.
   Proposed: A supplied `keys` connection that is not valid gives no keys,
   and one that publishes null uses the join until it next publishes a set.
+  Where two split arguments hold two values of one key (TYPE-25), the key
+  of the child, and of its entry in the result, is that of the first
+  argument, in the order of `f`'s parameters, that has the key as the child
+  starts. Where the key set is `keys`, it is the value that `keys` holds
+  then. It stays while the child lives, also where the key set changes from
+  the join to `keys` or back.
 - **MAP-6.** In the form by position the positions are `0` to `n - 1`,
   where `n` is the join of the split lists' lengths: `.inner`, the
   shortest; `.outer`, the longest; `.left`, the first's. Lists of a fixed
@@ -379,8 +427,11 @@ of `T?`.
   cycle it leaves. When a key or position leaves, the child stops
   without another evaluation. In `stop` it sees each input as it is in
   that cycle (the language's TIME-5). A split input is invalid if its
-  argument has lost the key or position, even under `.inner`. The
-  guarantee in MAP-8 concerns keys and positions still in the join.
+  argument has lost the key or position, even under `.inner`. That holds
+  of a split set too: when a member leaves, its child reads that input as
+  invalid in `stop`, while the parameter that `key` names keeps the key
+  (MAP-9). The guarantee in MAP-8 concerns keys and positions still in the
+  join.
   Other inputs keep their own values and changes. For example, if
   `keys` drops a key as a dictionary first supplies its price, the
   child can read that price in `stop`.
@@ -399,8 +450,10 @@ of `T?`.
   it means the call for that position there.
 - **MAP-8.** A child sees a split input as invalid while that
   argument lacks the key or position. This can happen with `.outer`,
-  `.left` or explicit `keys`. Where the `.inner` join chooses the
-  keys or positions, each split argument has them all. A key's entry,
+  `.left` or explicit `keys`. A split set that lacks the key gives an
+  invalid input in the same way, until the member enters. Where the
+  `.inner` join chooses the keys or positions, each split argument has them
+  all. A key's entry,
   or a position within the bounds of a fixed or growing list, can
   still hold no value: another `map` gives such an entry until its
   child publishes (MAP-10). The input is then invalid under any join.
@@ -418,7 +471,13 @@ of `T?`.
 - **MAP-9.** Where `f` has a parameter of the name `key` gives, `"key"`
   unless the call says otherwise, that parameter is the child's key: a
   connection of K, or of `i64` for a position, which publishes once, in
-  the cycle the child starts. No argument is given for it.
+  the cycle the child starts. No argument is given for it. So an `f` whose
+  only parameter is `key: str` has none left for a split argument, and
+  `map{key: "k"}(f, wanted)` gives it the members of a `set<str>`. That
+  parameter is no `atomic<K>`. A child that asks a service by a struct key
+  (the language's SVC-42) takes it from the key set, split beside the
+  dictionary: `map(of, keys(book), book)`, with
+  `of(pair: atomic<Pair>, size: i64)`.
 - **MAP-10.** An operator that starts a child graph for each key and
   returns the children's results has one entry for each live child.
   The key enters `keys(result)` when the child starts and leaves when
@@ -461,7 +520,9 @@ of `T?`.
   The result holds `f`'s result for each key, or each position, of the join
   that MAP-5 and MAP-6 give. `key`, `join` and `keys` mean what they do in a
   graph, and the parameter that `key` names takes the key, or the position, as
-  a value (MAP-9). A split argument that lacks the key or the position gives
+  a value (MAP-9). A parameter of a value function is no `atomic` (the
+  language's FN-1), so a set is split for a K alone. A split argument that
+  lacks the key or the position gives
   null to a parameter of `T?`. Proposed: at any other parameter the read of
   that entry fails, and the call with it, with the code of a strict read:
   `value.missing_key` for a key, and `value.index_out_of_range` for a position.
@@ -478,8 +539,8 @@ of `T?`.
 
   1. The order in which its children start, evaluate and stop in a cycle
      is the implementation's. It may change from cycle to cycle, and they
-     may run at the same time. That holds over a dictionary and over a
-     growing list. Over lists of a fixed size the nodes of the calls have
+     may run at the same time. That holds over a dictionary, over a set and
+     over a growing list. Over lists of a fixed size the nodes of the calls have
      the ranks of the graph around them (MAP-7).
   2. Where two fail in one cycle, either may be the failure that is
      reported, or that a capture around the `map` gives (the language's
@@ -614,7 +675,11 @@ of `T?`.
   first wake it publishes the result, even when empty. The empty set
   then becomes valid and wakes its readers (TIME-7). In each later
   cycle the call publishes once if the resulting membership changes
-  and is silent otherwise.
+  and is silent otherwise. COLL-11 says when two values are one member.
+  Where the inputs hold two values of one key (TYPE-25), the result takes
+  `a`'s as the key enters it, or `b`'s where `a` has not the key. That value
+  stays while the result has the key: a `union` that has it from `b` goes on
+  with `b`'s as `a` takes the key too, and as `b` then loses it.
 - **SET-3.** `difference(a, b)` has the members `a` has and `b` has not.
   It has a value candidate and a temporal candidate (the language's
   GEN-5, R8). A call given two ordinary sets selects the value candidate,
@@ -625,7 +690,11 @@ of `T?`.
   no members: with `a` not valid it has none, and with `b` not valid it
   has `a`'s. Its wakes and publications follow SET-2. If `b` first gives
   `{"sat",}` while `a` is invalid, the call publishes a valid empty set.
-  When `a` then gives `{"mon", "sat"}`, the call adds `mon`.
+  When `a` then gives `{"mon", "sat"}`, the call adds `mon`. A member of
+  the result is the value that `a` holds as the member enters, also where it
+  enters because `b` has lost its key (COLL-11). It then stays while the
+  result has the key, as in SET-2: a switch of `a` to a set that has the
+  same keys, with other values, gives no tick.
 
 ## Examples
 
@@ -651,6 +720,15 @@ fn spreads(bids: dict<str, f64>, asks: dict<str, f64>) -> dict<str, f64> =>
 
 fn wanted_spreads(bids: dict<str, f64>, asks: dict<str, f64>, wanted: set<str>) -> dict<str, f64> =>
     map{keys: wanted}(spread, bids, asks)
+
+subscribe quote(id: str) -> f64
+
+fn quotes(wanted: set<str>) -> dict<str, f64> => map(quote, wanted)
+
+fn valued(id: str, size: f64) -> f64 => quote(id) * size
+
+fn wanted_values(wanted: set<str>, sizes: dict<str, f64>) -> dict<str, f64> =>
+    map(valued, wanted, sizes)
 
 const fn or_zero(price: f64?) -> f64 {
     if price != null { return price }
@@ -698,7 +776,11 @@ whole and `copies` publishes `[[3, 4], [3, 4]]` (MAP-2, MAP-3).
 `labelled` nothing for `key`, which is each child's key (MAP-9). `spreads`
 has a child for each key both dictionaries have (MAP-5), and
 `wanted_spreads` one for each member of `wanted`, where a child whose key
-`asks` has not sees `ask` as not valid (MAP-8). `every_spread` has a
+`asks` has not sees `ask` as not valid (MAP-8). `quotes` splits a set: it
+asks for a quote for each member of `wanted` while it is there (MAP-2,
+MAP-5). `wanted_values` has a child for each member of `wanted` that is a
+key of `sizes`, and gives it the member as `id` and the entry as `size`.
+`every_spread` has a
 child for each key either dictionary has; `spread_or_zero` takes each
 `f64` as an `f64?`, so a child whose key `asks` has not runs with `ask`
 null and publishes the negated bid (MAP-2, MAP-8). `by_position` is the form
@@ -712,13 +794,23 @@ from 0 (RED-5).
 Deliberate rejections: `map(scaled, factor: two, price: one)` with both
 arguments an `f64`, which splits nothing (MAP-3); `map(spread, bids,
 positions)` with `positions` a `list<f64>`, a dictionary and a list
-(MAP-1); `map{keys: wanted}(scaled, items, factor)` with `items` a
+(MAP-1); `map(valued, wanted, positions)`, a set and a list (MAP-1);
+`map(valued, numbers, sizes)` with `numbers` a `set<i64>`, whose members
+are no `str` (MAP-2, MAP-4); `map(basket, wanted)` with
+`basket(ids: set<str>) -> f64`, which takes the set whole (MAP-2, MAP-3);
+`map{keys: wanted}(scaled, items, factor)` with `items` a
 `list<f64>`, since the form by position has no `keys`;
 `map(scaled, quotes, factor)` with `quotes` a `dict<str, f64?>`, whose
 members `scaled` would have to narrow (MAP-2);
 `reduce(applied, events)`, the ordered form with no `zero` (RED-5); and
 `reduce(spread, prices, 0.0)`, where `spread` is not known to be
 associative and `prices` is a dictionary (RED-4). No execution is claimed.
+
+Expected observation of MAP-2, MAP-5 and MAP-7: where `marked(id: str)` gives
+`id + "!"`, and `wanted` is `{"a",}`, then `{"a", "b"}`, then `{"b",}`, the
+call `map(marked, wanted)` publishes `{"a": "a!"}`, then `b` with `"b!"`
+alone, and then takes `a` out. The child of `b` is one child in the last two
+cycles, and does not run in the last.
 
 Accepted illustration of MAP-11, a fragment:
 
@@ -729,12 +821,16 @@ const fn scaled(price: f64, factor: f64) -> f64 => price * factor
 
 const fn halved(prices: dict<str, f64>) -> dict<str, f64> => map(scaled, prices, 0.5)
 
+const fn length(id: str) -> i64 => len(id)
+
 test in_value_code {
     assert doubled([1.0, 2.0]) == [2.0, 4.0]
     assert halved({"a": 3.0}) == {"a": 1.5}
     let left: list<i64> = [1, 2, 3]
     let right: list<i64> = [10, 20]
     assert map(add_, left, right) == [11, 22]       # the shorter (MAP-6)
+    let wanted: set<str> = {"a", "bb"}
+    assert map(length, wanted) == {"a": 1, "bb": 2}
 }
 ```
 
@@ -756,3 +852,55 @@ test reduced_in_value_code {
     assert number([4, 0, 2]) == 402                 # in order (RED-5)
 }
 ```
+
+Accepted illustration of MAP-2, MAP-5 and SET-2, complete module. Conformance
+planned: no compiler reads `with key` yet
+([hgl-compiler#3884](https://github.com/hhenson/hgl-compiler/issues/3884)).
+
+```hgl
+module examples.keys_from_two_inputs
+
+struct Option {
+    id: str
+    strike: f64
+}
+
+const fn strike_of(key: Option, first: f64?, second: f64?) -> f64 => key.strike
+
+const fn rise(a: Option, b: Option) -> f64 => b.strike - a.strike
+
+const fn strike_in(held: set<Option with key {.id}>, ask: bool) -> f64 {
+    for what in held { return what.strike }
+    return 0.0
+}
+
+fn strike_held(
+    a: set<Option with key {.id}>, b: set<Option with key {.id}>, ask: bool
+) -> f64 => strike_in(union(a, b), ask)
+
+test the_first_argument_gives_the_key {
+    let low = Option(id: "a", strike: 1.0)
+    let high = Option(id: "a", strike: 2.0)
+    let other = Option(id: "b", strike: 3.0)
+    let mine: dict<Option with key {.id}, f64> = {low: 10.0}
+    let theirs: dict<Option with key {.id}, f64> = {high: 20.0, other: 30.0}
+    let from_mine: dict<Option with key {.id}, f64> = {low: 1.0, other: 3.0}
+    let from_theirs: dict<Option with key {.id}, f64> = {high: 2.0, other: 3.0}
+    assert map{join: .outer}(strike_of, mine, theirs) == from_mine
+    assert map{join: .outer}(strike_of, theirs, mine) == from_theirs
+    let before: set<Option with key {.id}> = {low,}
+    let after: set<Option with key {.id}> = {high,}
+    let risen: dict<Option with key {.id}, f64> = {low: 1.0}
+    assert map(rise, before, after) == risen
+    assert eval strike_held(
+        a: [_, {high,}, _, {,}],
+        b: [{low,}, _, {,}, _],
+        ask: [true, true, true, true]
+    ) == [1.0, 1.0, 1.0, 0.0]
+}
+```
+
+`rise` is given the option that each set holds, not the child's key twice. In
+the second cycle of `strike_held`, `a` takes the key that the union has from
+`b`, and in the third `b` loses it. The union holds `low` until the fourth,
+when neither has the key.

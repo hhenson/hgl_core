@@ -100,7 +100,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   call `any_`. Core's candidates apply `and_` or `or_` from left to right.
   In value and runtime code a symbol short-circuits, a chain as well as
   a single link. A call by name evaluates every argument in written
-  order (EXPR-2, EXPR-6, EXPR-20).
+  order (EXPR-2, EXPR-6, EXPR-20). A link that carries a configuration
+  is a call of its own: it joins no chain, and evaluates both its
+  operands (EXPR-20). Core's own candidates have no option, so such a
+  link calls a candidate of a program or a library.
 - **OPS-6.** Core's conversions yield what the third table below says.
   The text of a number is all of the text: nothing stands before or
   after it, a space among them. The text a number converts to converts back
@@ -263,12 +266,13 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   `a != b` is `!(a == b)`. So a type declares `compare_` alone to have all
   seven, and `eq_` alone to have `==` and `!=` with no order. A more
   specific candidate of any of them is selected before the default (the
-  language's GEN-5), and its own contract says what it gives. Core
-  declares three kinds of `eq_` more specific than the default: for
-  numbers, which with no tolerance given is the outcome of `<=>` and with
-  one is NUM-4's closeness; for two zoned datetimes, which have no
-  `compare_` and take `utc` (OPS-2); and for two values of one type that
-  has no candidate of `compare_`, OPS-2's `==`. Core's `ne_` carries the
+  language's GEN-5), and its own contract says what it gives. None of
+  them says which members of a set, or keys of a dictionary, are one
+  (COLL-11). Core declares three kinds of `eq_` more specific than the
+  default: for numbers, which with no tolerance given is the outcome of
+  `<=>` and with one is NUM-4's closeness; for two zoned datetimes, which
+  have no `compare_` and take `utc` (OPS-2); and for two values of one type
+  that has no candidate of `compare_`, OPS-2's `==`. Core's `ne_` carries the
   options core's `eq_` declares, `abs`, `rel`, and `utc`, and no other: a
   candidate of `eq_` that declares an option of its own has a configured
   `!=` only where a matching candidate of `ne_` is declared. The defaults

@@ -10,26 +10,10 @@ unit = "repository"
 env = { CARGO_TERM_COLOR = "never", HGL_NATIVE_CACHE = "$HGL_AI_BUILD_DIR/native-cache" }
 
 [[step]]
-name = "core-body-tests"
-# Without HGL_BIN unittest can skip the entire class.
-run = "tar -xf artifacts/compiler/hgl.tar && scripts/test_check_core_bodies.py"
-env = { HGL_BIN = "toolchain/bin/hgl", PYTHONDONTWRITEBYTECODE = "1" }
-platforms = ["linux", "macos"]
-paths = ["scripts/check_core_bodies.py", "scripts/test_check_core_bodies.py", "recipe.toml", "tests.toml"]
-cargo_group = "core-body-tests"
-parallel_safe = true
-memory_per_job_mib = 256
-memcap_gb = 2
-time = "10m"
-parser = "lines"
-needs = ["tool:tar", "tool:python3"]
-
-[[step]]
 name = "core-bodies"
-run = "tar -xf artifacts/compiler/hgl.tar && scripts/check_core_bodies.py --hgl toolchain/bin/hgl --check-switch-eq"
-env = { PYTHONDONTWRITEBYTECODE = "1" }
+run = "tar -xf artifacts/compiler/hgl.tar && python3 -B scripts/check_open_calls.py toolchain/bin/hgl"
 platforms = ["linux"]
-paths = ["hgl/**", "scripts/check_core_bodies.py", "scripts/known_redirectable_calls.json", "recipe.toml", "tests.toml"]
+paths = ["hgl/**", "scripts/check_open_calls.py", "recipe.toml", "tests.toml"]
 cargo_group = "core-bodies"
 parallel_safe = true
 memory_per_job_mib = 256

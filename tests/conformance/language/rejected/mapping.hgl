@@ -633,3 +633,135 @@ fn map_nullable_lists_of_two_sizes(first: list<i64, 2>, second: list<str, 3>) ->
     # expect-error(operator, "operator.no_candidate")
     return map(mapping_rejection_sized_or, first, second)
 }
+
+fn map_set_rejection_basket(ids: set<str>) -> i64 { when { return 1 } }
+
+fn map_set_rejection_valued(id: str, size: f64) -> f64 { when { return size } }
+
+fn map_set_rejection_quiet(ids: set<str>) { when {} }
+
+/**
+A set that goes whole to its parameter splits nothing.
+
+Rules:
+    MAP-2, MAP-3
+
+Status:
+    agreed
+*/
+fn map_over_a_set_given_whole(wanted: set<str>) -> dict<str, i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(map_set_rejection_basket, wanted)
+}
+
+/**
+The same holds where the function gives no result.
+
+Rules:
+    MAP-2, MAP-3, MAP-10
+
+Status:
+    agreed
+*/
+fn map_resultless_over_a_set_given_whole(wanted: set<str>) {
+    # expect-error(operator, "operator.no_candidate")
+    map(map_set_rejection_quiet, wanted)
+}
+
+/**
+A set and a list belong to two forms, so no candidate splits both.
+
+Rules:
+    MAP-1
+
+Status:
+    agreed
+*/
+fn map_over_a_set_and_a_list(wanted: set<str>, sizes: list<f64>) -> dict<str, f64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(map_set_rejection_valued, wanted, sizes)
+}
+
+/**
+A split set has the key type of the dictionaries beside it.
+
+Rules:
+    MAP-4
+
+Status:
+    agreed
+*/
+fn map_over_a_set_of_another_key_type(wanted: set<str>, sizes: dict<i64, f64>) -> dict<str, f64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(map_set_rejection_valued, wanted, sizes)
+}
+
+fn map_set_rejection_keyed(key: str) -> str { when { return key } }
+
+/**
+The parameter that takes the key takes no argument, so a function with no other
+has none for the set.
+
+Rules:
+    MAP-9, FN-8
+
+Status:
+    agreed
+*/
+fn map_over_a_set_with_no_parameter_left(wanted: set<str>) -> dict<str, str> {
+    # expect-error(type, "argument.unexpected")
+    return map(map_set_rejection_keyed, wanted)
+}
+
+abstract struct MapSetThing { id: str }
+
+struct MapSetLeaf : MapSetThing { size: i64 }
+
+fn map_set_rejection_named(thing: atomic<MapSetThing>) -> str { when { return thing.id } }
+
+/**
+A set of a struct does not split for a parameter of its parent, as a dictionary
+does not.
+
+Rules:
+    MAP-2
+
+Status:
+    agreed
+*/
+fn map_over_a_set_for_a_parent_parameter(leaves: set<MapSetLeaf>) -> dict<MapSetLeaf, str> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(map_set_rejection_named, leaves)
+}
+
+fn map_set_rejection_wide<T>(member: T) -> i64 { when { return 1 } }
+
+/**
+A set alone gives a function given bare no member type, so nothing splits.
+
+Rules:
+    MAP-2, MAP-3, GEN-34, GEN-35
+
+Status:
+    proposed
+*/
+fn map_over_a_set_of_a_bare_function(wanted: set<str>) -> dict<str, i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(map_set_rejection_wide, wanted)
+}
+
+const fn map_set_rejection_count(ids: set<str>) -> i64 => len(ids)
+
+/**
+In a value function too a set for a parameter of its own type is whole.
+
+Rules:
+    MAP-11, MAP-3
+
+Status:
+    agreed
+*/
+const fn value_map_over_a_set_given_whole(wanted: set<str>) -> dict<str, i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(map_set_rejection_count, wanted)
+}

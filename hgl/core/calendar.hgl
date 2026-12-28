@@ -606,8 +606,6 @@ impl const fn day_of_week(day: date) -> DayOfWeek =>
     DayOfWeek(((day - @0001-01-01) // 24h) % 7 + 1)
 impl const fn day_of_week(day: datetime) -> DayOfWeek =>
     DayOfWeek(((day - @0001-01-01T00:00Z) // 24h) % 7 + 1)
-# scripts/check_core_bodies.py reads each literal with a `T` as a `datetime`,
-# so this one has its type from a local.
 impl const fn day_of_week(day: civil_datetime) -> DayOfWeek {
     let first: civil_datetime = @0001-01-01T00:00
     return DayOfWeek(((day - first) // 24h) % 7 + 1)

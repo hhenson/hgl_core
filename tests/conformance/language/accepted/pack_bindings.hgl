@@ -134,3 +134,29 @@ Status:
 test an_empty_pack_and_a_fieldless_struct_meet_each_and_not_any {
     assert slots("port") * idle_code(Unwired()) == 6
 }
+
+const fn manifest_stamp<K, ...Xs>(entries: ...Xs) -> i64
+    requires any X in types(Xs) { X in {dict<K, str>, dict<i64, K>} }
+          && K == str => 17
+
+const fn manifest_stamp_reversed<K, ...Xs>(entries: ...Xs) -> i64
+    requires K == str
+          && any X in types(Xs) { X in {dict<K, str>, dict<i64, K>} } => 17
+
+/**
+For the first dictionary, the first alternative offers `i64` for `K`.
+Only the second offers `str` and meets both terms. In either order of
+the terms the call returns 17.
+
+Rules:
+    GEN-10, GEN-3
+
+Status:
+    agreed
+*/
+test stamp_manifest_routes {
+    let shipments: dict<i64, str> = {2: "north"}
+    let routes: dict<str, str> = {"north": "east"}
+    assert manifest_stamp(false, shipments, routes) == 17
+    assert manifest_stamp_reversed(false, shipments, routes) == 17
+}
