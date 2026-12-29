@@ -168,6 +168,11 @@ export HGL_HGRAPH_SDK="$PWD/toolchain/sdk"
 export PATH="$HGL_SDK_HGRAPH_DEPS/bin:$PATH"
 exec "$@"
 SH
+# The tester starts only programs of the pack, so python3 needs a script in front of it.
+cat > "$t/core-bodies" <<'SH'
+#!/bin/sh
+exec python3 -B scripts/check_open_calls.py toolchain/bin/hgl
+SH
 cat > "$t/core-conformance-cpp" <<'SH'
 #!/bin/sh
 # Exit 2 of `hgl test` passes only where each case that did not run is in the compiler's
@@ -225,14 +230,15 @@ for name, detail in matched:
         sys.exit(1)
 PY
 SH
-chmod +x "$t/with-sdk" "$t/core-conformance-cpp"
+chmod +x "$t/with-sdk" "$t/core-conformance-cpp" "$t/core-bodies"
 tar -cf "$HGL_AI_BUILD_DIR/hgl.tar" hgl -C "$pack" \
-  toolchain/bin toolchain/unsupported_cases.toml toolchain/with-sdk toolchain/core-conformance-cpp
+  toolchain/bin toolchain/unsupported_cases.toml toolchain/with-sdk toolchain/core-conformance-cpp \
+  toolchain/core-bodies
 tar -cf "$HGL_AI_BUILD_DIR/sdk.tar" -C "$pack" toolchain/sdk
 # Check both archives before collection. The builder fails the step if a file
 # exceeds the remaining artifact budget (hgl-ai#3897).
 tar -tf "$HGL_AI_BUILD_DIR/hgl.tar" hgl toolchain/bin/hgl toolchain/unsupported_cases.toml \
-  toolchain/with-sdk toolchain/core-conformance-cpp >/dev/null
+  toolchain/with-sdk toolchain/core-conformance-cpp toolchain/core-bodies >/dev/null
 tar -tf "$HGL_AI_BUILD_DIR/sdk.tar" toolchain/sdk/hgl-sdk.txt >/dev/null
 rm -rf "$src" "$target" "$pack"
 '''
