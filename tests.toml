@@ -22,10 +22,12 @@ time = "10m"
 parser = "lines"
 needs = ["tool:tar", "tool:python3"]
 
+# The one test on macOS too: the built compiler checks hgl/ and all rejection cases of
+# tests/conformance. It needs no SDK and no C++ compiler.
 [[step]]
 name = "conformance-rejections"
 run = "tar -xf artifacts/compiler/hgl.tar && toolchain/bin/hgl test hgl tests/conformance --rejections-only"
-platforms = ["linux"]
+platforms = ["linux", "macos"]
 paths = [
   "hgl/**",
   "tests/conformance/language/rejected/**/*.hgl",

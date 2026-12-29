@@ -126,8 +126,8 @@ name = "compiler"
 #   hgl.tar  hgl/, the compiler, its list of unsupported cases and two programs
 #   sdk.tar  the hgraph SDK of the compiler's tag
 # v2 keeps the compiler by its pin under $XDG_CACHE_HOME. A v3 step cannot write there,
-# so each build compiles it, as v2's macOS builds do. `tool:flock` is v2's need for that
-# cache and stays while the two recipes are kept alike.
+# so each build compiles it, as v2's macOS builds do. It needs no `flock`, which v2's step
+# takes for that cache and macOS does not have.
 run = '''
 set -eu
 git_local() {
@@ -255,4 +255,4 @@ time = "30m"
 parser = "lines"
 artifacts = ["$HGL_AI_BUILD_DIR/hgl.tar", "$HGL_AI_BUILD_DIR/sdk.tar"]
 patterns = { error = ['^error(\[[A-Za-z0-9]+\])?: .+$', '^cargo: error: .+$'], warning = ['^warning: .+$'] }
-needs = ["tool:cargo", "tool:git", "tool:flock", "tool:tar", "sdk:hgraph-sdks", "sdk:hgraph-deps", "git:compiler", "git:core"]
+needs = ["tool:cargo", "tool:git", "tool:tar", "sdk:hgraph-sdks", "sdk:hgraph-deps", "git:compiler", "git:core"]
