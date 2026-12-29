@@ -236,6 +236,7 @@ paths = [
   "native/**",
   "tests/**/*.hgl",
   "tests/core_conformance/run_output.json",
+  "scripts/check_conformance.py",
   "scripts/check_run_output.py",
   "scripts/check_open_calls.py",
   "recipe.toml",

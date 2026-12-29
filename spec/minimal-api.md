@@ -11,7 +11,7 @@ those declarations are still owed.
 | [Scalar operators](scalar-operators.md) | OPS-1 to OPS-16 | Operators of the other scalar types, of structs and tuples part by part, the comparison outcome, conversion |
 | [Temporal arithmetic](temporal-arithmetic.md) | TADD-1 to TADD-3 | Addition and subtraction of temporal values with an `invalid` policy |
 | [Value-function lifting](value-function-lifting.md) | LIFT-1 to LIFT-23 | What a value function lifted onto temporal inputs observes |
-| [Temporal endpoints](temporal-endpoints.md) | END-1 to END-11 | Publication, validity, deltas, windows, references |
+| [Temporal endpoints](temporal-endpoints.md) | END-1 to END-11 | Publication, validity, deltas, windows, references, `null_sink` |
 | [Filters of errors and nulls](value-filters.md) | FILT-1 to FILT-6 | `ok_value`, `err_value`, `not_null` |
 | [Capabilities](capabilities.md) | CAP-1 to CAP-9 | Clock, logger, scheduler, alarm, global store, run configuration, buffer pool |
 | [List operations](list-operations.md) | LIST-1 to LIST-3 | `append` and `extend` |
