@@ -379,6 +379,8 @@ paths = [
   "native/**",
   "tests/core_conformance/**/*.hgl",
   "tests/core_conformance/run_output.json",
+  "tests/conformance/runtime/*.hgl",
+  "scripts/check_conformance.py",
   "scripts/check_run_output.py",
   "recipes/**",
 ]

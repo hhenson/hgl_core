@@ -1,4 +1,44 @@
 {
+  "conformance.runtime::unused_charge_is_wired_out": {
+    "stdout": [],
+    "stderr": []
+  },
+  "conformance.runtime::null_sink_keeps_the_charge": {
+    "stdout": ["open", "charge 5", "charge 0", "close"],
+    "stderr": []
+  },
+  "conformance.runtime::direct_call_keeps_only_the_receipt": {
+    "stdout": ["paid 5", "paid 0", "paid 2"],
+    "stderr": []
+  },
+  "conformance.runtime::branch_sink_keeps_the_charge": {
+    "stdout": ["open", ["paid 5", "charge 5"], ["paid 2", "charge 2"], "close"],
+    "stderr": []
+  },
+  "conformance.runtime::branch_sink_keeps_the_other_branch_result": {
+    "stdout": ["open", ["paid 5", "charge 5"], "close", "open", "charge 2", "close"],
+    "stderr": []
+  },
+  "conformance.runtime::unused_conditional_is_wired_out": {
+    "stdout": [],
+    "stderr": []
+  },
+  "conformance.runtime::capture_keeps_the_child_with_a_sink": {
+    "stdout": ["open", ["paid 5", "charge 5"], ["paid 2", "charge 2"], "close"],
+    "stderr": []
+  },
+  "conformance.runtime::unused_capture_is_wired_out": {
+    "stdout": [],
+    "stderr": []
+  },
+  "conformance.runtime::map_keeps_the_child_with_a_sink": {
+    "stdout": ["open", ["paid 5", "charge 5"], ["paid 2", "charge 2"], "close"],
+    "stderr": []
+  },
+  "conformance.runtime::unused_subscription_keeps_its_key": {
+    "stdout": ["name 5", ["joined k5", "name 2"], "joined k2"],
+    "stderr": []
+  },
   "core_conformance::debug_print_writes_value_lines": {
     "stdout": ["ready", "quote 100.00 / 102.00", "score: 07"],
     "stderr": []

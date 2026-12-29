@@ -35,6 +35,17 @@ take it as a `var`. Runtime metadata reads create no graph
 nodes. Composition forms and empty/multi-argument handler
 selectors follow the language contract rather than this one-endpoint table.
 
+## Keeping a producer in the graph
+
+| Core API | Agreed contract |
+| --- | --- |
+| `null_sink<T>(value: T)` | Keeps the producer of `value` in the graph even if nothing else uses its result (FN-3). |
+
+The sink takes any connection. Its input is passive, it needs no valid
+input and it never wakes or publishes (TIME-3). In `hgl/core/null_sink.hgl`
+the invoice example keeps the charge, so a zero price fails the run.
+Without the sink, an unused charge is wired out.
+
 ## Agreed rules
 
 - **END-1.** A scalar publication makes the endpoint valid and retains its

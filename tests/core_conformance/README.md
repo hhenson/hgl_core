@@ -45,6 +45,7 @@ source is `hgl/`.
 | `structural_conversion` | Collection text, component conversions and iteration order |
 | `nullable_result_text` | The text of a nullable, an `error` and a result, alone and as parts, and the `convert(T) -> str` requirement over them |
 | `output` | Output to each process stream and publications from a writing handler |
+| `null_sink` | A passive nullable input |
 | `diagnostics` | Value-code diagnostic bytes, explicit marks, wall time, handler publications, the graph and trigger forms' sampling, validity and marks, and lines written during wiring or at start |
 | `tenors` | Tenor arithmetic, text, calendar extension and rolling rules |
 | `weekdays` | `day_of_week` of a date and of both types with a time in it, the numbers of `DayOfWeek`, lifted, and for a program's type |
@@ -72,7 +73,9 @@ A test cannot read the process streams, so a trace assertion in the output
 and diagnostic cases observes the publications. Their lines are compared
 outside the program: [`run_output.json`](run_output.json) maps a case's full
 name to the exact lines it writes to stdout and to stderr, in order, and an
-empty list to no output. With the hgraph SDK set as for `hgl test`, run
+empty list to no output. It also covers runtime cases. A pair of lines in
+an inner list may appear in either order within that cycle. With the hgraph
+SDK set as for `hgl test`, run
 
 ```sh
 python3 -B scripts/check_run_output.py --hgl HGL
