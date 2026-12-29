@@ -116,7 +116,7 @@ needs = ["tool:python3", "tool:git"]
 name = "compiler"
 # Builds the pinned hgl and packs what the steps of tests.toml read beyond tests/ and
 # scripts/. It does not run hgl.
-#   hgl.tar  hgl/, the compiler, its list of unsupported cases and three programs
+#   hgl.tar  hgl/, the compiler, its list of unsupported cases and two programs
 #   sdk.tar  the hgraph SDK of the compiler's tag
 # v2 keeps the compiler by its pin under $XDG_CACHE_HOME. A v3 step cannot write there,
 # so each build compiles it, as v2's macOS builds do. It needs no `flock`, which v2's step
@@ -152,7 +152,7 @@ cp -R "$sdk" "$t/sdk"
 chmod -R u+w "$t/sdk"
 
 # The tester starts packed programs without a shell, so what needs one is a program here.
-# On macOS the build shell cannot create temporary files for here-documents.
+# `printf` writes them: in v3's builder on macOS sh cannot make the file that a here document needs.
 printf '%s\n' '#!/bin/sh
 # Runs a command from the root of the pack with the packed SDK.
 set -eu
@@ -164,7 +164,8 @@ exec "$@"' > "$t/with-sdk"
 printf '%s\n' '#!/bin/sh
 exec python3 -B scripts/check_open_calls.py toolchain/bin/hgl' > "$t/core-bodies"
 printf '%s\n' '#!/bin/sh
-# On exit 2, each skipped case and its reason must match the compiler list.
+# Exit 2 of `hgl test` passes only where each case that did not run is in the compiler
+# list of unsupported cases, with that reason.
 set -eu
 gaps=toolchain/unsupported_cases.toml
 [ -f "$gaps" ] || { echo "core-conformance-cpp: missing unsupported list at $gaps" >&2; exit 1; }
@@ -174,7 +175,7 @@ toolchain/bin/hgl test hgl tests/core_conformance --target hgraph >"$out" 2>&1
 rc=$?
 set -e
 cat "$out"
-python3 -B - "$rc" "$out" "$gaps" <<\PY
+python3 -B - "$rc" "$out" "$gaps" <<"PY"
 import re
 import sys
 import tomllib
