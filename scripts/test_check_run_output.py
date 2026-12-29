@@ -179,21 +179,25 @@ class RunOutputTest(unittest.TestCase):
                 self.assertEqual(status, 2, out.getvalue())
                 self.assertIn(f"repeated key '{key}'", out.getvalue())
 
-    def test_build_selects_cases_across_both_source_roots(self):
-        runtime = "conformance.runtime::quiet"
-        selected = [
-            check_run_output.Case(NAME, MODULE, [], []),
-            check_run_output.Case(runtime, "conformance.runtime", [], []),
-        ]
+    def test_build_selects_only_files_with_requested_cases(self):
+        cases = check_run_output.load_expectations(REPO_ROOT / check_run_output.EXPECTATIONS)
         with patch("check_run_output.subprocess.run") as run:
             with contextlib.redirect_stdout(io.StringIO()):
-                check_run_output.build("hgl", self.keep, selected)
+                check_run_output.build("hgl", self.keep, cases)
         command = run.call_args.args[0]
         self.assertEqual(
-            command[2:5], ["hgl", "tests/core_conformance", "tests/conformance/runtime"]
+            command[2:command.index("--target")],
+            [
+                "hgl",
+                "tests/core_conformance/debug_print_format_candidate.hgl",
+                "tests/core_conformance/diagnostics.hgl",
+                "tests/core_conformance/output.hgl",
+                "tests/conformance/runtime/unused_nodes.hgl",
+            ],
         )
         self.assertNotIn("--test-path", command)
-        self.assertEqual(command[-4:], ["--test", NAME, "--test", runtime])
+        selected = [command[i + 1] for i, arg in enumerate(command) if arg == "--test"]
+        self.assertEqual(selected, [case.name for case in cases])
 
     def test_failing_build_fails(self):
         hgl = self.root / "hgl"

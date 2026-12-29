@@ -29,6 +29,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from check_conformance import blank_noncode, declarations, module_name
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 EXPECTATIONS = Path("tests/core_conformance/run_output.json")
 TEST_ROOT = Path("tests/core_conformance")
@@ -114,19 +116,28 @@ def executable(keep, module):
     return Path(keep) / "bin" / ("test-" + module.replace(".", "-"))
 
 
+def test_sources(cases):
+    """Only link modules that own a listed test, including named parts."""
+    wanted = {case.name for case in cases}
+    sources = []
+    for root in (TEST_ROOT, RUNTIME_ROOT):
+        for path in sorted((REPO_ROOT / root).glob("*.hgl")):
+            text = path.read_text(encoding="utf-8")
+            module = module_name(text, path)
+            if any(
+                item.kind == "test" and f"{module}::{item.name}" in wanted
+                for item in declarations(text, blank_noncode(text))
+            ):
+                sources.append(path.relative_to(REPO_ROOT))
+    return sources
+
+
 def build(hgl, keep, cases):
-    roots = [TEST_ROOT]
-    if any(case.module == "conformance.runtime" for case in cases):
-        roots.append(RUNTIME_ROOT)
     command = [
-        str(hgl), "test", "hgl", *map(str, roots),
+        str(hgl), "test", "hgl", *map(str, test_sources(cases)),
         "--target", "hgraph",
         "--keep", str(keep),
     ]
-    # A test path must be inside a source root. For both packs, select by
-    # case name alone since their common parent is outside both roots.
-    if len(roots) == 1:
-        command += ["--test-path", str(TEST_ROOT)]
     for case in cases:
         command += ["--test", case.name]
     print("$ " + " ".join(command), flush=True)
