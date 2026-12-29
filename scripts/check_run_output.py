@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare what core conformance cases write to the process streams.
+"""Compare what conformance cases write to the process streams.
 
 Core's tests cannot read the process streams, so a case that writes through
 `write` or `debug_print` asserts its publications and describes its lines in
@@ -7,6 +7,7 @@ prose. This harness captures those lines outside the program and compares
 them byte for byte with `tests/core_conformance/run_output.json`, which maps a
 case's full name to the lines it writes to stdout and to stderr, each line
 ended by one newline. An empty list asserts that nothing is written.
+A pair of lines in an inner list may appear in either order.
 
 The harness builds the listed cases with `hgl test --target hgraph --keep DIR`
 and then runs each case alone in its own process through the target's test
@@ -31,6 +32,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 EXPECTATIONS = Path("tests/core_conformance/run_output.json")
 TEST_ROOT = Path("tests/core_conformance")
+RUNTIME_ROOT = Path("tests/conformance/runtime")
 STREAMS = ("stdout", "stderr")
 CASE_TIMEOUT = 120
 
@@ -43,12 +45,35 @@ class ExpectationError(Exception):
 class Case:
     name: str
     module: str
-    stdout: bytes
-    stderr: bytes
+    stdout: list
+    stderr: list
 
 
-def stream_bytes(lines):
-    return "".join(line + "\n" for line in lines).encode("utf-8")
+def stream_groups(lines):
+    groups = []
+    for item in lines:
+        if isinstance(item, str):
+            item = [item]
+        elif not isinstance(item, list) or len(item) != 2:
+            raise ExpectationError("expected a line or a pair of lines")
+        if not all(
+            isinstance(line, str) and "\n" not in line and "\r" not in line
+            for line in item
+        ):
+            raise ExpectationError("expected single lines")
+        groups.append([(line + "\n").encode("utf-8") for line in item])
+    return groups
+
+
+def expected_bytes(groups, actual):
+    # Match a pair in its observed order only at its own position.
+    expected = bytearray()
+    for group in groups:
+        if len(group) == 2 and actual.startswith(group[1] + group[0], len(expected)):
+            expected.extend(group[1] + group[0])
+        else:
+            expected.extend(b"".join(group))
+    return bytes(expected)
 
 
 def unique_keys(pairs):
@@ -77,15 +102,10 @@ def load_expectations(path):
             raise ExpectationError(f"{path}: {name} must give exactly stdout and stderr")
         for stream in STREAMS:
             lines = streams[stream]
-            if not isinstance(lines, list) or not all(
-                isinstance(line, str) and "\n" not in line and "\r" not in line
-                for line in lines
-            ):
-                raise ExpectationError(
-                    f"{path}: {name} {stream} must be a list of single lines"
-                )
+            if not isinstance(lines, list):
+                raise ExpectationError(f"{name}: {stream} must be a list of lines")
         cases.append(
-            Case(name, module, stream_bytes(streams["stdout"]), stream_bytes(streams["stderr"]))
+            Case(name, module, stream_groups(streams["stdout"]), stream_groups(streams["stderr"]))
         )
     return cases
 
@@ -95,10 +115,13 @@ def executable(keep, module):
 
 
 def build(hgl, keep, cases):
+    roots = [TEST_ROOT]
+    if any(case.module == "conformance.runtime" for case in cases):
+        roots.append(RUNTIME_ROOT)
     command = [
-        str(hgl), "test", "hgl", str(TEST_ROOT),
+        str(hgl), "test", "hgl", *map(str, roots),
         "--target", "hgraph",
-        "--test-path", str(TEST_ROOT),
+        "--test-path", "tests",
         "--keep", str(keep),
     ]
     for case in cases:
@@ -145,10 +168,11 @@ def run_case(keep, case, scratch):
         recorded = [f"<no results: {error}>"]
     if recorded != ["start 0", "passed 0"]:
         problems.append("did not pass: " + " | ".join(recorded))
-    for stream, expected, actual in (
+    for stream, groups, actual in (
         ("stdout", case.stdout, done.stdout),
         ("stderr", case.stderr, done.stderr),
     ):
+        expected = expected_bytes(groups, actual)
         if expected != actual:
             problems.append(diff(stream, expected, actual).rstrip("\n"))
     return problems

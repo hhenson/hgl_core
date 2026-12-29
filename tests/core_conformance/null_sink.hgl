@@ -1,0 +1,16 @@
+module core_conformance part null_sink
+
+/**
+The sink takes a passive input and needs no valid value. Silence, null
+and a number all leave the sink dormant.
+
+Rules:
+    FN-3, TIME-3
+
+Status:
+    agreed
+*/
+test null_sink_accepts_a_nullable_connection {
+    fn consume(value: i64?) { null_sink(value) }
+    eval consume(value: [_, null, 7])
+}

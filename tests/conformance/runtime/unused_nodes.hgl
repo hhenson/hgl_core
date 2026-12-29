@@ -1,0 +1,239 @@
+module conformance.runtime part unused_nodes
+
+fn charge(x: i64) -> i64 {
+    start { debug_print("open") }
+    when {
+        debug_print("charge {}", x)
+        return 10 // x
+    }
+    stop { debug_print("close") }
+}
+
+fn invoice(x: i64) -> i64 {
+    let amount = charge(x)
+    return x
+}
+
+fn invoice_statement(x: i64) -> i64 {
+    charge(x)
+    return x
+}
+
+fn invoice_kept(x: i64) -> i64 {
+    let amount = charge(x)
+    null_sink(amount)
+    return x
+}
+
+/**
+An unused result leaves the producer out of the graph, whether bound or
+called as a statement. Neither run prints anything or divides by zero.
+
+Rules:
+    FN-3
+
+Status:
+    agreed
+*/
+test unused_charge_is_wired_out {
+    assert eval invoice(x: [5, 0, 2]) == [5, 0, 2]
+    assert eval invoice_statement(x: [5, 0, 2]) == [5, 0, 2]
+}
+
+/**
+A passive sink keeps the producer. The run prints open, charge 5, charge 0
+and close, and fails on the second tick.
+
+Rules:
+    FN-3, TIME-3, CRUN-6, NUM-3
+
+Status:
+    agreed
+*/
+test null_sink_keeps_the_charge {
+    assert raises("numeric.division_by_zero") {
+        eval invoice_kept(x: [5, 0, 2])
+    }
+}
+
+fn receipt(x: i64) {
+    when { debug_print("paid {}", x) }
+}
+
+fn bill(x: i64) -> i64 {
+    receipt(x)
+    return charge(x)
+}
+
+fn direct_bill(x: i64) -> i64 {
+    let amount = bill(x)
+    return x
+}
+
+/**
+A graph called in place keeps its sink but leaves its unused result out.
+Only paid 5, paid 0 and paid 2 are printed.
+
+Rules:
+    FN-3, TIME-2
+
+Status:
+    agreed
+*/
+test direct_call_keeps_only_the_receipt {
+    assert eval direct_bill(x: [5, 0, 2]) == [5, 0, 2]
+}
+
+fn arm(x: i64) -> i64 {
+    let amount = if x > 0 { bill(x) } else { x }
+    return x
+}
+
+fn either_arm(x: i64) -> i64 {
+    let amount = if x > 3 { bill(x) } else { charge(x) }
+    return x
+}
+
+fn no_sink_arm(x: i64) -> i64 {
+    let amount = if x > 0 { charge(x) } else { x }
+    return x
+}
+
+/**
+A sink in a branch keeps the conditional and the selected branch's result.
+Between open and close, each cycle prints paid and charge for its price
+in either order.
+
+Rules:
+    FN-3, CTRL-2, TIME-2
+
+Status:
+    agreed
+*/
+test branch_sink_keeps_the_charge {
+    assert eval arm(x: [5, 2]) == [5, 2]
+}
+
+/**
+A sink in one branch keeps both branches' results. The first branch opens,
+prints paid 5 and charge 5 in either order and closes. The second opens,
+prints charge 2 and closes.
+
+Rules:
+    FN-3, CTRL-2, TIME-2
+
+Status:
+    agreed
+*/
+test branch_sink_keeps_the_other_branch_result {
+    assert eval either_arm(x: [5, 2]) == [5, 2]
+}
+
+/**
+An unused conditional with no sink in either branch prints nothing.
+
+Rules:
+    FN-3, CTRL-2
+
+Status:
+    agreed
+*/
+test unused_conditional_is_wired_out {
+    assert eval no_sink_arm(x: [5, 2]) == [5, 2]
+}
+
+fn captured_bill(x: i64) -> i64 {
+    let boundary = capture(bill, x)
+    return x
+}
+
+fn captured_charge(x: i64) -> i64 {
+    let boundary = capture(charge, x)
+    return x
+}
+
+/**
+A sink inside a capture keeps the child and its result. Between open and
+close, each cycle prints paid and charge for its price in either order.
+
+Rules:
+    FN-3, ERR-7, TIME-2
+
+Status:
+    agreed
+*/
+test capture_keeps_the_child_with_a_sink {
+    assert eval captured_bill(x: [5, 2]) == [5, 2]
+}
+
+/**
+A capture with no sink and no use of its boundary prints nothing.
+
+Rules:
+    FN-3, ERR-7
+
+Status:
+    agreed
+*/
+test unused_capture_is_wired_out {
+    assert eval captured_charge(x: [5, 2]) == [5, 2]
+}
+
+fn mapped_bills(prices: dict<str, i64>) -> i64 {
+    let amounts = map(bill, prices)
+    return prices["a"]
+}
+
+/**
+A sink in the mapped graph keeps the map and each child's result. Key a
+opens once, prints paid and charge for each price in either order and closes.
+
+Rules:
+    FN-3, MAP-7, TIME-2
+
+Status:
+    agreed
+*/
+test map_keeps_the_child_with_a_sink {
+    assert eval mapped_bills(prices: [{"a": 5}, {"a": 2}]) == [5, 2]
+}
+
+subscribe quotes(symbol: str) -> i64
+
+const fn name_of(x: i64) -> str {
+    debug_print("name {}", x)
+    return format("k{}", x)
+}
+
+const fn quote_book(symbols: set<str>) -> dict<str, i64> {
+    var book: dict<str, i64> = {:}
+    for symbol in symbols {
+        debug_print("joined {}", symbol)
+        book[symbol] = 1
+    }
+    return book
+}
+
+adaptor desk serves quotes {
+    quotes = quote_book(quotes.keys)
+}
+
+fn unused_quote(x: i64) -> i64 {
+    let price = quotes(name_of(x))
+    return x
+}
+
+/**
+An unused subscription still evaluates its key. The two calls of name_of
+print name 5 and name 2, and the adaptor sees k5 and then k2.
+
+Rules:
+    FN-3, SVC-5, SVC-23
+
+Status:
+    agreed
+*/
+test unused_subscription_keeps_its_key {
+    bind desk
+    assert eval unused_quote(x: [5, 2]) == [5, 2]
+}

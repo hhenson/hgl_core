@@ -1,0 +1,54 @@
+module core part null_sink
+
+/**
+Keeps a producer in the graph when nothing else uses its result.
+
+The producer runs as usual, including any effects or failures. A binding
+that nothing reads would leave the producer out of the graph.
+
+Type Args:
+    T: The type the connection carries.
+
+Args:
+    value: The connection whose producer to keep.
+
+Returns:
+    No result.
+
+Ticks:
+    The sink never wakes or publishes. Its input is passive.
+
+Validity:
+    No input needs to be valid.
+
+Examples:
+    The invoice returns the prices. Keeping the charge makes a zero price
+    fail the run on the second tick.
+
+    ~~~hgl
+    fn charge(x: i64) -> i64 {
+        start { debug_print("open") }
+        when {
+            debug_print("charge {}", x)
+            return 10 // x
+        }
+        stop { debug_print("close") }
+    }
+    fn invoice(x: i64) -> i64 {
+        let amount = charge(x)
+        null_sink(amount)
+        return x
+    }
+    assert eval invoice(x: [5, 2]) == [5, 2]
+    assert raises("numeric.division_by_zero") {
+        eval invoice(x: [5, 0, 2])
+    }
+    ~~~
+
+Rules:
+    FN-3, TIME-3
+*/
+@suppress_warning("node.no_activation")
+export fn null_sink<T>(value: T) {
+    when modified([]) && valid([]) { }
+}

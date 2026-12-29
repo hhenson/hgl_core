@@ -85,6 +85,18 @@ class RunOutputTest(unittest.TestCase):
         self.assertEqual(status, 0, out)
         self.assertIn("run output cases: 2 passed, 0 failed", out)
 
+    def test_pair_allows_only_the_order_within_one_cycle(self):
+        expected = {NAME: {"stdout": ["open", ["paid", "charge"], "close"], "stderr": []}}
+        for lines, status in (
+            ("open\npaid\ncharge\nclose\n", 0),
+            ("open\ncharge\npaid\nclose\n", 0),
+            ("paid\nopen\ncharge\nclose\n", 1),
+            ("open\ncharge\ncharge\nclose\n", 1),
+        ):
+            with self.subTest(lines=lines):
+                result, out = self.run_check({NAME: {"stdout": lines}}, expected)
+                self.assertEqual(result, status, out)
+
     def test_changed_expected_line_fails(self):
         expected = {**EXPECTED, NAME: {"stdout": ["first 4", "second 9"], "stderr": ["note"]}}
         status, out = self.run_check(CONFORMING, expected)
@@ -186,7 +198,8 @@ class RunOutputTest(unittest.TestCase):
         self.assertTrue(cases)
         sources = "".join(
             path.read_text(encoding="utf-8")
-            for path in (REPO_ROOT / check_run_output.TEST_ROOT).glob("*.hgl")
+            for root in (check_run_output.TEST_ROOT, check_run_output.RUNTIME_ROOT)
+            for path in (REPO_ROOT / root).glob("*.hgl")
         )
         for case in cases:
             with self.subTest(case=case.name):
