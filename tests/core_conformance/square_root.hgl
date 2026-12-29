@@ -1,0 +1,89 @@
+module core_conformance part square_root
+
+/**
+The numeric candidates give the nearest f64 square root after converting
+an integer operand to the nearest f64.
+
+Rules:
+    NUM-14, OPS-4
+
+Status:
+    agreed
+*/
+test sqrt_rounds_the_root_of_the_f64_operand {
+    assert sqrt(2.0) == 1.4142135623730951
+    assert sqrt(4) == 2.0
+    assert sqrt(0.25) == 0.5
+    assert sqrt(9007199254740993) == 94906265.62425156
+}
+
+/**
+A negative number or NaN gives NaN without an error, and square root
+preserves negative zero and positive infinity.
+
+Rules:
+    NUM-14, NUM-3, NUM-5
+
+Status:
+    agreed
+*/
+test sqrt_of_special_values {
+    let negative_float = sqrt(-1.0)
+    let negative_integer = sqrt(-4)
+    let nan = sqrt(0.0 / 0.0)
+    assert negative_float != negative_float
+    assert negative_integer != negative_integer
+    assert nan != nan
+    assert 1.0 / sqrt(-0.0) == 1.0 / -0.0
+    let infinity = 1.0 / 0.0
+    assert sqrt(infinity) == infinity
+}
+
+/**
+Core has no square root candidate for a duration.
+
+Rules:
+    NUM-14, GEN-5
+
+Status:
+    agreed
+*/
+test sqrt_rejects_a_duration {
+    # expect-error(operator, "operator.no_candidate")
+    assert sqrt(1s) == 1.0
+}
+
+fn lifted_sqrt(value: f64) -> f64 => sqrt(value)
+
+/**
+A lifted square root publishes for each input tick, even when the result
+is unchanged.
+
+Rules:
+    NUM-14, FN-6
+
+Status:
+    agreed
+*/
+test lifted_sqrt_ticks_with_its_operand {
+    assert eval lifted_sqrt(value: [_, 4.0, 4.0]) == [_, 2.0, 2.0]
+}
+
+/**
+A call with a program's own struct selects its square root candidate.
+
+Rules:
+    NUM-14, GEN-4, GEN-5
+
+Status:
+    agreed
+*/
+test sqrt_takes_a_programs_own_type {
+    struct Area {
+        value: f64
+    }
+
+    impl const fn sqrt(value: Area) -> f64 => sqrt(value.value)
+
+    assert sqrt(Area(value: 9.0)) == 3.0
+}
