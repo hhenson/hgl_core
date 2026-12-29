@@ -2673,6 +2673,53 @@ Rules:
 export operator abs<T, O>(value: T) -> O
 
 /**
+Find the square root of a number.
+
+| Operand | Result |
+| --- | --- |
+| `f64` | The square root rounded to the nearest `f64`. |
+| `i64` | The square root after rounding the operand with `convert<f64>`. |
+
+A number below zero gives NaN and fails nothing. A NaN gives NaN.
+Negative zero and positive infinity give the same value back. A program
+can declare a candidate for a type of its own.
+
+Type Args:
+    T: The operand's type.
+
+Args:
+    value: The value whose square root is asked.
+
+Returns:
+    The square root as an `f64`. A NaN result is present data.
+
+Ticks:
+    In a graph the result ticks each time the operand ticks, even when
+    the result is unchanged.
+
+Validity:
+    The operand, where it is a connection, needs a value.
+
+Examples:
+    ~~~hgl
+    assert sqrt(0.25) == 0.5
+    assert sqrt(4) == 2.0
+    let root = sqrt(-1.0)
+    assert root != root
+    ~~~
+
+    ~~~hgl
+    fn root(value: f64) -> f64 => sqrt(value)
+
+    assert eval root(value: [_, 4.0, 4.0]) == [_, 2.0, 2.0]
+    ~~~
+
+Rules:
+    NUM-14, NUM-8, OPS-4, GEN-4, GEN-5, FN-6
+*/
+export operator sqrt<T>(value: T) -> f64
+
+/**
 Whether two values are equal: `a == b` is `eq_(a, b)`.
 
 Core's built-in candidates compare two values of one type, and an `i64`
@@ -4164,6 +4211,9 @@ impl const fn abs(value: duration) -> duration {
     if below_zero(value // 1us) { return -value }
     return value
 }
+
+# NUM-14: round the integer to f64 before taking its square root.
+impl const fn sqrt(value: i64) -> f64 => sqrt(convert<f64>(value))
 
 # OPS-12: `<=>` gives a type its order and its equality. Each Boolean
 # comparison of two types that have `<=>` reads its outcome, unless a more
