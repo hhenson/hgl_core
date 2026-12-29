@@ -11,7 +11,7 @@ env = { CARGO_TERM_COLOR = "never", HGL_NATIVE_CACHE = "$HGL_AI_BUILD_DIR/native
 
 [[step]]
 name = "core-bodies"
-run = "tar -xf artifacts/compiler/hgl.tar && python3 -B scripts/check_open_calls.py toolchain/bin/hgl"
+run = "tar -xf artifacts/compiler/hgl.tar && toolchain/core-bodies"
 platforms = ["linux"]
 paths = ["hgl/**", "scripts/check_open_calls.py", "recipe.toml", "tests.toml"]
 cargo_group = "core-bodies"
