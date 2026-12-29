@@ -39,20 +39,6 @@ test sqrt_of_special_values {
     assert sqrt(infinity) == infinity
 }
 
-/**
-Core has no square root candidate for a duration.
-
-Rules:
-    NUM-14, GEN-5
-
-Status:
-    agreed
-*/
-test sqrt_rejects_a_duration {
-    # expect-error(operator, "operator.no_candidate")
-    assert sqrt(1s) == 1.0
-}
-
 fn lifted_sqrt(value: f64) -> f64 => sqrt(value)
 
 /**

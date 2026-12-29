@@ -1,0 +1,15 @@
+module conformance.language.rejected part square_root
+
+/**
+Core has no square root candidate for a duration.
+
+Rules:
+    NUM-14, GEN-5
+
+Status:
+    agreed
+*/
+const fn sqrt_rejects_a_duration() -> f64 {
+    # expect-error(operator, "operator.no_candidate")
+    return sqrt(1s)
+}
