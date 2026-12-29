@@ -20,6 +20,9 @@ native impl const fn mul_(lhs: i64, rhs: i64) -> i64
 native impl const fn mul_(lhs: f64, rhs: f64) -> f64
 native impl const fn mul_(lhs: i64, rhs: f64) -> f64
 
+# NUM-14: the nearest f64 to the square root, with IEEE special values.
+native impl const fn sqrt(value: f64) -> f64
+
 # NUM-3, NUM-9, NUM-12: every division takes `zero`. One whose result is an
 # `f64` admits every policy and defaults to `.ieee`; one whose result holds no
 # infinity or NaN admits `.error` and `.fail`, and defaults to `.fail`. Under

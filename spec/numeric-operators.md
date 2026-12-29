@@ -3,7 +3,7 @@
 Status: agreed baseline, explicit operator configuration, approximate equality,
 full comparison, IEEE division default, the zero policy of every division,
 and checked-division result contract. NUM-13 and NUM-14, `abs` and `sqrt`,
-are agreed, and `hgl/` does not yet declare `sqrt`. No native ABI is
+are agreed and declared in core. No native ABI is
 specified. Run `python3 -B scripts/check_conformance.py --map -` from the
 repository root to list each rule's cases.
 
@@ -183,8 +183,8 @@ option's enum, not new numeric literals:
 1.0 <=> 2.0
 ```
 
-Core owns the following expected observations. The rows of `abs` (NUM-13)
-have executable cases; others are planned.
+Core owns the following expected observations. The `abs` (NUM-13) and
+`sqrt` (NUM-14) rows have conformance cases.
 NaN/infinity names in the table describe outcomes, not source literal syntax.
 
 | Case | Expected observation |
@@ -232,6 +232,9 @@ NaN/infinity names in the table describe outcomes, not source literal syntax.
 | `sqrt(-1.0)`; `sqrt(-4)`; `sqrt` of a NaN | NaN in each case; no HGL error |
 | `1.0 / sqrt(-0.0)`; `sqrt` of positive infinity | Negative infinity; positive infinity |
 | `sqrt(9007199254740993)` | `94906265.62425156`, the square root of `9007199254740992.0` |
+| `sqrt(1s)` | Source rejection, `operator.no_candidate` |
+| `sqrt` lifted over a connection that ticks 4.0 twice | Two ticks of `2.0` |
+| `sqrt` of a struct with its own candidate | The program's candidate is used |
 | `abs` lifted over a connection that ticks -1.5 and then 1.5 | Two ticks of `1.5` |
 
 ## Checked-division examples
