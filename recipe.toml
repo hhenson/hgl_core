@@ -159,24 +159,20 @@ cp -R "$sdk" "$t/sdk"
 chmod -R u+w "$t/sdk"
 
 # The tester starts packed programs without a shell, so what needs one is a program here.
-cat > "$t/with-sdk" <<'SH'
-#!/bin/sh
+# `printf` writes them: in v3's builder on macOS sh cannot make the file that a here document needs.
+printf '%s\n' '#!/bin/sh
 # Runs a command from the root of the pack with the packed SDK.
 set -eu
 export HGL_HGRAPH_SDK="$PWD/toolchain/sdk"
 [ -f "$HGL_HGRAPH_SDK/hgl-sdk.txt" ] || { echo "with-sdk: missing SDK at $HGL_HGRAPH_SDK" >&2; exit 1; }
 export PATH="$HGL_SDK_HGRAPH_DEPS/bin:$PATH"
-exec "$@"
-SH
+exec "$@"' > "$t/with-sdk"
 # The tester starts only programs of the pack, so python3 needs a script in front of it.
-cat > "$t/core-bodies" <<'SH'
-#!/bin/sh
-exec python3 -B scripts/check_open_calls.py toolchain/bin/hgl
-SH
-cat > "$t/core-conformance-cpp" <<'SH'
-#!/bin/sh
-# Exit 2 of `hgl test` passes only where each case that did not run is in the compiler's
-# own list of unsupported cases, with that reason.
+printf '%s\n' '#!/bin/sh
+exec python3 -B scripts/check_open_calls.py toolchain/bin/hgl' > "$t/core-bodies"
+printf '%s\n' '#!/bin/sh
+# Exit 2 of `hgl test` passes only where each case that did not run is in the compiler
+# list of unsupported cases, with that reason.
 set -eu
 gaps=toolchain/unsupported_cases.toml
 [ -f "$gaps" ] || { echo "core-conformance-cpp: missing unsupported list at $gaps" >&2; exit 1; }
@@ -186,7 +182,7 @@ toolchain/bin/hgl test hgl tests/core_conformance --target hgraph >"$out" 2>&1
 rc=$?
 set -e
 cat "$out"
-python3 -B - "$rc" "$out" "$gaps" <<'PY'
+python3 -B - "$rc" "$out" "$gaps" <<"PY"
 import re
 import sys
 import tomllib
@@ -228,8 +224,7 @@ for name, detail in matched:
     if not m or expected.get(name) != m.group(1):
         print(f"core-conformance-cpp: unexpected not-run case {name}: {detail}", file=sys.stderr)
         sys.exit(1)
-PY
-SH
+PY' > "$t/core-conformance-cpp"
 chmod +x "$t/with-sdk" "$t/core-conformance-cpp" "$t/core-bodies"
 tar -cf "$HGL_AI_BUILD_DIR/hgl.tar" hgl -C "$pack" \
   toolchain/bin toolchain/unsupported_cases.toml toolchain/with-sdk toolchain/core-conformance-cpp \
