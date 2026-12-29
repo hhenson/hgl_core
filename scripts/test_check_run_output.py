@@ -180,7 +180,12 @@ class RunOutputTest(unittest.TestCase):
                 self.assertIn(f"repeated key '{key}'", out.getvalue())
 
     def test_build_selects_only_files_with_requested_cases(self):
-        cases = check_run_output.load_expectations(REPO_ROOT / check_run_output.EXPECTATIONS)
+        cases = [
+            check_run_output.Case("core_conformance::writes_to_process_streams", MODULE, [], []),
+            check_run_output.Case(
+                "conformance.runtime::unused_charge_is_wired_out", "conformance.runtime", [], []
+            ),
+        ]
         with patch("check_run_output.subprocess.run") as run:
             with contextlib.redirect_stdout(io.StringIO()):
                 check_run_output.build("hgl", self.keep, cases)
@@ -189,8 +194,6 @@ class RunOutputTest(unittest.TestCase):
             command[2:command.index("--target")],
             [
                 "hgl",
-                "tests/core_conformance/debug_print_format_candidate.hgl",
-                "tests/core_conformance/diagnostics.hgl",
                 "tests/core_conformance/output.hgl",
                 "tests/conformance/runtime/unused_nodes.hgl",
             ],
