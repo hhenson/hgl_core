@@ -121,9 +121,12 @@ def build(hgl, keep, cases):
     command = [
         str(hgl), "test", "hgl", *map(str, roots),
         "--target", "hgraph",
-        "--test-path", "tests",
         "--keep", str(keep),
     ]
+    # A test path must be inside a source root. For both packs, select by
+    # case name alone since their common parent is outside both roots.
+    if len(roots) == 1:
+        command += ["--test-path", str(TEST_ROOT)]
     for case in cases:
         command += ["--test", case.name]
     print("$ " + " ".join(command), flush=True)

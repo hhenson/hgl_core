@@ -16,6 +16,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPTS.parent
@@ -177,6 +178,22 @@ class RunOutputTest(unittest.TestCase):
                     )
                 self.assertEqual(status, 2, out.getvalue())
                 self.assertIn(f"repeated key '{key}'", out.getvalue())
+
+    def test_build_selects_cases_across_both_source_roots(self):
+        runtime = "conformance.runtime::quiet"
+        selected = [
+            check_run_output.Case(NAME, MODULE, [], []),
+            check_run_output.Case(runtime, "conformance.runtime", [], []),
+        ]
+        with patch("check_run_output.subprocess.run") as run:
+            with contextlib.redirect_stdout(io.StringIO()):
+                check_run_output.build("hgl", self.keep, selected)
+        command = run.call_args.args[0]
+        self.assertEqual(
+            command[2:5], ["hgl", "tests/core_conformance", "tests/conformance/runtime"]
+        )
+        self.assertNotIn("--test-path", command)
+        self.assertEqual(command[-4:], ["--test", NAME, "--test", runtime])
 
     def test_failing_build_fails(self):
         hgl = self.root / "hgl"
