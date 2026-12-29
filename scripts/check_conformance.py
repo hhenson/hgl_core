@@ -897,7 +897,7 @@ def committed_map_errors(root, map_to):
     former_path = root / FORMER_MAP_PATH
     if former_path.exists() or (map_to and Path(map_to).resolve() == former_path):
         return [
-            f"{FORMER_MAP_PATH} must be absent. The map is not committed. "
+            f"{FORMER_MAP_PATH} must be absent because the map is not committed. "
             "Choose another output path."
         ]
     return []
