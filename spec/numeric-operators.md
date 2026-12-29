@@ -4,8 +4,8 @@ Status: agreed baseline, explicit operator configuration, approximate equality,
 full comparison, IEEE division default, the zero policy of every division,
 and checked-division result contract. NUM-13 and NUM-14, `abs` and `sqrt`,
 are agreed, and `hgl/` does not yet declare `sqrt`. No native ABI is
-specified. The
-[rule map](../tests/conformance/rule-map.json) lists each rule's cases.
+specified. Run `python3 -B scripts/check_conformance.py --map -` from the
+repository root to list each rule's cases.
 
 ## Contract
 

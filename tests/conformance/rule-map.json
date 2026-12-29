@@ -1,4 +1,0 @@
-{
-  "not_committed": "The conformance check generates the rule-to-case map. Print it with: python3 -B scripts/check_conformance.py --map -",
-  "rules_of_a_case": "The Rules: and Status: sections of its comment. See README.md beside this file."
-}

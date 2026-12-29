@@ -151,8 +151,7 @@ The map lists every rule's cases in the language accepted/rejected, runtime,
 real-time, and core suites separately, with rules named nowhere and runtime
 tests without `eval` or `run`. `--map PATH` writes it to a file. CI runs the
 check with `--check`. The check reads the pinned language specification from
-`spec/hgl_spec`. [rule-map.json](rule-map.json) holds only a notice of this,
-and the check refuses a map written into it.
+`spec/hgl_spec`.
 
 The module and case name identify the case. A documentation tool can use the
 attached comment and the HGL declaration together. Keep the literal expected

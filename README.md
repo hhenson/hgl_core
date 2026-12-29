@@ -75,10 +75,10 @@ Initialize the pinned language specification with
 `git submodule update --init spec/hgl_spec`.
 
 Run `python3 -B scripts/check_conformance.py` to validate every conformance
-case and generate [the rule-to-case map](tests/conformance/rule-map.json). CI
-runs `python3 -B scripts/check_conformance.py --check` and rejects unknown rule
-IDs, invalid metadata, misplaced cases, and a stale map. Run its regression
-suite with `python3 -B scripts/test_check_conformance.py`.
+case. CI runs the same check with `--check` and rejects unknown rule IDs,
+invalid metadata and misplaced cases. Print the rule-to-case map with
+`python3 -B scripts/check_conformance.py --map -`. Run the regression suite
+with `python3 -B scripts/test_check_conformance.py`.
 
 Run `python3 scripts/check_rule_heads.py` to require the specification's
 (WRITE-3) `- **ID.**` rule-head form throughout `spec/`. The check and its tests

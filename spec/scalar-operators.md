@@ -9,8 +9,9 @@ domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the
 domains of the conversion operator, what each conversion yields, its
 options, and generic temporal identity handling. No native ABI is
-specified. The [rule map](../tests/conformance/rule-map.json) lists each
-rule's cases. The sentences of OPS-2, OPS-7 and OPS-9 that begin "Proposed:" are
+specified. Run `python3 -B scripts/check_conformance.py --map -` from the
+repository root to list each rule's cases. The sentences of OPS-2, OPS-7
+and OPS-9 that begin "Proposed:" are
 proposed: OPS-2 admits, and `hgl/` declares, the comparison of two
 `civil_datetime` values; which of the two is below is proposed. `hgl/` does
 not take a struct or a tuple part by part under `.identity` yet (OPS-9,

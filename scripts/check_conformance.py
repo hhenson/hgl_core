@@ -59,14 +59,7 @@ PROGRAM_DIRECTORIES = {
     "accepted": Path("tests/conformance/language/accepted/programs"),
     "rejected": Path("tests/conformance/language/rejected/programs"),
 }
-# The specification's pages link to this path. It holds a notice that no change
-# rewrites, never the map.
-MAP_PATH = Path("tests/conformance/rule-map.json")
-MAP_NOTICE = """{
-  "not_committed": "The conformance check generates the rule-to-case map. Print it with: python3 -B scripts/check_conformance.py --map -",
-  "rules_of_a_case": "The Rules: and Status: sections of its comment. See README.md beside this file."
-}
-"""
+FORMER_MAP_PATH = Path("tests/conformance/rule-map.json")
 RULE_HEAD = re.compile(r"^- \*\*([A-Z]+)-([0-9]+)\.\*\* \S", re.MULTILINE)
 PROPOSED_SENTENCE = r"Proposed(?:\s*,[^:\n]*)?:"
 RULE_ID = re.compile(r"^[A-Z][A-Z0-9]*-[0-9]+$")
@@ -900,20 +893,14 @@ def report(document):
     print(f"cases naming more than three rules: {document['cases_with_more_than_three_rules']}")
 
 
-def committed_map_errors(root):
-    """Refuse a map written back into the path that holds the notice."""
-    try:
-        current = (root / MAP_PATH).read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return []
-    except (OSError, UnicodeError) as error:
-        return [f"cannot read {MAP_PATH}: {error}"]
-    if current == MAP_NOTICE:
-        return []
-    return [
-        f"{MAP_PATH} must hold its notice alone: the map is not committed. "
-        f"Restore the file from main"
-    ]
+def committed_map_errors(root, map_to):
+    former_path = root / FORMER_MAP_PATH
+    if former_path.exists() or (map_to and Path(map_to).resolve() == former_path):
+        return [
+            f"{FORMER_MAP_PATH} must be absent because the map is not committed. "
+            "Choose another output path."
+        ]
+    return []
 
 
 def run(root, map_to=None):
@@ -924,7 +911,7 @@ def run(root, map_to=None):
     except (OSError, UnicodeError, ValueError) as error:
         print(f"check_conformance: {error}", file=sys.stderr)
         return 2
-    errors = case_errors + rule_errors + committed_map_errors(root)
+    errors = case_errors + rule_errors + committed_map_errors(root, map_to)
     if not case_errors:
         errors += validate(cases, rules)
     if errors:

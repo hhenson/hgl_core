@@ -420,8 +420,8 @@ class ConformanceCheckTest(unittest.TestCase):
 
     def test_committed_map_is_refused_and_left_alone(self):
         path = self.root / "tests/conformance/rule-map.json"
-        path.write_text(check_conformance.MAP_NOTICE, encoding="utf-8")
-        self.assertEqual(self.invoke(check=True).returncode, 0)
+        self.assert_rejected(self.invoke(map_to=path), "the map is not committed")
+        self.assertFalse(path.exists())
         committed = json.dumps(self.generated_map(), indent=2, sort_keys=True) + "\n"
         path.write_text(committed, encoding="utf-8")
         for check in (False, True):
