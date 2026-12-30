@@ -119,8 +119,12 @@
     "stdout": ["build"],
     "stderr": []
   },
-  "core_conformance::debug_print_waits_for_a_child_to_start": {
-    "stdout": ["build"],
+  "core_conformance::debug_print_wires_before_child_selection": {
+    "stdout": ["build", "build"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_wires_once_and_prints_at_each_start": {
+    "stdout": ["build", "build", "open", "open"],
     "stderr": []
   },
   "core_conformance::debug_print_at_start_needs_no_tick": {
