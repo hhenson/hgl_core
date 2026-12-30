@@ -432,7 +432,7 @@ Rules:
 Status:
     agreed
 */
-test debug_print_waits_for_a_child_to_start {
+test debug_print_wires_before_child_selection {
     assert eval diagnostic_selected(enabled: [false, false], x: [7, _], divisor: 3) == [7, _]
     assert raises("numeric.division_by_zero") {
         eval diagnostic_selected(enabled: [false, true], x: [7, _], divisor: 0)

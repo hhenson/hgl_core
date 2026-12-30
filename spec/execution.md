@@ -100,9 +100,12 @@ ends, and what it gives back.
   (the language's UNIT-14), and nothing else: the store of a test's eval is
   then empty. A graph that injects the store reads it and puts values
   there in wiring (the language's FN-9), before the run's first cycle,
-  in every branch and whether or not that branch is ever selected.
-  Nothing of a graph's body is evaluated again when a child starts.
-  Nothing outside the program puts a value there.
+  in every branch of a temporal `if` and every case of a temporal
+  `switch`, whether or not it is ever selected. An `if` or `switch`
+  on an ordinary value wires only the arm it chooses, and nothing of its
+  other arms is evaluated (the language's FN-3). Nothing of a graph's body
+  is evaluated again when a child starts. Nothing outside the program puts
+  a value in the store.
 - **CRUN-8.** The output of a run of an entry whose result type is T is a
   `list<tuple<datetime, delta<T>>>` (the language's TST-16): one tuple for
   each tick of the result that has a delta, in time order, holding the
