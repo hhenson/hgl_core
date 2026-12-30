@@ -70,7 +70,8 @@ paths = [
   "recipe.toml",
   "tests.toml",
 ]
-env = { CXX = "g++-15", CMAKE_BUILD_PARALLEL_LEVEL = "8", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
+# Seven concurrent links exceeded the 16 GiB cap on the full pack.
+env = { CXX = "g++-15", CMAKE_BUILD_PARALLEL_LEVEL = "3", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
 cargo_group = "conformance-cpp"
 parallel_safe = true
 memory_per_job_mib = 1280
