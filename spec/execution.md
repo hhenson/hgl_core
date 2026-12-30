@@ -24,10 +24,10 @@ ends, and what it gives back.
   configuration, a `RunConfig`, which the run is given and the program
   does not make (the language's RUN-6). For both `eval` and an application's
   `run`, the configuration and its bounds are checked first (CRUN-2,
-  CRUN-3). The entry's `const` arguments are evaluated next, the
-  defaults of omitted ones included, even when the run has zero length.
-  The run then wires the entry's body and makes its nodes (the
-  language's RUN-4). It starts the graph, evaluates zero or more
+  CRUN-3). Construction (CRUN-6) then evaluates the entry's `const`
+  arguments, the defaults of omitted ones included, even when the run
+  has zero length. It wires the entry's body and then makes its nodes
+  (the language's RUN-4). The run starts the graph, evaluates zero or more
   cycles, and stops it, once each. To run an entry again is another run,
   with its own state, store and recording. A run is a simulation or in
   real time, as the word it is written with says (the language's RUN-3):
@@ -98,10 +98,11 @@ ends, and what it gives back.
 - **CRUN-7.** A run has one store (CAP-6). Before its graph is built the
   store holds what the run's application put there before its run statement
   (the language's UNIT-14), and nothing else: the store of a test's eval is
-  then empty. A graph that injects the store puts values there as it is
-  built (the language's FN-9), before any node of that graph starts: a
-  graph built while the run is under way does so then. Nothing outside the
-  program puts a value there.
+  then empty. A graph that injects the store reads it and puts values
+  there in wiring (the language's FN-9), before the run's first cycle,
+  in every branch and whether or not that branch is ever selected.
+  Nothing of a graph's body is evaluated again when a child starts.
+  Nothing outside the program puts a value there.
 - **CRUN-8.** The output of a run of an entry whose result type is T is a
   `list<tuple<datetime, delta<T>>>` (the language's TST-16): one tuple for
   each tick of the result that has a delta, in time order, holding the

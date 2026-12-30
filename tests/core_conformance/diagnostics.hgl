@@ -422,12 +422,12 @@ test debug_print_is_silent_if_construction_fails {
 }
 
 /**
-While the branch is never selected the result is the other branch's.
-Selecting one that divides by zero as it is built fails the run.
-`run_output.json` holds the lines the two runs write.
+Wiring writes build once in each run. The first run never selects the
+branch. In the second, division by zero fails wiring before the first
+cycle. Neither run starts the child or writes open.
 
 Rules:
-    DBG-2, CTRL-2, CRUN-6
+    DBG-2, FN-3, CTRL-2, RUN-4, CRUN-6
 
 Status:
     agreed
@@ -437,6 +437,25 @@ test debug_print_waits_for_a_child_to_start {
     assert raises("numeric.division_by_zero") {
         eval diagnostic_selected(enabled: [false, true], x: [7, _], divisor: 0)
     }
+}
+
+/**
+An unselected branch with a zero divisor writes build and fails in wiring.
+With a valid divisor, wiring writes build once and each of the two child
+starts writes open.
+
+Rules:
+    DBG-2, FN-3, CTRL-2, RUN-4, CRUN-6
+
+Status:
+    agreed
+*/
+test debug_print_wires_once_and_prints_at_each_start {
+    assert raises("numeric.division_by_zero") {
+        eval diagnostic_selected(enabled: [false, false], x: [7, _], divisor: 0)
+    }
+    assert eval diagnostic_selected(enabled: [true, false, true], x: [7, 7, 7],
+        divisor: 3) == [14, 7, 14]
 }
 
 fn diagnostic_open_time(x: i64) -> i64 {

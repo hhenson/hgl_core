@@ -1,0 +1,398 @@
+module conformance.runtime part selected_child_store
+
+fn read_now(pulse: i64) -> i64 {
+    inject global_state
+    when { return get<i64>(global_state, "visits") }
+}
+
+fn read_at_start(pulse: i64) -> i64 {
+    state seen: i64 = -1
+    inject global_state
+    start { seen = get<i64>(global_state, "visits") }
+    when { return seen }
+}
+
+fn selected_if(enabled: bool, pulse: i64, const step: i64) -> i64 {
+    inject global_state
+    put(global_state, "visits", 0)
+    if enabled {
+        let visits: i64 = get(global_state, "visits")
+        put(global_state, "visits", visits + step)
+        let updated: i64 = get(global_state, "visits")
+        put(global_state, "visits", updated * 2)
+        read_at_start(pulse)
+    } else {
+        read_now(pulse)
+    }
+}
+
+/**
+Wiring seeds visits with zero, adds one and doubles it in source order.
+The first reader and both starts of the other child see two.
+
+Rules:
+    CAP-6, CRUN-7, FN-9, CTRL-2, CTRL-13, TIME-5
+
+Status:
+    agreed
+*/
+test branch_writes_run_once_before_child_start {
+    assert eval selected_if(enabled: [false, true, true, false, true],
+        pulse: [0, 0, 0, 0, 0], step: 1) == [2, 2, 2, 2, 2]
+}
+
+fn selected_switch(choice: i64, pulse: i64) -> i64 {
+    inject global_state
+    put(global_state, "visits", 0)
+    switch choice {
+        case 1:
+            put(global_state, "visits", 5)
+            return read_at_start(pulse)
+        default: return read_now(pulse)
+    }
+}
+
+/**
+Case 1 writes five in wiring. The default reads five even on the first
+cycle, before case 1 starts.
+
+Rules:
+    CAP-6, CRUN-7, FN-9, CTRL-2, CTRL-15, TIME-5
+
+Status:
+    agreed
+*/
+test switch_writes_before_the_first_selection {
+    assert eval selected_switch(choice: [0, 1, 0], pulse: [0, 0, 0]) == [5, 5, 5]
+}
+
+fn selected_sink(enabled: bool, pulse: i64) -> i64 {
+    inject global_state
+    put(global_state, "visits", 0)
+    if enabled { put(global_state, "visits", 7) }
+    return read_now(pulse)
+}
+
+/**
+The branch writes seven in wiring. The independent reader sees it on
+both pulses and is silent between them.
+
+Rules:
+    CAP-6, CRUN-7, FN-9, CTRL-2, CTRL-13
+
+Status:
+    agreed
+*/
+test a_branch_without_a_result_writes_in_wiring {
+    assert eval selected_sink(enabled: [false, true, false], pulse: [0, _, 0]) == [7, _, 7]
+}
+
+fn selected_failure(enabled: bool, pulse: i64) -> i64 {
+    inject global_state
+    if enabled {
+        let missing: i64 = get(global_state, "missing")
+        put(global_state, "visits", missing)
+        pulse
+    } else {
+        pulse
+    }
+}
+
+/**
+Reading the missing key fails before the first cycle, both when the
+branch would stay unselected and when it would be selected later.
+
+Rules:
+    CAP-6, CRUN-7, FN-9, CTRL-2, CTRL-13, ERR-5, RUN-4, CRUN-6
+
+Status:
+    agreed
+*/
+test an_unselected_branch_reads_the_store_in_wiring {
+    assert raises("value.missing_key") { eval selected_failure(enabled: [false, false], pulse: [1, 2]) }
+    assert raises("value.missing_key") { eval selected_failure(enabled: [false, true], pulse: [1, 2]) }
+}
+
+fn selected_logger_alias(enabled: bool, pulse: i64) -> i64 {
+    inject global_state
+    put(global_state, "visits", 0)
+    let logger = global_state
+    if enabled {
+        put(logger, "visits", 9)
+        read_at_start(pulse)
+    } else { read_now(pulse) }
+}
+
+fn selected_kept_alias(enabled: bool, pulse: i64) -> i64 {
+    inject global_state
+    put(global_state, "visits", 0)
+    let kept = global_state
+    if enabled {
+        put(kept, "visits", 9)
+        read_at_start(pulse)
+    } else { read_now(pulse) }
+}
+
+/**
+Both aliases retain the GlobalState capability type. Each writes nine
+in wiring, before either reader starts.
+
+Rules:
+    CAP-6, CRUN-7, FN-9, TIME-8, CTRL-2
+
+Status:
+    agreed
+*/
+test store_aliases_keep_the_capability_type {
+    assert eval selected_logger_alias(enabled: [false, true, false], pulse: [0, 0, 0]) == [9, 9, 9]
+    assert eval selected_kept_alias(enabled: [false, true, false], pulse: [0, 0, 0]) == [9, 9, 9]
+}
+
+fn selected_switch_aliases(choice: i64, pulse: i64) -> i64 {
+    inject global_state
+    put(global_state, "visits", 0)
+    let first = global_state
+    let second = global_state
+    switch choice {
+        case 1:
+            put(first, "visits", 4)
+            return read_at_start(pulse)
+        case 2:
+            put(second, "visits", 8)
+            return read_at_start(pulse)
+        default: return read_now(pulse)
+    }
+}
+
+/**
+Both aliases name one store. Case 1 writes four and case 2 writes eight
+in wiring. Every arm sees eight, including case 1 on re-entry.
+
+Rules:
+    CAP-6, CRUN-7, FN-9, TIME-8, CTRL-2, CTRL-15
+
+Status:
+    agreed
+*/
+test switch_arms_write_in_source_order {
+    assert eval selected_switch_aliases(choice: [0, 1, 1, 2, 0, 1],
+        pulse: [0, 0, 0, 0, 0, 0]) == [8, 8, 8, 8, 8, 8]
+}
+
+fn selected_read_and_write_aliases(enabled: bool, pulse: i64) -> i64 {
+    inject global_state
+    put(global_state, "visits", 0)
+    let kept = global_state
+    if enabled {
+        let visits: i64 = get(global_state, "visits")
+        put(kept, "visits", visits + 1)
+        read_at_start(pulse)
+    } else { read_now(pulse) }
+}
+
+/**
+The read through global_state sees zero and the write through its alias
+increments visits once. Every start sees one.
+
+Rules:
+    CAP-6, CRUN-7, FN-9, TIME-8, CTRL-2
+
+Status:
+    agreed
+*/
+test aliases_share_the_run_store_in_wiring {
+    assert eval selected_read_and_write_aliases(enabled: [false, true, true, false, true],
+        pulse: [0, 0, 0, 0, 0]) == [1, 1, 1, 1, 1]
+}
+
+fn add_configured(pulse: i64, const extra: i64) -> i64 {
+    when { return pulse + extra }
+}
+
+fn wiring_from_store(enabled: bool, pulse: i64) -> i64 {
+    inject global_state
+    put(global_state, "visits", 0)
+    if enabled {
+        let visits: i64 = get(global_state, "visits")
+        put(global_state, "visits", visits + 1)
+        if visits == 0 { add_configured(pulse, 100) } else { add_configured(pulse, 200) }
+    } else { read_now(pulse) }
+}
+
+/**
+Wiring reads zero, writes one and chooses the node that adds 100.
+Both starts use that node configuration.
+
+Rules:
+    CAP-6, CRUN-7, FN-9, CTRL-2, CTRL-13
+
+Status:
+    agreed
+*/
+test a_store_read_fixes_the_wiring_for_every_start {
+    assert eval wiring_from_store(enabled: [false, true, true, false, true],
+        pulse: [0, 0, 0, 0, 0]) == [1, 100, 100, 1, 100]
+}
+
+fn increment_when_composed(pulse: i64) -> i64 {
+    inject global_state
+    let visits: i64 = get(global_state, "visits")
+    put(global_state, "visits", visits + 1)
+    add_configured(pulse, visits)
+}
+
+fn selected_graph_call(enabled: bool, pulse: i64) -> i64 {
+    inject global_state
+    put(global_state, "visits", 0)
+    if enabled { increment_when_composed(pulse) } else { read_now(pulse) }
+}
+
+/**
+The nested graph reads zero and writes one in wiring. Each start adds
+the original zero, while the other branch reads one.
+
+Rules:
+    CAP-6, CRUN-7, FN-9, CTRL-2, CTRL-13
+
+Status:
+    agreed
+*/
+test a_nested_graph_updates_the_store_once_in_wiring {
+    assert eval selected_graph_call(enabled: [false, true, true, false, true],
+        pulse: [0, 0, 0, 0, 0]) == [1, 0, 0, 1, 0]
+}
+
+fn apply_graph(step: fn(i64) -> i64, pulse: i64) -> i64 => step(pulse)
+fn packed_graph<...Args>(args: ...Args) -> i64 => increment_when_composed(...args)
+
+operator touch<T>(value: T) -> T
+impl fn touch(value: i64) -> i64 => increment_when_composed(value)
+fn wrap_generic<T>(value: T) -> T requires T in {i64} => touch(value)
+
+fn selected_callbacks(enabled: bool, pulse: i64, const which: i64) -> i64 {
+    if enabled {
+        if which == 0 {
+            let ignored = apply_graph(read_now, pulse)
+            apply_graph(increment_when_composed, pulse)
+        } else if which == 1 {
+            wrap_generic(pulse)
+        } else if which == 2 {
+            apply_graph(fn(x: i64) -> i64 {
+                inject global_state
+                let visits: i64 = get(global_state, "visits")
+                put(global_state, "visits", visits + 1)
+                return add_configured(x, visits)
+            }, pulse)
+        } else {
+            packed_graph(pulse)
+        }
+    } else { read_now(pulse) }
+}
+
+fn seeded_callbacks(enabled: bool, pulse: i64, const which: i64) -> i64 {
+    inject global_state
+    put(global_state, "visits", 0)
+    return selected_callbacks(enabled, pulse, which)
+}
+
+/**
+Each specialization reads zero and writes one in wiring. The callback,
+generic operator, anonymous graph and variadic call all reuse that zero
+at each start.
+
+Rules:
+    CAP-6, CRUN-7, FN-9, GEN-2, FN-14, FN-17
+
+Status:
+    agreed
+*/
+test lowered_graphs_update_the_store_once_in_wiring {
+    assert eval seeded_callbacks(enabled: [false, true, true, false, true],
+        pulse: [0, 0, 0, 0, 0], which: 0) == [1, 0, 0, 1, 0]
+    assert eval seeded_callbacks(enabled: [false, true, true, false, true],
+        pulse: [0, 0, 0, 0, 0], which: 1) == [1, 0, 0, 1, 0]
+    assert eval seeded_callbacks(enabled: [false, true, true, false, true],
+        pulse: [0, 0, 0, 0, 0], which: 2) == [1, 0, 0, 1, 0]
+    assert eval seeded_callbacks(enabled: [false, true, true, false, true],
+        pulse: [0, 0, 0, 0, 0], which: 3) == [1, 0, 0, 1, 0]
+}
+
+fn failing_graph(pulse: i64) -> i64 {
+    let n = 1 // 0
+    return add_configured(pulse, n)
+}
+
+fn selected_fallible_callback(enabled: bool, pulse: i64) -> i64 {
+    if enabled { apply_graph(failing_graph, pulse) } else { pulse }
+}
+
+/**
+Division by zero in the callback fails wiring before the first cycle,
+even when the selector would stay false.
+
+Rules:
+    FN-9, CTRL-2, CTRL-13, ERR-5, RUN-4, CRUN-6, FN-17
+
+Status:
+    agreed
+*/
+test a_specialized_callback_fails_in_wiring {
+    assert raises("numeric.division_by_zero") {
+        eval selected_fallible_callback(enabled: [false], pulse: [1])
+    }
+    assert raises("numeric.division_by_zero") {
+        eval selected_fallible_callback(enabled: [false, true], pulse: [1, 1])
+    }
+}
+
+/**
+The test-scoped graph shares the seeded store with its callback. Wiring
+writes one and fixes the addend at zero for both starts.
+
+Rules:
+    TST-1, CAP-6, CRUN-7, FN-9, FN-17
+
+Status:
+    agreed
+*/
+test a_test_scoped_graph_updates_the_store_once_in_wiring {
+    fn selected_scoped(enabled: bool, pulse: i64) -> i64 {
+        if enabled { apply_graph(increment_when_composed, pulse) } else { read_now(pulse) }
+    }
+    fn seeded(enabled: bool, pulse: i64) -> i64 {
+        inject global_state
+        put(global_state, "visits", 0)
+        return selected_scoped(enabled, pulse)
+    }
+    assert eval seeded(enabled: [false, true, false, true], pulse: [0, 0, 0, 0]) == [1, 0, 1, 0]
+}
+
+fn write_visits(value: i64) {
+    inject global_state
+    when { put(global_state, "visits", value) }
+}
+
+fn read_visits_on_entry(enabled: bool, pulse: i64, update: i64) -> i64 {
+    inject global_state
+    put(global_state, "visits", 2)
+    write_visits(update)
+    if enabled { read_at_start(pulse) } else { pulse }
+}
+
+/**
+The first start reads two. While the other branch is active, a node
+writes seven. The second start reads seven from the live store.
+
+Rules:
+    CAP-6, CRUN-7, FN-9, CTRL-2, CTRL-13, TIME-5
+
+Status:
+    agreed
+*/
+test a_child_reads_the_live_store_at_each_start {
+    assert eval read_visits_on_entry(
+        enabled: [true, false, true],
+        pulse: [0, 0, 0],
+        update: [_, 7, _],
+    ) == [2, 0, 7]
+}
