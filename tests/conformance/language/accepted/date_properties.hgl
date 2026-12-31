@@ -1,0 +1,19 @@
+module conformance.language.accepted part date_properties
+
+/**
+A date or clock property gives its part as an `i64`, and `getattr_` by name
+reads the same one. The two September values are one instant: a `datetime` is
+read in UTC and a `zoned_datetime` in its own zone.
+
+Rules:
+    IDX-8, TYPE-2, GEN-19
+
+Status:
+    agreed
+*/
+test date_and_clock_properties_give_their_parts {
+    assert (@2024-02-29).day == 29
+    assert getattr_(@09:30:05.012, "microsecond") == 12000
+    assert (@2026-09-03T00:30+01:00).day == 2
+    assert (@2026-09-03T00:30+01:00[Europe/London]).day == 3
+}

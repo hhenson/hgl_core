@@ -1,8 +1,9 @@
 module core part calendar
 
 # A date moved by a tenor, on a calendar and under a rolling rule (TEN-4
-# to TEN-8), and the weekday of a date (TEN-11, TEN-12). Contract: spec/tenor-operations.md. The native parts are in
-# hgl/native/tenors.hgl.
+# to TEN-8), the last date of a month (TEN-10), and the weekday of a date
+# (TEN-11, TEN-12). Contract: spec/tenor-operations.md. The native parts are
+# in hgl/native/tenors.hgl.
 
 /**
 Whether `day` is a business day of `calendar`.
@@ -545,6 +546,7 @@ The day of the week on which a date falls.
 | `date` | The date itself |
 | `civil_datetime` | The date as written |
 | `datetime` | The date in UTC, which can differ from the one written with an offset |
+| `zoned_datetime` | The date in its own zone |
 
 A program gives a type of its own a candidate with `impl`.
 
@@ -576,6 +578,12 @@ Examples:
     assert day_of_week(@2026-09-06T00:30+01:00) == DayOfWeek.saturday
     ~~~
 
+    The same instant with its zone is read in that zone:
+
+    ~~~hgl
+    assert day_of_week(@2026-09-06T00:30+01:00[Europe/London]) == DayOfWeek.sunday
+    ~~~
+
     In a graph, where two dates a week apart give two ticks:
 
     ~~~hgl
@@ -596,12 +604,11 @@ Examples:
     ~~~
 
 Rules:
-    TEN-11, TEN-12, GEN-4, GEN-5, FN-6, FN-11
+    TEN-11, TEN-12, IDX-8, GEN-4, GEN-5, FN-6, FN-11
 */
 export operator day_of_week<D>(day: D) -> DayOfWeek
 
-# TEN-11: 1 January of year 1 is a Monday, and `//` and `%` round down. The
-# candidate for a `zoned_datetime` is still owed (hgl_core#744).
+# TEN-11: 1 January of year 1 is a Monday, and `//` and `%` round down.
 impl const fn day_of_week(day: date) -> DayOfWeek =>
     DayOfWeek(((day - @0001-01-01) // 24h) % 7 + 1)
 impl const fn day_of_week(day: datetime) -> DayOfWeek =>
@@ -609,4 +616,104 @@ impl const fn day_of_week(day: datetime) -> DayOfWeek =>
 impl const fn day_of_week(day: civil_datetime) -> DayOfWeek {
     let first: civil_datetime = @0001-01-01T00:00
     return DayOfWeek(((day - first) // 24h) % 7 + 1)
+}
+# A `zoned_datetime` is read in its own zone (IDX-8): its date is so many
+# months, and then days, after 1 January of year 1.
+impl const fn day_of_week(day: zoned_datetime) -> DayOfWeek {
+    let months: tenor = ((day.year - 1) * 12 + day.month - 1) * 1M
+    let days: tenor = (day.day - 1) * 1D
+    let on: date = moved(@0001-01-01, months + days)
+    return day_of_week(on)
+}
+
+/**
+The last date of the month that a date falls in.
+
+| Operand | Result |
+| --- | --- |
+| `date` | The last date of its month, a weekend date included |
+| `civil_datetime` | The same time of day on the last date of its month |
+| `datetime` | The same time of day in UTC on the last date of its month in UTC |
+
+It takes no calendar and no rolling rule, so the result can be no business
+day. Where it is a `date`, `roll` with a rule of `Rolling` gives a business
+day for it. There is no candidate for a `zoned_datetime`, whose clock can
+skip or repeat the time of day on the last date. A program gives a type of
+its own a candidate with `impl`.
+
+Type Args:
+    D: The operand's type, and the result's. It is inferred.
+
+Args:
+    day: The date, or the value that holds one.
+
+Returns:
+    A value of the operand's type, on the last date of the month.
+
+Ticks:
+    In a graph the result ticks each time the operand ticks, even when
+    the result is unchanged.
+
+Validity:
+    The operand, where it is a connection, needs a value.
+
+Examples:
+    ~~~hgl
+    assert end_of_month(@2026-02-10) == @2026-02-28
+    assert end_of_month(@2024-02-29) == @2024-02-29
+    assert end_of_month(@2026-02-10T09:30) == @2026-02-28T09:30
+    ~~~
+
+    Half past midnight an hour ahead of UTC is 23:30 the day before in UTC:
+
+    ~~~hgl
+    assert end_of_month(@2026-09-06T00:30+01:00) == @2026-09-30T23:30Z
+    ~~~
+
+    In a graph, where two dates in one month give two ticks:
+
+    ~~~hgl
+    fn closes(day: date) -> date => end_of_month(day)
+
+    assert eval closes(day: [@2026-02-10, _, @2026-02-11]) ==
+        [@2026-02-28, _, @2026-02-28]
+    ~~~
+
+    For a type of the program's own:
+
+    ~~~hgl
+    struct Period {
+        last: date
+    }
+
+    impl const fn end_of_month(day: Period) -> Period => Period(last: end_of_month(day.last))
+
+    assert end_of_month(Period(last: @2026-02-10)).last == @2026-02-28
+    ~~~
+
+Rules:
+    TEN-10, TEN-11, IDX-8, GEN-4, GEN-5, FN-6, FN-11
+*/
+export operator end_of_month<D>(day: D) -> D
+
+# TEN-10: back to the first of the month, then a month on less a day. The step
+# back comes first, since 31 January and a month is in February (TEN-4).
+# `1M - 1D` is one tenor, since a month alone leaves the range in December 9999.
+impl const fn end_of_month(day: date) -> date =>
+    moved(moved(day, (1 - day.day) * 1D), 1M - 1D)
+
+# The whole days between the date and the last of its month, added to the value,
+# keep its time of day.
+impl const fn end_of_month(day: datetime) -> datetime {
+    let on: date = moved(@0001-01-01, ((day - @0001-01-01T00:00Z) // 24h) * 1D)
+    let last: date = end_of_month(on)
+    let by: duration = last - on
+    return day + by
+}
+impl const fn end_of_month(day: civil_datetime) -> civil_datetime {
+    let first: civil_datetime = @0001-01-01T00:00
+    let on: date = moved(@0001-01-01, ((day - first) // 24h) * 1D)
+    let last: date = end_of_month(on)
+    let by: duration = last - on
+    return day + by
 }
