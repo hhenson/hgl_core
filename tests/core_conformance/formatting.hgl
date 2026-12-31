@@ -609,7 +609,10 @@ Status:
 */
 test graph_format_trigger_held_duration {
     fn stamp(d: duration, beat: bool) -> str => format{trigger: beat}("{:%H:%M}", d)
+    fn named(d: duration, beat: bool) -> str =>
+        format{trigger: beat}("{elapsed:%H:%M}", elapsed: d)
     assert eval stamp(d: [90m, _], beat: [_, true]) == [_, "01:30"]
+    assert eval named(d: [90m, _, 15m], beat: [_, true, true]) == [_, "01:30", "00:15"]
 }
 
 /**
