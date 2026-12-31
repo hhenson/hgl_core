@@ -1,16 +1,7 @@
 module conformance.runtime part captured_choice
 
-fn choose_price(side: i64, bid: i64, ask: i64) -> ref i64 {
-    inject out
-    when modified(side) && valid([]) {
-        if side == 1 { return bid }
-        if side == 2 { return ask }
-        if side == 3 { invalidate(out) }
-    }
-}
-
 fn remembered_choice(side: i64, bid: i64, ask: i64, take: bool) -> i64 {
-    let seen = capture(choose_price, side, bid, ask)
+    let seen = capture(picked_for_capture, side, bid, ask)
     return endpoint_tick(sample_reference(take, seen.value))
 }
 
@@ -35,7 +26,7 @@ test a_reference_saved_from_a_capture_keeps_its_target {
 }
 
 fn current_choice(side: i64, bid: i64, ask: i64) -> i64 {
-    let seen = capture(choose_price, side, bid, ask)
+    let seen = capture(picked_for_capture, side, bid, ask)
     return endpoint_tick(seen.value)
 }
 
@@ -59,15 +50,11 @@ test an_ordinary_reader_follows_the_captured_choice {
 }
 
 fn relay_choice(side: i64, bid: i64, ask: i64) -> i64 =>
-    choose_price(side, bid, ask)
-
-fn changed_choice(ref price: i64) -> bool {
-    when valid([]) { return modified(price) }
-}
+    picked_for_capture(side, bid, ask)
 
 fn relayed_changes(side: i64, bid: i64, ask: i64) -> bool {
     let seen = capture(relay_choice, side, bid, ask)
-    return changed_choice(seen.value)
+    return capture_change(seen.value)
 }
 
 /**
@@ -90,7 +77,7 @@ test a_captured_graph_passes_on_the_reference {
 }
 
 fn probe_choice(side: i64, x: i64, probe: bool) -> bool {
-    let seen = capture(choose_price, side, x, x)
+    let seen = capture(picked_for_capture, side, x, x)
     return reference_is_present(probe, seen.value)
 }
 
@@ -117,7 +104,7 @@ fn report_prices(saved: i64, current: i64) -> tuple<i64, i64> {
 }
 
 fn compare_choices(side: i64, bid: i64, ask: i64, take: bool) -> tuple<i64, i64> {
-    let seen = capture(choose_price, side, bid, ask)
+    let seen = capture(picked_for_capture, side, bid, ask)
     let saved = sample_reference(take, seen.value)
     return report_prices(saved, seen.value)
 }

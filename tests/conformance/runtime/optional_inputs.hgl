@@ -20,8 +20,8 @@ Status:
     agreed
 */
 test null_leaves_out_an_optional_window {
-    assert eval no_prices(bid: [1.0, _, 2.0]) == [false, _, false]
-    assert eval null_prices(bid: [1.0, _, 2.0]) == [false, _, false]
+    assert eval no_prices(bid: [_, 1.0, _, 2.0]) == [_, false, _, false]
+    assert eval null_prices(bid: [_, 1.0, _, 2.0]) == [_, false, _, false]
 }
 
 /**
@@ -46,18 +46,18 @@ fn no_levels(bid: f64) -> bool => levels_present(bid)
 fn null_levels(bid: f64) -> bool => levels_present(bid, levels: null)
 
 /**
-The outer question mark allows the caller to leave the input out.
-The inner one allows a connected input to publish a null.
+Omitting the atomic input or passing null leaves the reader silent
+until the first bid. Neither bid finds a valid atomic input.
 
 Rules:
-    UNIT-8, TYPE-14, TYPE-16
+    UNIT-8, TYPE-14, TYPE-16, TIME-3
 
 Status:
     agreed
 */
 test null_leaves_out_an_optional_atomic_input {
-    assert eval no_levels(bid: [1.0, _, 2.0]) == [false, _, false]
-    assert eval null_levels(bid: [1.0, _, 2.0]) == [false, _, false]
+    assert eval no_levels(bid: [_, 1.0, _, 2.0]) == [_, false, _, false]
+    assert eval null_levels(bid: [_, 1.0, _, 2.0]) == [_, false, _, false]
 }
 
 fn number_present(bid: f64, number: f64?) -> bool {
