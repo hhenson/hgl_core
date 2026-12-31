@@ -1,6 +1,9 @@
 module conformance.language.accepted part services
 
-struct ServicePair { a: i64, b: i64 }
+struct ServicePair {
+    a: i64
+    b: i64
+}
 
 channel svc_sink(send: i64)
 channel svc_wire(send: i64) -> i64

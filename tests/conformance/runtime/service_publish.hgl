@@ -12,17 +12,17 @@ const fn svc_sum(entries: dict<requestor_id, i64>) -> i64 {
 }
 
 fn svc_distinct(entries: dict<requestor_id, i64>) -> i64 {
-    state seen: dict<requestor_id, str> = {:}
+    state client_names: dict<requestor_id, str> = {:}
     when {
         for client, value in entries {
-            seen[client] = convert<str>(client)
+            client_names[client] = convert<str>(client)
         }
-        for left, a in seen {
-            for right, b in seen {
+        for left, a in client_names {
+            for right, b in client_names {
                 if (left == right) != (a == b) { return -1 }
             }
         }
-        return len(seen)
+        return len(client_names)
     }
 }
 
@@ -47,8 +47,8 @@ fn svc_publish_two(value: i64) -> i64 {
 
 fn svc_publish_ids(value: i64, active: bool) -> i64 {
     svc_audit(value)
-    let selected = if active { value }
-    svc_audit(selected)
+    let active_value = if active { value }
+    svc_audit(active_value)
     return svc_clients()
 }
 

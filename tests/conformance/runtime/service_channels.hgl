@@ -153,7 +153,10 @@ test service_burst_leaves_the_excess_pending {
     assert eval svc_batch() == [4us: [4, 5], 5us: [6]]
 }
 
-struct ServicePair { a: i64, b: i64 }
+struct ServicePair {
+    a: i64
+    b: i64
+}
 channel svc_updates() -> dict<i64, ServicePair>
 feed svc_book_changes() -> dict<i64, ServicePair>
 feed svc_book_batch() -> atomic<list<delta<dict<i64, ServicePair>>>>

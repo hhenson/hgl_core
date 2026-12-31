@@ -51,8 +51,8 @@ test service_desk_timing {
 }
 
 fn svc_watch_keys(active: bool, key: i64) -> i64 {
-    let selected = if active { key }
-    let price = svc_scaled(selected)
+    let active_key = if active { key }
+    let price = svc_scaled(active_key)
     return svc_key_count()
 }
 
@@ -189,15 +189,15 @@ fn svc_waiting(value: i64) -> i64 {
 const fn svc_delivery_order(items: list<tuple<datetime, i64>>) -> bool {
     if len(items) != 5 { return false }
     var due = earliest_start + 6us
-    var seen: dict<i64, bool> = {:}
+    var delivered_ids: dict<i64, bool> = {:}
     for item in items {
         if item[0] != due { return false }
         if item[1] == 4 && due < earliest_start + 7us { return false }
         if item[1] == -1 && due < earliest_start + 8us { return false }
-        seen[item[1]] = true
+        delivered_ids[item[1]] = true
         due += 1us
     }
-    return seen == {-1: true, 1: true, 2: true, 3: true, 4: true}
+    return delivered_ids == {-1: true, 1: true, 2: true, 3: true, 4: true}
 }
 
 /**
