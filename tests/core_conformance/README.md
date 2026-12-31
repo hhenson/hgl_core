@@ -51,7 +51,8 @@ source is `hgl/`.
 | `null_sink` | A passive nullable input |
 | `diagnostics` | Value-code diagnostic bytes, explicit marks, wall time, handler publications, the graph and trigger forms' sampling, validity and marks, and lines written during wiring or at start |
 | `tenors` | Tenor arithmetic, text, calendar extension and rolling rules |
-| `weekdays` | `day_of_week` of a date and of both types with a time in it, the numbers of `DayOfWeek`, lifted, and for a program's type |
+| `month_ends` | `end_of_month` of a date and of both types with a time in it, both ends of the range, and lifted |
+| `weekdays` | `day_of_week` of a date and of the three types with a time in it, the numbers of `DayOfWeek`, lifted, and for a program's type |
 | `business_days_never_greater` | Isolated module (`core_conformance.business_days_never_greater`) checking business-day counts with a test-scoped `gt_(i64, i64)` returning false |
 | `business_days_always_less` | Isolated module (`core_conformance.business_days_always_less`) checking business-day counts with a test-scoped `lt_(i64, i64)` returning true |
 | `rolling_always_equal` | Isolated module (`core_conformance.rolling_always_equal`) checking the four rolling rules with a test-scoped `eq_(Rolling, Rolling)` returning true |

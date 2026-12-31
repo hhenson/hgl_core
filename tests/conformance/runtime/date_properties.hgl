@@ -1,0 +1,17 @@
+module conformance.runtime part date_properties
+
+fn month_of_trade(trade: date) -> i64 => trade.month
+
+/**
+A property read of a connection ticks each time the connection ticks, even
+when the part stays the same: two dates in February give two ticks of 2.
+
+Rules:
+    IDX-8, IDX-6, FN-6
+
+Status:
+    agreed
+*/
+test a_date_property_ticks_with_its_input {
+    assert eval month_of_trade(trade: [@2024-02-28, _, @2024-02-29]) == [2, _, 2]
+}
