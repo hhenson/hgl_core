@@ -1,0 +1,275 @@
+module conformance.runtime part service_channels
+
+channel svc_wire(send: i64) -> i64
+feed svc_heard() -> i64
+feed svc_status() -> channel_status
+feed svc_failure() -> str
+
+adaptor svc_listener serves svc_heard, svc_status, svc_failure {
+    svc_heard = svc_wire(7)
+    svc_status = svc_wire.status
+    svc_failure = svc_wire.error.message
+}
+
+adaptor svc_echo serves svc_wire {
+    svc_wire = svc_wire.send
+}
+
+/**
+The stub echoes the initial send one step later. Its link starts connected
+and reports no error.
+
+Rules:
+    SVC-12, SVC-13, SVC-18, SVC-19, SVC-25, SVC-28, SVC-32, SVC-34, CSVC-4, CSVC-12, CSVC-33
+
+Status:
+    agreed
+*/
+test service_channel_stubbed {
+    bind svc_listener
+    bind svc_echo
+    assert eval svc_heard() == [_, 7]
+    assert eval svc_status() == [channel_status.connected]
+    assert eval svc_failure() == []
+}
+
+const fn svc_broken(sent: i64) -> result<channel_status, error> =>
+    err(error(message: "lost link"))
+
+adaptor svc_failing serves svc_wire {
+    svc_wire = svc_wire.send
+    svc_wire.status = svc_broken(svc_wire.send)
+}
+
+/**
+The error and failed status arrive together one step after the send.
+The separate data arrival still reaches its reader.
+
+Rules:
+    SVC-17, SVC-33, SVC-34, SVC-48, SVC-49, CSVC-4, CSVC-13, CSVC-38
+
+Status:
+    agreed
+*/
+test service_status_and_error_travel_together {
+    bind svc_listener
+    bind svc_failing
+    assert eval svc_status() == [channel_status.connected, channel_status.failed]
+    assert eval svc_failure() == [_, "lost link"]
+    assert eval svc_heard() == [_, 7]
+}
+
+channel svc_inbound() -> i64
+feed svc_batch() -> atomic<list<i64>>
+
+fn svc_three_arrivals() -> i64 {
+    yield 1us: 4
+    yield 1us: 5
+    yield 1us: 6
+}
+
+fn svc_open() -> bool {
+    yield 4us: true
+}
+
+adaptor svc_sender serves svc_inbound {
+    svc_inbound = svc_three_arrivals()
+}
+
+adaptor svc_plain serves svc_heard {
+    svc_heard = if svc_open() { svc_inbound() }
+}
+
+adaptor svc_latest serves svc_heard {
+    svc_heard = if svc_open() { conflate(svc_inbound()) }
+}
+
+adaptor svc_bounded serves svc_batch {
+    svc_batch = if svc_open() { burst{max_burst: 2}(svc_inbound()) }
+}
+
+adaptor svc_all serves svc_batch {
+    svc_batch = if svc_open() { burst(svc_inbound()) }
+}
+
+/**
+The first live cycle takes the oldest arrival. Each remaining arrival
+schedules another cycle.
+
+Rules:
+    SVC-14, SVC-16, SVC-40, CSVC-3, CSVC-12, CSVC-19, CSVC-20
+
+Status:
+    agreed
+*/
+test service_plain_call_drains_in_order {
+    bind svc_sender
+    bind svc_plain
+    assert eval svc_heard() == [4us: 4, 5us: 5, 6us: 6]
+}
+
+/**
+Only the latest scalar is pending when the conflating call becomes live.
+
+Rules:
+    SVC-16, SVC-40, CSVC-11, CSVC-12, CSVC-19
+
+Status:
+    agreed
+*/
+test service_conflate_replaces_pending_scalars {
+    bind svc_sender
+    bind svc_latest
+    assert eval svc_heard() == [4us: 6]
+}
+
+/**
+A burst without a limit takes every pending arrival in order.
+
+Rules:
+    SVC-16, SVC-40, CSVC-3, CSVC-12, CSVC-19
+
+Status:
+    agreed
+*/
+test service_burst_takes_all_pending {
+    bind svc_sender
+    bind svc_all
+    assert eval svc_batch() == [4us: [4, 5, 6]]
+}
+
+/**
+With a limit of two, the third arrival waits one step.
+
+Rules:
+    SVC-16, SVC-40, CSVC-3, CSVC-12, CSVC-19
+
+Status:
+    agreed
+*/
+test service_burst_leaves_the_excess_pending {
+    bind svc_sender
+    bind svc_bounded
+    assert eval svc_batch() == [4us: [4, 5], 5us: [6]]
+}
+
+struct ServicePair { a: i64, b: i64 }
+channel svc_updates() -> dict<i64, ServicePair>
+feed svc_book_changes() -> dict<i64, ServicePair>
+feed svc_book_batch() -> atomic<list<delta<dict<i64, ServicePair>>>>
+
+fn svc_partial(step: i64) -> dict<i64, ServicePair> {
+    when {
+        if step == 4 { return delta<dict<i64, ServicePair>>(updated: {1: delta<ServicePair>(a: 1)}) }
+        if step == 5 { return delta<dict<i64, ServicePair>>(updated: {1: delta<ServicePair>(b: 2)}) }
+        return delta<dict<i64, ServicePair>>(removed: {1,})
+    }
+}
+
+adaptor svc_edits_source serves svc_updates {
+    svc_updates = svc_partial(svc_three_arrivals())
+}
+
+adaptor svc_forward serves svc_book_changes {
+    svc_book_changes = svc_updates()
+}
+
+adaptor svc_gather serves svc_book_batch {
+    svc_book_batch = if svc_open() { burst(svc_updates()) }
+}
+
+/**
+Each partial field arrives alone and a removal follows it. The initially
+incomplete entry needs no whole value to cross the channel.
+
+Rules:
+    SVC-16, SVC-25, SVC-36, CSVC-3, CSVC-12, CSVC-20
+
+Status:
+    agreed
+*/
+test service_channel_forwards_partial_changes {
+    bind svc_edits_source
+    bind svc_forward
+    assert eval svc_book_changes() == [
+        _, _, delta<dict<i64, ServicePair>>(updated: {1: delta<ServicePair>(a: 1)}),
+        delta<dict<i64, ServicePair>>(updated: {1: delta<ServicePair>(b: 2)}),
+        delta<dict<i64, ServicePair>>(removed: {1,}),
+    ]
+}
+
+/**
+A burst preserves both field deltas and the removal in order.
+
+Rules:
+    SVC-16, CSVC-3, CSVC-8, CSVC-12, CSVC-20
+
+Status:
+    agreed
+*/
+test service_channel_bursts_partial_changes {
+    bind svc_edits_source
+    bind svc_gather
+    assert eval svc_book_batch() == [4us: [
+        delta<dict<i64, ServicePair>>(updated: {1: delta<ServicePair>(a: 1)}),
+        delta<dict<i64, ServicePair>>(updated: {1: delta<ServicePair>(b: 2)}),
+        delta<dict<i64, ServicePair>>(removed: {1,}),
+    ]]
+}
+
+channel svc_members(send: set<i64>) -> i64
+
+fn svc_toggle() -> bool {
+    yield 1us: true
+    yield 1us: false
+    yield 1us: true
+}
+
+adaptor svc_resend serves svc_heard {
+    svc_heard = if svc_toggle() { svc_members({7,}) }
+}
+
+adaptor svc_sizes serves svc_members {
+    svc_members = len(svc_members.send)
+}
+
+/**
+The first result waits while the child is absent. Its restart resends
+the held set, which changes no membership and produces no second arrival.
+
+Rules:
+    SVC-32, SVC-36, SVC-40, CSVC-19, CSVC-33
+
+Status:
+    agreed
+*/
+test service_equal_set_send_does_not_tick {
+    bind svc_resend
+    bind svc_sizes
+    assert eval svc_heard() == [3us: 1]
+}
+
+const fn svc_link_value(status: channel_status) -> i64 {
+    if status == .connected { return 7 }
+    return 8
+}
+
+adaptor svc_follow_link serves svc_heard {
+    svc_heard = svc_wire(svc_link_value(svc_wire.status))
+}
+
+/**
+Sending from status is acyclic because the setting crosses a step.
+The initial send reaches the echo before its failure setting returns.
+
+Rules:
+    SVC-17, SVC-25, SVC-39, SVC-49, CSVC-13, CSVC-38
+
+Status:
+    agreed
+*/
+test service_link_can_drive_its_send {
+    bind svc_follow_link
+    bind svc_failing
+    assert eval{length: 3us} svc_heard() == [_, 7, 8]
+}

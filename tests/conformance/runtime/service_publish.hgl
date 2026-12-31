@@ -1,0 +1,232 @@
+module conformance.runtime part service_publish
+
+publish svc_audit(event: i64)
+feed svc_total() -> i64
+feed svc_clients() -> i64
+feed svc_changes() -> tuple<i64, i64>
+
+const fn svc_sum(entries: dict<requestor_id, i64>) -> i64 {
+    var total = 0
+    for client, value in entries { total += value }
+    return total
+}
+
+fn svc_distinct(entries: dict<requestor_id, i64>) -> i64 {
+    state seen: dict<requestor_id, str> = {:}
+    when {
+        for client, value in entries {
+            seen[client] = convert<str>(client)
+        }
+        for left, a in seen {
+            for right, b in seen {
+                if (left == right) != (a == b) { return -1 }
+            }
+        }
+        return len(seen)
+    }
+}
+
+fn svc_edits(entries: dict<requestor_id, i64>) -> tuple<i64, i64> {
+    when modified(entries) {
+        let change = delta_value(entries)
+        return (len(change.updated), len(change.removed))
+    }
+}
+
+adaptor svc_journal serves svc_audit, svc_total, svc_clients, svc_changes {
+    svc_total = svc_sum(svc_audit.event)
+    svc_clients = svc_distinct(svc_audit.event)
+    svc_changes = svc_edits(svc_audit.event)
+}
+
+fn svc_publish_two(value: i64) -> i64 {
+    svc_audit(value)
+    svc_audit(value)
+    return svc_total()
+}
+
+fn svc_publish_ids(value: i64, active: bool) -> i64 {
+    svc_audit(value)
+    let selected = if active { value }
+    svc_audit(selected)
+    return svc_clients()
+}
+
+/**
+Equal calls contribute twice. Each cycle crosses the feedback separately,
+except the delivery due at the exclusive end.
+
+Rules:
+    SVC-50, SVC-51, SVC-52, SVC-53, CSVC-5, CSVC-43, CSVC-44, CSVC-46
+
+Status:
+    agreed
+*/
+test service_publish_delivers_each_cycle {
+    bind svc_journal
+    assert eval svc_publish_two(value: [1, 2, 2, 3]) == [0, 2, 4, 4, 6]
+    assert eval{length: 3us} svc_publish_two(value: [1, 2, 3]) == [0, 2, 4]
+}
+
+/**
+A rejoining client keeps its key. The two keys have distinct spellings
+and the number of distinct clients ever observed stays at two.
+
+Rules:
+    SVC-50, SVC-55, CSVC-14, CSVC-23, CSVC-43, CSVC-45
+
+Status:
+    agreed
+*/
+test service_publish_keeps_identity_across_invalidation {
+    bind svc_journal
+    assert eval svc_publish_ids(value: [7], active: [true, false, true]) == [0, 2, 2, 2]
+}
+
+fn svc_publish_child(active: bool, value: i64) -> tuple<i64, i64> {
+    if active { svc_audit(value) }
+    return svc_changes()
+}
+
+/**
+A new child joins with a held input. A new value concurrent with the
+child's removal produces just a removal.
+
+Rules:
+    SVC-52, SVC-55, CSVC-44, CSVC-45, CSVC-47
+
+Status:
+    agreed
+*/
+test service_publish_leaves_without_a_final_update {
+    bind svc_journal
+    assert eval svc_publish_child(active: [false, true, false], value: [7, _, 9]) ==
+        [(0, 0), _, (1, 0), (0, 1)]
+}
+
+publish svc_recent(prices: rolling_window<i64, 3>)
+feed svc_seen() -> i64?
+
+fn svc_window_update(entries: dict<requestor_id, rolling_window<i64, 3>>) -> i64? {
+    when modified(entries) {
+        for client, item in delta_value(entries).updated { return item }
+        return null
+    }
+}
+
+adaptor svc_book serves svc_recent, svc_seen {
+    svc_seen = svc_window_update(svc_recent.prices)
+}
+
+fn svc_publish_window(active: bool, w: rolling_window<i64, 3>) -> i64? {
+    if active { svc_recent(w) }
+    return svc_seen()
+}
+
+/**
+The initial empty dictionary and the sample each tick without an update.
+A join samples even a coincident arrival. Later arrivals cross one step late.
+
+Rules:
+    SVC-52, SVC-53, SVC-54, SVC-55, CSVC-5, CSVC-44, CSVC-45, CSVC-46, END-9
+
+Status:
+    agreed
+*/
+test service_window_join_samples_then_forwards {
+    bind svc_book
+    assert eval svc_publish_window(active: [false, _, _, true], w: [1, 2, 3, _, 4, 5]) ==
+        [null, _, _, _, null, 4, 5]
+    assert eval svc_publish_window(active: [false, _, _, true], w: [1, 2, 3, 4, 5]) ==
+        [null, _, _, _, null, 5]
+}
+
+publish svc_tagged(event: TaggedWindow)
+feed svc_field() -> i64?
+
+fn svc_read_field(entries: dict<requestor_id, TaggedWindow>) -> i64? {
+    when modified(entries) {
+        for client, change in delta_value(entries).updated { return change.readings }
+    }
+}
+
+adaptor svc_field_book serves svc_tagged, svc_field {
+    svc_field = svc_read_field(svc_tagged.event)
+}
+
+fn svc_field_changes(x: i64) -> i64? {
+    svc_tagged(tag_then_reading(x))
+    return svc_field()
+}
+
+/**
+A tag alone joins the client. Its previously invalid field contributes
+the first ordinary arrival and each later one as a delta.
+
+Rules:
+    SVC-52, SVC-53, SVC-54, CSVC-44, CSVC-46, END-9
+
+Status:
+    agreed
+*/
+test service_publish_preserves_first_nested_arrival {
+    bind svc_field_book
+    assert eval svc_field_changes(x: [0, 4, 5]) == [_, null, 4, 5]
+}
+
+adaptor svc_direct_journal serves svc_audit, svc_total {
+    svc_total = svc_wire(svc_sum(svc_audit.event))
+}
+
+/**
+The only path to the output goes through the channel. Its echo takes
+one step, with no extra feedback step on publication.
+
+Rules:
+    SVC-25, SVC-39, SVC-53, CSVC-43, CSVC-46
+
+Status:
+    agreed
+*/
+test service_publish_reaches_channel_in_same_cycle {
+    bind svc_direct_journal
+    bind svc_echo
+    assert eval svc_publish_two(value: [1, 2, 3]) == [_, 2, 4, 6]
+}
+
+publish svc_quotes(prices: rolling_window<i64, 10us>)
+feed svc_expiries() -> i64?
+
+fn svc_ledger_change(entries: dict<requestor_id, rolling_window<i64, 10us>>) -> i64? {
+    when modified(entries) {
+        for client, price in delta_value(entries).updated { return price }
+        return null
+    }
+}
+
+adaptor svc_ledger serves svc_quotes, svc_expiries {
+    svc_expiries = svc_ledger_change(svc_quotes.prices)
+}
+
+fn svc_expiry_ticks(active: bool, w: rolling_window<i64, 10us>) -> i64? {
+    if active { svc_quotes(w) }
+    return svc_expiries()
+}
+
+/**
+A quiet join samples 1 with its arrival shifted from 0us to 1us.
+Both expiries tick without updates. Joining as 1 expires samples only 2.
+
+Rules:
+    SVC-52, SVC-53, CSVC-5, CSVC-44, CSVC-46, END-9
+
+Status:
+    agreed
+*/
+test service_feedback_shifts_window_expiry_once {
+    bind svc_ledger
+    assert eval svc_expiry_ticks(active: [5us: true], w: [0us: 1, 9us: 2]) ==
+        [0us: null, 6us: null, 10us: 2, 12us: null, 21us: null]
+    assert eval svc_expiry_ticks(active: [11us: true], w: [0us: 1, 9us: 2]) ==
+        [0us: null, 12us: null, 21us: null]
+}

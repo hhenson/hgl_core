@@ -1,0 +1,238 @@
+module conformance.language.rejected part services
+
+feed svc_limit() -> i64
+adaptor svc_fixed{amount: i64} serves svc_limit {
+    svc_limit = amount
+}
+
+# expect-error(type, "key.unstable")
+/**
+A floating point subscription key is unstable.
+
+Rules:
+    SVC-5, SVC-42
+
+Status:
+    agreed
+*/
+subscribe svc_priced(key: f64) -> i64
+
+# expect-error(function-kind, "call.role")
+/**
+Value code cannot call a feed.
+
+Rules:
+    SVC-3, SVC-4
+
+Status:
+    agreed
+*/
+const fn svc_direct() -> i64 => svc_limit()
+
+const fn svc_read(f: const fn() -> i64) -> i64 => f()
+
+# expect-error(type, "type.mismatch")
+/**
+A feed cannot satisfy a value function parameter.
+
+Rules:
+    SVC-3
+
+Status:
+    agreed
+*/
+fn svc_value_reader() -> i64 => svc_read(svc_limit)
+
+/**
+A state declaration requires a node and rejects in adaptor composition.
+
+Rules:
+    SVC-10
+
+Status:
+    agreed
+*/
+adaptor svc_stateful serves svc_limit {
+    # expect-error(phase, "node.in_composition")
+    state last: i64 = 0
+    svc_limit = 1
+}
+
+/**
+The required adaptor option is missing.
+
+Rules:
+    SVC-11
+
+Status:
+    agreed
+*/
+test service_binding_needs_required_option {
+    # expect-error(type, "argument.missing")
+    bind svc_fixed
+    assert true
+}
+
+/**
+A binding accepts only declared adaptor options.
+
+Rules:
+    SVC-11
+
+Status:
+    agreed
+*/
+test service_binding_rejects_unknown_option {
+    # expect-error(name, "argument.unknown")
+    bind svc_fixed{amount: 1, host: "h"}
+    assert true
+}
+
+/**
+The adaptor option is unavailable on the feed call.
+
+Rules:
+    SVC-11
+
+Status:
+    agreed
+*/
+fn svc_configured_call() -> i64 {
+    # expect-error(name, "argument.unknown")
+    return svc_limit{amount: 2}()
+}
+
+/**
+The name after bind must resolve.
+
+Rules:
+    SVC-11
+
+Status:
+    agreed
+*/
+test service_binding_needs_a_known_name {
+    # expect-error(name, "name.unknown")
+    bind svc_absent
+    assert true
+}
+
+channel svc_numeric<T>(send: T) -> T
+adaptor svc_numbers<T> serves svc_numeric<T> requires T in {i64, f64} {
+    svc_numeric = svc_numeric.send
+}
+
+/**
+A concrete binding checks its constraint even without a call.
+
+Rules:
+    SVC-3, SVC-35
+
+Status:
+    agreed
+*/
+test service_binding_checks_explicit_type {
+    # expect-error(constraint, "requires.unmet")
+    bind svc_numbers<str>
+    assert true
+}
+
+# expect-error(type, "nullable.key")
+/**
+A subscription cannot use a nullable key.
+
+Rules:
+    SVC-42
+
+Status:
+    agreed
+*/
+subscribe svc_nullable(key: i64?) -> i64
+
+# expect-error(type, "key.unstable")
+/**
+A floating point component makes every instantiation unstable.
+
+Rules:
+    SVC-42
+
+Status:
+    agreed
+*/
+subscribe svc_unstable<T>(key: atomic<tuple<T, f64>>) -> i64
+
+/**
+A test cannot export its local adaptor.
+
+Rules:
+    SVC-2, TST-1
+
+Status:
+    agreed
+*/
+test service_test_adaptor_stays_local {
+    # expect-error(module, "test.export")
+    export adaptor svc_public serves svc_limit { svc_limit = 1 }
+    assert true
+}
+
+feed svc_numeric_limit<T>() -> i64 requires T in {i64, f64}
+
+# expect-error(constraint, "requires.unmet")
+/**
+The constraint on a generic feed also applies at a call.
+
+Rules:
+    SVC-3
+
+Status:
+    agreed
+*/
+fn svc_invalid_instance() -> i64 => svc_numeric_limit<str>()
+
+# expect-error(constraint, "requires.unmet")
+/**
+An adaptor cannot serve a concrete instance excluded by its feed.
+
+Rules:
+    SVC-3, SVC-35
+
+Status:
+    agreed
+*/
+adaptor svc_invalid_provider serves svc_numeric_limit<str> {
+    svc_numeric_limit = 1
+}
+
+channel svc_wire(send: i64) -> i64
+
+/**
+An integer is no result carrying a channel status or an error.
+
+Rules:
+    SVC-49
+
+Status:
+    agreed
+*/
+adaptor svc_wrong_status serves svc_wire {
+    svc_wire = svc_wire.send
+    # expect-error(type, "type.mismatch")
+    svc_wire.status = 1
+}
+
+feed svc_batches() -> atomic<list<i64>>
+
+/**
+A burst has no merge option.
+
+Rules:
+    SVC-16
+
+Status:
+    agreed
+*/
+adaptor svc_merge serves svc_batches {
+    # expect-error(name, "argument.unknown")
+    svc_batches = burst{merge: false}(svc_wire(7))
+}
