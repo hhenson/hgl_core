@@ -187,12 +187,13 @@ Ticks:
     answer, one equal to the last included.
 
 Validity:
-    Lifted, the call needs `values` valid, and `entry` too unless the type
-    looked for admits null, as in a `list<i64?>`: an `entry` that is not
-    valid is then a null, and otherwise nothing is published while it is
-    not valid, whatever `values` holds. A struct, a tuple, a fixed-size
-    list or a window that is valid and not `all_valid`, given or inside
-    what is given, holds the call back in either case.
+    Lifted, the call needs both `entry` and `values` valid, but for a list
+    whose entries take null, such as a `list<i64?>`: an `entry` looked for
+    there is a null while it is not valid, so the call does not wait for
+    it. Otherwise nothing is published while `entry` is not valid, whatever
+    `values` holds. A struct, a tuple, a fixed-size list or a window that
+    is valid and not `all_valid`, given or inside what is given, holds the
+    call back in every case.
 
 Examples:
     ~~~hgl
@@ -227,8 +228,8 @@ Examples:
     An entry of a list whose entries take null is a null until it is valid.
 
     ~~~hgl
-    fn among(entry: i64?, values: list<i64?>) -> bool => in_(entry, values)
-    assert eval among(entry: [_, 1], values: [[1], _]) == [false, true]
+    fn among(values: list<i64?>, entry: i64?) -> bool => in_(entry, values)
+    assert eval among(values: [[1], _], entry: [_, 1]) == [false, true]
     ~~~
 
 Rules:

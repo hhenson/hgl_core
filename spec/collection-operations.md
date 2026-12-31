@@ -159,12 +159,12 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
   language says whether it is then evaluated (FN-11, FN-12), and each
   evaluation it admits publishes its answer, one equal to the last
   included. So `has(limits, name)` publishes nothing while its key is not
-  valid, whatever the dictionary holds. An argument whose type admits null is
-  given as a null while it is not valid (LIFT-5): `in_(entry, values)` for a
-  `list<i64?>` does not wait for `entry`. `remove` marks a `var`, so it is
-  not lifted and is no candidate for a connection (FN-15): a call that
-  gives it one rejects (`connection.as_constant`). A key leaves a temporal
-  dictionary, and a member a temporal set, by its delta (TYPE-16).
+  valid, whatever the dictionary holds. For a list whose entries take null,
+  `in_(entry, values)` does not wait for `entry`, an `i64` or an `i64?` for a
+  `list<i64?>`: it is a null while it is not valid (LIFT-5). `remove` marks a
+  `var`, so it is not lifted and is no candidate for a connection (FN-15): a
+  call that gives it one rejects (`connection.as_constant`). A key leaves a
+  temporal dictionary, and a member a temporal set, by its delta (TYPE-16).
 - **COLL-6.** `entry in values` calls `in_(entry, values)` (the language's
   EXPR-21). For a list it is true exactly where one of the list's entries
   compares equal to `entry` by `==`; for a set, exactly where `entry` is a
