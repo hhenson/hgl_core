@@ -192,8 +192,8 @@ struct PriceFields {
 }
 
 fn outcome_field(x: i64) -> result<i64, error>? {
-    let checked = quote(x)
-    return PriceFields(outcome: checked, count: checked).outcome
+    let quoted_price = quote(x)
+    return PriceFields(outcome: quoted_price, count: quoted_price).outcome
 }
 
 fn count_field(x: i64) -> i64? => PriceFields(count: quote(x)).count

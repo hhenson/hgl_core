@@ -60,6 +60,7 @@ Status:
 */
 const fn literal_field_types<S>(value: S) -> i64 requires each T in field_types(3) { T in {i64} } => 0
 
+# expect-error(type, "field_types.form")
 /**
 A named argument fails the single-name form of `field_types`.
 
@@ -69,10 +70,9 @@ Rules:
 Status:
     agreed
 */
-const fn named_field_types<S>(value: S) -> i64
-    # expect-error(type, "field_types.form")
-    requires each T in field_types(s: S) { T in {i64} } => 0
+const fn named_field_types<S>(value: S) -> i64 requires each T in field_types(s: S) { T in {i64} } => 0
 
+# expect-error(type, "field_types.form")
 /**
 A parenthesized argument fails the single-name form of `field_types`.
 
@@ -82,6 +82,4 @@ Rules:
 Status:
     agreed
 */
-const fn parenthesized_field_types<S>(value: S) -> i64
-    # expect-error(type, "field_types.form")
-    requires each T in field_types((S)) { T in {i64} } => 0
+const fn parenthesized_field_types<S>(value: S) -> i64 requires each T in field_types((S)) { T in {i64} } => 0

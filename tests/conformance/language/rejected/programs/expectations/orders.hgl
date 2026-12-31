@@ -151,6 +151,7 @@ Status:
 */
 const fn bad_instance(x: f64) -> f64 => tidy<16>(x)
 
+# expect-error(phase, "endpoint.argument")
 /**
 The condition receives a value, so valid has no endpoint.
 
@@ -160,13 +161,12 @@ Rules:
 Status:
     agreed
 */
-fn endpoint_guard(floor: f64) -> f64
-    # expect-error(phase, "endpoint.argument")
-    expect valid(floor) raises "order.floor"
+fn endpoint_guard(floor: f64) -> f64 expect valid(floor) raises "order.floor"
 {
     when { return floor }
 }
 
+# expect-error(phase, "ref.read")
 /**
 A condition cannot read a reference parameter.
 
@@ -176,13 +176,12 @@ Rules:
 Status:
     agreed
 */
-fn reference_guard(ref low: f64) -> f64
-    # expect-error(phase, "ref.read")
-    expect low >= 0.0 raises "order.floor"
+fn reference_guard(ref low: f64) -> f64 expect low >= 0.0 raises "order.floor"
 {
     when modified(low) { return 1.0 }
 }
 
+# expect-error(phase, "endpoint.argument")
 /**
 An endpoint operation in a condition rejects even for a reference.
 
@@ -192,13 +191,12 @@ Rules:
 Status:
     agreed
 */
-fn delta_guard(ref low: f64) -> f64
-    # expect-error(phase, "endpoint.argument")
-    expect delta_value(low) >= 0.0 raises "order.floor"
+fn delta_guard(ref low: f64) -> f64 expect delta_value(low) >= 0.0 raises "order.floor"
 {
     when modified(low) { return 1.0 }
 }
 
+# expect-error(type, "result.propagation_type")
 /**
 A string failure cannot carry the error raised by a condition.
 
@@ -208,13 +206,12 @@ Rules:
 Status:
     agreed
 */
-const fn parse_step(step: i64) -> result<i64, str>
-    # expect-error(type, "result.propagation_type")
-    expect step > 0 raises "order.floor"
+const fn parse_step(step: i64) -> result<i64, str> expect step > 0 raises "order.floor"
 {
     return ok(step)
 }
 
+# expect-error(name, "error_code.unknown")
 /**
 The module declares no such code.
 
@@ -224,13 +221,12 @@ Rules:
 Status:
     agreed
 */
-const fn unknown_code(x: i64) -> i64
-    # expect-error(name, "error_code.unknown")
-    expect x > 0 raises "order.unlisted"
+const fn unknown_code(x: i64) -> i64 expect x > 0 raises "order.unlisted"
 {
     return x
 }
 
+# expect-error(phase, "connection.as_constant")
 /**
 A graph condition needs a value fixed at construction.
 
@@ -240,9 +236,7 @@ Rules:
 Status:
     agreed
 */
-fn graph_guard(x: i64) -> i64
-    # expect-error(phase, "connection.as_constant")
-    expect x > 0 raises "order.floor"
+fn graph_guard(x: i64) -> i64 expect x > 0 raises "order.floor"
 {
     return x
 }

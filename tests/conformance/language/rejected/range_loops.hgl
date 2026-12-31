@@ -242,6 +242,7 @@ test inferred_extent_must_also_fit_the_result {
     assert eval wrong_inferred_extent(value: 10) == [[10, 20]]
 }
 
+# expect-error(type, "type.mismatch")
 /**
 A bound known only at graph construction cannot give a fixed extent.
 
@@ -251,6 +252,4 @@ Rules:
 Status:
     agreed
 */
-fn runtime_extent(const n: i64, x: i64) -> list<i64, 4> =>
-    # expect-error(type, "type.mismatch")
-    [for i in 0..<n: x + i]
+fn runtime_extent(const n: i64, x: i64) -> list<i64, 4> => [for i in 0..<n: x + i]
