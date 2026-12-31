@@ -19,19 +19,24 @@ fn designate_sheet(side: bool, left: BidSheet, right: BidSheet) -> ref BidSheet 
     }
 }
 
-fn route_alarm(branch: rolling_window<i64, 2, 1>, saved: rolling_window<i64, 2, 1>) -> list<bool, 3> {
-    inject alarm
-    start { schedule(alarm, 2us) }
-    when modified(branch) && valid([]) { return [scheduled(), modified(branch), modified(saved)] }
-    when scheduled() && modified([]) && valid([]) { return [scheduled(), modified(branch), modified(saved)] }
-}
-
-fn alarm_on_branch(price: i64, side: bool) -> list<bool, 3> {
+# Gives `reader` the bids of one book by a branch and by a repeated designation.
+fn read_both_routes(
+    reader: fn(rolling_window<i64, 2, 1>, rolling_window<i64, 2, 1>) -> list<bool, 3>, price: i64, side: bool,
+) -> list<bool, 3> {
     let book = bid_sheet(price)
     let branch = if side { book } else { book }
     let saved = designate_sheet(side, book, book)
-    return route_alarm(branch.bids, saved.bids)
+    return reader(branch.bids, saved.bids)
 }
+
+fn route_alarm(active: rolling_window<i64, 2, 1>, passive: rolling_window<i64, 2, 1>) -> list<bool, 3> {
+    inject alarm
+    start { schedule(alarm, 2us) }
+    when modified(active) && valid([]) { return [scheduled(), modified(active), modified(passive)] }
+    when scheduled() && modified([]) && valid([]) { return [scheduled(), modified(active), modified(passive)] }
+}
+
+fn alarm_on_branch(price: i64, side: bool) -> list<bool, 3> => read_both_routes(route_alarm, price, side)
 
 /**
 The active branch samples the quiet bids and takes the alarm cycle.
@@ -70,24 +75,16 @@ test the_branch_samples_only_a_valid_window_field {
         [[false, true, true], [false, true, true], [false, true, false], [false, true, true]]
 }
 
-fn saved_bid_alarm(branch: rolling_window<i64, 2, 1>, saved: rolling_window<i64, 2, 1>) -> list<bool, 3> {
-    inject alarm
-    start { schedule(alarm, 2us) }
-    when modified(saved) && valid([]) { return [scheduled(), modified(branch), modified(saved)] }
-    when scheduled() && modified([]) && valid([]) { return [scheduled(), modified(branch), modified(saved)] }
-}
+fn saved_route_alarm(branch: rolling_window<i64, 2, 1>, saved: rolling_window<i64, 2, 1>) -> list<bool, 3> =>
+    route_alarm(saved, branch)
 
-fn alarm_on_saved(price: i64, side: bool) -> list<bool, 3> {
-    let book = bid_sheet(price)
-    let branch = if side { book } else { book }
-    let saved = designate_sheet(side, book, book)
-    return saved_bid_alarm(branch.bids, saved.bids)
-}
+fn alarm_on_saved(price: i64, side: bool) -> list<bool, 3> => read_both_routes(saved_route_alarm, price, side)
 
 /**
 A passive branch still reports its sample in the alarm handler.
 The active input follows the repeated designation and stays quiet.
-An earlier switch by itself wakes neither handler.
+An earlier switch by itself wakes neither handler. The columns give the
+alarm, the tick through the designation and the branch tick.
 
 Rules:
     CTRL-2, TYPE-11, TIME-3, TIME-10, TIME-11, FN-16, CAP-5
@@ -97,22 +94,17 @@ Status:
 */
 test the_alarm_can_see_a_passive_branch_sample {
     assert eval alarm_on_saved([7, _, _, 1], [false, true, false]) ==
-        [[false, true, true], _, [true, true, false], [false, true, true]]
+        [[false, true, true], _, [true, false, true], [false, true, true]]
 }
 
-fn route_request(branch: rolling_window<i64, 2, 1>, saved: rolling_window<i64, 2, 1>) -> list<bool, 3> {
+fn route_request(active: rolling_window<i64, 2, 1>, passive: rolling_window<i64, 2, 1>) -> list<bool, 3> {
     inject scheduler
     start { schedule(scheduler, 2us) }
-    when modified(branch) && valid([]) { return [scheduled(), modified(branch), modified(saved)] }
-    when scheduled() && modified([]) && valid([]) { return [scheduled(), modified(branch), modified(saved)] }
+    when modified(active) && valid([]) { return [scheduled(), modified(active), modified(passive)] }
+    when scheduled() && modified([]) && valid([]) { return [scheduled(), modified(active), modified(passive)] }
 }
 
-fn request_on_branch(price: i64, side: bool) -> list<bool, 3> {
-    let book = bid_sheet(price)
-    let branch = if side { book } else { book }
-    let saved = designate_sheet(side, book, book)
-    return route_request(branch.bids, saved.bids)
-}
+fn request_on_branch(price: i64, side: bool) -> list<bool, 3> => read_both_routes(route_request, price, side)
 
 /**
 A scheduled request stays due when the branch samples the quiet bids.

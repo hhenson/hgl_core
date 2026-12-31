@@ -82,6 +82,12 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   a struct, a list, a tuple, or a dictionary that holds a NaN is then not
   equal to itself. A part's own `compare_` or `eq_` may not examine the
   NaN.
+  Where a graph gives `==` or `!=` a connection, the lifted call admits
+  its operands as the language's FN-11 says. An operand that cannot be
+  null needs a valid connection. One taken as a nullable type is null
+  while its connection is not valid, so `p == null` is true once `p`
+  loses its value (LIFT-5). A struct, a tuple or a fixed-size list that
+  is valid and not all valid holds the call back (LIFT-11).
 - **OPS-3.** `CmpResult` is the enum of comparison outcomes, with the members
   `less`, `equivalent`, `greater`, and `unordered`. `<=>` returns one
   (NUM-6). Of core's own candidates, only a numeric comparison, a tenor's

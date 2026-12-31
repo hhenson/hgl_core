@@ -1,17 +1,25 @@
 module conformance.runtime part window_departures
 
-fn joined_prices(open: bool, w: rolling_window<i64, 2, 1>) -> rolling_window<i64, 2, 1> {
+fn joined_window<Max, Min>(
+    open: bool, w: rolling_window<i64, Max, Min>,
+) -> rolling_window<i64, Max, Min> {
     if open { w }
 }
 
-fn compare_prices(first: rolling_window<i64, 2, 1>, second: rolling_window<i64, 2, 1>) -> list<str, 2> {
+fn compare_exits<Max, Min>(
+    first: rolling_window<i64, Max, Min>, second: rolling_window<i64, Max, Min>,
+) -> list<str, 2> {
     when modified(second) && valid(first) {
         return [value_or_code(removed_value(first)), value_or_code(removed_value(second))]
     }
 }
 
-fn price_exits(open: bool, w: rolling_window<i64, 2, 1>) -> list<str, 2> =>
-    compare_prices(w, joined_prices(open, w))
+fn window_exits<Max, Min>(open: bool, w: rolling_window<i64, Max, Min>) -> list<str, 2> =>
+    compare_exits(w, joined_window(open, w))
+
+fn price_exits(open: bool, w: rolling_window<i64, 2, 1>) -> list<str, 2> => window_exits(open, w)
+
+fn timed_price_exits(open: bool, w: rolling_window<i64, 2us, 0us>) -> list<str, 2> => window_exits(open, w)
 
 /**
 Only the continuing reader sees 10 leave on the arrival of 30.
@@ -29,21 +37,6 @@ test a_joining_reader_misses_only_the_current_displacement {
     assert eval price_exits(open: [false, true], w: [10, 20, 30, 40]) ==
         [_, ["value.unset_read", "value.unset_read"], ["10", "10"], ["20", "20"]]
 }
-
-fn joined_timed_prices(open: bool, w: rolling_window<i64, 2us, 0us>) -> rolling_window<i64, 2us, 0us> {
-    if open { w }
-}
-
-fn compare_timed_prices(
-    first: rolling_window<i64, 2us, 0us>, second: rolling_window<i64, 2us, 0us>,
-) -> list<str, 2> {
-    when modified(second) && valid(first) {
-        return [value_or_code(removed_value(first)), value_or_code(removed_value(second))]
-    }
-}
-
-fn timed_price_exits(open: bool, w: rolling_window<i64, 2us, 0us>) -> list<str, 2> =>
-    compare_timed_prices(w, joined_timed_prices(open, w))
 
 /**
 Only the continuing reader sees 10 expire at 3us. A simultaneous
