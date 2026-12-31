@@ -13,8 +13,6 @@ source is `hgl/`.
 | `bytes_in_blocks` | `contiguous`, `is_contiguous`, `+=` of a `bytes` on `var` and `state`, and equality, ordering, dictionary keys and set members for multi-piece `bytes` |
 | `absolute_value` | `abs` of the three types, their least values, signed zero, NaN and infinity, beside the option `abs`, lifted, and for a program's type |
 | `square_root` | `sqrt` of numbers, rounding, special values, repeated ticks and a program's candidate |
-| `abs_always_less` | Isolated module (`core_conformance.abs_always_less`) checking `abs` with test-scoped `lt_` and `le_` for its three types returning true, and `compare_` for two `f64` and two durations returning `less` |
-| `abs_never_less` | Isolated module (`core_conformance.abs_never_less`) checking `abs` with test-scoped `lt_` and `le_` for its three types returning false, and `compare_` for two `f64` and two durations returning `greater` |
 | `numeric_constants` | Folded numeric constants against required constants and node evaluation, including special values and failures |
 | `read_identities` | Exported `getitem_` and `getattr_` identities with test-local value, temporal, lifted, failure, and growing-list cases |
 | `duration_remainder` | Remainder of two durations, signs, identity, least duration and `zero` policies |
@@ -25,7 +23,7 @@ source is `hgl/`.
 | `cmp_result_ordering` | Isolated module (`core_conformance.cmp_result_ordering`) checking OPS-12 defaults with a test-scoped user order on `CmpResult` |
 | `cmp_result_name_conversion` | Isolated module (`core_conformance.cmp_result_name_conversion`) checking OPS-12 defaults with a test-scoped string-based `convert(CmpResult) -> i64` |
 | `cmp_result_constant_conversion` | Isolated module (`core_conformance.cmp_result_constant_conversion`) checking OPS-12 defaults with a test-scoped constant `convert(CmpResult) -> i64` |
-| `cmp_result_always_equal` | Isolated module (`core_conformance.cmp_result_always_equal`) checking OPS-12 defaults with a test-scoped `eq_(CmpResult, CmpResult)` returning true |
+| `cmp_result_always_equal` | Isolated module (`core_conformance.cmp_result_always_equal`) checking OPS-12 defaults with a test-scoped `compare_(CmpResult, CmpResult)` returning `equivalent` |
 | `identity_arithmetic` | Addition and subtraction under the identity policy, null operands, `atomic` operands, ordinary lifting and generic candidates |
 | `lists` | Append, extend, independence of an earlier list value, and an index outside a list |
 | `slices` | `slice` of a `str`, a `bytes`, a list and a program's type: against Python's slices, ends and steps at the limits of an `i64`, a step of 0, each `closed`, joined `bytes`, and what the lifted call waits for and publishes |
@@ -54,10 +52,10 @@ source is `hgl/`.
 | `tenors` | Tenor arithmetic, text, calendar extension and rolling rules |
 | `month_ends` | `end_of_month` of a date and of both types with a time in it, both ends of the range, and lifted |
 | `weekdays` | `day_of_week` of a date and of the three types with a time in it, the numbers of `DayOfWeek`, lifted, and for a program's type |
-| `business_days_never_greater` | Isolated module (`core_conformance.business_days_never_greater`) checking business-day counts with a test-scoped `gt_(i64, i64)` returning false |
-| `business_days_always_less` | Isolated module (`core_conformance.business_days_always_less`) checking business-day counts with a test-scoped `lt_(i64, i64)` returning true |
-| `rolling_always_equal` | Isolated module (`core_conformance.rolling_always_equal`) checking the four rolling rules with a test-scoped `eq_(Rolling, Rolling)` returning true |
-| `nullable_reduce_never_unequal` | Isolated module (`core_conformance.nullable_reduce_never_unequal`) checking a nullable reduction's removed member with a test-scoped `ne_(bool, bool)` returning false |
+| `business_days_never_greater` | Isolated module (`core_conformance.business_days_never_greater`) checking business-day counts with a test-scoped `compare_(i64, i64)` returning `equivalent` |
+| `business_days_always_less` | Isolated module (`core_conformance.business_days_always_less`) checking business-day counts with a test-scoped `compare_(i64, i64)` returning `less` |
+| `rolling_always_equal` | Isolated module (`core_conformance.rolling_always_equal`) checking the four rolling rules with a test-scoped `compare_(Rolling, Rolling)` returning `equivalent` |
+| `nullable_reduce_never_unequal` | Isolated module (`core_conformance.nullable_reduce_never_unequal`) checking a nullable reduction's removed member with a test-scoped `compare_(bool, bool)` returning `equivalent` |
 | `debug_print_format_candidate` | Isolated module (`core_conformance.debug_print_format_candidate`) checking `debug_print` in a graph, with and without `trigger`, under test-scoped temporal candidates of `format` that fail the run, and in value code under a test-scoped value candidate that fails the run |
 | `format_value_candidate_text` | Isolated module (`core_conformance.format_value_candidate_text`) checking collection text under test-scoped value candidates of `format` for one `str`, one `i64` and one `Marked` argument |
 | `format_value_candidate_delta_text` | Isolated module (`core_conformance.format_value_candidate_delta_text`) checking delta text under test-scoped value candidates of `format` for one `str` and one `i64` |
