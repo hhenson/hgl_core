@@ -4,23 +4,11 @@ module core part collection_order
 # typed as one abstract struct is native. Each body calls functions of core and
 # the operator its `requires` states (CORE-11).
 
-# An empty left needs only the first item on the right. Otherwise count
-# the right and stop on the first extra item on the left. A public `len`
-# could select a program's candidate (CORE-11).
-
 # A `list<T, N>` too (TYPE-10): length decides first, a fixed one included.
 impl const fn compare_<T>(lhs: list<T>, rhs: list<T>) -> CmpResult
     requires compare_(T, T) -> CmpResult {
-    if !has_positions(lhs) {
-        if has_positions(rhs) { return .less }
-        return .equivalent
-    }
-    var remaining = list_length(rhs)
-    for item in lhs {
-        if remaining == 0 { return .greater }
-        remaining -= 1
-    }
-    if above_zero(remaining) { return .less }
+    let by_size = order_of_sizes(lhs, rhs)
+    if !is_equivalent(by_size) { return by_size }
 
     var position = 0
     for item in lhs {
@@ -43,17 +31,8 @@ impl const fn compare_<...Ts>(lhs: tuple<...Ts>, rhs: tuple<...Ts>) -> CmpResult
 # A member is found by its key, as a dictionary finds one, and not by `==`
 # (COLL-11).
 impl const fn compare_<T>(lhs: set<T>, rhs: set<T>) -> CmpResult {
-    if !has_members(lhs) {
-        if has_members(rhs) { return .less }
-        return .equivalent
-    }
-    var remaining = 0
-    for member in rhs { remaining += 1 }
-    for member in lhs {
-        if remaining == 0 { return .greater }
-        remaining -= 1
-    }
-    if above_zero(remaining) { return .less }
+    let by_size = order_of_sizes(lhs, rhs)
+    if !is_equivalent(by_size) { return by_size }
 
     let right = marked(rhs)
     for member in lhs {
@@ -65,17 +44,8 @@ impl const fn compare_<T>(lhs: set<T>, rhs: set<T>) -> CmpResult {
 
 impl const fn compare_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> CmpResult
     requires eq_(V, V) -> bool {
-    if !has_entries(lhs) {
-        if has_entries(rhs) { return .less }
-        return .equivalent
-    }
-    var remaining = 0
-    for key, value in rhs { remaining += 1 }
-    for key, value in lhs {
-        if remaining == 0 { return .greater }
-        remaining -= 1
-    }
-    if above_zero(remaining) { return .less }
+    let by_size = order_of_sizes(lhs, rhs)
+    if !is_equivalent(by_size) { return by_size }
 
     for key, value in lhs {
         let found: result<V, error> = _dict_get(rhs, key)
@@ -87,3 +57,41 @@ impl const fn compare_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> CmpResult
 
 const fn is_equivalent(outcome: CmpResult) -> bool =>
     cmp_outcome_number(outcome) == cmp_outcome_number(CmpResult.equivalent)
+
+# A private count keeps a program's `len` out of comparisons (CORE-11).
+# A limit of zero probes for one item, and -1 counts the whole collection.
+const fn order_of_sizes<C>(lhs: C, rhs: C) -> CmpResult
+    requires entry_count(C, i64) -> i64 {
+    if entry_count(lhs, 0) == 0 { return order_of_counts(0, entry_count(rhs, 0)) }
+    let right = entry_count(rhs, -1)
+    if right == 0 { return .greater }
+    return order_of_counts(entry_count(lhs, right), right)
+}
+
+const fn order_of_counts(lhs: i64, rhs: i64) -> CmpResult {
+    if below_zero(lhs - rhs) { return .less }
+    if above_zero(lhs - rhs) { return .greater }
+    return .equivalent
+}
+
+operator entry_count<C>(values: C, limit: i64) -> i64
+impl const fn entry_count<T>(values: list<T>, limit: i64) -> i64 =>
+    list_length(values, limit)
+
+impl const fn entry_count<T>(values: set<T>, limit: i64) -> i64 {
+    var count = 0
+    for member in values {
+        if count == limit { return count + 1 }
+        count += 1
+    }
+    return count
+}
+
+impl const fn entry_count<K, V>(values: dict<K, V>, limit: i64) -> i64 {
+    var count = 0
+    for key, value in values {
+        if count == limit { return count + 1 }
+        count += 1
+    }
+    return count
+}

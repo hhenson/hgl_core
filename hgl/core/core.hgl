@@ -2234,7 +2234,7 @@ export operator div_<L, R, O>(lhs: L, rhs: R) -> O
 Divide with `//`, rounding down toward negative infinity subject to
 binary64 rounding for an `f64` result.
 
-For finite operands and a nonzero divisor, a finite `f64` result is the
+For two finite `f64` operands and a nonzero divisor, a finite result is the
 exact floor up to magnitude 2^51. Beyond that it can be a neighbouring
 integer. For example, `9007199254740994.0 // 3.0` gives `3002399751580330.0`,
 one below the exact floor (NUM-1).
