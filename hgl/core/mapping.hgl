@@ -940,9 +940,13 @@ impl const fn split_length<T>(arg: T, like: list<T?>) -> i64? => null
 impl const fn split_length<P>(arg: list<P>, like: list<P>) -> i64? => list_length(arg)
 impl const fn split_length<T>(arg: list<T>, like: list<T?>) -> i64? => list_length(arg)
 
-const fn list_length<T>(items: list<T>) -> i64 {
+# For comparison stop at the first position beyond the other length.
+const fn list_length<T>(items: list<T>, limit: i64 = -1) -> i64 {
     var length = 0
-    for item in items { length += 1 }
+    for item in items {
+        if length == limit { return length + 1 }
+        length += 1
+    }
     return length
 }
 
