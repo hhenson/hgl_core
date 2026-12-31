@@ -1133,7 +1133,7 @@ Whether the run's store or a dictionary has a key, or a set has a member.
 | `set<T>` | A `T` | True where `key` is a member of the set |
 
 A list has no candidate (`operator.no_candidate`): `has` does not search
-one.
+one, and `in_` does.
 
 The store is asked where `inject global_state` is: in a node's hooks and
 a source's body, and in a graph where it is built, evaluated once then,
@@ -4526,8 +4526,7 @@ const fn whole_operand<T>(is_null: bool, held: result<T, error>) -> result<T?, e
 # under `T in struct` (`endpoint.argument`). A `T?` may be omitted, so `lhs` and
 # `rhs` come last (`default.order`).
 fn sum_of_whole<T>(
-    left: list<T, 1>, right: list<T, 1>, const position: i64, lhs: T?, rhs: T?) -> T?
-    requires sum_unless_null(T?, T?) -> T? {
+    left: list<T, 1>, right: list<T, 1>, const position: i64, lhs: T?, rhs: T?) -> T? {
     inject out
     when valid([]) {
         let left_held: result<T, error> = left[position]
@@ -4540,8 +4539,7 @@ fn sum_of_whole<T>(
     }
 }
 
-fn sum_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> O
-    requires same_operand(L) -> O && same_operand(R) -> O && sum_unless_null(O, O) -> O {
+fn sum_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> O {
     inject out
     when valid([]) {
         let left_read: result<L, error> = left[position]
@@ -4607,8 +4605,7 @@ const fn difference_of_checked<T>(
 }
 
 fn difference_of_whole<T>(
-    left: list<T, 1>, right: list<T, 1>, const position: i64, lhs: T?, rhs: T?) -> T?
-    requires difference_unless_null(T?, T?) -> T? && negation_unless_null(T?) -> T? {
+    left: list<T, 1>, right: list<T, 1>, const position: i64, lhs: T?, rhs: T?) -> T? {
     inject out
     when valid([]) {
         let left_held: result<T, error> = left[position]
@@ -4621,9 +4618,7 @@ fn difference_of_whole<T>(
     }
 }
 
-fn difference_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> O
-    requires same_operand(L) -> O && same_operand(R) -> O
-        && difference_unless_null(O, O) -> O && negation_unless_null(O) -> O {
+fn difference_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> O {
     inject out
     when valid([]) {
         let left_read: result<L, error> = left[position]

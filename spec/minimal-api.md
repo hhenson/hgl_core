@@ -15,7 +15,7 @@ those declarations are still owed.
 | [Filters of errors and nulls](value-filters.md) | FILT-1 to FILT-6 | `ok_value`, `err_value`, `not_null` |
 | [Capabilities](capabilities.md) | CAP-1 to CAP-9 | Clock, logger, scheduler, alarm, global store, run configuration, buffer pool |
 | [List operations](list-operations.md) | LIST-1 to LIST-3 | `append` and `extend` |
-| [Collection operations](collection-operations.md) | COLL-1 to COLL-10 | `len`, `has`, `remove`, `in_`, `make_set_`, `make_dict_`, `+` and `-` of collections |
+| [Collection operations](collection-operations.md) | COLL-1 to COLL-11 | `len`, `has`, `remove`, `in_`, `make_set_`, `make_dict_`, `+` and `-` of collections |
 | [Indexing and members](indexing-and-members.md) | IDX-1 to IDX-10 | `getitem_`, `getattr_`, `setitem_`, `setattr_`, `slice` |
 | [Compound assignment](compound-assignment.md) | ASG-1 to ASG-7 | `+=` and the other compound identities |
 | [Mapping and reduction](mapping.md) | MAP-1 to MAP-12, RED-1 to RED-9, SET-1 to SET-3 | `map`, `reduce`, key sets |
