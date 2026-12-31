@@ -28,7 +28,10 @@ impl const fn compare_<...Ts>(lhs: tuple<...Ts>, rhs: tuple<...Ts>) -> CmpResult
     return .equivalent
 }
 
-impl const fn compare_<S>(lhs: S, rhs: S) -> CmpResult
+impl const fn compare_<S>{ordered: requires each T in field_types(S) { lt_(T, T) -> bool }}(
+    lhs: S,
+    rhs: S,
+) -> CmpResult
     requires S in struct && each T in field_types(S) { compare_(T, T) -> CmpResult } {
     for name, value in lhs {
         let outcome = compare_(value, getattr_(rhs, name))

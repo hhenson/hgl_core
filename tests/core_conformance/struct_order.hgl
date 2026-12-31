@@ -97,3 +97,36 @@ test specific_struct_comparison_is_used_in_collections {
     assert [Box(item: 1)] < [Box(item: 2)]
     assert (0, Box(item: 1)) < (0, Box(item: 2))
 }
+
+struct UnorderedPayload {
+    code: i64
+}
+
+impl const fn compare_{ordered: false}(lhs: UnorderedPayload, rhs: UnorderedPayload) -> CmpResult =>
+    if lhs.code == rhs.code { .equivalent } else { .unordered }
+
+struct RankedPayload {
+    rank: i64
+    payload: UnorderedPayload
+}
+
+/**
+A field with a value comparison and no order preserves the enclosing
+struct's equality, inequality, and three-way comparison.
+
+Rules:
+    OPS-12, OPS-14, GEN-45
+
+Status:
+    proposed
+*/
+test struct_with_unordered_field_keeps_value_comparison {
+    let first = RankedPayload(rank: 1, payload: UnorderedPayload(code: 1))
+    let same = RankedPayload(rank: 1, payload: UnorderedPayload(code: 1))
+    let other = RankedPayload(rank: 1, payload: UnorderedPayload(code: 2))
+    let later = RankedPayload(rank: 2, payload: UnorderedPayload(code: 2))
+    assert first == same
+    assert first != other
+    assert (first <=> other) == .unordered
+    assert (first <=> later) == .less
+}

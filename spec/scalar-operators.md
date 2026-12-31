@@ -6,8 +6,8 @@ tuples, and none for structs yet (hgl_core#753). It declares OPS-12's
 default candidates and OPS-14's candidates for lists, tuples, sets,
 dictionaries, concrete structs and values typed as one abstract struct.
 It declares `==` directly for two zoned datetimes (OPS-2). Their
-`compare_` and the order requirements for lists, tuples and concrete
-structs await hgl_core#967. The language's
+`compare_` and the order requirements for lists and tuples await
+hgl_core#967. The language's
 GEN-43 to GEN-47 came with commit dd17fe1c1702 of hgl_spec. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the

@@ -2981,10 +2981,7 @@ Whether the left operand is below the right: `a < b` is `lt_(a, b)`.
 Core's built-in ordering covers two values of one ordered scalar or `tenor`
 type, an `i64` with an `f64` in either order, two values typed as one
 abstract struct, and two lists, tuples, sets, dictionaries or concrete
-structs as the table says (OPS-14). `hgl/` does not declare the fieldwise
-order of concrete structs yet (hgl_core#957): until it does, `<` of two is
-rejected (`operator.no_candidate`) unless the struct has a `compare_` of its
-own. A program declares a value candidate of `compare_` (same-type or
+structs as the table says (OPS-14). A program declares a value candidate of `compare_` (same-type or
 mixed-type), at least one of the two types being its own, to have `<`, `<=`,
 `>` and `>=`, and no candidate of the four themselves (OPS-12); a
 temporal-only `compare_` gives no default. A `compare_` can say that its
@@ -3086,9 +3083,7 @@ Core's built-in ordering covers two values of one ordered type (`i64`,
 `duration` or `tenor`), an `i64` and an `f64` in either order, two values
 typed as one abstract struct, and two lists, tuples, sets, dictionaries or
 concrete structs (OPS-14), ordered as `lt_`'s table says; tenors, abstract
-structs and these collections and structs are only partly ordered. `hgl/`
-does not declare the fieldwise order of concrete structs yet (hgl_core#957),
-so only one with a `compare_` of its own can have an order. A program
+structs and these collections and structs are only partly ordered. A program
 declares a value candidate of `compare_` (same-type or mixed-type), at least
 one of the two types being its own, to have `<=`, and no candidate of `le_`
 (OPS-12); a temporal-only `compare_` gives no default. Any pair with no
@@ -3163,9 +3158,7 @@ Core's built-in ordering covers two values of one ordered type (`i64`,
 `duration` or `tenor`), an `i64` and an `f64` in either order, two values
 typed as one abstract struct, and two lists, tuples, sets, dictionaries or
 concrete structs (OPS-14), ordered as `lt_`'s table says; tenors, abstract
-structs and these collections and structs are only partly ordered. `hgl/`
-does not declare the fieldwise order of concrete structs yet (hgl_core#957),
-so only one with a `compare_` of its own can have an order. A program
+structs and these collections and structs are only partly ordered. A program
 declares a value candidate of `compare_` (same-type or mixed-type), at least
 one of the two types being its own, to have `>`, and no candidate of `gt_`
 (OPS-12); a temporal-only `compare_` gives no default. Any pair with no
@@ -3239,9 +3232,7 @@ Core's built-in ordering covers two values of one ordered type (`i64`,
 `duration` or `tenor`), an `i64` and an `f64` in either order, two values
 typed as one abstract struct, and two lists, tuples, sets, dictionaries or
 concrete structs (OPS-14), ordered as `lt_`'s table says; tenors, abstract
-structs and these collections and structs are only partly ordered. `hgl/`
-does not declare the fieldwise order of concrete structs yet (hgl_core#957),
-so only one with a `compare_` of its own can have an order. A program
+structs and these collections and structs are only partly ordered. A program
 declares a value candidate of `compare_` (same-type or mixed-type), at least
 one of the two types being its own, to have `>=`, and no candidate of `ge_`
 (OPS-12); a temporal-only `compare_` gives no default. Any pair with no
@@ -3391,9 +3382,9 @@ Args:
 Returns:
     `CmpResult.less`, `CmpResult.equivalent` or `CmpResult.greater` as
     `lhs` is below, equal to or above `rhs`, and `CmpResult.unordered`
-    where these two values are none of the three. A type without `<` can
-    still give `less` or `greater`: two `list<zoned_datetime>` of different
-    lengths do (OPS-14).
+    where these two values are none of the three. A concrete struct with
+    a field type that has no order can still give `less` or `greater`
+    when an earlier field decides the outcome (OPS-14).
 
 Ticks:
     As for `lt_`: lifted where a graph gives it a connection, the result
