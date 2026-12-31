@@ -4552,8 +4552,9 @@ impl const fn negation_unless_null<T>(value: T?) -> T?
     return neg_(present)
 }
 
-# Named only in the requirements above. It holds for a `T?` alone: a T is
-# widened to its parameter, but the result is then no T.
+# nullable_operand(T) admits a plain T by widening, as used by not_null.
+# nullable_operand(T) -> T also requires the result to match, so it holds
+# only when T is nullable.
 operator nullable_operand<T>(value: T) -> T
 
 impl const fn nullable_operand<T>(value: T?) -> T? => value

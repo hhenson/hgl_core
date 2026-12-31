@@ -222,7 +222,7 @@ native impl fn reduce<L, R, const associative: bool = associative(f)>(
     f: fn(L, R) -> L, items: list<R>, zero: L) -> L
     requires !associative
 
-fn reduction_is_valid<V>(value: V) -> bool {
+fn input_is_valid<V>(value: V) -> bool {
     when valid([]) { return valid(value) }
 }
 
@@ -259,7 +259,7 @@ impl fn reduce<L, R, N, const associative: bool = associative(f)>(
 
 fn reduce_ordered_nullable_member<L, R>(f: fn(L, R?) -> L, accumulated: L, member: R) -> L {
     let value = nullable_reduction_member(member, accumulated)
-    return if reduction_is_valid(accumulated) { f(accumulated, value) } else { accumulated }
+    return if input_is_valid(accumulated) { f(accumulated, value) } else { accumulated }
 }
 
 # A nullable combiner over nonnullable members receives every position.
@@ -281,7 +281,7 @@ operator nullable_reduction_member<V>(member: V, wake: signal) -> V?
 
 fn reduce_tree_nullable_pair<V>(f: fn(V?, V?) -> V?, left: V?, right: V?) -> V? {
     # The next pair waits for the preceding pair to publish, including null.
-    return if reduction_is_valid(left) { f(left, right) } else { left }
+    return if input_is_valid(left) { f(left, right) } else { left }
 }
 
 impl fn reduce<V, N, const associative: bool = associative(f)>(
