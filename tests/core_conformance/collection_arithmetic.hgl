@@ -178,6 +178,47 @@ test dictionaries_are_subtracted_by_key {
 }
 
 /**
+Subtracting the same block list from successive single entries excludes
+even keys whose stored value is null.
+
+Rules:
+    COLL-9
+
+Status:
+    agreed
+*/
+test subtract_blocked_ids {
+    var blocked: dict<i64, bool?> = {:}
+    for id in 0..<1000 { blocked[id] = null }
+    var remaining = 0
+    for id in 500..<1500 {
+        let one: dict<i64, bool?> = {id: true}
+        remaining += len(one - blocked)
+    }
+    assert remaining == 500
+}
+
+/**
+Adding successive IDs keeps each once and leaves an earlier snapshot intact.
+
+Rules:
+    COLL-8, COLL-11
+
+Status:
+    agreed
+*/
+test add_successive_members {
+    var seen: set<i64> = {,}
+    for id in 0..<500 { seen = seen + id }
+    let before = seen
+    for id in 0..<1000 { seen = seen + id }
+    assert len(before) == 500
+    assert !has(before, 500)
+    assert len(seen) == 1000
+    assert has(seen, 500)
+}
+
+/**
 `+=` and `-=` assign what `+` and `-` give, and a value taken from the place
 before is as it was.
 
