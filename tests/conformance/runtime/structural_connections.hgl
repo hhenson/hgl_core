@@ -154,17 +154,18 @@ test tuple_entries_keep_their_own_ticks {
 }
 
 /**
-The fixed list gives both values and fits an unsized parameter.
+The whole list publishes both entries together. A helper with an unsized
+parameter reads both values and retains the other side on each update.
 
 Rules:
-    EXPR-9, TYPE-10
+    EXPR-9, TYPE-10, FN-12
 
 Status:
     agreed
 */
 test written_list_entries_keep_their_own_ticks {
     assert eval quoted_sides(bid: [99.0], ask: [101.0]) == [[99.0, 101.0]]
-    assert eval quoted_list_total(bid: [99.0, _, 98.0], ask: [_, 101.0]) == [_, 200.0, 199.0]
+    assert eval quoted_list_total(bid: [99.0, _, 98.0], ask: [100.0, 101.0, _]) == [199.0, 200.0, 199.0]
 }
 
 fn note_required(data: NotedQuote) -> str {

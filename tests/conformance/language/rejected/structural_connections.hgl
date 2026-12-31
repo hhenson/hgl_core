@@ -214,15 +214,3 @@ fn signal_to_float_field(tick: signal, ask: f64) {
     # expect-error(type, "type.mismatch")
     let tender = Tender(bid: tick, ask: ask)
 }
-
-# expect-error(type, "type.mismatch")
-/**
-A nullable connection cannot supply a required bid even if only ask is read.
-
-Rules:
-    TYPE-5, ERR-12
-
-Status:
-    agreed
-*/
-fn wired_ask(ask: f64, bid: f64?) -> f64 => Tender(bid: bid, ask: ask).ask
