@@ -18,6 +18,7 @@ const CONST_FLOORDIV: i64 = -7 // 3
 const CONST_FLOORDIV_NEGATIVE_DIVISOR: i64 = 7 // -3
 const CONST_FLOORDIV_AT_MIN: i64 = CONST_SUB // 1
 const CONST_FLOORDIV_F64: f64 = -7.0 // 3.0
+const CONST_FLOORDIV_F64_TIE: f64 = 9007199254740994.0 // 3.0
 const CONST_FLOORDIV_F64_NEGATIVE_DIVISOR: f64 = 7.0 // -3.0
 const CONST_FLOORDIV_MIXED: f64 = -7 // 3.0
 const CONST_MOD: i64 = -7 % 3
@@ -258,6 +259,7 @@ test const_division_matches_runtime {
 
 /**
 Folded generic values, constant floor quotients, and node quotients agree with negative operands.
+At a binary64 tie both paths take the lower integer, one below the exact floor.
 Overflow and a zero divisor raise the same error codes in both evaluation phases.
 
 Rules:
@@ -275,6 +277,9 @@ test const_floor_division_matches_runtime {
     assert eval runtime_floordiv(lhs: [CONST_SUB], rhs: [1]) == [CONST_FLOORDIV_AT_MIN]
     assert folded_f64<CONST_FLOORDIV_F64>() == CONST_FLOORDIV_F64
     assert eval runtime_floordiv_f64(lhs: [-7.0], rhs: [3.0]) == [CONST_FLOORDIV_F64]
+    assert CONST_FLOORDIV_F64_TIE == 3002399751580330.0
+    assert eval runtime_floordiv_f64(lhs: [9007199254740994.0], rhs: [3.0]) ==
+        [3002399751580330.0]
     assert folded_f64<CONST_FLOORDIV_F64_NEGATIVE_DIVISOR>() ==
         CONST_FLOORDIV_F64_NEGATIVE_DIVISOR
     assert eval runtime_floordiv_f64(lhs: [7.0], rhs: [-3.0]) ==
@@ -619,7 +624,7 @@ const CONST_MIXED_DIFFERENCE: f64 = mixed_difference(9007199254740993)
 
 /**
 Rounding the integer to binary64 first would erase the unit difference
-and lower both the product and the quotient. Constants and lifted calls
+and lower both the product and the quotient. Constant and value calls
 round only the result.
 
 Rules:
@@ -634,9 +639,58 @@ test mixed_arithmetic_rounds_only_the_result {
     assert n + (-9007199254740992.0) == 1.0
     assert n * 3.0 == 27021597764222980.0
     assert n / 3.0 == 3002399751580331.0
+}
+
+/**
+The lifted difference preserves the low bit of the integer in either order.
+
+Rules:
+    NUM-1, NUM-2, NUM-8
+
+Status:
+    agreed
+*/
+test lifted_mixed_subtraction_preserves_the_unit_difference {
+    let n: i64 = 9007199254740993
     assert eval mixed_difference([n]) == [1.0]
     assert eval runtime_sub_mixed([9007199254740992.0], [n]) == [-1.0]
-    assert eval runtime_add_mixed([n], [-9007199254740992.0]) == [1.0]
-    assert eval runtime_mul_mixed([n], [3.0]) == [27021597764222980.0]
-    assert eval runtime_div_mixed([n], [3.0]) == [3002399751580331.0]
+}
+
+/**
+Adding −2^53 to 2^53 + 1 leaves one.
+
+Rules:
+    NUM-1, NUM-2, NUM-8
+
+Status:
+    agreed
+*/
+test lifted_mixed_addition_preserves_the_unit_difference {
+    assert eval runtime_add_mixed([9007199254740993], [-9007199254740992.0]) == [1.0]
+}
+
+/**
+The exact product 27021597764222979 rounds up to the nearest multiple of four.
+
+Rules:
+    NUM-1, NUM-2, NUM-8
+
+Status:
+    agreed
+*/
+test lifted_mixed_multiplication_rounds_the_product {
+    assert eval runtime_mul_mixed([9007199254740993], [3.0]) == [27021597764222980.0]
+}
+
+/**
+The integer is divisible by three and its quotient is exactly representable.
+
+Rules:
+    NUM-1, NUM-2, NUM-8
+
+Status:
+    agreed
+*/
+test lifted_mixed_division_preserves_the_exact_quotient {
+    assert eval runtime_div_mixed([9007199254740993], [3.0]) == [3002399751580331.0]
 }

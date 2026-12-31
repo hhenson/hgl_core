@@ -1365,7 +1365,8 @@ gives the part's own type, and the call takes no option. A part of type `T?` is
 null where it is null on either side, and otherwise takes the `+` of `T`.
 
 Over `i64` and `f64`, this operator declares associativity, commutativity
-and an identity of `0` and `0.0`, respectively. These are contracts
+and an identity of `0` and `-0.0`, respectively. Adding `-0.0` preserves
+either sign of zero. These are contracts
 (GEN-9, RED-7): grouping floating operations can change the last digits
 of a result. A caller that needs one grouping asks for an ordered reduction.
 
@@ -1650,7 +1651,7 @@ Rules:
 */
 export operator add_<L, R, O>(lhs: L, rhs: R) -> O
     properties<i64> { associative, commutative, identity = 0 }
-    properties<f64> { associative, commutative, identity = 0.0 }
+    properties<f64> { associative, commutative, identity = -0.0 }
 
 /**
 Subtract with binary `-`: two numbers, durations or tenors, a duration
@@ -2229,7 +2230,13 @@ Rules:
 export operator div_<L, R, O>(lhs: L, rhs: R) -> O
 
 /**
-Divide with `//`, rounding the quotient down, toward negative infinity.
+Divide with `//`, rounding down toward negative infinity subject to
+binary64 rounding for an `f64` result.
+
+For two finite `f64` operands and a nonzero divisor, a finite result is the
+exact floor up to magnitude 2^51. Beyond that it can be a neighbouring
+integer. For example, `9007199254740994.0 // 3.0` gives `3002399751580330.0`,
+one below the exact floor (NUM-1).
 
 A zero divisor gives what the `zero` option says: with an `f64` operand
 `7.0 // 0.0` is infinity, while two `i64` or two durations raise
@@ -2281,7 +2288,7 @@ Options:
       `7 //{zero: .nan} 2`.
 
 Returns:
-    The floored quotient, of the type the table gives, or under `.error` a
+    The quotient described above, of the type the table gives, or under `.error` a
     `result` of it. An `err` given where its T is expected raises (ERR-5): a
     value function that gives a `result<U, error>` gives that error as its
     own failure; one that gives a plain value or nothing has an execution

@@ -301,7 +301,7 @@ impl fn reduce<V, N, const associative: bool = associative(f)>(
 # core has.
 export operator add_<L, R, O>(lhs: L, rhs: R) -> O
     properties<i64> { associative, commutative, identity = 0 }
-    properties<f64> { associative, commutative, identity = 0.0 }
+    properties<f64> { associative, commutative, identity = -0.0 }
 export operator mul_<L, R, O>(lhs: L, rhs: R) -> O
     properties<i64> { associative, commutative, identity = 1 }
     properties<f64> { associative, commutative, identity = 1.0 }
@@ -623,11 +623,13 @@ of `T?`.
   `f(zero, x)` and `f(x, zero)` are `x`. Whether the implementation
   combines it with the members is therefore not observable.
 - **RED-7.** Core declares `associative`, `commutative` and an identity for
-  `add_` and for `mul_`, over `i64` and over `f64`. Over `f64` the grouping
-  the tree form chooses can change the last digits of a result: the
-  declaration is a contract (GEN-9), and a caller that needs one grouping
-  asks for the ordered form. `+` of two lists, two sets or two dictionaries
-  (COLL-8) is associative, and of two sets commutative. It is not commutative
+  `add_` and for `mul_`, over `i64` and over `f64`. The `f64` identity for
+  `add_` is `-0.0` so that adding it preserves either sign of zero (NUM-2).
+  Over `f64` the grouping the tree form chooses can change the last digits
+  of a result. The declaration is a contract (GEN-9). A caller that needs
+  one grouping asks for the ordered form. `+` of two lists, two sets or two
+  dictionaries (COLL-8) is associative, and of two sets commutative.
+  It is not commutative
   of two dictionaries, where the right side's value is kept. Core declares
   none of these laws, since a property clause names no generic type (the
   language's GEN-9a). So `reduce(add_, rows, [])` over a `list<list<i64>>`,
@@ -754,7 +756,7 @@ fn members(flags: list<bool, 2>, xs: list<i64, 2>) -> list<i64, 2> =>
 fn copies(flags: list<bool, 2>, xs: list<i64, 2>) -> list<list<i64, 2>, 2> =>
     map(take_second, flags, xs)
 
-fn total(prices: dict<str, f64>) -> f64 => reduce(add_, prices, 0.0)
+fn total(prices: dict<str, f64>) -> f64 => reduce(add_, prices, -0.0)
 
 struct Event { size: i64 }
 
@@ -786,7 +788,7 @@ child for each key either dictionary has; `spread_or_zero` takes each
 null and publishes the negated bid (MAP-2, MAP-8). `by_position` is the form
 by position, and gives a `list<f64>` (MAP-1); `three_scaled` has its
 three children from the start, and gives a `list<f64, 3>` (MAP-7). `total` is the tree form:
-`add_` declares `associative` and `commutative` for `f64`, and `0.0` is its
+`add_` declares `associative` and `commutative` for `f64`, and `-0.0` is its
 identity (RED-3, RED-4, RED-6, RED-7). `position_after` is the ordered form:
 `applied` takes an `i64` and an `Event`, so it folds the events in order
 from 0 (RED-5).
