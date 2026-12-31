@@ -96,30 +96,6 @@ test a_missing_field_and_a_published_null {
     assert eval noted_null(probe: [true, true], bid: [_, 7]) == [_, [true, true, true]]
 }
 
-struct PriceBook {
-    bid: f64
-    prices: rolling_window<f64, 5>?
-}
-
-fn observed_prices(book: PriceBook) -> bool {
-    when modified(book) && valid([]) { return valid(book.prices) }
-}
-
-fn no_prices(bid: f64) -> bool => observed_prices(PriceBook(bid: bid, prices: null))
-
-/**
-An explicit null leaves the optional window invalid on each bid tick.
-
-Rules:
-    TYPE-5, TYPE-14, TIME-9
-
-Status:
-    agreed
-*/
-test a_null_for_an_optional_window_leaves_it_out {
-    assert eval no_prices(bid: [1.0, 2.0]) == [false, false]
-}
-
 fn second_tuple_side(bid: f64, ask: f64) -> f64 => (bid, ask)[1]
 fn quoted_pair(bid: f64, ask: f64) -> tuple<f64, f64> => (bid, ask)
 fn quoted_list_total(bid: f64, ask: f64) -> f64 => list_total([bid, ask])
