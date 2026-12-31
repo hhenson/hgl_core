@@ -163,7 +163,7 @@ test generated_collection_readings {
 
 # GEN-5: an exact integer type fit settles precision within its bracket reading.
 enum Market { open, closed }
-operator quote<const market: Market>(book: any, units: any) -> i64
+operator quote<B, U, const market: Market>(book: B, units: U) -> i64
 impl const fn quote<const market: Market>(book: list<i64>, units: i64) -> i64 requires market == .open => 42
 impl const fn quote<const market: Market>(book: set<i64>, units: f64) -> i64 => 87
 impl const fn quote<const market: Market>(book: list<i64>, units: f64) -> i64 => 63

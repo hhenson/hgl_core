@@ -1,0 +1,37 @@
+module conformance.language.rejected part signal_choices
+
+fn listen_for_price(tick: signal) -> bool {
+    when modified(tick) { return true }
+}
+fn take_quote{tick: signal?}(quote: i64) -> i64 {
+    when modified(tick) && valid(quote) { return quote }
+}
+
+/**
+A signal can observe either a price or a venue. The branches of a
+single conditional still need one type.
+
+Rules:
+    CTRL-13, TYPE-12
+
+Status:
+    agreed
+*/
+fn mixed_price_signal(side: bool, price: i64, venue: str) -> bool {
+    # expect-error(type, "type.mismatch")
+    return listen_for_price(if side { price } else { venue })
+}
+
+/**
+A signal configuration also leaves the branch types to the conditional.
+
+Rules:
+    CTRL-13, TYPE-12, TYPE-14, FN-18
+
+Status:
+    agreed
+*/
+fn mixed_quote_trigger(side: bool, price: i64, venue: str) -> i64 {
+    # expect-error(type, "type.mismatch")
+    return take_quote{tick: if side { price } else { venue }}(price)
+}
