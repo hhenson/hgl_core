@@ -5,7 +5,7 @@ fn is_null_graph(value: i64?) -> bool => value == null
 fn is_present_graph(value: i64?) -> bool => null != value
 
 /**
-Nullable connections compare equal to null only when a null value arrives.
+A nullable connection that holds a value equals null only where that value is null.
 
 Rules:
     TYPE-14, TYPE-15
@@ -65,4 +65,24 @@ Status:
 test a_silent_cycle_reads_null {
     assert eval same(a: [_, 1, null], b: [1, _, _]) == [false, true, false]
     assert eval other(a: [_, 1, null], b: [1, _, _]) == [true, false, true]
+}
+
+fn withdrawn_is_null(command: i64) -> bool => is_null_graph(invalidatable(command))
+fn withdrawn_is_present(command: i64) -> bool => is_present_graph(invalidatable(command))
+
+/**
+A nullable connection that has lost its value reads as null.
+Nothing is published before the first command. Then come 5, a withdrawal,
+a second one that changes nothing, 7, a null and a withdrawal of that null.
+
+Rules:
+    FN-11, LIFT-5, TYPE-14, END-4
+
+Status:
+    agreed
+*/
+test a_withdrawn_nullable_equals_null {
+    assert eval withdrawn_is_null(command: [_, 5, -1, -1, 7, 0, -1]) ==
+        [_, false, true, _, false, true, true]
+    assert eval withdrawn_is_present(command: [5, -1, 7]) == [true, false, true]
 }
