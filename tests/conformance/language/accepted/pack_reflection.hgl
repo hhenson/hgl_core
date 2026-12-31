@@ -125,7 +125,7 @@ test membership_guards_lookup_of_a_defaulted_argument {
     assert 10 * survey(cabin, "A") + survey(cabin, "B", doors: 5) == 49
 }
 
-const fn in_<T, U>(a: T, b: U) -> bool => false
+impl const fn in_(entry: str, values: str) -> bool => false
 const fn paint(red: str, blue: str = "sea", gold: str = "sun") -> str => red
 
 const fn bands<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, xs: ...{As for f}) -> str {
@@ -143,8 +143,9 @@ const fn flag() -> str {
 
 /**
 Pack membership has comparison precedence and bypasses `in_`. The explicit
-call returns false. In the unrolled loop, `red` fails the other comparison,
-`blue` is absent from the supplied pack and `gold` passes both conditions.
+call selects this module's candidate for two texts and returns false. In the
+unrolled loop, `red` fails the other comparison, `blue` is absent from the
+supplied pack and `gold` passes both conditions.
 
 Rules:
     GEN-17, CTRL-15, EXPR-21
