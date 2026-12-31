@@ -119,6 +119,7 @@ class Case:
     rules: tuple[str, ...]
     status: str | None
     text: str
+    path: Path | None = None
 
 
 def blank_noncode(text):
@@ -531,7 +532,7 @@ def module_line_owner(text):
     return Declaration("module", f"module@{line}", keyword, len(text), line)
 
 
-def read_cases(root):
+def read_cases(root, *, sources=None):
     cases = []
     errors = []
     program_modules = {}
@@ -549,6 +550,8 @@ def read_cases(root):
         text = path.read_text(encoding="utf-8")
         clean = blank_noncode(text)
         module = module_name(text, relative)
+        if sources is not None:
+            sources[relative] = (program_root or module, text)
         if program_root is not None:
             if module in MODULE_SUITES:
                 errors.append(
@@ -637,7 +640,7 @@ def read_cases(root):
                 )
             if program_kind == "rejected" and case_suite == "language_rejected":
                 rejected_programs[program_root] += 1
-            cases.append(Case(name, case_suite, declaration, rules, status, declaration_text))
+            cases.append(Case(name, case_suite, declaration, rules, status, declaration_text, relative))
             file_cases.append(cases[-1])
 
         for doc in all_docs:

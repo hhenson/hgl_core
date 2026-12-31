@@ -22,54 +22,28 @@ time = "10m"
 parser = "lines"
 needs = ["tool:tar", "tool:python3"]
 
-# The one test on macOS too: the built compiler checks hgl/ and all rejection cases of
-# tests/conformance. It needs no SDK and no C++ compiler.
+# All three partitions consume the same plan. Keep paths unrestricted so
+# deletions, moves and unknown inputs can widen to full coverage. Each native
+# partition also checks its own run_output.json entries in the kept binaries.
+# macOS has only this step, so it includes mixed programs' rejections too.
 [[step]]
 name = "conformance-rejections"
-run = "tar -xf artifacts/compiler/hgl.tar && toolchain/bin/hgl test hgl tests/conformance --rejections-only"
+run = "tar -xf artifacts/compiler/hgl.tar && toolchain/conformance conformance-rejections"
 platforms = ["linux", "macos"]
-paths = [
-  "hgl/**",
-  "tests/conformance/language/rejected/**/*.hgl",
-  "recipe.toml",
-  "tests.toml",
-]
 cargo_group = "conformance-rejections"
 parallel_safe = true
 memory_per_job_mib = 256
 memcap_gb = 2
 time = "20m"
 parser = "hgl-test"
-needs = ["tool:tar"]
+needs = ["tool:tar", "tool:python3"]
 
-[[step]]
-name = "core-conformance-rejections"
-run = "tar -xf artifacts/compiler/hgl.tar && toolchain/bin/hgl test hgl tests/core_conformance --rejections-only"
-platforms = ["linux"]
-paths = ["hgl/**", "tests/core_conformance/**/*.hgl", "recipe.toml", "tests.toml"]
-cargo_group = "core-conformance-rejections"
-parallel_safe = true
-memory_per_job_mib = 256
-memcap_gb = 2
-time = "20m"
-parser = "hgl-test"
-needs = ["tool:tar"]
-
-# The three steps below compile C++ while they test, with the packed SDK and the tester's
+# The two steps below compile C++ while they test, with the packed SDK and the tester's
 # own hgraph-deps and g++-15.
 [[step]]
 name = "conformance-cpp"
-run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/bin/hgl test hgl tests/conformance --target hgraph"
+run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/conformance conformance-cpp"
 platforms = ["linux"]
-paths = [
-  "hgl/**",
-  "native/**",
-  "tests/conformance/language/accepted/**/*.hgl",
-  "tests/conformance/language/rejected/**/*.hgl",
-  "tests/conformance/runtime/*.hgl",
-  "recipe.toml",
-  "tests.toml",
-]
 # Seven concurrent links exceeded the 16 GiB cap on the full pack.
 env = { CXX = "g++-15", CMAKE_BUILD_PARALLEL_LEVEL = "3", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
 cargo_group = "conformance-cpp"
@@ -78,14 +52,13 @@ memory_per_job_mib = 1280
 memcap_gb = 16
 time = "60m"
 parser = "hgl-test"
-needs = ["tool:tar", "sdk:hgraph-deps", "tool:g++-15"]
+needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
 
 # Bound Ninja in each tree (hgl-ai#2035).
 [[step]]
 name = "core-conformance-cpp"
-run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/core-conformance-cpp"
+run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/conformance core-conformance-cpp"
 platforms = ["linux"]
-paths = ["hgl/**", "native/**", "tests/core_conformance/**/*.hgl", "recipe.toml", "tests.toml"]
 env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
 cargo_group = "core-conformance-cpp"
 parallel_safe = true
@@ -94,29 +67,4 @@ job_budget_mib = 15360
 memcap_gb = 20
 time = "40m"
 parser = "hgl-test"
-needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
-
-[[step]]
-name = "core-run-output"
-run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk python3 -B scripts/test_check_run_output.py && toolchain/with-sdk python3 -B scripts/check_run_output.py --hgl toolchain/bin/hgl"
-platforms = ["linux"]
-paths = [
-  "hgl/**",
-  "native/**",
-  "tests/core_conformance/**/*.hgl",
-  "tests/core_conformance/run_output.json",
-  "tests/conformance/runtime/*.hgl",
-  "scripts/check_conformance.py",
-  "scripts/check_run_output.py",
-  "recipe.toml",
-  "tests.toml",
-]
-env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
-cargo_group = "core-run-output"
-parallel_safe = true
-memory_per_job_mib = 1280
-job_budget_mib = 15360
-memcap_gb = 20
-time = "30m"
-parser = "lines"
 needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]

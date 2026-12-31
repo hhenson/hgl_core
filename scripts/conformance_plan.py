@@ -1,0 +1,160 @@
+"""Partition ordinary conformance by whole programs and check the inventory."""
+
+import json
+import re
+from collections import Counter
+from pathlib import Path
+from typing import NamedTuple
+
+import check_conformance as mapping
+import check_run_output as streams
+
+REJECT = "conformance-rejections"
+CPP = "conformance-cpp"
+CORE = "core-conformance-cpp"
+STEPS = (REJECT, CPP, CORE)
+
+
+class Site(NamedTuple):
+    path: Path
+    line: int
+    kind: str
+    name: str
+
+    def label(self):
+        return f"{self.path}:{self.line} {self.kind} {self.name}"
+
+
+def examples(path, text):
+    """SDOC-9. Count only runnable fences in an Examples section."""
+    for comment in re.finditer(r"/\*\*(.*?)\*/", text, re.S):
+        indent = None
+        for offset, line in enumerate(comment[1].splitlines(), mapping.line_at(text, comment.start())):
+            if not line.strip():
+                continue
+            depth = len(line) - len(line.lstrip())
+            if indent is not None and depth <= indent:
+                indent = None
+            if line.strip() == "Examples:":
+                indent = depth
+            elif indent is not None and line.strip() in ("~~~hgl", "```hgl"):
+                yield Site(path, offset, "example", f"example@{offset}")
+
+
+def compare(expected, actual):
+    before, after = Counter(expected), Counter(actual)
+    if not before or not after:
+        raise ValueError("empty conformance selection")
+    if before != after or max(after.values()) != 1:
+        raise ValueError(f"inventory mismatch: missing {before-after}, extra {after-before}, "
+                         f"duplicates {[k for k, n in after.items() if n > 1]}")
+
+
+class Plan:
+    def __init__(self, root):
+        self.root = root
+        sources = {}
+        cases, errors = mapping.read_cases(root, sources=sources)
+        if errors:
+            raise ValueError("\n".join(errors))
+        self.sources = {p: data for p, data in sources.items()
+                        if not p.is_relative_to(mapping.SUITE_DIRECTORIES["runtime_realtime"])}
+        for path in sorted((root / "hgl").rglob("*.hgl")):
+            self.sources[path.relative_to(root)] = ("core", path.read_text(encoding="utf-8"))
+
+        self.sites = [
+            Site(c.path, c.declaration.line,
+                 "rejection" if c.suite == "language_rejected" else "executable", c.name)
+            for c in cases if c.suite != "runtime_realtime"
+        ]
+        for path, (_, text) in self.sources.items():
+            self.sites.extend(examples(path, text))
+
+        self.outputs = streams.load_expectations(root / streams.EXPECTATIONS)
+        wanted = {case.name for case in self.outputs}
+        owners = [s for s in self.sites if s.kind == "executable" and s.name in wanted]
+        compare(wanted, [s.name for s in owners])
+        self.sites.extend(s._replace(kind="output") for s in owners)
+
+        # Keep mixed programs together: declaration-owned refusals always run.
+        # The fixed rejection module also has a runnable SDOC example. Supply
+        # every part to both commands, selecting disjoint owner files there.
+        runnable = {self.unit(s.path) for s in self.sites if s.kind != "rejection"}
+        self.steps = {step: set() for step in STEPS}
+        for path, (group, _) in self.sources.items():
+            if group == "core" or path.is_relative_to(streams.TEST_ROOT):
+                step = CORE
+            elif self.unit(path) in runnable:
+                step = CPP
+            else:
+                step = REJECT
+            self.steps[step].add(path)
+        compare(self.sites, [s for paths in self.steps.values() for s in self.rows(paths)])
+
+    def unit(self, path):
+        group = self.sources[path][0]
+        return path if group == "conformance.language.rejected" else group
+
+    def rows(self, paths):
+        return [s for s in self.sites if s.path in paths]
+
+    def expand(self, groups):
+        return {p for p, (group, _) in self.sources.items() if group in groups}
+
+    def select(self, changes):
+        """A/M paths with old text for modified core and stream inputs. None means full."""
+        if changes is None:
+            return set(self.sources)
+        groups = set()
+        for status, filename, old in changes:
+            path = Path(filename)
+            if status not in ("A", "M"):
+                return set(self.sources)
+            if path == streams.EXPECTATIONS:
+                before = json.loads(old) if old else {}
+                after = json.loads((self.root / path).read_text(encoding="utf-8"))
+                if before.keys() - after.keys():
+                    return set(self.sources)
+                names = {key for key in after if before.get(key) != after[key]}
+                if not names:
+                    return set(self.sources)
+                groups.update(self.sources[s.path][0] for s in self.sites
+                              if s.kind == "output" and s.name in names)
+            elif path in self.sources:
+                group, text = self.sources[path]
+                groups.add(group)
+                if group == "core":
+                    if status == "M" and not old:
+                        return set(self.sources)
+                    groups.update(self.sources[s.path][0] for s in self.sites
+                                  if s.kind == "rejection")
+                    # Compare overloads as a multiset, including removed names.
+                    # A reference anywhere in a companion selects its group.
+                    def definitions(body):
+                        return Counter((d.name, body[d.start:d.end]) for d in
+                                       mapping.declarations(body, mapping.blank_noncode(body)))
+
+                    before, after = definitions(old or ""), definitions(text)
+                    names = {"core"}
+                    names.update(name for name, _ in (before - after) + (after - before))
+                    groups.update(g for g, body in self.sources.values()
+                                  if names.intersection(re.findall(r"\w+", body)))
+            else:
+                return set(self.sources)
+        selected = self.expand(groups)
+        if not self.rows(selected):
+            raise ValueError("empty conformance selection")
+        return selected
+
+    def command(self, step, paths, keep):
+        inputs = self.expand({self.sources[p][0] for p in paths})
+        command = ["toolchain/bin/hgl", "test", "hgl",
+                   *sorted(str(p) for p in inputs if self.sources[p][0] != "core")]
+        if step == REJECT:
+            command += ["--rejections-only"]
+        else:
+            command += ["--target", "hgraph", "--keep", str(keep)]
+        if paths != inputs or (step != REJECT and not any(self.sources[p][0] == "core" for p in paths)):
+            for path in sorted(paths):
+                command += ["--test-path", str(path)]
+        return command

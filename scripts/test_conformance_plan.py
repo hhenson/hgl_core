@@ -1,0 +1,156 @@
+"""Check plans against the checkout and the steps that consume them."""
+
+import argparse
+import json
+import os
+import tempfile
+import tomllib
+import unittest
+from unittest.mock import patch
+from pathlib import Path
+
+import check_run_output as streams
+import plan_changes
+import run_conformance
+from conformance_plan import CORE, CPP, REJECT, STEPS, Plan, Site, compare
+from run_conformance import check_gaps, check_report
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class Selection(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.plan = Plan(ROOT)
+
+    def test_recipe_union(self):
+        steps = tomllib.loads((ROOT / "tests.toml").read_text())["step"]
+        owners = []
+        for step in steps:
+            if "linux" in step["platforms"] and "toolchain/conformance " in step["run"]:
+                name = step["run"].split("toolchain/conformance ")[1].strip()
+                self.assertEqual(step["name"], name)
+                owners.append(name)
+        compare(STEPS, owners)
+        self.assertFalse({"core-run-output", "core-conformance-rejections"} &
+                         {step["name"] for step in steps})
+        p = self.plan
+        inventory = []
+        for name in owners:
+            command = p.command(name, p.steps[name], "scratch")
+            files = {Path(part) for part in command if part.endswith(".hgl")}
+            if "--test-path" in command:
+                files = {Path(command[i+1]) for i, part in enumerate(command) if part == "--test-path"}
+            elif "--rejections-only" not in command:
+                files.update(p.expand({"core"}))
+            inventory.extend(s for s in p.rows(files)
+                             if "--rejections-only" not in command or s.kind == "rejection")
+        compare(p.sites, inventory)
+        compare([case.name for case in p.outputs], [s.name for s in inventory if s.kind == "output"])
+
+    def test_program_companions_and_mixed(self):
+        p = self.plan
+        program = Path("tests/conformance/language/accepted/programs/type_identity")
+        selected = p.select([("M", program / "relay.hgl", None)])
+        self.assertEqual(selected, {f.relative_to(ROOT) for f in (ROOT / program).rglob("*.hgl")})
+        mixed = next(s for s in p.sites if s.name.endswith("::reads_own_helper"))
+        selected = p.select([("A", mixed.path, None)])
+        self.assertEqual({"rejection", "executable"}, {s.kind for s in p.rows(selected)})
+        self.assertTrue(selected <= p.steps[CPP])
+
+    def test_shared_parts_and_manifest(self):
+        p = self.plan
+        expected = p.expand({"conformance.runtime"})
+        self.assertEqual(p.select([("A", "tests/conformance/runtime/unused_nodes.hgl", None)]), expected)
+        old = json.loads((ROOT / streams.EXPECTATIONS).read_text())
+        del old["conformance.runtime::null_sink_keeps_the_charge"]
+        self.assertEqual(p.select([("M", streams.EXPECTATIONS, json.dumps(old))]), expected)
+        self.assertTrue(any(s.kind == "output" for s in p.rows(expected)))
+
+    def test_refusals_and_core_references(self):
+        p = self.plan
+        selected = p.select([("M", "hgl/core/null_sink.hgl", "module core part null_sink\n")])
+        self.assertTrue(all(s.path in selected for s in p.sites if s.kind == "rejection"))
+        self.assertIn(Path("tests/conformance/runtime/unused_nodes.hgl"), selected)
+        self.assertTrue(p.expand({"core"}) <= selected)
+
+    def test_shared_rejections_and_example(self):
+        p = self.plan
+        paths = p.expand({"conformance.language.rejected"})
+        for step in (CPP, REJECT):
+            command = p.command(step, paths & p.steps[step], "scratch")
+            self.assertTrue(set(map(str, paths)) <= set(command))
+        self.assertTrue(any(s.kind == "example" for s in p.rows(paths & p.steps[CPP])))
+        self.assertTrue(all(s.kind == "rejection" for s in p.rows(paths & p.steps[REJECT])))
+
+    def test_pack_scope(self):
+        path = "tests/conformance/language/accepted/programs/type_identity/reader.hgl"
+        with tempfile.TemporaryDirectory() as scratch, patch.object(plan_changes, "Plan", return_value=self.plan), \
+                patch.object(plan_changes, "report"), patch.object(plan_changes, "changes") as changes, \
+                patch.dict(os.environ, HGL_AI_BUILD_BASE="a"*40), patch("builtins.print"):
+            output = Path(scratch) / "selection.json"
+            changes.return_value = [("A", path, None)]
+            for purpose in ("landing-group", "main", "night", "release", "pull-request"):
+                os.environ["HGL_AI_BUILD_PURPOSE"] = purpose
+                plan_changes.pack(output)
+                selected = set(map(Path, json.loads(output.read_text())))
+                expected = self.plan.select(changes.return_value if purpose == "pull-request" else None)
+                self.assertEqual(selected, expected)
+            changes.assert_called_once_with("a"*40, "HEAD")
+
+    def test_run_output_reuses_keep(self):
+        with tempfile.TemporaryDirectory() as scratch, patch.dict(os.environ, HGL_AI_BUILD_DIR=scratch), \
+                patch.object(run_conformance, "Plan", return_value=self.plan), \
+                patch.object(run_conformance, "check_report"), patch.object(run_conformance.sys, "platform", "linux"), \
+                patch.object(run_conformance.subprocess, "run") as driver, patch.object(streams, "check") as check:
+            driver.return_value.returncode = 0
+            driver.return_value.stdout = ""
+            check.return_value = 0
+            for step in (CORE, CPP):
+                run_conformance.run(argparse.Namespace(selection=None, step=step, hgl="pin"))
+                command = driver.call_args.args[0]
+                keep, cases = check.call_args.args
+                self.assertEqual(str(keep), command[command.index("--keep")+1])
+                compare([s.name for s in self.plan.rows(self.plan.steps[step]) if s.kind == "output"],
+                        [case.name for case in cases])
+            self.assertEqual(driver.call_count, 2)
+            self.assertEqual(check.call_count, 2)
+
+    def test_broad_and_empty(self):
+        for status, name in [("M", "recipe.toml"), ("M", "scripts/new.py"), ("M", "unknown"),
+                             ("D", "old.hgl"), ("R", "new.hgl"), ("M", "spec/hgl_spec")]:
+            self.assertEqual(self.plan.select([(status, name, None)]), self.plan.sources.keys())
+        with self.assertRaises(ValueError):
+            self.plan.select([])
+
+
+class Evidence(unittest.TestCase):
+    def test_missing_doubled_wrong_site_or_kind(self):
+        site = Site(Path("a.hgl"), 1, "executable", "a::b")
+        for rows in [[], [site, site], [site._replace(line=2)], [site._replace(kind="rejection")]]:
+            with self.assertRaises(ValueError):
+                compare([site], rows)
+
+    def test_report(self):
+        sites = [Site(Path("a.hgl"), 3, "rejection", "a::fn"),
+                 Site(Path("a.hgl"), 8, "executable", "a::works")]
+        good = "passed rejection a.hgl:3 fn fn\npassed executable a::works\n"
+        check_report(sites, good)
+        for bad in ["", good * 2, good.replace(":3", ":5"), good.replace("passed", "FAILED"),
+                    good.replace("works", "other")]:
+            with self.assertRaises(ValueError):
+                check_report(sites, bad)
+
+    def test_gap_reason(self):
+        text = ("not run executable a::works\n    a.hgl:3:2: the hgraph target does not write X yet\n"
+                "executable cases: 0 passed, 0 failed, 1 not run\n")
+        with tempfile.TemporaryDirectory() as scratch:
+            gaps = Path(scratch) / "gaps.toml"
+            gaps.write_text('X = ["a::works"]')
+            check_gaps(text, gaps)
+            with self.assertRaises(ValueError):
+                check_gaps(text.replace("X", "Y"), gaps)
+
+
+if __name__ == "__main__":
+    unittest.main()
