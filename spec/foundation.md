@@ -65,11 +65,14 @@ proposed. Core is defined by this charter and the contracts the
   asks for (way 4). A call is closed in one of four ways:
   1. It calls a function. A function has one body and no candidates.
   2. It calls a private operator of core. No other module names it.
-  3. It calls an exported operator with a core candidate and only
-     core-owned types. Under hgl_spec#708 each library may implement an
-     operator it declares or for a type it declares. Applications and
-     other modules count with their project. This rule also applies to
-     tests.
+  3. It calls an exported operator whose candidate is fixed by its
+     operand types and setting. A concrete core candidate taking the
+     operands as written admits no more specific candidate (GEN-5).
+     The ownership rule (hgl_spec#708) also closes a core operator
+     call whose signature contains only core-owned types. A library
+     can implement an operator it declares or for a type it declares.
+     Applications and other modules count with their project. Tests
+     follow the same rule.
   4. It calls an exported operator that the body's `requires` states. The
      body asks for the candidate the instance selects, a program's
      included.

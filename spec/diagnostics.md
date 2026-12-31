@@ -109,8 +109,9 @@ impl const fn debug_print<...As, ...Ks>(
   that text, written as it ticks. For a line at start (DBG-2) core applies
   `sample` itself as the graph starts, and formats, writes and flushes the
   line there, with no text that ticks and even if no cycle runs.
-  The value candidate uses core's formatter even when a program declares
-  a `format` candidate for one of its own types (CORE-11).
+  Proposed: the graph and trigger candidates share core's temporal
+  formatting functions. The value candidate uses core's formatter even
+  where a program supplies `format` for a type it declares (CORE-11).
 
 ## Examples
 

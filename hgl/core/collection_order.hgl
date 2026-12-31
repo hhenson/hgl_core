@@ -54,11 +54,11 @@ impl const fn compare_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> CmpResult
 }
 
 const fn is_equivalent(outcome: CmpResult) -> bool =>
-    convert<i64>(outcome) == convert<i64>(CmpResult.equivalent)
+    cmp_outcome_number(outcome) == cmp_outcome_number(CmpResult.equivalent)
 
 const fn order_of_counts(lhs: i64, rhs: i64) -> CmpResult {
-    if lhs < rhs { return .less }
-    if lhs > rhs { return .greater }
+    if below_zero(lhs - rhs) { return .less }
+    if above_zero(lhs - rhs) { return .greater }
     return .equivalent
 }
 

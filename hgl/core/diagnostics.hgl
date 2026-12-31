@@ -94,7 +94,7 @@ impl fn debug_print<...As, ...Ks>{
           && (any k in arg_keys(As) { k == k } || any k in arg_keys(Ks) { k == k })
 {
     write(
-        format{sample: sample, require_valid: require_valid}(
+        _format_on_inputs{sample: sample, require_valid: require_valid}(
             fmt_str + "\n", ...args, ...kwargs),
         flush: true)
 }
@@ -145,7 +145,7 @@ impl fn debug_print<...As, ...Ks>{
           && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str} }
 {
     write(
-        format{trigger: trigger, sample: sample, require_valid: require_valid}(
+        _format_on_trigger{trigger: trigger, sample: sample, require_valid: require_valid}(
             fmt_str + "\n", ...args, ...kwargs),
         flush: true)
 }

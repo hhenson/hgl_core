@@ -768,7 +768,7 @@ impl fn nullable_reduction_member<K, T>(member: dict<K, T>, wake: signal) -> dic
 # A later tick of `wake` alone leaves the member idle.
 const fn publishes_reduction_member(
     published: bool, was_present: bool, present: bool, ticked: bool) -> bool =>
-    !published || present != was_present || (present && ticked)
+    !published || (present && !was_present) || (!present && was_present) || (present && ticked)
 
 fn readable_reduction_member<V>(position: list<V, 1>, const at: i64, wake: signal) -> V? {
     state was_present: bool = false
@@ -961,7 +961,7 @@ const fn joined_length(join: Join, length: i64?, next: i64?) -> i64? {
     let second: i64 = next
     let rule = join_number(join)
     if rule == join_number(Join.left) { return first }
-    let shorter = second < first
+    let shorter = below_zero(second - first)
     if rule == join_number(Join.inner) { return if shorter { second } else { first } }
     return if shorter { first } else { second }
 }
