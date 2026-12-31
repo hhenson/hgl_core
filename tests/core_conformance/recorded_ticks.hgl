@@ -30,7 +30,7 @@ test a_null_publication_has_a_tuple_in_the_recording {
 /**
 A single absolute key is ordered. One second before the start it fails
 during eval. The pinned compiler does not yet accept the proposed
-execution code (hgl-compiler#4888 point 4).
+execution code (hgl-compiler#5075).
 
 Examples:
     ~~~hgl no-run

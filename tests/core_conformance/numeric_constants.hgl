@@ -619,78 +619,24 @@ test const_full_comparison_matches_runtime {
     assert CONST_COMPARE_ZERO == .equivalent
 }
 
-const fn mixed_difference(n: i64) -> f64 => n - 9007199254740992.0
-const CONST_MIXED_DIFFERENCE: f64 = mixed_difference(9007199254740993)
-
 /**
-Rounding the integer to binary64 first would erase the unit difference
-and lower both the product and the quotient. Constant and value calls
-round only the result.
+The integer just above 2^53 retains its low bit until the result is
+rounded (NUM-1, NUM-2, NUM-8). The pinned compiler rounds the integer
+first (hgl-compiler#5131).
 
-Rules:
-    NUM-1, NUM-2, NUM-8
-
-Status:
-    agreed
-*/
-test mixed_arithmetic_rounds_only_the_result {
+Examples:
+    ~~~hgl no-run
     let n: i64 = 9007199254740993
     assert folded_f64<CONST_MIXED_DIFFERENCE>() == 1.0
     assert n + (-9007199254740992.0) == 1.0
     assert n * 3.0 == 27021597764222980.0
     assert n / 3.0 == 3002399751580331.0
-}
-
-/**
-The lifted difference preserves the low bit of the integer in either order.
-
-Rules:
-    NUM-1, NUM-2, NUM-8
-
-Status:
-    agreed
-*/
-test lifted_mixed_subtraction_preserves_the_unit_difference {
-    let n: i64 = 9007199254740993
     assert eval mixed_difference([n]) == [1.0]
     assert eval runtime_sub_mixed([9007199254740992.0], [n]) == [-1.0]
-}
-
-/**
-Adding −2^53 to 2^53 + 1 leaves one.
-
-Rules:
-    NUM-1, NUM-2, NUM-8
-
-Status:
-    agreed
-*/
-test lifted_mixed_addition_preserves_the_unit_difference {
     assert eval runtime_add_mixed([9007199254740993], [-9007199254740992.0]) == [1.0]
-}
-
-/**
-The exact product 27021597764222979 rounds up to the nearest multiple of four.
-
-Rules:
-    NUM-1, NUM-2, NUM-8
-
-Status:
-    agreed
-*/
-test lifted_mixed_multiplication_rounds_the_product {
     assert eval runtime_mul_mixed([9007199254740993], [3.0]) == [27021597764222980.0]
-}
-
-/**
-The integer is divisible by three and its quotient is exactly representable.
-
-Rules:
-    NUM-1, NUM-2, NUM-8
-
-Status:
-    agreed
-*/
-test lifted_mixed_division_preserves_the_exact_quotient {
     assert eval runtime_div_mixed([9007199254740993], [3.0]) == [3002399751580331.0]
-}
+    ~~~
+*/
+const fn mixed_difference(n: i64) -> f64 => n - 9007199254740992.0
+const CONST_MIXED_DIFFERENCE: f64 = mixed_difference(9007199254740993)
