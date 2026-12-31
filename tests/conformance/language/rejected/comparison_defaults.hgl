@@ -111,3 +111,56 @@ const fn concrete_struct_with_an_unordered_field_has_no_order(lhs: Timed, rhs: T
     # expect-error(operator, "operator.no_candidate")
     return lhs < rhs
 }
+
+/**
+Core's `compare_` for two lists asks for one of the element type. A
+`zoned_datetime` has none, so `<` of two lists of them rejects with
+`operator.no_candidate`.
+
+Rules:
+    OPS-14, GEN-16
+
+Status:
+    agreed
+*/
+const fn list_of_unordered_elements_has_no_order(
+    lhs: list<zoned_datetime>,
+    rhs: list<zoned_datetime>,
+) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return lhs < rhs
+}
+
+/**
+Core's `compare_` for two tuples asks for one of each position's type, so
+`<=>` of two tuples with a nullable position rejects with
+`operator.no_candidate`.
+
+Rules:
+    OPS-14, GEN-16
+
+Status:
+    agreed
+*/
+const fn tuple_with_an_unordered_position_has_no_order(
+    lhs: tuple<i64, i64?>,
+    rhs: tuple<i64, i64?>,
+) -> CmpResult {
+    # expect-error(operator, "operator.no_candidate")
+    return lhs <=> rhs
+}
+
+/**
+Two lists of different element types have no `compare_`, so `==` of them
+rejects with `operator.no_candidate`.
+
+Rules:
+    OPS-14, OPS-1
+
+Status:
+    agreed
+*/
+const fn lists_of_two_element_types_have_no_equality(lhs: list<i64>, rhs: list<str>) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return lhs == rhs
+}
