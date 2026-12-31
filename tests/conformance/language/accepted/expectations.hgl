@@ -1,0 +1,64 @@
+module conformance.language.accepted part expectations
+
+const fn checked_round{places: i64 = 2}(value: f64) -> f64
+    expect places >= 0 raises "numeric.out_of_range"
+    expect places <= 15 raises "numeric.out_of_range"
+{
+    return value
+}
+
+const fn tidy<const P: i64>(value: f64) -> f64 => checked_round{places: P}(value)
+
+native const fn allowed(lot: i64) -> bool
+
+const fn sized(lot: i64) -> i64
+    expect lot > 0 raises "numeric.out_of_range"
+    expect allowed(lot) raises "order.lot"
+{
+    return lot
+}
+
+const fn five_lots() -> i64 => sized(5)
+
+const fn expect(value: i64) -> i64 => value + 1
+
+/**
+The call in five_lots compiles without invoking allowed. A cold query checks its type.
+
+Rules:
+    FN-20, NATIVE-7, TYPE-18
+
+Status:
+    agreed
+*/
+test a_native_condition_waits_for_its_provider {
+    assert type(five_lots()) == type(5)
+}
+
+/**
+I8 admits the instance with two places.
+
+Rules:
+    FN-20, GEN-7
+
+Status:
+    agreed
+*/
+test an_instance_satisfies_both_conditions {
+    assert tidy<2>(1.5) == 1.5
+}
+
+/**
+A function and a local can both use the name expect.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+test expect_is_a_contextual_name {
+    let incremented = expect(2)
+    let expect = incremented
+    assert expect == 3
+}

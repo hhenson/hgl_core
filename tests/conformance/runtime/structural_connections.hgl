@@ -20,3 +20,198 @@ test an_entry_of_a_list_written_out_is_the_connection_given {
         ask: [_,    101.0, _,    101.0]
     )  ==    [_,    101.0, _,    101.0]
 }
+
+const fn quote_of(bid: i64, ask: i64) -> MarketQuote => MarketQuote(bid: bid, ask: ask)
+
+fn wired(bid: i64, ask: i64) -> i64 => MarketQuote(bid: bid, ask: ask).bid
+fn lifted_bid(bid: i64, ask: i64) -> i64 => quote_of(bid, ask).bid
+
+struct PriceSheet { sides: MarketQuote }
+
+fn nested_bid(bid: i64, ask: i64) -> i64 =>
+    PriceSheet(sides: MarketQuote(bid: bid, ask: ask)).sides.bid
+
+fn keyed_bid(bid: i64, ask: i64) -> i64 {
+    let sides: MarketQuote = {bid: bid, ask: ask}
+    return sides.bid
+}
+
+/**
+Constructors, including nested and keyed forms, preserve the bid connection.
+The lifted value function waits for both sides.
+
+Rules:
+    TYPE-5, FN-11
+
+Status:
+    agreed
+*/
+test a_wired_field_ticks_before_its_sibling {
+    assert eval wired(bid: [99, _, 98], ask: [_, 101]) == [99, _, 98]
+    assert eval nested_bid(bid: [99, _, 98], ask: [_, 101]) == [99, _, 98]
+    assert eval keyed_bid(bid: [99, _, 98], ask: [_, 101]) == [99, _, 98]
+    assert eval lifted_bid(bid: [99, _, 98], ask: [_, 101]) == [_, 99, 98]
+}
+
+struct DefaultSides {
+    bid: i64
+    ask: i64 = 102
+}
+
+fn fixed_ask(bid: i64) -> i64 => MarketQuote(bid: bid, ask: 101).ask
+fn default_ask(bid: i64) -> i64 => DefaultSides(bid: bid).ask
+
+fn unnoted(probe: bool, bid: i64) -> list<bool, 3> =>
+    read_noted_quote(probe, NotedQuote(bid: bid))
+
+fn noted_null(probe: bool, bid: i64) -> list<bool, 3> =>
+    read_noted_quote(probe, NotedQuote(bid: bid, note: null))
+
+/**
+An explicit constant and a non-null default each tick once before bid.
+
+Rules:
+    TYPE-5, FN-3
+
+Status:
+    agreed
+*/
+test a_constant_field_is_ready_at_start {
+    assert eval fixed_ask(bid: [_, 99]) == [101]
+    assert eval default_ask(bid: [_, 99]) == [102]
+}
+
+/**
+Both structs are all valid with a null note when read whole.
+Only the explicitly supplied null makes the child valid.
+
+Rules:
+    TYPE-5, TIME-9, UNIT-8
+
+Status:
+    agreed
+*/
+test a_missing_field_and_a_published_null {
+    assert eval unnoted(probe: [true, true], bid: [_, 7]) == [_, [true, true, false]]
+    assert eval noted_null(probe: [true, true], bid: [_, 7]) == [_, [true, true, true]]
+}
+
+struct Depth {
+    bid: f64
+    levels: atomic<list<i64>?>?
+}
+
+struct PriceBook {
+    bid: f64
+    prices: rolling_window<f64, 5>?
+}
+
+fn observed_levels(depth: Depth) -> bool {
+    when modified(depth) && valid([]) { return valid(depth.levels) }
+}
+
+fn observed_prices(book: PriceBook) -> bool {
+    when modified(book) && valid([]) { return valid(book.prices) }
+}
+
+fn no_levels(bid: f64) -> bool => observed_levels(Depth(bid: bid, levels: null))
+fn with_levels(bid: f64, levels: atomic<list<i64>?>) -> bool =>
+    observed_levels(Depth(bid: bid, levels: levels))
+fn no_prices(bid: f64) -> bool => observed_prices(PriceBook(bid: bid, prices: null))
+
+/**
+Written null omits an optional atomic or window endpoint. A null from
+the atomic connection is a publication and stays valid.
+
+Rules:
+    TYPE-5, TYPE-14, TIME-9
+
+Status:
+    agreed
+*/
+test a_null_for_an_optional_endpoint_leaves_it_out {
+    assert eval no_levels(bid: [1.0, 2.0]) == [false, false]
+    assert eval no_prices(bid: [1.0, 2.0]) == [false, false]
+    assert eval with_levels(bid: [1.0, _, 2.0], levels: [_, null, _]) == [false, true, true]
+}
+
+fn second_tuple_side(bid: f64, ask: f64) -> f64 => (bid, ask)[1]
+fn quoted_pair(bid: f64, ask: f64) -> tuple<f64, f64> => (bid, ask)
+fn quoted_list_total(bid: f64, ask: f64) -> f64 => list_total([bid, ask])
+
+/**
+Indexing forwards ask. The whole tuple reports each side as it arrives.
+
+Rules:
+    EXPR-8, TYPE-16
+
+Status:
+    agreed
+*/
+test tuple_entries_keep_their_own_ticks {
+    assert eval second_tuple_side(bid: [99.0, _, 98.0], ask: [_, 101.0]) == [_, 101.0]
+    assert eval quoted_pair(bid: [99.0, _], ask: [_, 101.0]) == [(99.0, null), (null, 101.0)]
+}
+
+/**
+The fixed list gives both values and fits an unsized parameter.
+
+Rules:
+    EXPR-9, TYPE-10
+
+Status:
+    agreed
+*/
+test written_list_entries_keep_their_own_ticks {
+    assert eval quoted_sides(bid: [99.0], ask: [101.0]) == [[99.0, 101.0]]
+    assert eval quoted_list_total(bid: [99.0, _, 98.0], ask: [_, 101.0]) == [_, 200.0, 199.0]
+}
+
+fn note_required(data: NotedQuote) -> str {
+    when all_valid(data) { return data.note }
+}
+
+fn read_null_note(bid: i64) -> str => note_required(NotedQuote(bid: bid, note: null))
+
+/**
+The node raises when it reads the published null as a string.
+
+Rules:
+    TYPE-5, ERR-12
+
+Status:
+    agreed
+*/
+test a_node_reads_a_null_field_into_a_required_place {
+    assert raises("value.null") { eval read_null_note(bid: [7]) }
+}
+
+struct PriceFields {
+    outcome: result<i64, error>?
+    count: i64?
+}
+
+fn outcome_field(x: i64) -> result<i64, error>? {
+    let checked = quote(x)
+    return PriceFields(outcome: checked, count: checked).outcome
+}
+
+fn count_field(x: i64) -> i64? => PriceFields(count: quote(x)).count
+fn parsed_field(x: i64) -> i64? => PriceFields(count: tagged_optional_outcome(x)).count
+
+/**
+A nullable result keeps the error. A nullable count projects failure
+and a successful null to the same value.
+
+Rules:
+    TYPE-5, ERR-15
+
+Status:
+    agreed
+*/
+test a_field_takes_the_form_its_type_requests {
+    assert eval outcome_field(x: [7, -1]) ==
+        [ok(7), err(error(message: "negative price", code: "convert.invalid"))]
+    assert eval count_field(x: [7, -1]) == [7, null]
+    assert eval parsed_field(x: [7, 0, -1]) == [7, null, null]
+}

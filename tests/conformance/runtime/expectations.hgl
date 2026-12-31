@@ -1,0 +1,166 @@
+module conformance.runtime part expectations
+
+const fn checked_round{places: i64 = 2}(value: f64) -> f64
+    expect places >= 0 raises "numeric.out_of_range"
+    expect places <= 15 raises "numeric.out_of_range"
+{
+    return value
+}
+
+fn clipped(price: f64, floor: f64, const scale: f64 = 1.0) -> f64
+    expect scale > 0.0 raises "numeric.out_of_range"
+    expect floor >= 0.0 raises "order.floor"
+    expect price >= 0.0 raises "order.price"
+{
+    when modified(price) {
+        if price < floor { return floor * scale }
+        return price * scale
+    }
+}
+
+fn floored(price: f64, floor: f64?) -> f64
+    expect floor != null raises "order.floor"
+{
+    when modified(price) && valid(price) { return price }
+}
+
+const fn stepped(step: i64) -> result<i64, error>
+    expect step > 0 raises "numeric.out_of_range"
+{
+    return ok(step)
+}
+
+const fn by_places(n: i64) -> f64 => checked_round{places: n}(1.0)
+
+fn lifted_round(x: f64, const n: i64) -> f64 => checked_round{places: n}(x)
+
+fn scaled_clip(price: f64, floor: f64, const n: f64) -> f64 => clipped(price, floor, scale: n)
+
+const fn step_failed(n: i64) -> bool {
+    let r = stepped(n)
+    return is_err(r) && r.error.code == "numeric.out_of_range"
+}
+
+const fn require_step(n: i64) -> i64 {
+    let s: i64 = stepped(n)
+    return s
+}
+
+/**
+A value parameter is checked at each call against both bounds.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+test runtime_place_bounds {
+    assert raises("numeric.out_of_range") { eval by_places(n: [-1]) }
+    assert raises("numeric.out_of_range") { eval by_places(n: [16]) }
+}
+
+/**
+The lifted call fails when its input arrives.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+test lifted_place_bound {
+    assert raises("numeric.out_of_range") { eval lifted_round(x: [_, 2.0], n: 16) }
+}
+
+/**
+A failed condition gives an error result until a plain value is required.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+test step_failure_as_data {
+    assert eval step_failed(n: [0, 1]) == [true, false]
+    assert raises("numeric.out_of_range") { eval require_step(n: [0]) }
+}
+
+/**
+The scale guard fails before either input ticks.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+test scale_checked_at_start {
+    assert raises("numeric.out_of_range") { eval scaled_clip(price: [], floor: [], n: 0.0) }
+}
+
+/**
+An invalid floor delays the handler and its own condition.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+test floor_condition_waits {
+    assert eval clipped(price: [2.0, 3.0], floor: [_, 4.0]) == [_, 4.0]
+}
+
+/**
+The price condition runs even while the handler waits for floor.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+test price_checked_before_floor_arrives {
+    assert raises("order.price") { eval clipped(price: [-2.0], floor: []) }
+}
+
+/**
+The next price wake checks the held negative floor before price.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+test held_floor_checked_on_price {
+    assert raises("order.floor") { eval clipped(price: [_, -2.0], floor: [-1.0]) }
+}
+
+/**
+An isolated negative floor tick cannot wake the node.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+test floor_condition_does_not_subscribe {
+    assert eval clipped(price: [2.0, _], floor: [1.0, -1.0]) == [2.0, _]
+}
+
+/**
+An omitted optional input never supplies a value to its condition.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+test omitted_floor_stays_invalid {
+    assert eval floored(price: [2.0, 3.0]) == [2.0, 3.0]
+}

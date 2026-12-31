@@ -1,6 +1,6 @@
 module conformance.language.accepted part error_codes
 
-errors { "type.mismatch", "statement.no_effect" }
+errors { "order.lot", "type.mismatch", "statement.no_effect" }
 
 const unlisted_code: str = "order.unlisted"
 

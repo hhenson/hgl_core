@@ -123,3 +123,39 @@ test the_delta_of_a_type_parameter_is_its_instances {
     assert eval price_delta_seen(reading: [1.0, 2.0]) ==
         [true, true, _, _, false, false]
 }
+
+fn second_of<T>(x: T, bid: f64) -> f64 => (x, bid)[1]
+
+const fn copy_input<V>(x: V) -> V => x
+
+fn copy_valid<T>(a: T) -> T {
+    when valid(a) { return copy_input(a) }
+}
+
+/**
+I11 permits a scalar entry and forwards the second connection.
+
+Rules:
+    GEN-7, EXPR-8
+
+Status:
+    agreed
+*/
+test an_ordinary_input_can_be_a_tuple_entry {
+    fn two_bids(bid: f64) -> f64 => second_of(bid, bid)
+    assert eval two_bids(bid: [1.0, 2.0]) == [1.0, 2.0]
+}
+
+/**
+I12 permits the value read when the instance has a scalar input.
+
+Rules:
+    GEN-7, TIME-9
+
+Status:
+    agreed
+*/
+test valid_admits_a_scalar_payload {
+    fn copy_count(count: i64) -> i64 => copy_valid(count)
+    assert eval copy_count(count: [1, 2]) == [1, 2]
+}
