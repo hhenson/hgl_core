@@ -1272,7 +1272,7 @@ test updating_a_fixed_list_position_while_removing_another_ticks {
     assert eval fixed_list_transition_validity(step: [1, 3]) == [true, true]
 }
 
-# Reference for CSVC-11. Apply the two offers in one evaluation at the
+# Reference for CSVC-11 and CSVC-19. Apply both offers at the
 # destination. This exercises publication, without a native channel queue.
 fn take_list_changes(step: i64) -> list<i64> {
     inject out
@@ -1293,7 +1293,7 @@ The live child retains position one. A restarted child starts empty and
 the update grows it to one position.
 
 Rules:
-    CTRL-2, CTRL-13, TIME-7, TYPE-16, END-5, CSVC-11, CSVC-19
+    CTRL-2, CTRL-13, TIME-7, TYPE-16, END-5
 
 Status:
     agreed

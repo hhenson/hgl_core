@@ -156,14 +156,10 @@ export operator not_null<P, T>(value: P) -> T
 impl fn not_null<T>(value: T) -> T
     requires nullable_operand(T) && strip_null(T) == T => value
 
-fn filter_input_valid<T>(value: T?) -> bool {
-    when valid([]) { return valid(value) }
-}
-
 # On entry CTRL-2 supplies the whole held delta, including the size of
 # a list resized while invalid. A published null keeps the branch live.
 impl fn not_null<T>(value: T?) -> T {
-    if filter_input_valid(value) { last_not_null(value)[0] }
+    if input_is_valid(value) { last_not_null(value)[0] }
 }
 
 impl fn not_null<T>(value: atomic<T?>) -> atomic<T> {

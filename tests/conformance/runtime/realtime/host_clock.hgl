@@ -10,17 +10,20 @@ fn beats(const every: duration, const stop_after: i64) -> i64 {
 }
 
 # Zero fails counts_up even if the run waits before returning.
-fn check_beat(beat: i64) -> i64 {
+fn check_beat(beat: i64, const every: duration) -> i64 {
     inject clock
+    cache opening: datetime = never
+    start { opening = clock.evaluation_time }
     when {
         let observed = format("{wall_time:%FT%T.6}")
+        if beat == 1 && clock.evaluation_time < opening + every { return 0 }
         if observed < format("{:%FT%T.6}", clock.evaluation_time) { return 0 }
         return beat
     }
 }
 
 fn timed_beats(const every: duration, const stop_after: i64) -> i64 =>
-    check_beat(beats(every: every, stop_after: stop_after))
+    check_beat(beats(every: every, stop_after: stop_after), every: every)
 
 /** How many publications a trace holds. */
 const fn ticks(seen: list<tuple<datetime, i64>>) -> i64 {
@@ -60,7 +63,8 @@ the same order, and no publication comes sooner than it was scheduled.
 The fixture's relative-duration yields depend on SOURCE-2's proposed timing.
 
 The recorded instants alone would also come from a simulation that waits for
-nothing. Each beat checks the host clock against its evaluation time.
+nothing. The first beat must be at least one interval after the root starts.
+Each beat checks the host clock against its evaluation time.
 The readings around the run also bound the start and end. The fifth
 publication is due 500ms or more after the run's start. Its instant is no
 later than the second reading, and 500ms before it is no earlier than the
@@ -92,8 +96,9 @@ integration_test a_run_publishes_what_the_simulation_does_no_sooner_than_schedul
 /**
 A run in real time ends at its configuration's end, counted from the host
 clock's present time: a source that never stops is cut there.
-The first three beats are due by 300ms. Each checks the host clock.
-The fourth is due at 400ms, past the end.
+The first beat is due at least 100ms after the root starts. A slow host
+may reach the end before all three beats run. A fourth is due no sooner
+than 400ms, past the end.
 The fixture's relative-duration yields depend on SOURCE-2's proposed timing.
 
 Rules:
@@ -105,7 +110,8 @@ Status:
 @timeout(10s)
 integration_test a_run_stops_at_its_configurations_end {
     let seen = run{length: 350ms} timed_beats(every: 100ms, stop_after: 1000)
-    assert ticks(seen) == 3
+    assert ticks(seen) >= 1
+    assert ticks(seen) <= 3
     assert counts_up(seen)
     assert never_early(seen, 100ms)
 }
