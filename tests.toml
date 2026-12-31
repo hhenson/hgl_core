@@ -75,7 +75,6 @@ needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
 name = "measure-selection"
 run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk python3 -B scripts/measure_selection.py"
 platforms = ["linux"]
-on = ["pull-request"]
 # Seven concurrent links exceeded the 16 GiB cap on the full pack.
 env = { CXX = "g++-15", CMAKE_BUILD_PARALLEL_LEVEL = "3", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
 cargo_group = "measure-selection"
