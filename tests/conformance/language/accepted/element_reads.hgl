@@ -1,0 +1,28 @@
+module conformance.language.accepted part element_reads
+
+/**
+Brackets and the named call read the same character or unsigned octet.
+The four characters occupy one, two, three and four UTF-8 octets.
+
+Rules:
+    IDX-3, EXPR-7, GEN-19, TYPE-24
+
+Status:
+    agreed
+*/
+test text_and_octet_positions_count_from_both_ends {
+    let text = "a\u{e9}\u{20ac}\u{1f642}"
+    assert text[0] == "a"
+    assert text[1] == "\u{e9}"
+    assert text[2] == "\u{20ac}"
+    assert text[3] == "\u{1f642}"
+    assert text[-1] == text[3] && text[-4] == text[0]
+    assert getitem_(text, -2) == text[2]
+
+    let data = convert<bytes>("P\u{e9}G")
+    assert data[0] == 80
+    assert data[1] == 195 && data[2] == 169
+    assert data[3] == 71
+    assert data[-1] == 71 && data[-4] == 80
+    assert getitem_(data, -2) == 169
+}
