@@ -6,9 +6,8 @@ declarations: `hgl/` declares `len`, `has` (with the store's candidate of
 [capabilities](capabilities.md) CAP-6, and the dictionary and set
 candidates shown), `remove` (its operator without `var` until
 hgl-compiler#1052 and hgl_core#187; each candidate marks `var`),
-`make_set_` and `make_dict_` with the candidates shown, `add_` for lists,
-sets and dictionaries and `sub_` for sets and dictionaries, and none of
-`in_`.
+`in_`, `make_set_` and `make_dict_` with the candidates shown, and `add_`
+for lists, sets and dictionaries and `sub_` for sets and dictionaries.
 
 ## Scope and API
 
@@ -51,10 +50,12 @@ native impl const fn has<K, V>(store: dict<K, V>, key: K) -> bool
 native impl const fn has<T>(store: set<T>, key: T) -> bool
 
 export operator in_<T, C>(entry: T, values: C) -> bool
-native impl const fn in_<T>(entry: T, values: list<T>) -> bool
-native impl const fn in_<T>(entry: T, values: set<T>) -> bool
-native impl const fn in_<K, V>(entry: K, values: dict<K, V>) -> bool
-native impl const fn in_<K, V>(entry: tuple<K, V>, values: dict<K, V>) -> bool
+impl const fn in_<T>(entry: T, values: list<T>) -> bool    # a list<T, N> too
+    requires eq_(T, T) -> bool
+impl const fn in_<T>(entry: T, values: set<T>) -> bool
+impl const fn in_<K, V>(entry: K, values: dict<K, V>) -> bool
+impl const fn in_<K, V>(entry: tuple<K, V>, values: dict<K, V>) -> bool
+    requires eq_(V, V) -> bool
 
 export operator remove<C, K>(var values: C, key: K)
 native impl const fn remove<K, V>(var values: dict<K, V>, key: K)
@@ -118,13 +119,16 @@ impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
 alone. The bodies of `add_` and `sub_` call private functions of core or
 native functions, and no operator a program can declare a candidate of
 ([foundation](foundation.md), CORE-11): a program's own `difference` or
-`remove` changes no `-`.
+`remove` changes no `-`. The candidates of `in_` that compare with `==`
+require `eq_`, and so take a more specific candidate of it that a program
+declares (CORE-11, way 4). A key and a member are found with a private native
+function: a program's own `has` or `get` changes no `in_`.
 
 Each candidate takes its operator's parameter names (the language's
 GEN-6), so a dictionary and a set are `has`'s `store`. `len`, `has`,
 `in_`, `remove`, `make_set_` and `make_dict_` are prelude names: outside
 core a module declares none of them (the language's UNIT-12). Core's
-candidates of `make_set_` and `make_dict_` are written in HGL; that of
+candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
 `make_set_` reads its members with a private native function
 (CORE-11).
 
@@ -155,10 +159,12 @@ candidates of `make_set_` and `make_dict_` are written in HGL; that of
   language says whether it is then evaluated (FN-11, FN-12), and each
   evaluation it admits publishes its answer, one equal to the last
   included. So `has(limits, name)` publishes nothing while its key is not
-  valid, whatever the dictionary holds. `remove` marks a `var`, so it is
-  not lifted and is no candidate for a connection (FN-15): a call that
-  gives it one rejects (`connection.as_constant`). A key leaves a temporal
-  dictionary, and a member a temporal set, by its delta (TYPE-16).
+  valid, whatever the dictionary holds. For a list whose entries take null,
+  `in_(entry, values)` does not wait for `entry`, an `i64?` for a
+  `list<i64?>`: it is a null while it is not valid (LIFT-5). `remove` marks a
+  `var`, so it is not lifted and is no candidate for a connection (FN-15): a
+  call that gives it one rejects (`connection.as_constant`). A key leaves a
+  temporal dictionary, and a member a temporal set, by its delta (TYPE-16).
 - **COLL-6.** `entry in values` calls `in_(entry, values)` (the language's
   EXPR-21). For a list it is true exactly where one of the list's entries
   compares equal to `entry` by `==`; for a set, exactly where `entry` is a
@@ -276,9 +282,10 @@ candidates of `make_set_` and `make_dict_` are written in HGL; that of
 ## Examples
 
 Accepted illustration, complete module. Its `len`, `has` and `remove` calls
-and traces are core conformance (`collection_operations`). Nothing declares
-`difference` or `in_` yet, and no compiler parses `in` yet, so no compiler
-accepts the whole module, and no execution is claimed:
+and traces are core conformance (`collection_operations`), and so are its
+rows of COLL-6, called as `in_(entry, values)` (`collection_membership`).
+Nothing declares `difference` yet, and no compiler parses `in` yet, so no
+compiler accepts the whole module, and no execution is claimed:
 
 ```hgl
 module examples.collections
@@ -377,7 +384,8 @@ The `in` examples wait for
 [hgl-compiler#1339](https://github.com/hhenson/hgl-compiler/issues/1339).
 
 Deliberate source rejections: `has(values, 1)` for a `list<i64>`, which
-has no candidate (`operator.no_candidate`, COLL-3); `remove(limits, name)`
+has no candidate (`operator.no_candidate`, COLL-3); `in_(n, 7)`, as an `i64`
+is no collection (`operator.no_candidate`, COLL-6); `remove(limits, name)`
 in a graph whose `limits` is a connection (`connection.as_constant`,
 COLL-5); and, each the language's, `remove(fixed, "a")` for a `let`
 (`binding.immutable`) and `remove({"a": 1}, "a")`, whose dictionary is no

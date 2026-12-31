@@ -1,0 +1,26 @@
+module core_conformance.set_has_always_absent
+
+/**
+A program's `has` of a `set<date>` that finds no member does not change `in_`
+of that set: core finds a member there without `has`, in value code and
+lifted. The candidate is declared inside this test in its own module so TST-1
+isolates it from the rest of `core_conformance`.
+
+Rules:
+    COLL-6, COLL-11, CORE-11, TST-1
+
+Status:
+    proposed
+*/
+test set_has_always_absent_does_not_affect_in {
+    impl const fn has(store: set<date>, key: date) -> bool => false
+
+    fn closed_on(day: date, closed: set<date>) -> bool => in_(day, closed)
+
+    let holidays: set<date> = {@2026-12-25, @2026-12-26}
+    assert !has(holidays, @2026-12-25)
+    assert in_(@2026-12-25, holidays)
+    assert in_(@2026-12-26, holidays)
+    assert !in_(@2026-12-27, holidays)
+    assert eval closed_on(day: [@2026-12-25, @2026-12-27], closed: [holidays, _]) == [true, false]
+}
