@@ -90,10 +90,18 @@ native impl const fn len<K, V>(values: dict<K, V>) -> i64
 native impl const fn len(values: str) -> i64
 native impl const fn len(values: bytes) -> i64
 
+# Private forms of the collection lengths above (COLL-1, CORE-11).
+native const fn _list_len<T>(values: list<T>) -> i64
+native const fn _set_len<T>(values: set<T>) -> i64
+native const fn _dict_len<K, V>(values: dict<K, V>) -> i64
+
 # COLL-2 and COLL-3: value candidates of core's `has` (hgl/core/core.hgl).
 # Parameter names match the operator (GEN-6).
 native impl const fn has<K, V>(store: dict<K, V>, key: K) -> bool
 native impl const fn has<T>(store: set<T>, key: T) -> bool
+
+# The same key lookup for set comparison (COLL-11, CORE-11).
+native const fn _set_has<T>(store: set<T>, key: T) -> bool
 
 /**
 Drop an entry from a dictionary or a member from a set, assigning the place.

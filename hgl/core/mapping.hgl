@@ -896,7 +896,7 @@ impl const fn reduce<V, C, const associative: bool = associative(f)>(
     requires associative && C == list<V> && same_operand(C) -> list<V>
 {
     let members: list<V> = same_operand(items)
-    let count = list_length(members)
+    let count = _list_len(members)
     if count == 0 && zero != null { return zero }
     var accumulated: V? = members[0]
     for i in 1..<count { accumulated = f(accumulated, members[i]) }
@@ -937,14 +937,8 @@ const fn none_like<P>() -> list<P> => []
 operator split_length<P, A>(arg: A, like: list<P>) -> i64?
 impl const fn split_length<P>(arg: P, like: list<P>) -> i64? => null
 impl const fn split_length<T>(arg: T, like: list<T?>) -> i64? => null
-impl const fn split_length<P>(arg: list<P>, like: list<P>) -> i64? => list_length(arg)
-impl const fn split_length<T>(arg: list<T>, like: list<T?>) -> i64? => list_length(arg)
-
-const fn list_length<T>(items: list<T>) -> i64 {
-    var length = 0
-    for item in items { length += 1 }
-    return length
-}
+impl const fn split_length<P>(arg: list<P>, like: list<P>) -> i64? => _list_len(arg)
+impl const fn split_length<T>(arg: list<T>, like: list<T?>) -> i64? => _list_len(arg)
 
 # A join's number, read under its key, so that no program's `==` or `convert` of
 # a `Join` changes a map (GEN-5).
@@ -974,12 +968,12 @@ impl const fn with_positions<T>(arg: T, length: i64, like: list<T?>) -> T? => ar
 impl const fn with_positions<P>(arg: list<P>, length: i64, like: list<P>) -> list<P> => arg
 impl const fn with_positions<T>(arg: list<T?>, length: i64, like: list<T?>) -> list<T?> {
     var filled = arg
-    for i in list_length(arg)..<length { append(filled, null) }
+    for i in _list_len(arg)..<length { append(filled, null) }
     return filled
 }
 impl const fn with_positions<T>(arg: list<T>, length: i64, like: list<T?>) -> list<T?> {
     var filled: list<T?> = [for item in arg: item]
-    for i in list_length(arg)..<length { append(filled, null) }
+    for i in _list_len(arg)..<length { append(filled, null) }
     return filled
 }
 
