@@ -148,11 +148,9 @@ fn membership_of_set(entry: str, values: set<str>) -> bool => in_(entry, values)
 
 fn membership_of_nullable(values: list<i64?>, entry: i64?) -> bool => in_(entry, values)
 
-fn membership_in_nullable_list(values: list<i64?>, entry: i64) -> bool => in_(entry, values)
-
 /**
 Lifted `in_` of a list whose entries take null does not wait for its entry: one
-that is not valid is looked for as a null, an `i64` as an `i64?`.
+that is not valid is looked for as a null.
 
 Rules:
     COLL-5, COLL-6, FN-11, LIFT-5
@@ -165,9 +163,6 @@ test in_lifted_looks_for_null_while_a_nullable_entry_is_not_valid {
         [false, true, false]
     assert eval membership_of_nullable(values: [[1, null], _], entry: [_, 1]) == [true, true]
     assert eval membership_of_nullable(values: [_, [1]], entry: [1, _]) == [_, true]
-
-    assert eval membership_in_nullable_list(values: [[1], _], entry: [_, 1]) == [false, true]
-    assert eval membership_in_nullable_list(values: [[1, null], _], entry: [_, 2]) == [true, false]
 }
 
 /**

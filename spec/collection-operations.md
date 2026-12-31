@@ -160,7 +160,7 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
   evaluation it admits publishes its answer, one equal to the last
   included. So `has(limits, name)` publishes nothing while its key is not
   valid, whatever the dictionary holds. For a list whose entries take null,
-  `in_(entry, values)` does not wait for `entry`, an `i64` or an `i64?` for a
+  `in_(entry, values)` does not wait for `entry`, an `i64?` for a
   `list<i64?>`: it is a null while it is not valid (LIFT-5). `remove` marks a
   `var`, so it is not lifted and is no candidate for a connection (FN-15): a
   call that gives it one rejects (`connection.as_constant`). A key leaves a
