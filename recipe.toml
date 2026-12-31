@@ -19,14 +19,14 @@ sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
 [[git]]
 name = "compiler"
 repo = "hgl-compiler"
-rev = "55fee41bc0d48e1c9eb73f7a8b8d6b1f4ea99bdf"
+rev = "36af0ccfea0004a263daa5b1cf1cb82cf21df3c1"
 cargo = true
 
 [[git]]
 name = "core"
 repo = "hgl_core"
 # The spec/hgl_core gitlink at the compiler pin above.
-rev = "7dbfd453c5185500942cb53f2e25490e47cbd3dc"
+rev = "20456271bc14447424066f2c52e7f1051b0f6174"
 
 [[step]]
 name = "rule-heads"
