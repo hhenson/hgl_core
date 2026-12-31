@@ -1,0 +1,60 @@
+module conformance.language.rejected part window_conversion
+
+/**
+Nothing is converted for a window, and one is made in a graph alone.
+
+Rules:
+    OPS-17
+
+Status:
+    agreed
+*/
+fn window_of_integers(count: i64) -> rolling_window<f64, 3> {
+    # expect-error(operator, "operator.no_candidate")
+    return convert<rolling_window<f64, 3>>(count)
+}
+
+/**
+A window is made of no window of another size.
+
+Rules:
+    OPS-17
+
+Status:
+    agreed
+*/
+fn window_of_a_window(prices: rolling_window<f64, 5>) -> rolling_window<f64, 3> {
+    # expect-error(operator, "operator.no_candidate")
+    return convert<rolling_window<f64, 3>>(prices)
+}
+
+/**
+A node's hook makes no window.
+
+Rules:
+    OPS-17
+
+Status:
+    agreed
+*/
+fn window_in_a_hook(price: f64) -> f64 {
+    when {
+        # expect-error(operator, "operator.no_candidate")
+        let window = convert<rolling_window<f64, 3>>(price)
+        return price
+    }
+}
+
+/**
+Value code calls no temporal candidate.
+
+Rules:
+    OPS-17
+
+Status:
+    agreed
+*/
+test window_in_value_code {
+    # expect-error(function-kind, "call.role")
+    let window = convert<rolling_window<f64, 3>>(1.0)
+}
