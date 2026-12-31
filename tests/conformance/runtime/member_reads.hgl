@@ -1,0 +1,89 @@
+module conformance.runtime part member_reads
+
+# `open_reads` declares a candidate of `getattr_` that takes every type. It is
+# one for each test of this module (TST-1), and no read of a struct's field
+# takes it, however the call is written. Outside a test it would be a candidate
+# in the other packs too.
+
+struct MemberQuote {
+    bid: i64
+    ask: i64
+}
+
+fn bid_alone(v: i64) -> MemberQuote { when { return delta<MemberQuote>(bid: v) } }
+
+const fn typed_bid(quote: MemberQuote) -> i64 => getattr_<MemberQuote, i64>(quote, "bid")
+const fn listed_bid<S>(value: S) -> i64 requires S in {MemberQuote} => getattr_(value, "bid")
+const fn named_member<const f: str>(quote: MemberQuote) -> i64 => getattr_(quote, f)
+fn typed_bid_graph(quote: MemberQuote) -> i64 => getattr_<MemberQuote, i64>(quote, "bid")
+fn bid_by_typed(v: i64) -> i64 => typed_bid_graph(bid_alone(v))
+
+/**
+A member read written with its generic arguments is the read `quote.bid`.
+
+Rules:
+    GEN-8, GEN-19
+
+Status:
+    agreed
+*/
+test typed_value { assert typed_bid(MemberQuote(bid: 1, ask: 3)) == 1 }
+
+/**
+A membership that lists the struct leaves the read the same.
+
+Rules:
+    GEN-3, GEN-7, GEN-19
+
+Status:
+    agreed
+*/
+test listed_value { assert listed_bid(MemberQuote(bid: 1, ask: 3)) == 1 }
+
+/**
+A generic value parameter is a constant name of the member read.
+
+Rules:
+    GEN-8, GEN-19
+
+Status:
+    agreed
+*/
+test named_value { assert named_member<"ask">(MemberQuote(bid: 1, ask: 3)) == 3 }
+
+/**
+In a graph the written read follows the field. The ask never has a value.
+
+Rules:
+    GEN-8, GEN-19, GEN-21
+
+Status:
+    agreed
+*/
+test typed_wired { assert eval bid_by_typed(v: [1, 2]) == [1, 2] }
+
+/**
+A function that admits every type reads the struct's field in the struct's
+instance, as a value and in a graph, where the ask never has a value. In the
+instance for an enum, which has no member of its own, it selects the program's
+candidate.
+
+Rules:
+    GEN-5, GEN-7, GEN-19, GEN-21, TST-1
+
+Status:
+    agreed
+*/
+test open_reads {
+    enum MemberSide { buy, sell }
+
+    impl const fn getattr_<C>(value: C, const name: str) -> i64 => 100
+
+    const fn open_bid<S>(value: S) -> i64 => getattr_(value, "bid")
+    fn open_bid_graph<S>(value: S) -> i64 => getattr_(value, "bid")
+    fn bid_by_open(v: i64) -> i64 => open_bid_graph(bid_alone(v))
+
+    assert open_bid(MemberQuote(bid: 1, ask: 3)) == 1
+    assert open_bid(MemberSide.buy) == 100
+    assert eval bid_by_open(v: [1, 2]) == [1, 2]
+}

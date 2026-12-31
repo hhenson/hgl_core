@@ -27,8 +27,8 @@ class Selection(unittest.TestCase):
         steps = tomllib.loads((ROOT / "tests.toml").read_text())["step"]
         owners = []
         for step in steps:
-            if "linux" in step["platforms"] and "toolchain/conformance " in step["run"]:
-                name = step["run"].split("toolchain/conformance ")[1].strip()
+            if "linux" in step["platforms"] and "scripts/conformance.sh " in step["run"]:
+                name = step["run"].split("scripts/conformance.sh ")[1].strip()
                 self.assertEqual(step["name"], name)
                 owners.append(name)
         compare(STEPS, owners)
@@ -88,7 +88,9 @@ class Selection(unittest.TestCase):
         steps = {step["name"]: step for step in recipe["step"]}
         selector = steps["pull-request-selection"]
         self.assertEqual(selector["on"], ["pull-request"])
-        self.assertIn("artifacts/pull-request-selection/selection.json", steps["compiler"]["run"])
+        launcher = ROOT / "scripts/conformance.sh"
+        self.assertTrue(os.access(launcher, os.X_OK))
+        self.assertIn("artifacts/pull-request-selection/selection.json", launcher.read_text())
         path = "tests/conformance/language/accepted/programs/type_identity/reader.hgl"
         with (tempfile.TemporaryDirectory() as scratch,
               patch.object(plan_changes, "Plan", return_value=self.plan),

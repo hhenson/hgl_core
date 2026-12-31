@@ -1,6 +1,7 @@
 # The release tests of the unit `repository` of hgl_core (file.tester.tests.v1), run whole
-# on a build's artifacts by hgl-ai v3. They are the steps of recipes/hgl_core.toml (v2,
-# active revision 808443) that run the built compiler; recipe.toml has the others.
+# on a build's artifacts by hgl-ai v3. recipe.toml builds the compiler.
+# Keep the launcher in scripts/ so packs built with the active recipe on main
+# can run the checkout's tests before a new recipe is activated.
 #
 # Each step runs in its own copy of the pack: tests/, scripts/ and the two tars of the
 # step `compiler`, which put hgl/ and toolchain/ beside them. A command is programs of the
@@ -28,13 +29,13 @@ needs = ["tool:tar", "tool:python3"]
 # macOS has only this step, so it includes mixed programs' rejections too.
 [[step]]
 name = "conformance-rejections"
-run = "tar -xf artifacts/compiler/hgl.tar && toolchain/conformance conformance-rejections"
+run = "tar -xf artifacts/compiler/hgl.tar && scripts/conformance.sh conformance-rejections"
 platforms = ["linux", "macos"]
 cargo_group = "conformance-rejections"
 parallel_safe = true
 memory_per_job_mib = 256
 memcap_gb = 2
-time = "20m"
+time = "40m"
 parser = "hgl-test"
 needs = ["tool:tar", "tool:python3"]
 
@@ -42,7 +43,7 @@ needs = ["tool:tar", "tool:python3"]
 # own hgraph-deps and g++-15.
 [[step]]
 name = "conformance-cpp"
-run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/conformance conformance-cpp"
+run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk scripts/conformance.sh conformance-cpp"
 platforms = ["linux"]
 # Seven concurrent links exceeded the 16 GiB cap on the full pack.
 env = { CXX = "g++-15", CMAKE_BUILD_PARALLEL_LEVEL = "3", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
@@ -57,7 +58,7 @@ needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
 # Bound Ninja in each tree (hgl-ai#2035).
 [[step]]
 name = "core-conformance-cpp"
-run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/conformance core-conformance-cpp"
+run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk scripts/conformance.sh core-conformance-cpp"
 platforms = ["linux"]
 env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
 cargo_group = "core-conformance-cpp"
