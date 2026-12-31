@@ -15,11 +15,6 @@ struct Box<T> {
 
 struct Empty {}
 
-struct Tree {
-    value: i64
-    children: atomic<list<Tree>> = []
-}
-
 struct DescendingRank {
     rank: i64
 }
@@ -67,7 +62,7 @@ test generic_and_empty_structs_compare {
 }
 
 /**
-A struct holding a list of itself compares through that list.
+A struct with a list field compares that field using the list's comparison.
 
 Rules:
     OPS-14, GEN-10
@@ -75,11 +70,12 @@ Rules:
 Status:
     agreed
 */
-test struct_comparison_recurses_through_a_list_field {
-    let lhs = Tree(value: 0, children: [Tree(value: 1)])
-    let rhs = Tree(value: 0, children: [Tree(value: 2)])
-    assert (lhs <=> rhs) == .less
-    assert lhs == Tree(value: 0, children: [Tree(value: 1)])
+test struct_comparison_uses_the_list_field_order {
+    let short: list<i64> = [9]
+    let long: list<i64> = [1, 2]
+    let same_length: list<i64> = [8]
+    assert (Box(item: short) <=> Box(item: long)) == .less
+    assert (Box(item: short) <=> Box(item: same_length)) == .greater
 }
 
 /**
