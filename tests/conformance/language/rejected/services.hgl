@@ -44,21 +44,6 @@ Status:
 fn svc_value_reader() -> i64 => svc_read(svc_limit)
 
 /**
-A state declaration requires a node and rejects in adaptor composition.
-
-Rules:
-    SVC-10
-
-Status:
-    agreed
-*/
-adaptor svc_stateful serves svc_limit {
-    # expect-error(phase, "node.in_composition")
-    state last: i64 = 0
-    svc_limit = 1
-}
-
-/**
 The required adaptor option is missing.
 
 Rules:

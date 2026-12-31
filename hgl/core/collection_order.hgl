@@ -1,0 +1,69 @@
+module core part collection_order
+
+# OPS-14: `<=>` of two lists, tuples, sets and dictionaries. That of two values
+# typed as one abstract struct is native. Each body calls functions of core and
+# the operator its `requires` states (CORE-11).
+
+# A `list<T, N>` too (TYPE-10): length decides first, a fixed one included.
+impl const fn compare_<T>(lhs: list<T>, rhs: list<T>) -> CmpResult
+    requires compare_(T, T) -> CmpResult {
+    let by_length = order_of_counts(list_length(lhs), list_length(rhs))
+    if !is_equivalent(by_length) { return by_length }
+    var position = 0
+    for item in lhs {
+        let outcome = compare_(item, rhs[position])
+        if !is_equivalent(outcome) { return outcome }
+        position += 1
+    }
+    return .equivalent
+}
+
+impl const fn compare_<...Ts>(lhs: tuple<...Ts>, rhs: tuple<...Ts>) -> CmpResult
+    requires each T in types(Ts) { compare_(T, T) -> CmpResult } {
+    for i in arg_keys(Ts) {
+        let outcome = compare_(lhs[i], rhs[i])
+        if !is_equivalent(outcome) { return outcome }
+    }
+    return .equivalent
+}
+
+# A member is found by its key, as a dictionary finds one, and not by `==`
+# (COLL-11).
+impl const fn compare_<T>(lhs: set<T>, rhs: set<T>) -> CmpResult {
+    let left = marked(lhs)
+    let right = marked(rhs)
+    let by_size = order_of_counts(entry_count(left), entry_count(right))
+    if !is_equivalent(by_size) { return by_size }
+    for member in lhs {
+        let found: result<bool, error> = _dict_get(right, member)
+        if is_err(found) { return .unordered }
+    }
+    return .equivalent
+}
+
+impl const fn compare_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> CmpResult
+    requires eq_(V, V) -> bool {
+    let by_size = order_of_counts(entry_count(lhs), entry_count(rhs))
+    if !is_equivalent(by_size) { return by_size }
+    for key, value in lhs {
+        let found: result<V, error> = _dict_get(rhs, key)
+        if is_err(found) { return .unordered }
+        if !(value == found.value) { return .unordered }
+    }
+    return .equivalent
+}
+
+const fn is_equivalent(outcome: CmpResult) -> bool =>
+    cmp_outcome_number(outcome) == cmp_outcome_number(CmpResult.equivalent)
+
+const fn order_of_counts(lhs: i64, rhs: i64) -> CmpResult {
+    if below_zero(lhs - rhs) { return .less }
+    if above_zero(lhs - rhs) { return .greater }
+    return .equivalent
+}
+
+const fn entry_count<K, V>(entries: dict<K, V>) -> i64 {
+    var count = 0
+    for key, value in entries { count += 1 }
+    return count
+}

@@ -159,7 +159,7 @@ struct ServicePair {
 }
 channel svc_updates() -> dict<i64, ServicePair>
 feed svc_book_changes() -> dict<i64, ServicePair>
-feed svc_book_batch() -> atomic<list<delta<dict<i64, ServicePair>>>>
+feed svc_check_batch() -> bool
 
 fn svc_partial(step: i64) -> dict<i64, ServicePair> {
     when {
@@ -175,10 +175,6 @@ adaptor svc_edits_source serves svc_updates {
 
 adaptor svc_forward serves svc_book_changes {
     svc_book_changes = svc_updates()
-}
-
-adaptor svc_gather serves svc_book_batch {
-    svc_book_batch = if svc_open() { burst(svc_updates()) }
 }
 
 /**
@@ -201,8 +197,25 @@ test service_channel_forwards_partial_changes {
     ]
 }
 
+fn svc_exact_batch(batch: atomic<list<delta<dict<i64, ServicePair>>>>) -> bool {
+    when {
+        let expected: list<delta<dict<i64, ServicePair>>> = [
+            delta<dict<i64, ServicePair>>(updated: {1: delta<ServicePair>(a: 1)}),
+            delta<dict<i64, ServicePair>>(updated: {1: delta<ServicePair>(b: 2)}),
+            delta<dict<i64, ServicePair>>(removed: {1,}),
+        ]
+        return batch == expected
+    }
+}
+
+adaptor svc_gather serves svc_check_batch {
+    let batch = if svc_open() { burst(svc_updates()) }
+    svc_check_batch = svc_exact_batch(batch)
+}
+
 /**
-A burst preserves both field deltas and the removal in order.
+The first live cycle delivers one burst containing exactly the two
+field deltas and the removal in order.
 
 Rules:
     SVC-16, CSVC-3, CSVC-8, CSVC-12, CSVC-20
@@ -213,11 +226,7 @@ Status:
 test service_channel_bursts_partial_changes {
     bind svc_edits_source
     bind svc_gather
-    assert eval svc_book_batch() == [4us: [
-        delta<dict<i64, ServicePair>>(updated: {1: delta<ServicePair>(a: 1)}),
-        delta<dict<i64, ServicePair>>(updated: {1: delta<ServicePair>(b: 2)}),
-        delta<dict<i64, ServicePair>>(removed: {1,}),
-    ]]
+    assert eval svc_check_batch() == [4us: true]
 }
 
 channel svc_members(send: set<i64>) -> i64
