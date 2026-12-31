@@ -62,6 +62,7 @@ set and a dictionary written with connections are, and `in_`, the call that
 `hgl/core/slices.hgl` has `slice`, which `x[a:b:c]` calls, and
 `hgl/native/slices.hgl` the natives it is written with.
 `hgl/core/filters.hgl` has `ok_value`, `err_value` and `not_null`, as HGL.
+`hgl/core/windows.hgl` has the candidates of `convert` that make a window.
 `hgl/core/calendar.hgl` has the calendar and rolling-rule operators and, as
 HGL, the candidates that move a date by a tenor, `end_of_month` and `day_of_week`.
 Providers implement only those native declarations. `replay` and `record`,

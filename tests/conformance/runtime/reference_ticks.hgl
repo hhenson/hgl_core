@@ -906,3 +906,137 @@ test an_invalid_key_and_an_unmatched_key_designate_nothing {
         route: [{:}, {1: 0}, {:}, {1: 2}, {1: 0}],
     ) == [(true, true), (true, true), (true, true), (true, false), (true, true)]
 }
+
+fn live_position(xs: list<i64>, i: i64) -> i64 => xs[i]
+
+/**
+Position 0 and -2 select the same price. Moving to the other 7
+samples it. Repeating that selection keeps the price's own write.
+
+Rules:
+    GEN-21, TIME-10, IDX-6
+
+Status:
+    agreed
+*/
+test equal_prices_at_different_positions_can_tick_on_a_switch {
+    assert eval live_position(
+        xs: [[7, 7], _, _, delta<list<i64>>(updated: {1: 8})],
+        i: [0, -2, 1, -1],
+    ) == [7, _, 7, 8]
+}
+
+/**
+While -1 stays selected the last position moves. A shrink can also
+keep the same position as the index switches from 0 to -1.
+
+Rules:
+    EXPR-7, TIME-10, IDX-6
+
+Status:
+    agreed
+*/
+test a_live_index_counts_from_the_current_end {
+    assert eval live_position(
+        xs: [[7, 8], delta<list<i64>>(size_modified: 1), [], [9]],
+        i: [-1],
+    ) == [8, 7, _, 9]
+    assert eval live_position(
+        xs: [[7, 8], delta<list<i64>>(size_modified: 1), delta<list<i64>>(updated: {1: 9})],
+        i: [0, -1],
+    ) == [7, _, 9]
+}
+
+fn live_position_activity(xs: list<i64>, route: dict<i64, i64>) -> i64 =>
+    read_reference_activity(xs[route[1]])
+
+/**
+An invalid index and one past the end both disconnect a growing
+list's reader. A later valid index samples the current price.
+
+Rules:
+    TIME-3, TIME-10, IDX-6
+
+Status:
+    agreed
+*/
+test a_lost_list_index_cannot_keep_the_old_position {
+    assert eval live_position_activity(
+        xs: [[7], [8], [9], _],
+        route: [{1: 0}, {:}, {1: 1}, {1: -1}],
+    ) == [7, -1, _, 9]
+}
+
+fn count_choices(flag: bool, low: i64, high: i64) -> i64 =>
+    count_wakes(pick_reference(flag, low, high))
+
+/**
+Switching away as the first price arrives changes the reference.
+The price reader had no price to lose. It first wakes for 9.
+If it already held 6 it must wake on loss instead.
+
+Rules:
+    TIME-3, TIME-10, END-4, END-10
+
+Status:
+    agreed
+*/
+test the_first_price_left_behind_does_not_wake_the_reader {
+    assert eval read_picked_activity([false, true], [_, 7], [_, _, 9]) == [_, _, 9]
+    assert eval read_picked_activity([false, true], [6, 7], [_, _, 9]) == [6, -1, 9]
+    assert eval count_choices([false, true], [_, 7], [_, _, 9]) == [1, 2, _]
+}
+
+fn permitted_price(price: i64, permit: i64) -> i64
+    expect permit > 0 raises "numeric.out_of_range"
+{
+    when modified(price) && valid([]) { return price }
+}
+
+fn check_selected_price(flag: bool, low: i64, high: i64, permit: i64) -> i64 =>
+    permitted_price(pick_reference(flag, low, high), permit)
+
+/**
+A passive permit is checked on a real loss even when the handler
+requires a tick. A switch between two invalid readings skips it.
+
+Rules:
+    TIME-3, TIME-10, FN-20, END-4, END-5
+
+Status:
+    agreed
+*/
+test a_price_check_distinguishes_silence_from_loss {
+    assert eval check_selected_price([false, true], [_, 7], [_, _, 9], [0, _, 1]) == [_, _, 9]
+    assert raises("numeric.out_of_range") {
+        let trace = eval check_selected_price([false, true], [6, 7], [_, _, 9], [1, 0, 1])
+    }
+}
+
+fn price_or_alarm(price: i64) -> i64 {
+    inject alarm
+    start { schedule(alarm, 1us) }
+    when scheduled() { return -3 }
+    when valid([]) {
+        if valid(price) { return price }
+        return -1
+    }
+}
+
+fn selected_price_or_alarm(flag: bool, low: i64, high: i64) -> i64 =>
+    price_or_alarm(pick_reference(flag, low, high))
+
+/**
+The alarm wins on a quiet switch. Loss of the held 6 wakes
+the price reader and takes precedence over the same alarm.
+
+Rules:
+    TIME-3, TIME-10, TIME-11, CAP-5, END-4
+
+Status:
+    agreed
+*/
+test the_price_reader_loses_only_a_price_it_had {
+    assert eval selected_price_or_alarm([false, true], [_, 7], [_, _, 9]) == [_, -3, 9]
+    assert eval selected_price_or_alarm([false, true], [6, 7], [_, _, 9]) == [6, -1, 9]
+}

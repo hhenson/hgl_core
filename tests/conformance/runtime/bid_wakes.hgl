@@ -1,0 +1,203 @@
+module conformance.runtime part bid_wakes
+
+# ERR-8: a failure ends the captured part. Only a tick of one of its inputs
+# starts a new one, which samples what the inputs hold.
+
+fn bid_rate(lots: i64) -> i64 {
+    when { return 12 // lots }
+}
+
+fn bid_report(total: i64, fault: error) -> i64 {
+    when modified(fault) && valid(fault) {
+        if modified(total) || fault.code != "numeric.division_by_zero" { return -9 }
+        return -1
+    }
+    when modified(total) && valid(total) { return total }
+}
+
+fn bid_reader(rate_now: i64, bids: list<i64>) -> i64 {
+    when valid(rate_now) {
+        if !valid(bids) { return -2 }
+        return rate_now
+    }
+}
+
+fn read_bids(lots: i64, bids: list<i64>) -> i64 =>
+    bid_reader(bid_rate(lots), bids)
+
+fn watch_bids(lots: i64, bids: list<i64>) -> i64 {
+    let line = capture(read_bids, lots, bids)
+    return bid_report(line.value, line.error)
+}
+
+/**
+The rate fails at 1us and ends the reader. At 2us a shrink leaves one
+vacant position. Whether it takes the last bid or finds none, it is no
+tick, so no reader starts and none reports the loss.
+
+Rules:
+    ERR-7, ERR-8, TIME-3, TIME-7, TIME-9, END-4
+
+Status:
+    agreed
+*/
+test a_shrink_after_a_failure_starts_no_reader {
+    assert eval watch_bids(lots: [2, 0], bids: [
+        _, delta<list<i64>>(updated: {1: 7}), delta<list<i64>>(size_modified: 1),
+    ]) == [-2, -1, _]
+    assert eval watch_bids(lots: [2, 0], bids: [
+        _, delta<list<i64>>(size_modified: 2), delta<list<i64>>(size_modified: 1),
+    ]) == [-2, -1, _]
+    assert eval watch_bids(lots: [2, 0], bids: [
+        delta<list<i64>>(updated: {1: 7}), delta<list<i64>>(removed: {1,}),
+        delta<list<i64>>(size_modified: 1),
+    ]) == [6, -1, _]
+}
+
+/**
+A tick of either input starts a new reader, which samples both. With lots
+of 3 it reads the bid that arrived as the rate failed, or finds that bid
+gone. A bid alone starts it on the held 0, and the rate fails again.
+
+Rules:
+    ERR-7, ERR-8, CTRL-2, TIME-3, TIME-9
+
+Status:
+    agreed
+*/
+test a_new_reader_samples_the_bids_it_missed {
+    assert eval watch_bids(lots: [2, 0, _, 3], bids: [
+        _, delta<list<i64>>(updated: {1: 7}),
+    ]) == [-2, -1, _, 4]
+    assert eval watch_bids(lots: [2, 0, _, 3], bids: [
+        _, delta<list<i64>>(updated: {1: 7}), delta<list<i64>>(size_modified: 1),
+    ]) == [-2, -1, _, -2]
+    assert eval watch_bids(lots: [2, 0], bids: [
+        _, _, delta<list<i64>>(updated: {1: 7}),
+    ]) == [-2, -1, -1]
+}
+
+fn bid_alarm(rate_now: i64, bids: list<i64>) -> i64 {
+    inject alarm
+    start { schedule(alarm, 2us) }
+    when scheduled() { return -3 }
+    when valid(rate_now) {
+        if !valid(bids) { return -2 }
+        return rate_now
+    }
+}
+
+fn remind_bidder(lots: i64, bids: list<i64>) -> i64 =>
+    bid_alarm(bid_rate(lots), bids)
+
+fn bid_reminder(lots: i64, bids: list<i64>) -> i64 {
+    let line = capture(remind_bidder, lots, bids)
+    return bid_report(line.value, line.error)
+}
+
+/**
+The alarm asked for 2us ends with the reader at 1us. The reader that
+starts at 3us asks for 5us. There the alarm runs, unless the last bid
+leaves in that cycle: the loss takes the evaluation.
+
+Rules:
+    ERR-7, ERR-8, CTRL-2, TIME-3, TIME-11, END-4, CAP-5
+
+Status:
+    agreed
+*/
+test a_failure_ends_the_alarm_and_a_new_reader_sets_its_own {
+    assert eval bid_reminder(lots: [2, 0], bids: [
+        _, delta<list<i64>>(updated: {1: 7}), delta<list<i64>>(size_modified: 1),
+    ]) == [-2, -1, _]
+    assert eval bid_reminder(lots: [2, 0, _, 3], bids: [
+        delta<list<i64>>(updated: {1: 7}), delta<list<i64>>(removed: {1,}),
+        delta<list<i64>>(size_modified: 1),
+    ]) == [6, -1, _, -2, _, -3]
+    assert eval bid_reminder(lots: [2, 0, _, 3], bids: [
+        _, delta<list<i64>>(updated: {1: 7}), _, _, _, delta<list<i64>>(size_modified: 1),
+    ]) == [-2, -1, _, 4, _, -2]
+}
+
+fn bid_request(rate_now: i64, bids: list<i64>) -> i64 {
+    inject scheduler
+    start { schedule(scheduler, 2us) }
+    when valid(rate_now) {
+        if !valid(bids) {
+            if scheduled() { return -4 }
+            return -2
+        }
+        return rate_now
+    }
+    when scheduled() { return -3 }
+}
+
+fn pending_bid(lots: i64, bids: list<i64>) -> i64 {
+    let inner = capture(bid_request, bid_rate(lots), bids)
+    return inner.value
+}
+
+fn bid_deadline(lots: i64, bids: list<i64>) -> i64 {
+    let line = capture(pending_bid, lots, bids)
+    return bid_report(line.value, line.error)
+}
+
+/**
+The outer failure ends the inner capture and its request for 2us. The
+new reader asks for 5us. A bid lost in that cycle runs the input handler
+with the request still due. With no loss the request runs its own handler.
+
+Rules:
+    ERR-7, ERR-8, CTRL-2, TIME-3, TIME-9, END-4, CAP-4
+
+Status:
+    agreed
+*/
+test a_failure_ends_a_request_inside_another_capture {
+    assert eval bid_deadline(lots: [2, 0], bids: [
+        _, delta<list<i64>>(updated: {1: 7}), delta<list<i64>>(size_modified: 1),
+    ]) == [-2, -1, _]
+    assert eval bid_deadline(lots: [2, 0, _, 3], bids: [
+        _, delta<list<i64>>(updated: {1: 7}), _, _, _, delta<list<i64>>(size_modified: 1),
+    ]) == [-2, -1, _, 4, _, -4]
+    assert eval bid_deadline(lots: [2, 0, _, 3], bids: [
+        _, delta<list<i64>>(size_modified: 2), delta<list<i64>>(size_modified: 1),
+    ]) == [-2, -1, _, -2, _, -3]
+}
+
+/**
+Neither the first reader's deadline at 2us nor the loss of the bid at 3us
+starts a reader. The lots at 4us do, and its own deadline is 6us.
+
+Rules:
+    ERR-7, ERR-8, CTRL-2, TIME-3, TIME-9, END-4, CAP-4, CRUN-4
+
+Status:
+    agreed
+*/
+test neither_time_nor_a_lost_bid_starts_a_new_reader {
+    assert eval bid_deadline(lots: [2, 0, _, _, 3], bids: [
+        _, delta<list<i64>>(updated: {1: 7}), _, delta<list<i64>>(size_modified: 1),
+    ]) == [-2, -1, _, _, -2, _, -3]
+}
+
+/**
+The second failed rate ends a second reader. The bids then change without
+a tick. The next good rate finds what they hold at that time.
+
+Rules:
+    ERR-7, ERR-8, CTRL-2, TIME-3, TIME-9, END-4
+
+Status:
+    agreed
+*/
+test each_failed_rate_ends_a_reader_of_its_own {
+    assert eval watch_bids(lots: [2, 0, 0, _, 3], bids: [
+        _, delta<list<i64>>(size_modified: 2), delta<list<i64>>(updated: {1: 7}),
+        delta<list<i64>>(size_modified: 1),
+    ]) == [-2, -1, -1, _, -2]
+    assert eval watch_bids(lots: [2, 0, 0, _, 3], bids: [
+        _, delta<list<i64>>(updated: {1: 7}), delta<list<i64>>(removed: {1,}),
+        delta<list<i64>>(size_modified: 1),
+    ]) == [-2, -1, -1, _, -2]
+}
