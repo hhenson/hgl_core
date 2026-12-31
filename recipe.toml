@@ -98,6 +98,8 @@ done
 platforms = ["linux", "macos"]
 paths = [
   "scripts/test_*.py",
+  "hgl/core/core.hgl",
+  "spec/mapping.md",
   "scripts/check_case_names.py",
   "scripts/check_spec_accepted.py",
   "scripts/check_test_selection.py",

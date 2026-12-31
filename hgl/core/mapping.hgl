@@ -581,7 +581,7 @@ export operator reduce<L, R, C,
     const commutative: bool = commutative(f),
 >(f: fn(L, R) -> L, items: C, zero: L? = null) -> L
 
-fn reduction_is_valid<V>(value: V) -> bool {
+fn input_is_valid<V>(value: V) -> bool {
     when valid([]) { return valid(value) }
 }
 
@@ -688,7 +688,7 @@ impl fn reduce<V, N, const associative: bool = associative(f)>(
     requires associative && N != 0
 {
     var accumulated = items[0]
-    var has_member = reduction_is_valid(items[0])
+    var has_member = input_is_valid(items[0])
     var waits = no_reduction_waits()
     for i in 1..<N {
         let combined = reduce_tree_pair(f, waits, accumulated, items[i])
@@ -729,7 +729,7 @@ impl fn reduce<L, R, N, const associative: bool = associative(f)>(
 
 fn reduce_ordered_nullable_member<L, R>(f: fn(L, R?) -> L, accumulated: L, member: R) -> L {
     let value = nullable_reduction_member(member, accumulated)
-    return if reduction_is_valid(accumulated) { f(accumulated, value) } else { accumulated }
+    return if input_is_valid(accumulated) { f(accumulated, value) } else { accumulated }
 }
 
 # A nullable combiner over nonnullable members receives every position.
@@ -797,7 +797,7 @@ fn valid_reduction_member<V>(member: V, wake: signal) -> V? =>
 
 fn reduce_tree_nullable_pair<V>(f: fn(V?, V?) -> V?, left: V?, right: V?) -> V? {
     # The next pair waits for the preceding pair to publish, including null.
-    return if reduction_is_valid(left) { f(left, right) } else { left }
+    return if input_is_valid(left) { f(left, right) } else { left }
 }
 
 impl fn reduce<V, N, const associative: bool = associative(f)>(
@@ -940,9 +940,13 @@ impl const fn split_length<T>(arg: T, like: list<T?>) -> i64? => null
 impl const fn split_length<P>(arg: list<P>, like: list<P>) -> i64? => list_length(arg)
 impl const fn split_length<T>(arg: list<T>, like: list<T?>) -> i64? => list_length(arg)
 
-const fn list_length<T>(items: list<T>) -> i64 {
+# For comparison stop at the first position beyond the other length.
+const fn list_length<T>(items: list<T>, limit: i64 = -1) -> i64 {
     var length = 0
-    for item in items { length += 1 }
+    for item in items {
+        if length == limit { return length + 1 }
+        length += 1
+    }
     return length
 }
 
