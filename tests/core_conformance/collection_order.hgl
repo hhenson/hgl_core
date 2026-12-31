@@ -311,3 +311,31 @@ test comparisons_of_collections_lift {
     assert eval set_below(lhs: [{1,}, _], rhs: [{2,}, {2, 3}]) == [false, true]
     assert eval book_differs(lhs: [{"a": 1}, _], rhs: [{"a": 1}, {"a": 2}]) == [false, true]
 }
+
+fn empty_positions(items: list<i64>) -> bool => items == []
+fn empty_members(items: set<i64>) -> bool => items == {,}
+fn empty_entries(items: dict<i64, i64>) -> bool => items == {:}
+
+/**
+Each new position, member or key publishes false again when compared with
+the empty collection.
+
+Rules:
+    OPS-14, OPS-12, FN-6
+
+Status:
+    agreed
+*/
+test growing_collections_compare_with_empty_on_each_tick {
+    assert eval empty_positions(items: [
+        [1], delta<list<i64>>(updated: {1: 2}, size_modified: 2),
+        delta<list<i64>>(updated: {2: 3}, size_modified: 3)
+    ]) == [false, false, false]
+    assert eval empty_members(items: [
+        {1,}, delta<set<i64>>(added: {2,}), delta<set<i64>>(added: {3,})
+    ]) == [false, false, false]
+    assert eval empty_entries(items: [
+        {1: 1}, delta<dict<i64, i64>>(updated: {2: 2}),
+        delta<dict<i64, i64>>(updated: {3: 3})
+    ]) == [false, false, false]
+}

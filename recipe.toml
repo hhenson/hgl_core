@@ -111,6 +111,7 @@ paths = [
   "hgl/**",
   "tests/**",
   "tests.toml",
+  "spec/mapping.md",
   "recipe.toml",
 ]
 cargo_group = "script-tests"
