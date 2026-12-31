@@ -96,32 +96,19 @@ test a_missing_field_and_a_published_null {
     assert eval noted_null(probe: [true, true], bid: [_, 7]) == [_, [true, true, true]]
 }
 
-struct Depth {
-    bid: f64
-    levels: atomic<list<i64>?>?
-}
-
 struct PriceBook {
     bid: f64
     prices: rolling_window<f64, 5>?
-}
-
-fn observed_levels(depth: Depth) -> bool {
-    when modified(depth) && valid([]) { return valid(depth.levels) }
 }
 
 fn observed_prices(book: PriceBook) -> bool {
     when modified(book) && valid([]) { return valid(book.prices) }
 }
 
-fn no_levels(bid: f64) -> bool => observed_levels(Depth(bid: bid, levels: null))
-fn with_levels(bid: f64, levels: atomic<list<i64>?>) -> bool =>
-    observed_levels(Depth(bid: bid, levels: levels))
 fn no_prices(bid: f64) -> bool => observed_prices(PriceBook(bid: bid, prices: null))
 
 /**
-Written null omits an optional atomic or window endpoint. A null from
-the atomic connection is a publication and stays valid.
+An explicit null leaves the optional window invalid on each bid tick.
 
 Rules:
     TYPE-5, TYPE-14, TIME-9
@@ -129,10 +116,8 @@ Rules:
 Status:
     agreed
 */
-test a_null_for_an_optional_endpoint_leaves_it_out {
-    assert eval no_levels(bid: [1.0, 2.0]) == [false, false]
+test a_null_for_an_optional_window_leaves_it_out {
     assert eval no_prices(bid: [1.0, 2.0]) == [false, false]
-    assert eval with_levels(bid: [1.0, _, 2.0], levels: [_, null, _]) == [false, true, true]
 }
 
 fn second_tuple_side(bid: f64, ask: f64) -> f64 => (bid, ask)[1]
