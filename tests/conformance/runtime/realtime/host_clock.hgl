@@ -95,3 +95,28 @@ integration_test a_run_stops_at_its_configurations_end {
     assert counts_up(seen)
     assert never_early(seen, 100ms)
 }
+
+fn again(x: i64) -> bool {
+    inject scheduler, clock
+    when scheduled() { return true }
+    when modified(x) {
+        schedule(scheduler, clock.evaluation_time, on_wall_clock: true)
+    }
+}
+
+/**
+The one input asks for a wall-clock wake at the evaluation time itself.
+The request is dropped with a warning. The recording stays empty even
+though the run leaves time for another cycle.
+
+Rules:
+    CAP-4, TIME-8, TST-17
+
+Status:
+    agreed
+*/
+@timeout(5s)
+integration_test a_wall_clock_wake_at_evaluation_time_is_dropped {
+    let seen = run{length: 500ms} again(x: [7])
+    assert seen == []
+}

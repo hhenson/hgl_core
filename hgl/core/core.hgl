@@ -482,9 +482,7 @@ export const smallest_step: duration = 1us
 An instant before every evaluation time, at which no cycle runs: 1970-01-01T00:00:00Z.
 
 `earliest_start` is `smallest_step` after it. A wake asked of a scheduler
-at `never` is dropped, as one at any time before the evaluation time is,
-but for one asked with `on_wall_clock: true` in a run in real time,
-which is already due and comes in the next cycle.
+at `never` is dropped with a warning even with `on_wall_clock: true`.
 
 Examples:
     ~~~hgl
@@ -787,7 +785,8 @@ evaluation (SOURCE-1).
 | `0s`, in `start` | A wake at the start, the node's first evaluation |
 | Another `duration`: zero outside `start`, or one below zero | Rejected with `schedule.duration_bounds` where the compiler sees its value, a literal or a constant; otherwise the call fails with `schedule.non_positive_duration` |
 | A `datetime` after the current evaluation time | A wake then |
-| A `datetime` before the current evaluation time | Nothing: the wake is dropped, and nothing fails; but asked with `on_wall_clock: true` in a run in real time it is already due, and comes in the next cycle |
+| The current evaluation time in `start` | A wake at the start |
+| A `datetime` before the evaluation time, or at it outside `start` | The wake is dropped with a warning on either clock. The call succeeds |
 
 A scheduler keeps its wakes: `next_scheduled_time` and `is_scheduled`
 read them, and `un_schedule` and `reset` cancel them. An alarm is
@@ -814,13 +813,13 @@ Options:
       `schedule(scheduler, 5s, tag: "poll")`.
     - `on_wall_clock`: a `bool`, false when none is given. In a run in
       real time `true` times the wake on the wall clock, `clock.now`. The
-      request is then measured from the later of the evaluation time and
-      `clock.now`. A `duration` asks for a wake that long after it, and a
-      `datetime` is a time on the wall clock. A wake that is then already
-      due, at or before that time, is not dropped: it comes in the next cycle, at the later of that time and
-      the evaluation time plus `smallest_step`, and in `start` at that
-      time. In simulation it changes nothing. A scheduler takes it, and
-      an alarm does not. Written
+      base for a positive duration is the later of the evaluation time
+      and `clock.now`. A `datetime` names a wall-clock instant. The drops
+      above still apply. If the target is after the evaluation time but
+      the wall clock reaches it by cycle end, the wake comes in the next
+      cycle, at the later of the wall time then and the evaluation time
+      plus `smallest_step`. In simulation it changes nothing.
+      A scheduler takes it, and an alarm does not. Written
       `schedule(scheduler, 5s, on_wall_clock: true)`.
 
 Raises:

@@ -613,3 +613,30 @@ test const_full_comparison_matches_runtime {
     assert eval runtime_compare_f64(lhs: [-0.0], rhs: [0.0]) == [CONST_COMPARE_ZERO]
     assert CONST_COMPARE_ZERO == .equivalent
 }
+
+const fn mixed_difference(n: i64) -> f64 => n - 9007199254740992.0
+const CONST_MIXED_DIFFERENCE: f64 = mixed_difference(9007199254740993)
+
+/**
+Rounding the integer to binary64 first would erase the unit difference
+and lower both the product and the quotient. Constants and lifted calls
+round only the result.
+
+Rules:
+    NUM-1, NUM-2, NUM-8
+
+Status:
+    agreed
+*/
+test mixed_arithmetic_rounds_only_the_result {
+    let n: i64 = 9007199254740993
+    assert folded_f64<CONST_MIXED_DIFFERENCE>() == 1.0
+    assert n + (-9007199254740992.0) == 1.0
+    assert n * 3.0 == 27021597764222980.0
+    assert n / 3.0 == 3002399751580331.0
+    assert eval mixed_difference([n]) == [1.0]
+    assert eval runtime_sub_mixed([9007199254740992.0], [n]) == [-1.0]
+    assert eval runtime_add_mixed([n], [-9007199254740992.0]) == [1.0]
+    assert eval runtime_mul_mixed([n], [3.0]) == [27021597764222980.0]
+    assert eval runtime_div_mixed([n], [3.0]) == [3002399751580331.0]
+}
