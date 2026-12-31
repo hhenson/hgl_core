@@ -13,7 +13,7 @@ list whole (FN-12). A gap in a list of `i64` fails the read and one in
 a list of `f64` gives NaN instead of the null RED-2 calls for.
 The other candidates declare native implementation obligations. The hgraph
 target writes no `map` over a set in a graph yet (hgl-compiler#3895). `hgl/`
-declares `keys`, and not yet `union`, `intersection` or `difference`. The
+declares `keys` and `difference`, and not yet `union` or `intersection`. The
 properties of `add_` and `mul_` are declared under RED-7. The fixed-size
 bodies follow RED-2 for invalid positions and nullable combiners, but that
 they still give a nullable combiner null for a struct, a tuple or a

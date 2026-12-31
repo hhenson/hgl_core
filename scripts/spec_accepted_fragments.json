@@ -1,12 +1,8 @@
 {
   "fragments": {
     "spec/collection-operations.md#1": {
-      "unsupported": "difference is hgl_core#282, and COLL-6's `in` parser gap is hgl-compiler#1339.",
+      "unsupported": "COLL-6's `in` parser gap is hgl-compiler#1339.",
       "diagnostics": [
-        {
-          "code": "name.unknown",
-          "line": 10
-        },
         {
           "code": "type.mismatch",
           "line": 68

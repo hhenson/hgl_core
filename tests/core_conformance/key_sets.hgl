@@ -50,3 +50,191 @@ test dictionary_keys_tick_with_membership {
         delta<set<str>>(removed: {"b", "c"})
     ]
 }
+
+const fn still_open(days: set<str>, closed: set<str>) -> set<str> => difference(days, closed)
+
+/**
+The difference of two ordinary sets has the members the first has and the
+second has not.
+
+A set less itself is empty, and a set less an empty set is that set. Neither
+argument changes.
+
+Rules:
+    SET-3
+
+Status:
+    agreed
+*/
+test difference_of_ordinary_sets {
+    let weekend: set<str> = {"sat", "sun"}
+    let sat: set<str> = {"sat",}
+    let sun: set<str> = {"sun",}
+    let none: set<str> = {,}
+    assert still_open(weekend, sun) == sat
+    assert still_open(sun, weekend) == none
+    assert difference(weekend, weekend) == none
+    assert difference(weekend, none) == weekend
+    assert difference(none, weekend) == none
+    assert weekend == {"sat", "sun"}
+    assert sun == {"sun",}
+}
+
+fn constant_difference() -> set<str> => difference({"mon", "sat"}, {"sat",})
+
+/**
+In a graph, the difference of two ordinary sets is an ordinary set, published
+once as a constant.
+
+Rules:
+    SET-3, GEN-5
+
+Status:
+    agreed
+*/
+test difference_of_constants_in_a_graph {
+    assert eval constant_difference() == [{"mon",}]
+}
+
+fn days_less_closed(closed: set<str>) -> set<str> => difference({"mon", "sat"}, closed)
+
+fn days_less_saturday(days: set<str>) -> set<str> => difference(days, {"sat",})
+
+/**
+An ordinary set beside a connection is a constant of the temporal difference,
+which does not wait for the connection.
+
+With the constant on the left, its members are published in the first cycle.
+A tick of the connection that changes no member of the result is silent.
+
+Rules:
+    SET-3, SET-2, FN-3, TIME-7
+
+Status:
+    agreed
+*/
+test difference_takes_a_constant_beside_a_connection {
+    assert eval days_less_closed(closed: [_, {"sat",}, {"sat", "sun"}, {"sun",}]) == [
+        {"mon", "sat"},
+        delta<set<str>>(removed: {"sat",}),
+        _,
+        delta<set<str>>(added: {"sat",})
+    ]
+    assert eval days_less_saturday(days: [{"mon", "sat"}, {"mon",}, {"mon", "tue"}]) ==
+        [{"mon",}, _, delta<set<str>>(added: {"tue",})]
+}
+
+fn wired_difference(a: set<str>, b: set<str>) -> set<str> => difference(a, b)
+
+fn set_validity(members: set<str>) -> bool {
+    when valid([]) { return valid(members) }
+}
+
+fn difference_validity(a: set<str>, b: set<str>) -> bool => set_validity(difference(a, b))
+
+/**
+While the first set is not valid, the difference is a valid empty set.
+
+The second set's first tick publishes it and wakes a reader. The first set
+then adds the members the second has not. Nothing is published before either
+set is, and a later empty result is silent.
+
+Rules:
+    SET-3, SET-2, TIME-7
+
+Status:
+    agreed
+*/
+test difference_publishes_empty_before_its_first_set {
+    assert eval wired_difference(a: [_, {"mon", "sat"}], b: [{"sat",}, _]) ==
+        [delta<set<str>>(), delta<set<str>>(added: {"mon",})]
+    assert eval difference_validity(a: [_, {"mon", "sat"}], b: [{"sat",}, _]) == [true, true]
+    assert eval wired_difference(a: [_, _, {"mon", "sat"}], b: [_, {"sat",}, _]) ==
+        [_, delta<set<str>>(), delta<set<str>>(added: {"mon",})]
+    assert eval difference_validity(a: [_, _, {"mon", "sat"}], b: [_, {"sat",}, _]) ==
+        [_, true, true]
+    assert eval wired_difference(a: [_, _, {"sat",}], b: [{"sat",}, {"sat", "sun"}, _]) ==
+        [delta<set<str>>()]
+    assert eval difference_validity(a: [_, _, {"sat",}], b: [{"sat",}, {"sat", "sun"}, _]) ==
+        [true]
+}
+
+/**
+While the second set is not valid, the difference has every member of the
+first.
+
+A first set published empty gives a valid empty difference. The second set
+then removes the members both have.
+
+Rules:
+    SET-3, SET-2, TIME-7
+
+Status:
+    agreed
+*/
+test difference_has_the_first_set_before_its_second {
+    assert eval wired_difference(a: [{"mon", "sat"}, _], b: [_, {"sat",}]) ==
+        [{"mon", "sat"}, delta<set<str>>(removed: {"sat",})]
+    assert eval difference_validity(a: [{"mon", "sat"}, _], b: [_, {"sat",}]) == [true, true]
+    assert eval wired_difference(a: [{,}, _], b: [_, {"sat",}]) == [delta<set<str>>()]
+    assert eval difference_validity(a: [{,}, _], b: [_, {"sat",}]) == [true]
+}
+
+/**
+A difference compares its members once in a cycle, after both sets have
+changed.
+
+A member that enters both sets, or leaves both, in one cycle is neither added
+nor removed.
+
+Rules:
+    SET-3, SET-2, TIME-7
+
+Status:
+    agreed
+*/
+test difference_is_silent_when_both_sets_change_alike {
+    assert eval wired_difference(
+        a: [{"mon",}, {"mon", "sat"}, {"mon",}, {"sat",}, {,}],
+        b: [{,}, {"sat",}, {,}, {"sat",}, {,}]
+    ) == [{"mon",}, _, _, delta<set<str>>(removed: {"mon",}), _]
+}
+
+fn withdrawable_set(members: set<i64>, held: bool) -> set<i64> {
+    inject out
+    when {
+        if held { return members }
+        else { invalidate(out) }
+    }
+}
+
+fn withdrawn_difference(a: set<i64>, b: set<i64>, a_held: bool, b_held: bool) -> set<i64> =>
+    difference(withdrawable_set(a, a_held), withdrawable_set(b, b_held))
+
+/**
+A set that is withdrawn is taken as one with no members from that cycle on.
+
+Withdrawing the second set adds the members it kept out. Withdrawing the first
+leaves the difference empty. Restoring the second then changes nothing, and
+restoring the first adds the members the second has not.
+
+Rules:
+    SET-3, SET-2, END-4
+
+Status:
+    agreed
+*/
+test difference_follows_a_withdrawn_set {
+    assert eval withdrawn_difference(
+        a: [{1, 2}, _, _, _, _],
+        b: [{2,}, _, _, _, _],
+        a_held: [true, _, false, _, true],
+        b_held: [true, false, _, true, _]
+    ) == [
+        {1,},
+        delta<set<i64>>(added: {2,}),
+        delta<set<i64>>(removed: {1, 2}),
+        _,
+        delta<set<i64>>(added: {1,})
+    ]
+}

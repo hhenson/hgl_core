@@ -348,21 +348,21 @@ Examples:
     ~~~hgl
     fn sum(left: i64, right: i64) -> i64 => left +{invalid: .identity} right
     fn plain_sum(left: i64, right: i64) -> i64 => left + right
-    fn difference(left: i64, right: i64) -> i64 => left -{invalid: .identity} right
+    fn net(left: i64, right: i64) -> i64 => left -{invalid: .identity} right
 
     assert eval sum(left: [7, _, 9], right: [_, 2, _]) == [7, 9, 11]
     assert eval plain_sum(left: [7, _, 9], right: [_, 2, _]) == [_, 9, 11]
-    assert eval difference(left: [_, 7], right: [2, _]) == [-2, 5]
+    assert eval net(left: [_, 7], right: [2, _]) == [-2, 5]
     ~~~
 
     A null gives way as an operand that is not valid does. Two give null.
 
     ~~~hgl
     fn sum(left: i64?, right: i64?) -> i64? => left +{invalid: .identity} right
-    fn difference(left: i64?, right: i64?) -> i64? => left -{invalid: .identity} right
+    fn net(left: i64?, right: i64?) -> i64? => left -{invalid: .identity} right
 
     assert eval sum(left: [null, 1, null], right: [5, _, null]) == [5, 6, null]
-    assert eval difference(left: [null, 1, null], right: [5, _, null]) == [-5, -4, null]
+    assert eval net(left: [null, 1, null], right: [5, _, null]) == [-5, -4, null]
     ~~~
 
     A null command invalidates a producer's output. Where neither operand
@@ -1894,16 +1894,16 @@ Examples:
         when valid([]) { return [valid(plain), valid(identity)] }
     }
 
-    fn difference(left: i64?, right: i64?) -> i64 =>
+    fn plain_difference(left: i64?, right: i64?) -> i64 =>
         produce(left) - produce(right)
 
     fn identity_difference(left: i64?, right: i64?) -> i64 =>
         produce(left) -{invalid: .identity} produce(right)
 
     fn differences_held(probe: bool, left: i64?, right: i64?) -> list<bool> =>
-        held(difference(left, right), identity_difference(left, right), probe)
+        held(plain_difference(left, right), identity_difference(left, right), probe)
 
-    assert eval difference(left: [7, _, null, 9], right: [_, 2, _, _]) ==
+    assert eval plain_difference(left: [7, _, null, 9], right: [_, 2, _, _]) ==
         [_, 5, _, 7]
     assert eval identity_difference(left: [7, _, null, _], right: [_, 2, _, null]) ==
         [7, 5, -2, _]
