@@ -24,7 +24,7 @@ source is `hgl/`.
 | `cmp_result_name_conversion` | Isolated module (`core_conformance.cmp_result_name_conversion`) checking OPS-12 defaults with a test-scoped string-based `convert(CmpResult) -> i64` |
 | `cmp_result_constant_conversion` | Isolated module (`core_conformance.cmp_result_constant_conversion`) checking OPS-12 defaults with a test-scoped constant `convert(CmpResult) -> i64` |
 | `cmp_result_always_equal` | Isolated module (`core_conformance.cmp_result_always_equal`) checking OPS-12 defaults with a test-scoped `eq_(CmpResult, CmpResult)` returning true |
-| `identity_arithmetic` | Addition and subtraction under the identity policy, null operands, a nullable struct that loses a field, `atomic` operands, ordinary lifting and generic candidates |
+| `identity_arithmetic` | Addition and subtraction under the identity policy, null operands, `atomic` operands, ordinary lifting and generic candidates |
 | `lists` | Append, extend, independence of an earlier list value, and an index outside a list |
 | `slices` | `slice` of a `str`, a `bytes`, a list and a program's type: against Python's slices, ends and steps at the limits of an `i64`, a step of 0, each `closed`, joined `bytes`, and what the lifted call waits for and publishes |
 | `collection_operations` | `len` of lists, fixed lists, sets, dictionaries, `str` and `bytes`, `has` of dictionaries and sets, `remove` on places and node `state`, and lifted `has` and `len` |
