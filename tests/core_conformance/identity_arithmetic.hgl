@@ -506,7 +506,16 @@ test identity_arithmetic_leaves_out_a_null_struct {
 # A null command withdraws its field, so an operand can lose one field and keep
 # the other.
 fn withdrawable_pair(x: i64?, y: i64?) -> IdentityPair? =>
-    IdentityPair(x: identity_operand(x), y: identity_operand(y))
+    as_nullable_pair(IdentityPair(x: identity_operand(x), y: identity_operand(y)))
+
+# Passes each change on, a withdrawn field among them (TIME-7). The hgraph target
+# does not write a connection of `IdentityPair` where `IdentityPair?` is expected
+# yet, so a node does it.
+fn as_nullable_pair(pair: IdentityPair) -> IdentityPair? {
+    inject out
+    when valid(pair) { return pair }
+    when valid([]) { invalidate(out) }
+}
 
 # The field that the cases below withdraw, of the result.
 fn withdrawn_field(value: IdentityPair?) -> i64 {
