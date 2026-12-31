@@ -1,0 +1,173 @@
+module conformance.runtime part lifted_children
+
+struct LabelledPrice {
+    quote: DeskQuote
+}
+
+const fn price_spread(x: DeskQuote) -> f64 => x.ask - x.bid
+const fn pair_spread(x: tuple<str, DeskQuote>) -> f64 => price_spread(x[1])
+const fn tagged_spread(x: tuple<i64, LabelledPrice>) -> f64 => price_spread(x[1].quote)
+
+fn read_pair_spread(x: tuple<str, DeskQuote>) -> f64 {
+    when all_valid(x) { return pair_spread(x) }
+}
+
+/**
+Both positions hold values when the bid arrives. The lift waits for the
+ask. A handler that reads the tuple whole at that first tick fails.
+
+Rules:
+    LIFT-11, FN-11, TIME-1, END-7
+
+Status:
+    agreed
+*/
+test lifting_waits_for_the_ask_inside_a_tuple {
+    assert eval pair_spread(x: [
+        ("a", delta<DeskQuote>(bid: 1.0)),
+        (null, delta<DeskQuote>(ask: 3.0)),
+    ]) == [_, 2.0]
+    assert raises("value.unset_read") {
+        eval read_pair_spread(x: [("a", delta<DeskQuote>(bid: 1.0))])
+    }
+}
+
+/**
+The tuple holds a labelled price. Both the tuple and its second position pass
+their own validity checks before the quote has an ask.
+
+Rules:
+    LIFT-11, FN-11
+
+Status:
+    agreed
+*/
+test lifting_waits_for_a_quote_two_levels_down {
+    assert eval tagged_spread(x: [
+        (1, delta<LabelledPrice>(quote: delta<DeskQuote>(bid: 1.0))),
+        (null, delta<LabelledPrice>(quote: delta<DeskQuote>(ask: 3.0))),
+    ]) == [_, 2.0]
+}
+
+const fn both_spreads(xs: list<DeskQuote, 2>) -> f64 => price_spread(xs[0]) + price_spread(xs[1])
+const fn first_spread(xs: list<DeskQuote>) -> f64 => price_spread(xs[0])
+
+/**
+Both positions are valid. The helper waits for the ask at position zero.
+
+Rules:
+    LIFT-11, FN-11
+
+Status:
+    agreed
+*/
+test lifting_waits_for_each_quote_in_a_fixed_list {
+    assert eval both_spreads(xs: [
+        delta<list<DeskQuote, 2>>(updated: {0: delta<DeskQuote>(bid: 1.0), 1: delta<DeskQuote>(bid: 2.0, ask: 4.0)}),
+        delta<list<DeskQuote, 2>>(updated: {0: delta<DeskQuote>(ask: 3.0)}),
+    ]) == [_, 4.0]
+}
+
+/**
+The only position holds a price with a bid. The ask completes the price.
+
+Rules:
+    LIFT-11, FN-11, FN-12
+
+Status:
+    agreed
+*/
+test lifting_waits_for_a_partial_price_in_a_growing_list {
+    assert eval first_spread(xs: [
+        delta<list<DeskQuote>>(updated: {0: delta<DeskQuote>(bid: 1.0)}),
+        delta<list<DeskQuote>>(updated: {0: delta<DeskQuote>(ask: 3.0)}),
+    ]) == [_, 2.0]
+}
+
+/**
+Position zero holds nothing. The call is admitted and reading the
+list fails because a missing price has no ordinary value.
+
+Rules:
+    LIFT-1, LIFT-11, FN-12, TIME-1
+
+Status:
+    agreed
+*/
+test a_gap_in_a_list_of_whole_prices_fails_the_read {
+    assert raises("value.unset_read") {
+        eval first_spread(xs: [delta<list<DeskQuote>>(updated: {1: delta<DeskQuote>(bid: 1.0, ask: 3.0)})])
+    }
+}
+
+const fn spread_at_a(q: dict<str, DeskQuote>) -> f64 => price_spread(q["a"])
+
+/**
+The helper uses only a. Its new spread waits while b has just a bid.
+Completing b or removing it lets the helper run on the retained spread.
+
+Rules:
+    LIFT-11, FN-11, FN-12
+
+Status:
+    agreed
+*/
+test an_unread_partial_entry_holds_back_the_lift {
+    assert eval spread_at_a(q: [
+        delta<dict<str, DeskQuote>>(updated: {"a": delta<DeskQuote>(bid: 1.0, ask: 3.0)}),
+        delta<dict<str, DeskQuote>>(updated: {"a": delta<DeskQuote>(ask: 5.0), "b": delta<DeskQuote>(bid: 7.0)}),
+        delta<dict<str, DeskQuote>>(updated: {"b": delta<DeskQuote>(ask: 8.0)}),
+    ]) == [2.0, _, 4.0]
+    assert eval spread_at_a(q: [
+        delta<dict<str, DeskQuote>>(updated: {"a": delta<DeskQuote>(bid: 1.0, ask: 3.0)}),
+        delta<dict<str, DeskQuote>>(updated: {"a": delta<DeskQuote>(ask: 5.0), "b": delta<DeskQuote>(bid: 7.0)}),
+        delta<dict<str, DeskQuote>>(removed: {"b",}),
+    ]) == [2.0, _, 4.0]
+}
+
+const fn default_spread(trigger: bool, x: tuple<str, DeskQuote> = ("a", DeskQuote(bid: 1.0, ask: 10.0))) -> f64 =>
+    pair_spread(x)
+
+/**
+The default gives 9 while the tuple is absent. Once the tuple holds
+a partial price the trigger produces nothing until the ask arrives.
+
+Rules:
+    LIFT-11, LIFT-12, FN-11
+
+Status:
+    agreed
+*/
+test a_default_does_not_replace_a_tuple_with_a_partial_price {
+    assert eval default_spread(
+        trigger: [true, true, true],
+        x: [_, ("a", delta<DeskQuote>(bid: 1.0)), (null, delta<DeskQuote>(ask: 3.0))],
+    ) == [9.0, _, 2.0]
+}
+
+struct Sides {
+    bid: f64?
+    ask: f64?
+}
+
+const fn optional_bid(x: tuple<str, Sides>) -> f64 {
+    let bid = x[1].bid
+    if bid == null { return -1.0 }
+    return bid
+}
+
+/**
+The first quote has an ask. Its missing optional bid reads as null.
+
+Rules:
+    LIFT-11, LIFT-13, END-7
+
+Status:
+    agreed
+*/
+test optional_fields_in_a_tuple_allow_an_early_call {
+    assert eval optional_bid(x: [
+        ("a", delta<Sides>(ask: 3.0)),
+        (null, delta<Sides>(bid: 1.0)),
+    ]) == [-1.0, 1.0]
+}
