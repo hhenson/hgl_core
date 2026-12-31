@@ -47,22 +47,12 @@ const fn delta_text_dict<K, V>(values: dict<K, V>) -> str
     return collection_text_dict_parts(parts)
 }
 
-const fn delta_text_has_updates<K, V>(values: dict<K, V>) -> bool {
-    for key, value in values { return true }
-    return false
-}
-
-const fn delta_text_has_members<T>(values: set<T>) -> bool {
-    for member in values { return true }
-    return false
-}
-
 const fn delta_text_changes<K, V>(prefix: str, updated: dict<K, V>, removed: set<K>, size_modified: i64?) -> str {
     var fields: list<str> = []
-    if delta_text_has_updates(updated) {
+    if has_entries(updated) {
         append(fields, "updated: " + delta_text_dict(updated))
     }
-    if delta_text_has_members(removed) {
+    if has_members(removed) {
         append(fields, "removed: " + delta_text_set(removed))
     }
     if size_modified != null {
@@ -188,10 +178,10 @@ impl const fn convert<T>(value: delta<set<T>>) -> str
     requires delta_text_member(T) -> str {
     let prefix = convert<str>(type(value))
     var fields: list<str> = []
-    if delta_text_has_members(value.added) {
+    if has_members(value.added) {
         append(fields, "added: " + delta_text_set(value.added))
     }
-    if delta_text_has_members(value.removed) {
+    if has_members(value.removed) {
         append(fields, "removed: " + delta_text_set(value.removed))
     }
     return prefix + "(" + join{separator: ", "}(fields) + ")"
@@ -254,7 +244,7 @@ impl const fn convert<...Ts{1:*}>(value: delta<tuple<...Ts>>) -> str
     if changed {
         append(fields, "updated: " + delta_text_positions(positions))
     }
-    if delta_text_has_members(value.removed) {
+    if has_members(value.removed) {
         append(fields, "removed: " + delta_text_set(value.removed))
     }
     return convert<str>(type(value)) + "(" + join{separator: ", "}(fields) + ")"

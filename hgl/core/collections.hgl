@@ -407,6 +407,22 @@ const fn without_member<T>(members: set<T>, member: T) -> set<T> {
     return still_marked(held)
 }
 
+# Check for a first item without counting the rest.
+const fn has_positions<T>(values: list<T>) -> bool {
+    for item in values { return true }
+    return false
+}
+
+const fn has_entries<K, V>(values: dict<K, V>) -> bool {
+    for key, value in values { return true }
+    return false
+}
+
+const fn has_members<T>(values: set<T>) -> bool {
+    for member in values { return true }
+    return false
+}
+
 const fn marked<T>(members: set<T>) -> dict<T, bool> {
     var held: dict<T, bool> = {:}
     for member in members { held[member] = true }
