@@ -3,8 +3,9 @@
 Status: OPS-12, OPS-13, OPS-14 and OPS-16 are agreed, and OPS-15 but for its
 sentences that begin "Proposed:". `hgl/` declares OPS-15's candidates for
 tuples, and none for structs yet (hgl_core#753). It declares OPS-12's
-default candidates and OPS-14's candidate for two values typed as one abstract
-struct; it does not yet declare OPS-14's other candidates. Agreed operator
+default candidates and OPS-14's candidates for lists, tuples, sets,
+dictionaries and two values typed as one abstract struct; it does not yet
+declare the one for two values of one concrete struct (hgl_core#957). Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the
 domains of the conversion operator, what each conversion yields, its
@@ -625,7 +626,9 @@ that NaN. A `Tagged<i64>` is no `Tagged<f64>`, so the two are `unordered`
 Executable conformance is planned.
 
 Accepted illustration of the order of values that hold others (OPS-14),
-a fragment with `Point` as above; conformance planned:
+a fragment with `Point` as above. Lists, tuples, sets and dictionaries are
+covered by `core_conformance`'s part `collection_order`; the line of `Point`
+waits on the candidate for a concrete struct:
 
 ```hgl
 test collection_order {
@@ -658,12 +661,14 @@ test collection_order {
 
 Deliberate source rejection, `operator.no_candidate`: `<` of two
 `list<zoned_datetime>`, whose elements have no `compare_`; `==` of the
-two is OPS-2's.
+two is OPS-2's
+(`conformance.language.rejected::list_of_unordered_elements_has_no_order`).
 
 Accepted illustration of the order of two values seen through an abstract
 struct (OPS-14), a fragment. `order` is covered by
-`core_conformance::values_typed_as_one_abstract_struct_compare_by_the_struct_each_holds`;
-`pair_below` waits on the tuple candidate:
+`core_conformance::values_typed_as_one_abstract_struct_compare_by_the_struct_each_holds`,
+and `pair_below` by
+`core_conformance::a_position_compares_by_the_order_of_its_type`:
 
 ```hgl
 abstract struct Leg {}
