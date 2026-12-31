@@ -1,0 +1,68 @@
+module conformance.runtime part element_reads
+
+fn last_character(text: str) -> str => text[-1]
+fn last_octet(data: bytes) -> i64 => data[-1]
+fn character_at(text: str, i: i64) -> str => text[i]
+fn octet_at(data: bytes, i: i64) -> i64 => data[i]
+
+/**
+A constant position lifts with the container. A connected position
+also ticks the result, even when it selects the same element.
+
+Rules:
+    IDX-3, IDX-6, EXPR-7, FN-6
+
+Status:
+    agreed
+*/
+test text_and_octet_reads_tick_with_either_input {
+    assert eval last_character(text: ["ab", _, "cb"]) == ["b", _, "b"]
+    assert eval character_at(text: ["ab", "cb", _, _], i: [-1, _, 1, 0]) ==
+        ["b", "b", "b", "c"]
+
+    let first = convert<bytes>("ab")
+    let second = convert<bytes>("cb")
+    assert eval last_octet(data: [first, _, second]) == [98, _, 98]
+    assert eval octet_at(data: [first, second, _, _], i: [-1, _, 1, 0]) ==
+        [98, 98, 98, 99]
+}
+
+/**
+The node fails when the container shrinks or the position moves outside.
+
+Rules:
+    IDX-3, IDX-6, EXPR-7
+
+Status:
+    agreed
+*/
+test text_and_octet_reads_fail_in_the_out_of_range_cycle {
+    assert raises("value.index_out_of_range") { eval last_character(text: ["a", ""]) }
+    assert raises("value.index_out_of_range") { eval character_at(text: ["a"], i: [0, 1]) }
+    let data = convert<bytes>("a")
+    assert raises("value.index_out_of_range") { eval last_octet(data: [data, convert<bytes>("")]) }
+    assert raises("value.index_out_of_range") { eval octet_at(data: [data], i: [0, -2]) }
+}
+
+const fn read_across_join(left: bytes, right: bytes) -> tuple<i64, i64, i64, i64> {
+    let joined = left + right
+    let flat = contiguous(joined)
+    let cut = len(left)
+    return (joined[cut - 1], joined[cut], flat[cut - 1], flat[cut])
+}
+
+/**
+The octets on either side of a large join agree with a contiguous copy
+wherever the target splits the blocks.
+
+Rules:
+    IDX-3, TYPE-24
+
+Status:
+    agreed
+*/
+test octets_across_a_join_match_the_flat_value {
+    let left = convert<bytes>("a" * 600)
+    let right = convert<bytes>("b" * 600)
+    assert eval read_across_join(left: [left], right: [right]) == [(97, 98, 97, 98)]
+}

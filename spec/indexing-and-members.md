@@ -3,9 +3,10 @@
 Status: IDX-1 through IDX-10 are agreed, with two proposals: the `list.index`
 fixed-list read and write rejection code in IDX-6 and IDX-7 (GEN-33), and the
 write option's name, kind and values (GEN-26).
-`hgl/` exports `getitem_` and `getattr_`, and does not yet declare core's
-candidates for the language's own types or the write identities (`setitem_`
-and `setattr_`). The [accepted](../tests/conformance/language/accepted/date_properties.hgl),
+`hgl/` exports `getitem_` and `getattr_` and declares the `str` and `bytes`
+candidates of `getitem_`. The [accepted](../tests/conformance/language/accepted/element_reads.hgl)
+and [runtime](../tests/conformance/runtime/element_reads.hgl) cases cover
+these reads (IDX-3, IDX-6). The [accepted](../tests/conformance/language/accepted/date_properties.hgl),
 [rejected](../tests/conformance/language/rejected/date_properties.hgl) and
 [runtime](../tests/conformance/runtime/date_properties.hgl) cases cover the
 date and clock properties (IDX-8).
@@ -39,7 +40,14 @@ export operator getitem_<C, K, V>(container: C, key: K) -> V
 export operator getattr_<S, V>(value: S, const name: str) -> V
 ```
 
-and in `hgl/core/slices.hgl`:
+Value candidates in `hgl/native/indexing.hgl`:
+
+```hgl
+native impl const fn getitem_(container: str, key: i64) -> str
+native impl const fn getitem_(container: bytes, key: i64) -> i64
+```
+
+Exported declarations in `hgl/core/slices.hgl`:
 
 ```hgl
 export enum ClosedEnds { begin, end, both, neither }
@@ -65,14 +73,27 @@ export operator slice<S, R>{closed: ClosedEnds = .begin}(sequence: S, begin: i64
   capability (CAP-1, TIME-8), a native type (NATIVE-6), or a `delta<T>`
   (TYPE-16), and `.value` and `.error` of a `result` (ERR-3) or `capture`
   (ERR-7), are the language's own forms and take no candidate (GEN-19).
-- **IDX-3.** Lists and ordinary tuples. Core's value candidate of `getitem_`
-  for a `list<V>` or `list<V, N>` takes an `i64` key `k` and returns the
-  element at `k` (EXPR-7). An index below zero counts from the end (`n + k`).
-  An index outside the list, at or past `n` or below `-n`, fails at runtime
-  with `value.index_out_of_range`; a constant index outside `list<V, N>`
-  rejects where compiled. Core's value candidate for an ordinary tuple takes
-  a constant `i64` index and returns the element at that position (GEN-19,
-  EXPR-7).
+- **IDX-3.** Positions. Core's value candidates of `getitem_` take an
+  `i64` index `k` (EXPR-7). Of `n` elements, 0 selects the first and an
+  index below zero counts from the end (`n + k`).
+
+  | Container | Element |
+  | --- | --- |
+  | `list<V>` or `list<V, N>` | The `V` at that position |
+  | Ordinary tuple | The element at the constant position `k` |
+  | `str` | A `str` of one Unicode scalar value |
+  | `bytes` | The octet as an `i64` from 0 to 255, wherever a block ends (TYPE-24) |
+  | Window | The element of its list, oldest first (TYPE-11) |
+
+  An index at or past `n` or below `-n` is outside the row. A constant
+  index outside `list<V, N>` rejects where compiled. An index outside a
+  tuple rejects with `tuple.index` (GEN-19d). Other out-of-range reads
+  fail at runtime with `value.index_out_of_range`, including constant
+  reads of a `str` or a `bytes`. Every index of an empty `str` or `bytes`
+  fails. Elements of `str` and `bytes` are read-only (GEN-20b).
+
+  The `str` candidate walks the UTF-8 text from its start to find the
+  character. A negative index can require a walk of the whole text.
 - **IDX-4.** Dictionaries. Core's value candidate of `getitem_` for
   `dict<K, V>` is a strict point-in-time read (the language's ERR-6): a
   present key returns its `V`, including a held `null` when `V` is nullable,
@@ -106,16 +127,21 @@ export operator slice<S, R>{closed: ClosedEnds = .begin}(sequence: S, begin: i64
   whatever is declared, and a candidate of `getattr_` or `setattr_` declared
   outside core naming a native type as its first parameter's type rejects
   where declared (GEN-19c, condition 5). The brackets of a list, a
-  dictionary and an ordinary tuple, and the written `getitem_(x, k)` call on
-  one, bind core's candidate whatever is declared (GEN-19d, condition 1): of
-  an ordinary value, of a structural connection and of an atomic one, each as
+  dictionary, an ordinary tuple, a `str`, a `bytes` or a window, and the
+  written `getitem_(x, k)` call on one, bind core's candidate whatever is
+  declared (GEN-19d, condition 1): of an ordinary value, of a structural
+  connection and of an atomic one, each as
   GEN-19a has it. Of a hook's child they call none (GEN-19c). A candidate of
   `getitem_` declared outside core that writes one of those types as its
   first parameter's type rejects where declared (GEN-19d). In
   composition, a structural projection selects the child connection through
   the temporal candidate, or lifts the value candidate (FN-6) where the type
   declares no temporal one; an atomic projection lifts the value candidate
-  (GEN-19, GEN-21). A lifted value candidate follows FN-11 and FN-12: an
+  (GEN-19, GEN-21). A `str`, a `bytes` and a window have no child. An
+  element read lifts the value candidate, using the list's candidate for
+  a window (TYPE-11). Each admitted tick of the container or index gives
+  a tick, even for an equal element. An out-of-range read fails the node
+  in that cycle. A lifted value candidate follows FN-11 and FN-12: an
   input with a declared default or a nullable parameter contract binds its
   default or `null` when invalid on an admitted notification, every other
   input must satisfy ordinary `valid`, silent valid inputs retain their

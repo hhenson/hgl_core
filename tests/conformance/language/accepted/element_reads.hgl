@@ -25,4 +25,25 @@ test text_and_octet_positions_count_from_both_ends {
     assert data[3] == 71
     assert data[-1] == 71 && data[-4] == 80
     assert getitem_(data, -2) == 169
+    assert convert<bytes>{size: 1, invalid: .fail}(255)[0] == 255
+}
+
+/**
+One past either end fails at the read, including a constant index.
+An empty value has no last element.
+
+Rules:
+    IDX-3, EXPR-7
+
+Status:
+    agreed
+*/
+test text_and_octet_reads_outside_the_row_fail {
+    assert raises("value.index_out_of_range") { let lost = "\u{e9}"[1] }
+    assert raises("value.index_out_of_range") { let lost = "\u{e9}"[-2] }
+    assert raises("value.index_out_of_range") { let lost = ""[-1] }
+    let data = convert<bytes>("\u{e9}")
+    assert raises("value.index_out_of_range") { let lost = data[2] }
+    assert raises("value.index_out_of_range") { let lost = data[-3] }
+    assert raises("value.index_out_of_range") { let lost = convert<bytes>("")[-1] }
 }
