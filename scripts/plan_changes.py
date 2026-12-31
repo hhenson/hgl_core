@@ -3,7 +3,6 @@
 import argparse
 import json
 import os
-import re
 import subprocess
 import tempfile
 from collections import Counter
@@ -42,6 +41,7 @@ def history(rev):
     commits = git("rev-list", "--first-parent", "--max-count=7", rev).splitlines()
     if len(commits) != 7:
         raise ValueError("need six landed changes and their base")
+    summaries = []
     for head, base in zip(commits, commits[1:]):
         print("replay", head, "from", base, flush=True)
         with tempfile.TemporaryDirectory() as scratch:
@@ -58,26 +58,35 @@ def history(rev):
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text(git("show", f"{head}:{name}"), encoding="utf-8")
             plan = Plan(root)
-            report(plan, plan.select(changes(base, head)), replay=True)
+            delta = list(changes(base, head))
+            selected = plan.select(delta)
+            report(plan, selected, replay=True)
+            groups = sorted({str(plan.sources[p][0]) for p in selected})
+            scope = "full" if selected == plan.sources.keys() else ", ".join(groups)
+            counts = dict(Counter(s.kind for s in plan.rows(selected)))
+            summaries.append(f"{head} {counts} {scope}")
+    for summary in summaries:
+        print("replay summary", summary)
+
+
+def pull_request_changes():
+    """Only called by the pull-request step. Diff the whole branch, including deletes."""
+    if os.environ.get("HGL_AI_CHANGED_ALL") == "1":
+        return None
+    for main in ("refs/remotes/origin/main", "refs/heads/main"):
+        try:
+            base = git("merge-base", main, "HEAD").strip()
+            return list(changes(base, "HEAD"))
+        except subprocess.CalledProcessError:
+            continue
+    print("main unavailable, using full selection")
+    return None
 
 
 def pack(output):
     plan = Plan(Path("."))
     print("full inventory matches partition", dict(Counter(s.kind for s in plan.sites)))
-    purpose = os.environ.get("HGL_AI_BUILD_PURPOSE")
-    base = os.environ.get("HGL_AI_BUILD_BASE", "")
-    delta = None
-    if not purpose or not base:
-        print("available scope inputs:", sorted(
-            key for key in os.environ if key.startswith("HGL_AI_")
-            and re.search("PURPOSE|BASE|CHANGE|TRIGGER|EVENT", key)))
-    if purpose == "pull-request" and re.fullmatch("[0-9a-f]{40}", base):
-        try:
-            delta = list(changes(base, "HEAD"))
-        except subprocess.CalledProcessError:
-            print("base unavailable, using full selection")
-    else:
-        print("no pull-request base supplied, using full selection")
+    delta = pull_request_changes()
     selected = plan.select(delta)
     report(plan, selected)
     output.write_text(json.dumps(sorted(map(str, selected))), encoding="utf-8")

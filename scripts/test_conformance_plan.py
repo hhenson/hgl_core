@@ -84,19 +84,35 @@ class Selection(unittest.TestCase):
         self.assertTrue(all(s.kind == "rejection" for s in p.rows(paths & p.steps[REJECT])))
 
     def test_pack_scope(self):
+        recipe = tomllib.loads((ROOT / "recipe.toml").read_text())
+        steps = {step["name"]: step for step in recipe["step"]}
+        selector = steps["pull-request-selection"]
+        self.assertEqual(selector["on"], ["pull-request"])
+        self.assertIn("artifacts/pull-request-selection/selection.json", steps["compiler"]["run"])
         path = "tests/conformance/language/accepted/programs/type_identity/reader.hgl"
-        with tempfile.TemporaryDirectory() as scratch, patch.object(plan_changes, "Plan", return_value=self.plan), \
-                patch.object(plan_changes, "report"), patch.object(plan_changes, "changes") as changes, \
-                patch.dict(os.environ, HGL_AI_BUILD_BASE="a"*40), patch("builtins.print"):
+        with (tempfile.TemporaryDirectory() as scratch,
+              patch.object(plan_changes, "Plan", return_value=self.plan),
+              patch.object(plan_changes, "report"),
+              patch.object(plan_changes, "git") as git,
+              patch.dict(os.environ, HGL_AI_CHANGED_ALL="0"),
+              patch("builtins.print")):
             output = Path(scratch) / "selection.json"
-            changes.return_value = [("A", path, None)]
-            for purpose in ("landing-group", "main", "night", "release", "pull-request"):
-                os.environ["HGL_AI_BUILD_PURPOSE"] = purpose
-                plan_changes.pack(output)
-                selected = set(map(Path, json.loads(output.read_text())))
-                expected = self.plan.select(changes.return_value if purpose == "pull-request" else None)
-                self.assertEqual(selected, expected)
-            changes.assert_called_once_with("a"*40, "HEAD")
+            git.side_effect = ["a"*40 + "\n", f"A\0{path}\0"]
+            plan_changes.pack(output)
+            selected = set(map(Path, json.loads(output.read_text())))
+            self.assertEqual(selected, self.plan.select([("A", path, None)]))
+            self.assertEqual(git.call_args.args[-3:], ("a"*40, "HEAD", "--"))
+            os.environ["HGL_AI_CHANGED_ALL"] = "1"
+            plan_changes.pack(output)
+            self.assertEqual(set(map(Path, json.loads(output.read_text()))), self.plan.sources.keys())
+
+    def test_partial_program_fails(self):
+        with tempfile.TemporaryDirectory() as scratch, patch.object(run_conformance, "Plan", return_value=self.plan):
+            path = Path(scratch) / "selection.json"
+            for paths in ([], ["tests/conformance/runtime/unused_nodes.hgl"]):
+                path.write_text(json.dumps(paths))
+                with self.assertRaises(ValueError):
+                    run_conformance.run(argparse.Namespace(selection=path, step=CPP))
 
     def test_run_output_reuses_keep(self):
         with tempfile.TemporaryDirectory() as scratch, patch.dict(os.environ, HGL_AI_BUILD_DIR=scratch), \
@@ -140,6 +156,13 @@ class Evidence(unittest.TestCase):
                     good.replace("works", "other")]:
             with self.assertRaises(ValueError):
                 check_report(sites, bad)
+
+    def test_example_identity(self):
+        sites = [Site(Path("a.hgl"), 3, "example", "a::fn#example-2")]
+        good = "passed executable a::fn#example-2\n"
+        check_report(sites, good)
+        with self.assertRaises(ValueError):
+            check_report(sites, good.replace("example-2", "example-1"))
 
     def test_gap_reason(self):
         text = ("not run executable a::works\n    a.hgl:3:2: the hgraph target does not write X yet\n"

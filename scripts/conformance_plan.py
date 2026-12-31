@@ -25,10 +25,16 @@ class Site(NamedTuple):
         return f"{self.path}:{self.line} {self.kind} {self.name}"
 
 
-def examples(path, text):
+def examples(path, text, overloads):
     """SDOC-9. Count only runnable fences in an Examples section."""
+    if "Examples:" not in text:
+        return
+    module = mapping.module_name(text, path)
+    declarations = mapping.declarations(text, mapping.blank_noncode(text))
     for comment in re.finditer(r"/\*\*(.*?)\*/", text, re.S):
         indent = None
+        number = 0
+        qualified = None
         for offset, line in enumerate(comment[1].splitlines(), mapping.line_at(text, comment.start())):
             if not line.strip():
                 continue
@@ -37,8 +43,24 @@ def examples(path, text):
                 indent = None
             if line.strip() == "Examples:":
                 indent = depth
-            elif indent is not None and line.strip() in ("~~~hgl", "```hgl"):
-                yield Site(path, offset, "example", f"example@{offset}")
+            elif indent is not None and line.strip().removesuffix(" no-run") in ("~~~hgl", "```hgl"):
+                number += 1
+                if line.strip().endswith(" no-run"):
+                    continue
+                if qualified is None:
+                    # Members use the enclosing type and their own name.
+                    following = text[comment.end():].lstrip()
+                    member = re.match(r"(\w+)\s*[:,=]", following)
+                    if member:
+                        owner = next(d for d in reversed(declarations) if d.start < comment.start())
+                        name = f"{owner.name}.{member[1]}"
+                    else:
+                        name = next(d.name for d in declarations if d.start >= comment.end())
+                    qualified = f"{module}::{name}"
+                    overloads[qualified] += 1
+                    if overloads[qualified] > 1:
+                        qualified += f"~{overloads[qualified]}"
+                yield Site(path, offset, "example", f"{qualified}#example-{number}")
 
 
 def compare(expected, actual):
@@ -67,8 +89,13 @@ class Plan:
                  "rejection" if c.suite == "language_rejected" else "executable", c.name)
             for c in cases if c.suite != "runtime_realtime"
         ]
-        for path, (_, text) in self.sources.items():
-            self.sites.extend(examples(path, text))
+        overloads = Counter()
+        def part(item):
+            header = re.search(r"(?m)^module core part (\w+)", item[1][1])
+            return header[1] if header else ""
+
+        for path, (_, text) in sorted(self.sources.items(), key=part):
+            self.sites.extend(examples(path, text, overloads))
 
         self.outputs = streams.load_expectations(root / streams.EXPECTATIONS)
         wanted = {case.name for case in self.outputs}

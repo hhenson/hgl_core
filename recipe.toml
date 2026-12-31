@@ -121,11 +121,26 @@ time = "10m"
 parser = "lines"
 needs = ["tool:python3", "tool:git"]
 
+# Only this step may narrow a test pack. All other builds omit its artifact.
+[[step]]
+name = "pull-request-selection"
+on = ["pull-request"]
+run = 'python3 -B scripts/plan_changes.py --pack "$HGL_AI_BUILD_DIR/selection.json"'
+platforms = ["linux", "macos"]
+cargo_group = "pull-request-selection"
+parallel_safe = true
+memory_per_job_mib = 256
+memcap_gb = 2
+time = "10m"
+parser = "lines"
+artifacts = ["$HGL_AI_BUILD_DIR/selection.json"]
+needs = ["tool:python3", "tool:git"]
+
 [[step]]
 name = "compiler"
 # Builds the pinned hgl and packs what the steps of tests.toml read beyond tests/ and
 # scripts/. It does not run hgl.
-#   hgl.tar  hgl/, the compiler, its list of unsupported cases and the selection and wrappers
+#   hgl.tar  hgl/, the compiler, its list of unsupported cases and wrappers
 #   sdk.tar  the hgraph SDK of the compiler's tag
 # v2 keeps the compiler by its pin under $XDG_CACHE_HOME. A v3 step cannot write there,
 # so each build compiles it, as v2's macOS builds do. It needs no `flock`, which v2's step
@@ -172,18 +187,17 @@ exec "$@"' > "$t/with-sdk"
 # The tester starts only programs of the pack, so python3 needs a script in front of it.
 printf '%s\n' '#!/bin/sh
 exec python3 -B scripts/check_open_calls.py toolchain/bin/hgl' > "$t/core-bodies"
-python3 -B scripts/plan_changes.py --pack "$t/selection.json"
 printf '%s\n' '#!/bin/sh
-exec python3 -B scripts/run_conformance.py "$@" --selection toolchain/selection.json' > "$t/conformance"
+exec python3 -B scripts/run_conformance.py "$@" --selection artifacts/pull-request-selection/selection.json' > "$t/conformance"
 chmod +x "$t/with-sdk" "$t/conformance" "$t/core-bodies"
 tar -cf "$HGL_AI_BUILD_DIR/hgl.tar" hgl -C "$pack" \
-  toolchain/bin toolchain/unsupported_cases.toml toolchain/with-sdk toolchain/conformance toolchain/selection.json \
+  toolchain/bin toolchain/unsupported_cases.toml toolchain/with-sdk toolchain/conformance \
   toolchain/core-bodies
 tar -cf "$HGL_AI_BUILD_DIR/sdk.tar" -C "$pack" toolchain/sdk
 # Check both archives before collection. The builder fails the step if a file
 # exceeds the remaining artifact budget (hgl-ai#3897).
 tar -tf "$HGL_AI_BUILD_DIR/hgl.tar" hgl toolchain/bin/hgl toolchain/unsupported_cases.toml \
-  toolchain/with-sdk toolchain/conformance toolchain/selection.json toolchain/core-bodies >/dev/null
+  toolchain/with-sdk toolchain/conformance toolchain/core-bodies >/dev/null
 tar -tf "$HGL_AI_BUILD_DIR/sdk.tar" toolchain/sdk/hgl-sdk.txt >/dev/null
 rm -rf "$src" "$target" "$pack"
 '''
@@ -196,4 +210,4 @@ time = "30m"
 parser = "lines"
 artifacts = ["$HGL_AI_BUILD_DIR/hgl.tar", "$HGL_AI_BUILD_DIR/sdk.tar"]
 patterns = { error = ['^error(\[[A-Za-z0-9]+\])?: .+$', '^cargo: error: .+$'], warning = ['^warning: .+$'] }
-needs = ["tool:python3", "tool:cargo", "tool:git", "tool:tar", "sdk:hgraph-sdks", "sdk:hgraph-deps", "git:compiler", "git:core"]
+needs = ["tool:cargo", "tool:git", "tool:tar", "sdk:hgraph-sdks", "sdk:hgraph-deps", "git:compiler", "git:core"]

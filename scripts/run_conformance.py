@@ -36,41 +36,31 @@ def check_report(sites, text):
     rows = parse_case_lines(text)
     if any(outcome == "FAILED" for outcome, _, _ in rows):
         raise ValueError("failed case")
+    actual = [(kind, name.split()[0] if kind == "rejection" and ".hgl:" in name else name)
+              for _, kind, name in rows]
+    reported = set(actual)
     expected = []
     for site in sites:
         if site.kind == "output":
             continue
-        if site.kind == "example":
-            continue
+        kind = "executable" if site.kind == "example" else site.kind
         identity = site.name
-        if site.kind == "rejection" and not any(
-                kind == "rejection" and name == identity for _, kind, name in rows):
+        if kind == "rejection" and (kind, identity) not in reported:
             identity = f"{site.path}:{site.line}"
-        expected.append((site.kind, identity))
-
-    named = set(expected)
-    actual = []
-    examples = []
-    for _, kind, name in rows:
-        if kind == "rejection" and ".hgl:" in name:
-            name = name.split()[0]
-        if kind == "executable" and (kind, name) not in named:
-            examples.append(name)
-        else:
-            actual.append((kind, name))
-    if len(examples) != sum(s.kind == "example" for s in sites) or len(set(examples)) != len(examples):
-        raise ValueError(f"unexpected example inventory ({len(examples)} reported): {examples[:5]}")
-    if expected or actual or not examples:
-        compare(expected, actual)
+        expected.append((kind, identity))
+    compare(expected, actual)
 
 
 def run(args):
     plan = Plan(Path("."))
     selected = set(plan.sources)
-    if args.selection:
-        selected = set(map(Path, json.loads(args.selection.read_text(encoding="utf-8"))))
-        if not plan.rows(selected) or selected - plan.sources.keys():
+    if args.selection and args.selection.is_file():
+        paths = json.loads(args.selection.read_text(encoding="utf-8"))
+        selected = set(map(Path, paths))
+        if not plan.rows(selected) or selected - plan.sources.keys() or len(paths) != len(selected):
             raise ValueError("empty or invalid pack selection")
+        if selected != plan.expand({plan.sources[p][0] for p in selected}):
+            raise ValueError("partial program in pack selection")
     step = args.step
     paths = plan.steps[step] & selected
     mac = sys.platform == "darwin"
