@@ -547,19 +547,23 @@ test identity_arithmetic_drops_a_withdrawn_field_of_a_nullable_struct {
     assert eval withdrawn_left_sum(
         x: [1, _, _, _, _],
         y: [_, 2, null, _, 5],
-        other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _]) == [20, 22, 20, 40, 45]
+        other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _]) ==
+        [20, 22, 20, 40, 45]
     assert eval withdrawn_right_sum(
         other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _],
         x: [1, _, _, _, _],
-        y: [_, 2, null, _, 5]) == [20, 22, 20, 40, 45]
+        y: [_, 2, null, _, 5]) ==
+        [20, 22, 20, 40, 45]
     assert eval withdrawn_left_difference(
         x: [1, _, _, _, _],
         y: [_, 2, null, _, 5],
-        other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _]) == [-20, -18, -20, -40, -35]
+        other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _]) ==
+        [-20, -18, -20, -40, -35]
     assert eval withdrawn_right_difference(
         other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _],
         x: [1, _, _, _, _],
-        y: [_, 2, null, _, 5]) == [20, 18, 20, 40, 35]
+        y: [_, 2, null, _, 5]) ==
+        [20, 18, 20, 40, 35]
     # `y` is withdrawn in the cycle in which the other operand ticks.
     assert eval withdrawn_left_sum(
         x: [1, _],

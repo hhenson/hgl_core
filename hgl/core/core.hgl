@@ -4478,7 +4478,7 @@ impl fn sum_of_present<T>(lhs: T?, rhs: T?) -> T?
     sum_of_valid(lhs, rhs)
 impl fn sum_of_present<T>(lhs: T?, rhs: T?) -> T?
     requires whole_if_all_valid(T) -> T && sum_unless_null(T?, T?) -> T? =>
-    sum_of_whole(lhs, rhs, last_not_null(lhs), last_not_null(rhs), 0)
+    sum_of_whole(last_not_null(lhs), last_not_null(rhs), 0, lhs, rhs)
 impl fn sum_of_present<T, E>(lhs: result<T, E>, rhs: result<T, E>) -> result<T, E>
     requires sum_unless_null(result<T, E>, result<T, E>) -> result<T, E> =>
     sum_of_valid(lhs, rhs)
@@ -4505,9 +4505,10 @@ const fn whole_operand<T>(is_null: bool, held: result<T, error>) -> result<T?, e
 # `left` and `right` hold what `last_not_null` gives of `lhs` and `rhs`. Their
 # one position is read at an index worked out at run time, so the read is
 # checked there. The pinned compiler rejects `all_valid(lhs)` for a `T?`, also
-# under `T in struct` (`endpoint.argument`).
+# under `T in struct` (`endpoint.argument`). A `T?` may be omitted, so `lhs` and
+# `rhs` come last (`default.order`).
 fn sum_of_whole<T>(
-    lhs: T?, rhs: T?, left: list<T, 1>, right: list<T, 1>, const position: i64) -> T?
+    left: list<T, 1>, right: list<T, 1>, const position: i64, lhs: T?, rhs: T?) -> T?
     requires sum_unless_null(T?, T?) -> T? {
     inject out
     when valid([]) {
@@ -4567,7 +4568,7 @@ impl fn difference_of_present<T>(lhs: T?, rhs: T?) -> T?
 impl fn difference_of_present<T>(lhs: T?, rhs: T?) -> T?
     requires whole_if_all_valid(T) -> T
         && difference_unless_null(T?, T?) -> T? && negation_unless_null(T?) -> T? =>
-    difference_of_whole(lhs, rhs, last_not_null(lhs), last_not_null(rhs), 0)
+    difference_of_whole(last_not_null(lhs), last_not_null(rhs), 0, lhs, rhs)
 impl fn difference_of_present<T, E>(lhs: result<T, E>, rhs: result<T, E>) -> result<T, E>
     requires difference_unless_null(result<T, E>, result<T, E>) -> result<T, E>
         && negation_unless_null(result<T, E>) -> result<T, E> =>
@@ -4583,7 +4584,7 @@ fn difference_of_valid<T>(lhs: T, rhs: T) -> T
 }
 
 fn difference_of_whole<T>(
-    lhs: T?, rhs: T?, left: list<T, 1>, right: list<T, 1>, const position: i64) -> T?
+    left: list<T, 1>, right: list<T, 1>, const position: i64, lhs: T?, rhs: T?) -> T?
     requires difference_unless_null(T?, T?) -> T? && negation_unless_null(T?) -> T? {
     inject out
     when valid([]) {
