@@ -93,20 +93,21 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             set(entries),
         )
         self.assertEqual(check_spec_accepted.manifest_errors(fragments, entries), [])
-        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 10)
+        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 9)
         self.assertEqual(sum(entry.scope is not None for entry in entries.values()), 7)
         self.assertIn("hgl_core#185", entries["spec/indexing-and-members.md#3"].unsupported)
         self.assertEqual(
             entries["spec/indexing-and-members.md#3"].diagnostics,
             (check_spec_accepted.ExpectedDiagnostic("name.unknown", 28),),
         )
-        self.assertIn("hgl_core#198", entries["spec/scalar-operators.md#5"].unsupported)
+        self.assertIn("hgl_core#957", entries["spec/scalar-operators.md#4"].unsupported)
         self.assertEqual(
-            entries["spec/scalar-operators.md#5"].diagnostics,
-            (check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 14),),
+            entries["spec/scalar-operators.md#4"].diagnostics,
+            (check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 11),),
         )
         self.assertEqual(entries["spec/indexing-and-members.md#3"].supported_excludes, (28,))
-        self.assertEqual(entries["spec/scalar-operators.md#5"].supported_excludes, (14, 25))
+        self.assertEqual(entries["spec/scalar-operators.md#4"].supported_excludes, (11,))
+        self.assertNotIn("spec/scalar-operators.md#5", entries)
         self.assertNotIn("spec/value-function-lifting.md#3", entries)
         self.assertIn("spec/temporal-endpoints.md#1", entries)
         for location, links in {
@@ -119,16 +120,9 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         self.assertEqual(len(entries["spec/collection-operations.md#1"].diagnostics), 17)
         self.assertEqual(len(entries["spec/compound-assignment.md#1"].diagnostics), 9)
         self.assertEqual(len(entries["spec/diagnostics.md#1"].diagnostics), 1)
-        self.assertEqual(len(entries["spec/scalar-operators.md#4"].diagnostics), 16)
         self.assertIn(
             check_spec_accepted.ExpectedDiagnostic("syntax.expected_token", 68),
             entries["spec/collection-operations.md#1"].diagnostics,
-        )
-        self.assertEqual(
-            entries["spec/scalar-operators.md#4"].diagnostics.count(
-                check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 18)
-            ),
-            2,
         )
 
     def test_discovery_skips_blank_lines_and_rejects_non_label_prose(self):

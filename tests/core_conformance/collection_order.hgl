@@ -7,13 +7,13 @@ struct Priority {
 
 impl const fn compare_(lhs: Priority, rhs: Priority) -> CmpResult => rhs.level <=> lhs.level
 
-# It has an `==` of its own and no order.
+# It compares by its name alone, so two that differ in `at` can be equal.
 struct Alias {
     name: str
     at: zoned_datetime
 }
 
-impl const fn eq_(lhs: Alias, rhs: Alias) -> bool => lhs.name == rhs.name
+impl const fn compare_(lhs: Alias, rhs: Alias) -> CmpResult => lhs.name <=> rhs.name
 
 abstract struct Token {
     id: i64
@@ -249,8 +249,9 @@ test size_orders_dictionaries {
 }
 
 /**
-A dictionary's value counts by the `==` of its type and needs no order: a
-program's `eq_`, a nullable's and a `zoned_datetime`'s.
+A dictionary's value counts by the `==` of its type, which reads a program's
+`compare_` where it declares one. A type with no order will do: a nullable and
+a `zoned_datetime`.
 
 Rules:
     OPS-14, OPS-12, GEN-16
@@ -263,7 +264,9 @@ test a_dictionary_value_counts_by_its_equality {
     let utc = @2026-09-03T08:30+00:00[UTC]
     let first: dict<i64, Alias> = {1: Alias(name: "a", at: london)}
     let second: dict<i64, Alias> = {1: Alias(name: "a", at: utc)}
+    let other: dict<i64, Alias> = {1: Alias(name: "b", at: london)}
     assert (first <=> second) == .equivalent && first == second
+    assert (first <=> other) == .unordered && first != other
     let absent: dict<i64, i64?> = {1: null}
     let held: dict<i64, i64?> = {1: 1}
     assert (absent <=> absent) == .equivalent
