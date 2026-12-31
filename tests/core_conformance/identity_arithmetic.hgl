@@ -508,32 +508,33 @@ test identity_arithmetic_leaves_out_a_null_struct {
 fn withdrawable_pair(x: i64?, y: i64?) -> IdentityPair? =>
     IdentityPair(x: identity_operand(x), y: identity_operand(y))
 
-fn withdrawn_left_sum(x: i64?, y: i64?, other: IdentityPair?) -> IdentityPair? =>
-    withdrawable_pair(x, y) +{invalid: .identity} other
-fn withdrawn_right_sum(other: IdentityPair?, x: i64?, y: i64?) -> IdentityPair? =>
-    other +{invalid: .identity} withdrawable_pair(x, y)
-fn withdrawn_left_difference(x: i64?, y: i64?, other: IdentityPair?) -> IdentityPair? =>
-    withdrawable_pair(x, y) -{invalid: .identity} other
-fn withdrawn_right_difference(other: IdentityPair?, x: i64?, y: i64?) -> IdentityPair? =>
-    other -{invalid: .identity} withdrawable_pair(x, y)
-
-fn withdrawable_validity(value: IdentityPair?) -> bool {
-    when valid([]) { return valid(value) }
+# The field that the cases below withdraw, of the result.
+fn withdrawn_field(value: IdentityPair?) -> i64 {
+    let present = not_null(value)
+    return present.y
 }
 
+fn withdrawn_left_sum(x: i64?, y: i64?, other: IdentityPair?) -> i64 =>
+    withdrawn_field(withdrawable_pair(x, y) +{invalid: .identity} other)
+fn withdrawn_right_sum(other: IdentityPair?, x: i64?, y: i64?) -> i64 =>
+    withdrawn_field(other +{invalid: .identity} withdrawable_pair(x, y))
+fn withdrawn_left_difference(x: i64?, y: i64?, other: IdentityPair?) -> i64 =>
+    withdrawn_field(withdrawable_pair(x, y) -{invalid: .identity} other)
+fn withdrawn_right_difference(other: IdentityPair?, x: i64?, y: i64?) -> i64 =>
+    withdrawn_field(other -{invalid: .identity} withdrawable_pair(x, y))
+
 fn withdrawn_sum_validity(x: i64?, y: i64?, other: IdentityPair?) -> bool =>
-    withdrawable_validity(withdrawn_left_sum(x, y, other))
+    identity_validity(withdrawn_left_sum(x, y, other))
 fn withdrawn_difference_validity(x: i64?, y: i64?, other: IdentityPair?) -> bool =>
-    withdrawable_validity(withdrawn_left_difference(x, y, other))
+    identity_validity(withdrawn_left_difference(x, y, other))
 
 /**
-Under `invalid: .identity` a nullable struct that was whole and loses a field is
-left out until it is whole again. The result is what the other operand alone
-gives, also when that one ticks later, and holds nothing of the withdrawn value.
-Where the other has no value, the result is invalid.
+Under `invalid: .identity` a nullable struct that was whole and loses its `y`
+gives nothing for `y`. The result has the `y` of the other operand alone, also
+when that one ticks later, and none where the other has none.
 
-In the first four cases the operand has one field, then both, then loses one.
-Then the other operand ticks, and last the field returns.
+The cases read `y` alone. The `x` that is left counts by OPS-9, and core leaves
+the whole operand out until it adds part by part (hgl_core#747).
 
 Rules:
     OPS-9, END-4, TADD-3, TIME-1, TIME-9
@@ -541,53 +542,35 @@ Rules:
 Status:
     agreed
 */
-test identity_arithmetic_leaves_out_a_nullable_struct_that_loses_a_field {
+test identity_arithmetic_drops_a_withdrawn_field_of_a_nullable_struct {
+    # `y` arrives, is withdrawn, the other operand ticks, and `y` returns.
     assert eval withdrawn_left_sum(
         x: [1, _, _, _, _],
         y: [_, 2, null, _, 5],
-        other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _]) == [
-        IdentityPair(x: 10, y: 20),
-        IdentityPair(x: 11, y: 22),
-        IdentityPair(x: 10, y: 20),
-        IdentityPair(x: 30, y: 40),
-        IdentityPair(x: 31, y: 45),
-    ]
+        other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _]) == [20, 22, 20, 40, 45]
     assert eval withdrawn_right_sum(
         other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _],
         x: [1, _, _, _, _],
-        y: [_, 2, null, _, 5]) == [
-        IdentityPair(x: 10, y: 20),
-        IdentityPair(x: 11, y: 22),
-        IdentityPair(x: 10, y: 20),
-        IdentityPair(x: 30, y: 40),
-        IdentityPair(x: 31, y: 45),
-    ]
+        y: [_, 2, null, _, 5]) == [20, 22, 20, 40, 45]
     assert eval withdrawn_left_difference(
         x: [1, _, _, _, _],
         y: [_, 2, null, _, 5],
-        other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _]) == [
-        IdentityPair(x: -10, y: -20),
-        IdentityPair(x: -9, y: -18),
-        IdentityPair(x: -10, y: -20),
-        IdentityPair(x: -30, y: -40),
-        IdentityPair(x: -29, y: -35),
-    ]
+        other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _]) == [-20, -18, -20, -40, -35]
     assert eval withdrawn_right_difference(
         other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _],
         x: [1, _, _, _, _],
-        y: [_, 2, null, _, 5]) == [
-        IdentityPair(x: 10, y: 20),
-        IdentityPair(x: 9, y: 18),
-        IdentityPair(x: 10, y: 20),
-        IdentityPair(x: 30, y: 40),
-        IdentityPair(x: 29, y: 35),
-    ]
-    # The field is withdrawn in the cycle in which the other operand ticks.
+        y: [_, 2, null, _, 5]) == [20, 18, 20, 40, 35]
+    # `y` is withdrawn in the cycle in which the other operand ticks.
     assert eval withdrawn_left_sum(
         x: [1, _],
         y: [2, null],
-        other: [IdentityPair(x: 10, y: 20), IdentityPair(x: 30, y: 40)]) ==
-        [IdentityPair(x: 11, y: 22), IdentityPair(x: 30, y: 40)]
+        other: [IdentityPair(x: 10, y: 20), IdentityPair(x: 30, y: 40)]) == [22, 40]
+    # The other operand is null when `y` is withdrawn.
+    assert eval withdrawn_left_sum(
+        x: [1, _, _, _],
+        y: [2, _, null, _],
+        other: [IdentityPair(x: 10, y: 20), null, _, IdentityPair(x: 30, y: 40)]) ==
+        [22, 2, _, 40]
     assert eval withdrawn_sum_validity(x: [1, _, _], y: [2, null, 5], other: []) ==
         [true, false, true]
     assert eval withdrawn_difference_validity(x: [1, _, _], y: [2, null, 5], other: []) ==
