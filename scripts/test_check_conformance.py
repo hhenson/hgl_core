@@ -1015,13 +1015,18 @@ class ConformanceCheckTest(unittest.TestCase):
                 "    state last: i64 = 0\n"
                 "    limit = amount\n"
                 "}"
+            )
+            + documented(
+                "native adaptor socket{host: str} serves\n"
+                '    # expect-error(name, "name.unknown")\n'
+                "    missing_wire<i64>"
             ),
         )
         cases, errors = check_conformance.read_cases(self.root)
         self.assertEqual(errors, [])
         self.assertEqual(
             [c.declaration.name for c in cases if c.suite == "language_rejected"],
-            ["prices", "desk"],
+            ["prices", "desk", "socket"],
         )
 
     def test_constant_rejection_comment_metadata(self):

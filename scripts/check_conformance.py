@@ -282,7 +282,7 @@ def declarations(text, clean):
         blocks = []
         expression = kind in {
             "const", "instantiate", "use", "operator",
-            "feed", "subscribe", "request", "publish", "channel",
+            "feed", "subscribe", "request", "publish", "channel", "native adaptor",
         } or ("native" in kind and kind.endswith("fn"))
         parentheses = 0
         brackets = 0

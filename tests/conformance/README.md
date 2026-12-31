@@ -50,8 +50,9 @@ share. These are the five in `runtime/fallible_reads.hgl`, the one in
 `whole_struct_is_held_once` and `explicit_struct_read_sees_assigned_place` in
 `runtime/struct_iteration.hgl`, and
 `generic_specializations_use_one_list_type` in `runtime/unbounded_lists.hgl`,
-and `same_place_copyout`, `same_root_nested_places` and
-`list_bool_element_mutation` in `runtime/var_places.hgl`.
+`same_place_copyout`, `same_root_nested_places` and
+`list_bool_element_mutation` in `runtime/var_places.hgl`, and `typed_value`,
+`listed_value` and `named_value` in `runtime/member_reads.hgl`.
 A coverage report lists these allowances rather than hiding them in the
 language count.
 

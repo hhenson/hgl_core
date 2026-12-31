@@ -277,3 +277,77 @@ test only_a_switch_samples_every_held_entry {
         {1: 513, 2: 320},
     ]
 }
+
+fn quote_for_key(x: i64) -> list<i64, 2> {
+    when {
+        if x < 0 { return delta<list<i64, 2>>(updated: {1: -x}) }
+        return delta<list<i64, 2>>(updated: {0: x})
+    }
+}
+
+fn mapped_quote(book: dict<i64, i64>, k: i64) -> list<i64, 2> => map(quote_for_key, book)[k]
+fn mapped_bid(book: dict<i64, i64>, k: i64) -> i64 => map(quote_for_key, book)[k][0]
+
+/**
+A change of key samples the held bid and the new ask together.
+A repeat of that key then stays quiet. The next equal ask ticks alone.
+
+Rules:
+    EXPR-7, MAP-7, MAP-10, TIME-10
+
+Status:
+    agreed
+*/
+test switching_keys_samples_the_whole_mapped_quote {
+    assert eval mapped_quote(
+        book: [
+            {1: 7, 2: 8},
+            delta<dict<i64, i64>>(updated: {2: -9}),
+            delta<dict<i64, i64>>(updated: {1: 10, 2: -11}),
+            _,
+            delta<dict<i64, i64>>(updated: {2: -11}),
+        ],
+        k: [1, _, 2, 2, 2],
+    ) == [
+        delta<list<i64, 2>>(updated: {0: 7}), _, delta<list<i64, 2>>(updated: {0: 8, 1: 11}),
+        _, delta<list<i64, 2>>(updated: {1: 11}),
+    ]
+}
+
+/**
+Moving to an equal bid ticks once. The old key then changes in isolation.
+
+Rules:
+    EXPR-7, MAP-7, TIME-10
+
+Status:
+    agreed
+*/
+test the_mapped_bid_follows_the_selected_key {
+    assert eval mapped_bid(
+        book: [{1: 7, 2: 7}, _, _, delta<dict<i64, i64>>(updated: {1: 8}), delta<dict<i64, i64>>(updated: {2: 9})],
+        k: [1, 2, 2],
+    ) == [7, 7, _, _, 9]
+}
+
+fn mapped_bid_valid(step: bool, q: list<i64, 2>) -> bool {
+    when modified(step) && valid(step) { return valid(q[0]) }
+}
+fn probe_mapped_bid(step: bool, book: dict<i64, i64>) -> bool =>
+    mapped_bid_valid(step, map(quote_for_key, book)[1])
+
+/**
+A returning key has a fresh child. Its first ask cannot restore the old bid.
+
+Rules:
+    EXPR-7, MAP-7, TIME-9, END-7
+
+Status:
+    agreed
+*/
+test the_returning_key_has_no_old_bid {
+    assert eval probe_mapped_bid(
+        step: [true, true, true, true, true],
+        book: [{1: 7}, delta<dict<i64, i64>>(removed: {1,}), _, {1: -9}, {1: 8}],
+    ) == [true, false, false, false, true]
+}

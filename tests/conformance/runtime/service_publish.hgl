@@ -104,23 +104,24 @@ test service_publish_leaves_without_a_final_update {
         [(0, 0), _, (1, 0), (0, 1)]
 }
 
-publish svc_recent(prices: rolling_window<i64, 3>)
-feed svc_seen() -> i64?
+publish svc_recent<N>(prices: rolling_window<i64, N>)
+feed svc_seen<N>() -> i64? requires type(N) in {i64, duration}
 
-fn svc_window_update(entries: dict<requestor_id, rolling_window<i64, 3>>) -> i64? {
+fn svc_window_update<N>(entries: dict<requestor_id, rolling_window<i64, N>>) -> i64? {
     when modified(entries) {
         for client, item in delta_value(entries).updated { return item }
         return null
     }
 }
 
-adaptor svc_book serves svc_recent, svc_seen {
+adaptor svc_book<N> serves svc_recent<N>, svc_seen<N> requires type(N) in {i64, duration} {
     svc_seen = svc_window_update(svc_recent.prices)
 }
 
-fn svc_publish_window(active: bool, w: rolling_window<i64, 3>) -> i64? {
-    if active { svc_recent(w) }
-    return svc_seen()
+fn svc_publish_window<N>(active: bool, w: rolling_window<i64, N>) -> i64?
+    requires type(N) in {i64, duration} {
+    if active { svc_recent<N>(w) }
+    return svc_seen<N>()
 }
 
 /**
@@ -135,9 +136,9 @@ Status:
 */
 test service_window_join_samples_then_forwards {
     bind svc_book
-    assert eval svc_publish_window(active: [false, _, _, true], w: [1, 2, 3, _, 4, 5]) ==
+    assert eval svc_publish_window<3>(active: [false, _, _, true], w: [1, 2, 3, _, 4, 5]) ==
         [null, _, _, _, null, 4, 5]
-    assert eval svc_publish_window(active: [false, _, _, true], w: [1, 2, 3, 4, 5]) ==
+    assert eval svc_publish_window<3>(active: [false, _, _, true], w: [1, 2, 3, 4, 5]) ==
         [null, _, _, _, null, 5]
 }
 
@@ -194,25 +195,6 @@ test service_publish_reaches_channel_in_same_cycle {
     assert eval svc_publish_two(value: [1, 2, 3]) == [_, 2, 4, 6]
 }
 
-publish svc_quotes(prices: rolling_window<i64, 10us>)
-feed svc_expiries() -> i64?
-
-fn svc_ledger_change(entries: dict<requestor_id, rolling_window<i64, 10us>>) -> i64? {
-    when modified(entries) {
-        for client, price in delta_value(entries).updated { return price }
-        return null
-    }
-}
-
-adaptor svc_ledger serves svc_quotes, svc_expiries {
-    svc_expiries = svc_ledger_change(svc_quotes.prices)
-}
-
-fn svc_expiry_ticks(active: bool, w: rolling_window<i64, 10us>) -> i64? {
-    if active { svc_quotes(w) }
-    return svc_expiries()
-}
-
 /**
 A quiet join samples 1 with its arrival shifted from 0us to 1us.
 Both expiries tick without updates. Joining as 1 expires samples only 2.
@@ -224,9 +206,9 @@ Status:
     agreed
 */
 test service_feedback_shifts_window_expiry_once {
-    bind svc_ledger
-    assert eval svc_expiry_ticks(active: [5us: true], w: [0us: 1, 9us: 2]) ==
+    bind svc_book
+    assert eval svc_publish_window<10us>(active: [5us: true], w: [0us: 1, 9us: 2]) ==
         [0us: null, 6us: null, 10us: 2, 12us: null, 21us: null]
-    assert eval svc_expiry_ticks(active: [11us: true], w: [0us: 1, 9us: 2]) ==
+    assert eval svc_publish_window<10us>(active: [11us: true], w: [0us: 1, 9us: 2]) ==
         [0us: null, 12us: null, 21us: null]
 }

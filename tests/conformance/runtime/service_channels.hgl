@@ -20,7 +20,7 @@ The stub echoes the initial send one step later. Its link starts connected
 and reports no error.
 
 Rules:
-    SVC-12, SVC-13, SVC-18, SVC-19, SVC-25, SVC-28, SVC-32, SVC-34, CSVC-4, CSVC-12, CSVC-33
+    SVC-13, SVC-18, SVC-19, SVC-25, SVC-28, SVC-32, SVC-34, CSVC-4, CSVC-12, CSVC-33
 
 Status:
     agreed
@@ -31,6 +31,26 @@ test service_channel_stubbed {
     assert eval svc_heard() == [_, 7]
     assert eval svc_status() == [channel_status.connected]
     assert eval svc_failure() == []
+}
+
+fn svc_named_feed() -> i64 => svc_heard{path: "market"}()
+
+/**
+The unqualified channel call inherits its listener's path. The default
+wire would add one to the send.
+
+Rules:
+    SVC-3, SVC-11, SVC-12
+
+Status:
+    agreed
+*/
+test service_channel_inherits_listener_path {
+    adaptor add_one serves svc_wire { svc_wire = svc_wire.send + 1 }
+    bind add_one
+    bind svc_echo at "market"
+    bind svc_listener at "market"
+    assert eval svc_named_feed() == [_, 7]
 }
 
 const fn svc_broken(sent: i64) -> result<channel_status, error> =>
@@ -68,8 +88,8 @@ fn svc_three_arrivals() -> i64 {
     yield 1us: 6
 }
 
-fn svc_open() -> bool {
-    yield 4us: true
+fn svc_open(const after: duration) -> bool {
+    yield after: true
 }
 
 adaptor svc_sender serves svc_inbound {
@@ -77,19 +97,19 @@ adaptor svc_sender serves svc_inbound {
 }
 
 adaptor svc_plain serves svc_heard {
-    svc_heard = if svc_open() { svc_inbound() }
+    svc_heard = if svc_open(4us) { svc_inbound() }
 }
 
 adaptor svc_latest serves svc_heard {
-    svc_heard = if svc_open() { conflate(svc_inbound()) }
+    svc_heard = if svc_open(4us) { conflate(svc_inbound()) }
 }
 
 adaptor svc_bounded serves svc_batch {
-    svc_batch = if svc_open() { burst{max_burst: 2}(svc_inbound()) }
+    svc_batch = if svc_open(4us) { burst{max_burst: 2}(svc_inbound()) }
 }
 
 adaptor svc_all serves svc_batch {
-    svc_batch = if svc_open() { burst(svc_inbound()) }
+    svc_batch = if svc_open(4us) { burst(svc_inbound()) }
 }
 
 /**
@@ -197,6 +217,29 @@ test service_channel_forwards_partial_changes {
     ]
 }
 
+adaptor svc_merge_fields serves svc_book_changes {
+    svc_book_changes = if svc_open(3us) { conflate(svc_updates()) }
+}
+
+/**
+The first take merges the pending changes to a and b. The removal
+made in that cycle reaches the call one step later.
+
+Rules:
+    SVC-16, SVC-40, CSVC-11, CSVC-12, CSVC-19, CSVC-20
+
+Status:
+    agreed
+*/
+test service_conflate_preserves_disjoint_fields {
+    bind svc_edits_source
+    bind svc_merge_fields
+    assert eval svc_book_changes() == [
+        3us: delta<dict<i64, ServicePair>>(updated: {1: delta<ServicePair>(a: 1, b: 2)}),
+        4us: delta<dict<i64, ServicePair>>(removed: {1,}),
+    ]
+}
+
 fn svc_exact_batch(batch: atomic<list<delta<dict<i64, ServicePair>>>>) -> bool {
     when {
         let expected: list<delta<dict<i64, ServicePair>>> = [
@@ -209,7 +252,7 @@ fn svc_exact_batch(batch: atomic<list<delta<dict<i64, ServicePair>>>>) -> bool {
 }
 
 adaptor svc_gather serves svc_check_batch {
-    let batch = if svc_open() { burst(svc_updates()) }
+    let batch = if svc_open(4us) { burst(svc_updates()) }
     svc_check_batch = svc_exact_batch(batch)
 }
 
@@ -272,7 +315,7 @@ adaptor svc_follow_link serves svc_heard {
 
 /**
 Sending from status is acyclic because the setting crosses a step.
-The initial send reaches the echo before its failure setting returns.
+Each failed setting drives another send, even when the status repeats.
 
 Rules:
     SVC-17, SVC-25, SVC-39, SVC-49, CSVC-13, CSVC-38
@@ -283,5 +326,5 @@ Status:
 test service_link_can_drive_its_send {
     bind svc_follow_link
     bind svc_failing
-    assert eval{length: 3us} svc_heard() == [_, 7, 8]
+    assert eval{length: 4us} svc_heard() == [_, 7, 8, 8]
 }
