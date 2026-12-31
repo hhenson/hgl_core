@@ -3,9 +3,12 @@
 Status: OPS-12, OPS-13, OPS-14 and OPS-16 are agreed, and OPS-15 but for its
 sentences that begin "Proposed:". `hgl/` declares OPS-15's candidates for
 tuples, and none for structs yet (hgl_core#753). It declares OPS-12's
-default candidates and OPS-14's candidate for two values typed as one abstract
-struct; it does not yet declare OPS-14's other candidates, nor the `compare_`
-of two zoned datetimes (OPS-2), whose `==` it declares directly. Agreed operator
+default candidates and OPS-14's candidates for lists, tuples, sets,
+dictionaries and two values typed as one abstract struct; it does not yet
+declare the one for two values of one concrete struct (hgl_core#957), the
+`compare_` of two zoned datetimes (OPS-2), whose `==` it declares directly, or
+what the order of a list and of a tuple rests on (hgl_core#967). The language's
+GEN-43 to GEN-46 came with commit dd17fe1c1702 of hgl_spec. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the
 domains of the conversion operator, what each conversion yields, its
@@ -290,10 +293,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   one (COLL-11).
 
   Core may declare a direct candidate of any of the six beside its default,
-  such as an `==` that stops at the first field that differs. Called
-  with no option, or with each option at its default, it gives in every case
-  what the outcome of `compare_` gives. Core declares
-  three kinds of `eq_` more specific than the default:
+  such as an `==` that stops at the first field that differs. It gives in
+  every case what the outcome of `compare_` gives, but where an option says
+  otherwise: a tolerance (NUM-4), which does not configure `<=>` (NUM-7), and
+  `utc` (OPS-2). Core declares three kinds of `eq_` more specific than the default:
   - For two numbers. With no tolerance it is true where `<=>` is
     `equivalent`. With `abs` or `rel` it is NUM-4's closeness, which `<=>`
     does not show: `1.0 =={abs: 0.01} 1.005` is true, and `1.0 <=> 1.005` is
@@ -304,9 +307,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
     structural `==`.
 
   Core's `ne_` carries the options core's `eq_` declares, `abs`, `rel`, and
-  `utc`, and the six have no other. Proposed: an option that a program's `compare_` declares
-  configures `<=>` alone, and the six read the outcome with that option at
-  its default. The defaults are HGL. A provider supplies `compare_` for the
+  `utc`, and the six have no other. Proposed: an option that a program's
+  `compare_` declares configures `<=>` alone, and the six read the outcome
+  with that option at its default. The defaults are HGL. A provider supplies `compare_` for the
   ordered types and the zoned datetimes OPS-2 names, and those three kinds of
   `eq_`, and none of the defaults.
 
@@ -665,7 +668,9 @@ that NaN. A `Tagged<i64>` is no `Tagged<f64>`, so the two are `unordered`
 Executable conformance is planned.
 
 Accepted illustration of the order of values that hold others (OPS-14),
-a fragment with `Point` as above; conformance planned:
+a fragment with `Point` as above. Lists, tuples, sets and dictionaries are
+covered by `core_conformance`'s part `collection_order`; the line of `Point`
+waits on the candidate for a concrete struct:
 
 ```hgl
 test collection_order {
@@ -698,12 +703,16 @@ test collection_order {
 
 Deliberate source rejection, with the language's code for a type without an
 order (GEN-46): `<` of two `list<zoned_datetime>`, whose elements have none.
-`==` and `<=>` of the two are accepted (OPS-14).
+`==` and `<=>` of the two are accepted (OPS-14). While core has no `compare_`
+for the elements, `<` gives `operator.no_candidate`
+(`conformance.language.rejected::list_of_unordered_elements_has_no_order`),
+and so does `<=>`.
 
 Accepted illustration of the order of two values seen through an abstract
 struct (OPS-14), a fragment. `order` is covered by
-`core_conformance::values_typed_as_one_abstract_struct_compare_by_the_struct_each_holds`;
-`pair_below` waits on the tuple candidate:
+`core_conformance::values_typed_as_one_abstract_struct_compare_by_the_struct_each_holds`,
+and `pair_below` by
+`core_conformance::a_position_compares_by_the_order_of_its_type`:
 
 ```hgl
 abstract struct Leg {}
