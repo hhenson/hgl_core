@@ -83,14 +83,6 @@ cd scripts
 for suite in test_*.py; do
   case "$suite" in
     test_check_rule_heads.py|test_check_conformance.py) continue ;;
-    test_check_case_names.py)
-      # The recorded-heads test reads the checkout's history, but merge-tree
-      # writes new objects. The builder protects the checkout's Git directory.
-      history=$(git rev-parse --path-format=absolute --git-path objects)
-      objects=$(mktemp -d "$HGL_AI_BUILD_DIR/case-objects.XXXXXX")
-      GIT_ALTERNATE_OBJECT_DIRECTORIES="$history" GIT_OBJECT_DIRECTORY="$objects" \
-        python3 -B -m unittest -v "$suite"
-      continue ;;
   esac
   python3 -B -m unittest -v "$suite"
 done
@@ -98,9 +90,7 @@ done
 platforms = ["linux", "macos"]
 paths = [
   "scripts/test_*.py",
-  "scripts/check_case_names.py",
   "scripts/check_spec_accepted.py",
-  "scripts/check_test_selection.py",
   "recipe.toml",
 ]
 cargo_group = "script-tests"
@@ -109,7 +99,7 @@ memory_per_job_mib = 256
 memcap_gb = 2
 time = "10m"
 parser = "lines"
-needs = ["tool:python3", "tool:git"]
+needs = ["tool:python3"]
 
 [[step]]
 name = "compiler"
