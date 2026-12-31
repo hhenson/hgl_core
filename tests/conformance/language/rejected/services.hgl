@@ -134,6 +134,19 @@ Status:
 */
 subscribe svc_nullable(key: i64?) -> i64
 
+# expect-error(type, "type.not_ordinary")
+/**
+A rolling window cannot be a subscription key because it has no
+ordinary value type.
+
+Rules:
+    SVC-42
+
+Status:
+    agreed
+*/
+subscribe svc_window_key(key: rolling_window<i64, 3>) -> i64
+
 # expect-error(type, "key.unstable")
 /**
 A floating point component makes every instantiation unstable.

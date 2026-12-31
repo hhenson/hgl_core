@@ -1313,8 +1313,12 @@ The modules are the language's examples of its
 [`examples.services.wire`](https://github.com/hhenson/hgl_spec/blob/main/spec/language/services-and-adaptors.md#simulation-and-tests)
 and
 [`examples.market`](https://github.com/hhenson/hgl_spec/blob/main/spec/language/services-and-adaptors.md#model).
-S is a simulation's start, the earliest start. Conformance is planned
-for each (hgl_core#565).
+S is a simulation's start, the earliest start. Simulation cases cover
+[requests](../tests/conformance/runtime/service_requests.hgl),
+[subscription windows](../tests/conformance/runtime/service_windows.hgl),
+[channels served in HGL](../tests/conformance/runtime/service_channels.hgl)
+and [publication](../tests/conformance/runtime/service_publish.hgl).
+Real-time cases with a scripted native adaptor are planned (hgl_core#565).
 
 The observations that write `Pair` are of this struct:
 
