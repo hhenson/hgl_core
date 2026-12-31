@@ -120,8 +120,8 @@ alone. The bodies of `add_` and `sub_` call private functions of core or
 native functions, and no operator a program can declare a candidate of
 ([foundation](foundation.md), CORE-11): a program's own `difference` or
 `remove` changes no `-`. The candidates of `in_` that compare with `==`
-require `eq_`, and so take a more specific candidate of it that a program
-declares (CORE-11, way 4). A key and a member are found with a private native
+require `eq_`, and so follow a `compare_` that a program declares (OPS-12;
+CORE-11, way 4). A key and a member are found with a private native
 function: a program's own `has` or `get` changes no `in_`.
 
 Each candidate takes its operator's parameter names (the language's
@@ -260,7 +260,7 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
   (TYPE-25). Let `Share` and `Bond` inherit from `Instrument` and add no
   field to its `id`. A share and a bond of one `id` are then two members of
   a `set<Instrument>` and of a `set<Instrument with key {type, .id}>`, and
-  one of a `set<Instrument with key {.id}>`. A `compare_` or an `eq_` that a
+  one of a `set<Instrument with key {.id}>`. A `compare_` that a
   program declares for them does not count (OPS-12). `has`, `in_` and
   `remove` find what is held by any value of its key: where `low` and
   `high` have one `id`, `remove(held, high)` takes `low` out of `held`. An
