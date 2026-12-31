@@ -61,7 +61,7 @@ language gives (SVC-3, SVC-7, SVC-47, SVC-20, SVC-16, SVC-44).
 | Instance | Of a channel: the channel, with its generic arguments, types and values alike (SVC-3b), at one path, with the adaptor bound to serve it. Each has its own pending arrivals, status and lifetime, and, where a native adaptor serves it, its own bound | SVC-3, SVC-11 |
 | Connector | The part of a native adaptor that the compiler supplies: its offers, its status setter and the part by which the adaptor ends itself, the queues they fill toward the graph, and the logic of their bounds. It works outside any cycle | CSVC-2, CSVC-9 |
 | Offer | Target code gives the connector a delta of a channel's output type, which for a scalar, and for an `atomic<V>` whose V is not nullable, is the value | CSVC-2, CSVC-9, CSVC-20 |
-| Arrival | What is held for a channel instance: a delta of its result type, and nothing else. It is what the instance's connector accepted of one offer, or of several that collapsed into one or, under `conflate`, merged into one; or the delta of a tick of what an HGL adaptor assigns, which merges under `conflate` | CSVC-1, CSVC-11, CSVC-12, CSVC-20, SVC-9 |
+| Arrival | What is held for a channel instance: a delta of its result type or, under `conflate`, one composed change (CSVC-11). It is what the instance's connector accepted of one offer, or of several that collapsed into one or, under `conflate`, merged into one; or the delta of a tick of what an HGL adaptor assigns, which merges under `conflate` | CSVC-1, CSVC-11, CSVC-12, CSVC-20, SVC-9 |
 | Pending | Of an arrival: held, and not yet taken or dropped | CSVC-2 |
 | Readable whole | Of a connection in a cycle: a read of it where a value of its type is required gives that value and does not fail (`value.unset_read`). A dictionary with an entry that lacks a required field is valid and not readable whole | The language's TIME-1, END-8 |
 | Take | Of a channel call in a cycle: to remove pending arrivals and publish them to its result | CSVC-3 |
@@ -176,8 +176,8 @@ flowchart LR
   6. What is sent on a channel reaches what serves it in the cycle it
      is sent, and what a cycle takes does not depend on what the cycle
      sends (the note's SVC-25).
-  7. Every arrival is a delta of the result type (CSVC-20, item 4;
-     decided on 2026-12-20). A native adaptor offers deltas, and its
+  7. Each offer or HGL tick supplies a delta of the result type
+     (CSVC-20, item 4, decided on 2026-12-20). A native adaptor offers deltas, and its
      connector's queue collapses them as it fills, so one pending
      arrival may stand for several that were offered (CSVC-20, items
      5 and 6). An arrival that an HGL adaptor makes is the delta of
@@ -526,9 +526,14 @@ owner's.
   most one pending arrival as each cycle begins, and a native adaptor's
   bound refuses nothing under it. A new arrival merges into the one
   pending, whatever the bound, but for a cycle's candidate (item 1).
-  Each is a delta (CSVC-20, item 4), and the one arrival is then the
-  delta that changes the result as both would in order, the later
-  winning wherever both change one thing. Where the earlier removes
+  Each contributes a delta (CSVC-20, item 4). The one arrival holds
+  their composed change in order, the later winning wherever both
+  change one thing. Composition happens on arrival. Its effect may
+  depend on the result it reaches, so it need not fit one
+  `delta<R>` while pending. At the take, apply that one change to
+  the result then held, starting empty for a restarted child
+  (CSVC-19, item 4). Publish only the net change of that evaluation
+  (TIME-7, END-5), with no intermediate ticks. Where the earlier removes
   a dictionary entry and the later sets it again with fewer fields,
   the one arrival gives END-5's net change. The key is in `updated`
   alone and the entry's delta names the fields it lost in `removed`.
@@ -672,8 +677,10 @@ owner's.
      argument holds when the call's branch next starts.
   4. What crosses toward the graph is carried as a delta value (the
      language's TYPE-16), which for a scalar, and for an `atomic<V>`
-     whose V is not nullable, is the value. Every arrival is one, and
-     nothing else (decided on 2026-12-20). The plain call and
+     whose V is not nullable, is the value. Each offer and each tick an HGL
+     adaptor supplies is one such delta (decided on 2026-12-20).
+     Under `conflate` the pending arrival may hold their composition
+     until its destination is known (CSVC-11). The plain call and
      `conflate` publish the arrival they take to the result as that
      change, and `burst` gives each that it takes as a member of its
      list and applies it to nothing (CSVC-3, item 7).
@@ -715,7 +722,8 @@ owner's.
      is readable whole (item 1). A native adaptor's input entry takes
      a value of the parameter's type (CSVC-9), and an HGL adaptor's
      read of what is sent is given the same (CSVC-33).
-  5. A connector's queue holds deltas only (item 4), and keeps no
+  5. A connector's queue holds only deltas or their composition
+     under `conflate` (item 4, CSVC-11). It keeps no result
      value for a delta to change (decided on 2026-12-13). It
      collapses deltas as it fills (decided on 2026-12-20). A delta of
      a dictionary, a struct, a set or a list that the connector
@@ -1391,6 +1399,22 @@ three merge into the one pending arrival, the later `"a"` winning, and
 the cycle takes it: the result holds `{"a": 3, "b": 2}`, with both
 entries modified. None replaces the dictionary: an adaptor that is to
 drop `"b"` offers a delta that removes it.
+
+Expected observation (CSVC-11, CSVC-19, TYPE-16e), for
+`if open { conflate(book()) }` with `channel book() -> list<i64>`.
+The result holds `[1, 2, 3]`. Before the next cycle a native adaptor
+offers `delta<list<i64>>(size_modified: -1)` then
+`delta<list<i64>>(updated: {0: 9})`. One change is pending before
+the selector runs. With no further offers, its effect is as follows.
+
+| Selection | Result at the take | One published delta |
+| --- | --- | --- |
+| Stays open | `[9, 2]` | `delta<list<i64>>(updated: {0: 9}, removed: {2,}, size_modified: 2)` |
+| Closes, then reopens | `[9]` on reopening | `delta<list<i64>>(updated: {0: 9}, size_modified: 1)` |
+
+On restart the shrink leaves zero positions. The update then grows
+the list. Combining both in a single offer with `size_modified: -1`
+would put the update outside the resulting size (TYPE-16f).
 
 Expected observation (CSVC-11, CSVC-19), for
 `channel wire(send: i64) -> atomic<Msg>`, with the `Msg` of

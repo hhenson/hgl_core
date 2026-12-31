@@ -124,7 +124,7 @@ The first change after a null replaces all that the output held. A field, an
 entry, a position or a member that `value` does not hold then is removed.
 
 Type Args:
-    P: The type given, a `T?` or an `atomic<T?>`. It is inferred.
+    P: The type given, a plain T, a `T?` or an `atomic<T?>`. It is inferred.
     T: The type of a value that is not null. It is inferred.
 
 Args:
@@ -151,9 +151,19 @@ Rules:
 */
 export operator not_null<P, T>(value: P) -> T
 
+# The value candidate of nullable_operand admits ordinary types that
+# can widen to a nullable. Pass a plain connection through unchanged.
+impl fn not_null<T>(value: T) -> T
+    requires nullable_operand(T) && strip_null(T) == T => value
+
+fn filter_input_valid<T>(value: T?) -> bool {
+    when valid([]) { return valid(value) }
+}
+
+# On entry CTRL-2 supplies the whole held delta, including the size of
+# a list resized while invalid. A published null keeps the branch live.
 impl fn not_null<T>(value: T?) -> T {
-    let held = last_not_null(value)
-    return held[0]
+    if filter_input_valid(value) { last_not_null(value)[0] }
 }
 
 impl fn not_null<T>(value: atomic<T?>) -> atomic<T> {
