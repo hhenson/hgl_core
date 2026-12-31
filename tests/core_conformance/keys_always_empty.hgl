@@ -4,7 +4,7 @@ enum Quote { bid, ask, next }
 
 /**
 A program's `keys` of a `dict<Quote, bool>` that gives the empty set does
-not empty a set of `i64`: `make_set_` reads its members without `keys`,
+not empty a set of `Quote`: `make_set_` reads its members without `keys`,
 by name and lifted. The candidate is declared inside this test in its own
 module so TST-1 isolates it from the rest of `core_conformance`.
 

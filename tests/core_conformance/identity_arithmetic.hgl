@@ -565,8 +565,15 @@ test identity_arithmetic_of_atomic_structs {
 
 fn atomic_list_sum(lhs: atomic<list<str>>, rhs: atomic<list<str>>) -> atomic<list<str>> =>
     lhs +{invalid: .identity} rhs
+
+enum AtomicPrice { bid, ask }
+
+impl const fn sub_(lhs: list<AtomicPrice>, rhs: list<AtomicPrice>) -> list<AtomicPrice> => lhs
+impl const fn neg_(value: list<AtomicPrice>) -> list<AtomicPrice> => value
+
 fn atomic_list_difference(
-    lhs: atomic<list<f64>>, rhs: atomic<list<f64>>) -> atomic<list<f64>> =>
+    lhs: atomic<list<AtomicPrice>>, rhs: atomic<list<AtomicPrice>>,
+) -> atomic<list<AtomicPrice>> =>
     lhs -{invalid: .identity} rhs
 fn atomic_dictionary_sum(
     lhs: atomic<dict<str, str>>, rhs: atomic<dict<str, str>>) -> atomic<dict<str, str>> =>
@@ -575,8 +582,8 @@ fn atomic_dictionary_sum(
 /**
 Under `invalid: .identity` an `atomic` of a list or of a dictionary is taken
 whole, with that type's own operations. The sum is core's, which joins the two.
-The `-` of `list<f64>` declared above gives its left operand, and its unary `-`
-leaves the list as it is.
+The difference on a list of the test's `AtomicPrice` gives its left operand.
+Negating that list returns it unchanged.
 
 Rules:
     OPS-9, TADD-2, TADD-3, COLL-8
@@ -587,7 +594,9 @@ Status:
 test identity_arithmetic_of_atomic_collections {
     assert eval atomic_list_sum(lhs: [["a"], _], rhs: [_, ["b"]]) == [["a"], ["a", "b"]]
     assert eval atomic_list_sum(lhs: [_, ["a"]], rhs: [["b"], _]) == [["b"], ["a", "b"]]
-    assert eval atomic_list_difference(lhs: [_, [1.0]], rhs: [[2.0], _]) == [[2.0], [1.0]]
+    assert eval atomic_list_difference(
+        lhs: [_, [AtomicPrice.bid]], rhs: [[AtomicPrice.ask], _],
+    ) == [[AtomicPrice.ask], [AtomicPrice.bid]]
     assert eval atomic_dictionary_sum(lhs: [["a": "x"], _], rhs: [_, ["b": "y"]]) ==
         [["a": "x"], ["a": "x", "b": "y"]]
 }
@@ -596,28 +605,23 @@ fn atomic_list_plus_literal(prices: atomic<list<f64>>) -> atomic<list<f64>> =>
     prices +{invalid: .identity} [1]
 fn literal_plus_atomic_list(prices: atomic<list<f64>>) -> atomic<list<f64>> =>
     [1] +{invalid: .identity} prices
-fn atomic_list_less_literal(prices: atomic<list<f64>>) -> atomic<list<f64>> =>
-    prices -{invalid: .identity} [1]
-
 /**
 A literal beside an `atomic` operand takes that operand's type, as it does
 beside a list, so its integers are `f64` here. The literal is always valid: it
 is the result alone while the prices have no value.
 
-The `+` of `list<f64>` is the one that
-`identity_arithmetic_reads_a_gap_in_a_list_of_floats` declares, which gives its
-right operand. The `-` declared above gives its left one.
+Once both operands have values, core's list addition keeps them in operand
+order.
 
 Rules:
-    OPS-9, EXPR-5, TADD-1, TADD-3, TST-1
+    OPS-9, EXPR-5, TADD-1, TADD-3
 
 Status:
     proposed
 */
 test identity_arithmetic_reads_a_literal_beside_an_atomic {
-    assert eval atomic_list_plus_literal(prices: [_, [2.5]]) == [[1.0], [1.0]]
-    assert eval literal_plus_atomic_list(prices: [_, [2.5]]) == [[1.0], [2.5]]
-    assert eval atomic_list_less_literal(prices: [_, [2.5]]) == [[1.0], [2.5]]
+    assert eval atomic_list_plus_literal(prices: [_, [2.5]]) == [[1.0], [2.5, 1.0]]
+    assert eval literal_plus_atomic_list(prices: [_, [2.5]]) == [[1.0], [1.0, 2.5]]
 }
 
 # An `atomic<T?>` is taken whole too, and its null gives way. These graphs are
