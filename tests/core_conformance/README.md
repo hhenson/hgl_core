@@ -60,6 +60,7 @@ source is `hgl/`.
 | `format_value_candidate_delta_text` | Isolated module (`core_conformance.format_value_candidate_delta_text`) checking delta text under test-scoped value candidates of `format` for one `str` and one `i64` |
 | `dictionary_get_always_present` | Isolated module (`core_conformance.dictionary_get_always_present`) checking a dictionary's read with a fallback with a test-scoped two-argument `get(dict<str, i64>, str)` giving 99 for every key |
 | `keys_always_empty` | Isolated module (`core_conformance.keys_always_empty`) checking `make_set_`, by name and lifted, with a test-scoped `keys(dict<i64, bool>)` giving the empty set |
+| `set_has_always_absent` | Isolated module (`core_conformance.set_has_always_absent`) checking `in_` of a set, by name and lifted, with a test-scoped `has(set<date>, date)` returning false |
 | `store_put_does_nothing` | Isolated module (`core_conformance.store_put_does_nothing`) checking an eval's recording with a module-level `put` of a recording of its own enum that writes nothing |
 | `logging_names` | Isolated module (`core_conformance.logging_names`) checking that a module can declare its own `log` beside `log_message` |
 | `value_filters` | `ok_value`, `err_value` and `not_null`: what each drops, a value kept through a drop, a withdrawn input, a null inside a success and errors of another type |

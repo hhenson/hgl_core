@@ -53,7 +53,6 @@ export operator in_<T, C>(entry: T, values: C) -> bool
 impl const fn in_<T>(entry: T, values: list<T>) -> bool    # a list<T, N> too
     requires eq_(T, T) -> bool
 impl const fn in_<T>(entry: T, values: set<T>) -> bool
-    requires has(set<T>, T) -> bool
 impl const fn in_<K, V>(entry: K, values: dict<K, V>) -> bool
 impl const fn in_<K, V>(entry: tuple<K, V>, values: dict<K, V>) -> bool
     requires eq_(V, V) -> bool
@@ -120,10 +119,10 @@ impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
 alone. The bodies of `add_` and `sub_` call private functions of core or
 native functions, and no operator a program can declare a candidate of
 ([foundation](foundation.md), CORE-11): a program's own `difference` or
-`remove` changes no `-`. The candidates of `in_` that compare with `==` or
-ask a set by `has` require that operator, and so take a more specific
-candidate of it that a program declares (CORE-11, way 4). Those of a
-dictionary read it with a private native function.
+`remove` changes no `-`. The candidates of `in_` that compare with `==`
+require `eq_`, and so take a more specific candidate of it that a program
+declares (CORE-11, way 4). A key and a member are found with a private native
+function: a program's own `has` or `get` changes no `in_`.
 
 Each candidate takes its operator's parameter names (the language's
 GEN-6), so a dictionary and a set are `has`'s `store`. `len`, `has`,
@@ -160,7 +159,9 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
   language says whether it is then evaluated (FN-11, FN-12), and each
   evaluation it admits publishes its answer, one equal to the last
   included. So `has(limits, name)` publishes nothing while its key is not
-  valid, whatever the dictionary holds. `remove` marks a `var`, so it is
+  valid, whatever the dictionary holds. An argument whose type admits null is
+  given as a null while it is not valid (LIFT-5): `in_(entry, values)` for a
+  `list<i64?>` does not wait for `entry`. `remove` marks a `var`, so it is
   not lifted and is no candidate for a connection (FN-15): a call that
   gives it one rejects (`connection.as_constant`). A key leaves a temporal
   dictionary, and a member a temporal set, by its delta (TYPE-16).

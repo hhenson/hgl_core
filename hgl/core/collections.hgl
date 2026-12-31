@@ -187,10 +187,12 @@ Ticks:
     answer, one equal to the last included.
 
 Validity:
-    Lifted, the call needs both `entry` and `values` valid, and every
-    struct, tuple, fixed-size list or window among them or inside them
-    `all_valid`: it publishes nothing while `entry` is not valid,
-    whatever `values` holds.
+    Lifted, the call needs `values` valid, and `entry` too unless the type
+    looked for admits null, as in a `list<i64?>`: an `entry` that is not
+    valid is then a null, and otherwise nothing is published while it is
+    not valid, whatever `values` holds. A struct, a tuple, a fixed-size
+    list or a window that is valid and not `all_valid`, given or inside
+    what is given, holds the call back in either case.
 
 Examples:
     ~~~hgl
@@ -222,8 +224,15 @@ Examples:
     ) == [true, false, false]
     ~~~
 
+    An entry of a list whose entries take null is a null until it is valid.
+
+    ~~~hgl
+    fn among(entry: i64?, values: list<i64?>) -> bool => in_(entry, values)
+    assert eval among(entry: [_, 1], values: [[1], _]) == [false, true]
+    ~~~
+
 Rules:
-    COLL-5, COLL-6, COLL-11, EXPR-21, GEN-5, OPS-2, FN-6, FN-11, FN-12
+    COLL-5, COLL-6, COLL-11, EXPR-21, GEN-5, OPS-2, FN-6, FN-11, FN-12, LIFT-5
 */
 export operator in_<T, C>(entry: T, values: C) -> bool
 
@@ -236,11 +245,18 @@ impl const fn in_<T>(entry: T, values: list<T>) -> bool
     return false
 }
 
-# The requirement closes the call of `has` (CORE-11, way 4). It selects a more
-# specific `has` of the set where a program declares one.
-impl const fn in_<T>(entry: T, values: set<T>) -> bool
-    requires has(set<T>, T) -> bool =>
-    has(values, entry)
+# COLL-11: a member is found by its key, as a dictionary finds one, and not by
+# `==`. It calls no `has`, of which a program may declare a candidate for the
+# set (CORE-11), so it looks at each member until one is found.
+impl const fn in_<T>(entry: T, values: set<T>) -> bool {
+    var sought: dict<T, bool> = {:}
+    sought[entry] = true
+    for member in values {
+        let found: result<bool, error> = _dict_get(sought, member)
+        if is_ok(found) { return true }
+    }
+    return false
+}
 
 # COLL-2: a key is there exactly where its read is a success, a null included.
 impl const fn in_<K, V>(entry: K, values: dict<K, V>) -> bool {
