@@ -4492,6 +4492,24 @@ fn sum_of_valid<T>(lhs: T, rhs: T) -> T
     when valid([]) { invalidate(out) }
 }
 
+# TADD-3's order of cases, for operands read with a check: both, the left alone,
+# the right alone, and neither, which gives an `err`. An `err` stands for an
+# operand that is not there.
+const fn sum_of_checked<T>(lhs: result<T, error>, rhs: result<T, error>) -> result<T, error>
+    requires sum_unless_null(T, T) -> T {
+    if is_err(lhs) { return rhs }
+    if is_err(rhs) { return lhs }
+    return ok(sum_unless_null(lhs.value, rhs.value))
+}
+
+# Gives an operand that was read with a check as the result's type.
+const fn checked_operand<A, B>(value: result<A, error>) -> result<B, error>
+    requires same_operand(A) -> B {
+    if is_err(value) { return err(value.error) }
+    let converted: B = same_operand(value.value)
+    return ok(converted)
+}
+
 # A nullable operand is null, or has a value that is whole, or gives an `err`: it
 # is not valid, or a part of it is not. `held` is that value as `last_not_null`
 # keeps it. It follows each part that is withdrawn, and keeps the last value
@@ -4516,11 +4534,8 @@ fn sum_of_whole<T>(
         let right_held: result<T, error> = right[position]
         let left_whole = whole_operand(valid(lhs) && lhs == null, left_held)
         let right_whole = whole_operand(valid(rhs) && rhs == null, right_held)
-        if is_ok(left_whole) && is_ok(right_whole) {
-            return sum_unless_null(left_whole.value, right_whole.value)
-        }
-        if is_ok(left_whole) { return left_whole.value }
-        if is_ok(right_whole) { return right_whole.value }
+        let outcome = sum_of_checked(left_whole, right_whole)
+        if is_ok(outcome) { return outcome.value }
         invalidate(out)
     }
 }
@@ -4529,13 +4544,12 @@ fn sum_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const position:
     requires same_operand(L) -> O && same_operand(R) -> O && sum_unless_null(O, O) -> O {
     inject out
     when valid([]) {
-        let lhs: result<L, error> = left[position]
-        let rhs: result<R, error> = right[position]
-        if is_ok(lhs) && is_ok(rhs) {
-            return sum_unless_null(same_operand(lhs.value), same_operand(rhs.value))
-        }
-        if is_ok(lhs) { return same_operand(lhs.value) }
-        if is_ok(rhs) { return same_operand(rhs.value) }
+        let left_read: result<L, error> = left[position]
+        let right_read: result<R, error> = right[position]
+        let lhs: result<O, error> = checked_operand(left_read)
+        let rhs: result<O, error> = checked_operand(right_read)
+        let outcome = sum_of_checked(lhs, rhs)
+        if is_ok(outcome) { return outcome.value }
         invalidate(out)
     }
 }
@@ -4583,6 +4597,15 @@ fn difference_of_valid<T>(lhs: T, rhs: T) -> T
     when valid([]) { invalidate(out) }
 }
 
+# As `sum_of_checked`, but the right alone is negated.
+const fn difference_of_checked<T>(
+    lhs: result<T, error>, rhs: result<T, error>) -> result<T, error>
+    requires difference_unless_null(T, T) -> T && negation_unless_null(T) -> T {
+    if is_err(rhs) { return lhs }
+    if is_err(lhs) { return ok(negation_unless_null(rhs.value)) }
+    return ok(difference_unless_null(lhs.value, rhs.value))
+}
+
 fn difference_of_whole<T>(
     left: list<T, 1>, right: list<T, 1>, const position: i64, lhs: T?, rhs: T?) -> T?
     requires difference_unless_null(T?, T?) -> T? && negation_unless_null(T?) -> T? {
@@ -4592,11 +4615,8 @@ fn difference_of_whole<T>(
         let right_held: result<T, error> = right[position]
         let left_whole = whole_operand(valid(lhs) && lhs == null, left_held)
         let right_whole = whole_operand(valid(rhs) && rhs == null, right_held)
-        if is_ok(left_whole) && is_ok(right_whole) {
-            return difference_unless_null(left_whole.value, right_whole.value)
-        }
-        if is_ok(left_whole) { return left_whole.value }
-        if is_ok(right_whole) { return negation_unless_null(right_whole.value) }
+        let outcome = difference_of_checked(left_whole, right_whole)
+        if is_ok(outcome) { return outcome.value }
         invalidate(out)
     }
 }
@@ -4606,13 +4626,12 @@ fn difference_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const po
         && difference_unless_null(O, O) -> O && negation_unless_null(O) -> O {
     inject out
     when valid([]) {
-        let lhs: result<L, error> = left[position]
-        let rhs: result<R, error> = right[position]
-        if is_ok(lhs) && is_ok(rhs) {
-            return difference_unless_null(same_operand(lhs.value), same_operand(rhs.value))
-        }
-        if is_ok(lhs) { return same_operand(lhs.value) }
-        if is_ok(rhs) { return negation_unless_null(same_operand(rhs.value)) }
+        let left_read: result<L, error> = left[position]
+        let right_read: result<R, error> = right[position]
+        let lhs: result<O, error> = checked_operand(left_read)
+        let rhs: result<O, error> = checked_operand(right_read)
+        let outcome = difference_of_checked(lhs, rhs)
+        if is_ok(outcome) { return outcome.value }
         invalidate(out)
     }
 }
