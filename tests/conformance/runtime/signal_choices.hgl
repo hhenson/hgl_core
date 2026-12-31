@@ -1,0 +1,53 @@
+module conformance.runtime part signal_choices
+
+fn count_signals(tick: signal) -> i64 {
+    state n: i64 = 0
+    when modified(tick) {
+        n += 1
+        return n
+    }
+}
+
+fn count_prices(side: bool, bid: i64, ask: i64) -> i64 =>
+    count_signals(if side { bid } else { ask })
+
+/**
+The conditional supplies one price connection. The counter stays outside
+the branches. A switch to the held ask wakes it. The next bid reaches
+it only when the reader switches back. In the second run the ask has
+no price when the side changes.
+
+Rules:
+    CTRL-2, CTRL-13, TYPE-12, TIME-3
+
+Status:
+    agreed
+*/
+test a_signal_counts_the_selected_prices {
+    assert eval count_prices([true, false, false, _, true], [7, _, 9], [8, _, _, 8]) ==
+        [1, 2, _, 3, 4]
+    assert eval count_prices([true, false, false, _, true], [7, _, 9], [_, _, _, 8]) ==
+        [1, _, _, 2, 3]
+}
+
+fn take_quote{tick: signal?}(quote: i64) -> i64 {
+    when modified(tick) && valid(quote) { return quote }
+}
+
+fn latest_quote(q: i64, side: bool, left: bool, right: bool) -> i64 =>
+    take_quote{tick: if side { left } else { right }}(q)
+
+/**
+A signal in a configuration observes the selected connection even
+when it publishes false. Repeating the same side gives no tick.
+
+Rules:
+    CTRL-2, CTRL-13, TYPE-12, TYPE-14, TIME-3, FN-18
+
+Status:
+    agreed
+*/
+test a_signal_configuration_observes_a_selected_false {
+    assert eval latest_quote([7, 8, 9, 10], [true, _, false, false], [false, false], [_, _, false]) ==
+        [7, 8, 9]
+}

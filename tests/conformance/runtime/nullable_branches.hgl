@@ -49,6 +49,25 @@ fn invalidatable(command: i64) -> i64? {
     }
 }
 
+fn invalidatable_or_thousand(acc: i64, command: i64) -> i64 =>
+    or_thousand(acc, invalidatable(command))
+
+/**
+A withdrawn payload reads as null, so the null branch runs. The first
+withdrawal leaves nothing of the 5. The last step publishes a null, which
+selects the same branch.
+
+Rules:
+    FN-11, LIFT-5, ERR-12, TYPE-14, END-4
+
+Status:
+    agreed
+*/
+test invalidation_clears_the_projected_payload {
+    assert eval invalidatable_or_thousand(acc: [1, 2, 3, 4], command: [5, -1, 7, 0]) ==
+        [6, 1002, 10, 1004]
+}
+
 fn reduced(items: list<i64, 2>) -> i64 =>
     reduce(fn(acc: i64, x: i64?) =>
         if x == null { acc + 1000 } else { acc + x }, items, 0)

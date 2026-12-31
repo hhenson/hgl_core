@@ -1,0 +1,146 @@
+module conformance.runtime part price_withdrawal
+
+fn quote_for_withdrawal(x: i64) -> result<i64, error> {
+    inject out
+    when {
+        if x == 0 { invalidate(out) }
+        else {
+            if x < 0 { return err(error(message: "negative", code: "convert.invalid")) }
+            return ok(x)
+        }
+    }
+}
+
+fn watch_nullable_price(p: i64?) -> i64 {
+    when valid([]) {
+        if !valid(p) { return 0 }
+        if p == null { return -1 }
+        return p
+    }
+}
+
+fn nullable_at_call(x: i64) -> i64? => quote_for_withdrawal(x)
+fn nullable_at_return(x: i64) -> i64? {
+    let r = quote_for_withdrawal(x)
+    return r
+}
+fn read_direct_price(x: i64) -> i64 => watch_nullable_price(nullable_at_call(x))
+fn read_outcome_as_nullable(x: i64) -> i64 {
+    let r = quote_for_withdrawal(x)
+    return watch_nullable_price(r)
+}
+fn read_saved_price(x: i64) -> i64 {
+    let r = quote_for_withdrawal(x)
+    let p: i64? = r
+    return watch_nullable_price(p)
+}
+fn read_returned_price(x: i64) -> i64 => watch_nullable_price(nullable_at_return(x))
+
+/**
+A direct nullable return loses validity once. Zero withdraws the outcome.
+A negative price publishes null.
+
+Rules:
+    ERR-15, TIME-3, END-4
+
+Status:
+    agreed
+*/
+test a_direct_nullable_price_loses_validity_once {
+    assert eval read_direct_price([5, 0, 0, -1, 0, 7]) == [5, 0, _, -1, 0, 7]
+}
+
+/**
+Passing the outcome directly to the nullable input has the same timing.
+
+Rules:
+    ERR-15, TIME-3, END-4
+
+Status:
+    agreed
+*/
+test the_nullable_reader_tracks_the_saved_outcome {
+    assert eval read_outcome_as_nullable([5, 0, 0, -1, 0, 7]) == [5, 0, _, -1, 0, 7]
+}
+
+/**
+Naming the nullable form leaves the reader subscribed to each loss.
+
+Rules:
+    ERR-15, TIME-3, END-4
+
+Status:
+    agreed
+*/
+test a_named_nullable_price_loses_validity_once {
+    assert eval read_saved_price([5, 0, 0, -1, 0, 7]) == [5, 0, _, -1, 0, 7]
+}
+
+/**
+The nullable return of a saved result loses validity with the result.
+
+Rules:
+    ERR-15, TIME-3, END-4
+
+Status:
+    agreed
+*/
+test a_nullable_graph_return_loses_validity_once {
+    assert eval read_returned_price([5, 0, 0, -1, 0, 7]) == [5, 0, _, -1, 0, 7]
+}
+
+fn sample_nullable_price(pulse: bool, p: i64?) -> i64 {
+    when modified(pulse) && valid([]) {
+        if !valid(p) { return 0 }
+        if p == null { return -1 }
+        return p
+    }
+}
+
+fn probe_withdrawal(x: i64, pulse: bool) -> i64 {
+    let r = quote_for_withdrawal(x)
+    let p: i64? = r
+    return sample_nullable_price(pulse, p)
+}
+
+/**
+After a successful price is withdrawn the next probe sees an invalid input.
+
+Rules:
+    ERR-15, TIME-3, END-4
+
+Status:
+    agreed
+*/
+test a_later_probe_finds_no_withdrawn_price {
+    assert eval probe_withdrawal([5, 0, _, 7], [_, _, true, true]) == [_, _, 0, 7]
+}
+
+/**
+After an error is withdrawn even the null has gone.
+
+Rules:
+    ERR-15, TIME-3, END-4
+
+Status:
+    agreed
+*/
+test a_later_probe_finds_no_withdrawn_null {
+    assert eval probe_withdrawal([-1, 0, _, 7], [_, _, true, true]) == [_, _, 0, 7]
+}
+
+/**
+An initial withdrawal leaves the input invalid. Each good price is valid,
+as is the null on each error. The probe reads the input on every cycle.
+
+Rules:
+    ERR-15, TIME-3, END-4
+
+Status:
+    agreed
+*/
+test a_null_is_a_valid_price_input_but_a_withdrawal_is_not {
+    assert eval probe_withdrawal(
+        [0, 5, 5, -1, -1], [true, true, true, true, true]
+    ) == [0, 5, 5, -1, -1]
+}
