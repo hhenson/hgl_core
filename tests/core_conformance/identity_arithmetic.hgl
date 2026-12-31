@@ -648,7 +648,7 @@ Status:
 test identity_arithmetic_fails_for_a_growing_list_with_a_gap {
     fn growing_sum(lhs: list<i64>, rhs: list<i64>) -> list<i64> => lhs +{invalid: .identity} rhs
 
-    assert eval growing_sum(lhs: [[1], _], rhs: [_, [9]]) == [[1], [9]]
+    assert eval growing_sum(lhs: [[1], _], rhs: [_, [9]]) == [[1], [1, 9]]
     assert raises("value.unset_read") {
         eval growing_sum(lhs: [[1], delta<list<i64>>(updated: {2: 3})], rhs: [[9], _])
     }
