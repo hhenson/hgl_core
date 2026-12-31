@@ -93,20 +93,16 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             set(entries),
         )
         self.assertEqual(check_spec_accepted.manifest_errors(fragments, entries), [])
-        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 8)
+        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 7)
         self.assertEqual(sum(entry.scope is not None for entry in entries.values()), 7)
         self.assertIn("hgl_core#185", entries["spec/indexing-and-members.md#3"].unsupported)
         self.assertEqual(
             entries["spec/indexing-and-members.md#3"].diagnostics,
             (check_spec_accepted.ExpectedDiagnostic("name.unknown", 28),),
         )
-        self.assertIn("hgl_core#957", entries["spec/scalar-operators.md#4"].unsupported)
-        self.assertEqual(
-            entries["spec/scalar-operators.md#4"].diagnostics,
-            (check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 11),),
-        )
+        self.assertIsNone(entries["spec/scalar-operators.md#4"].unsupported)
         self.assertEqual(entries["spec/indexing-and-members.md#3"].supported_excludes, (28,))
-        self.assertEqual(entries["spec/scalar-operators.md#4"].supported_excludes, (11,))
+        self.assertEqual(entries["spec/scalar-operators.md#4"].supported_excludes, ())
         self.assertNotIn("spec/scalar-operators.md#5", entries)
         self.assertNotIn("spec/value-function-lifting.md#3", entries)
         self.assertIn("spec/temporal-endpoints.md#1", entries)

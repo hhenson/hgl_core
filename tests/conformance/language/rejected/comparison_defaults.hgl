@@ -95,6 +95,12 @@ struct OrderTree<T> {
     value: T
 }
 
+# GEN-45: only the value decides the outcome. Ordering still asks for both fields.
+impl const fn compare_<T>{
+    ordered: requires lt_(list<OrderTree<T>>, list<OrderTree<T>>) -> bool && lt_(T, T) -> bool
+}(lhs: OrderTree<T>, rhs: OrderTree<T>) -> CmpResult
+    requires compare_(T, T) -> CmpResult => lhs.value <=> rhs.value
+
 const fn needs_order<T>(lhs: T, rhs: T) -> bool requires lt_(T, T) -> bool => lhs < rhs
 
 /**

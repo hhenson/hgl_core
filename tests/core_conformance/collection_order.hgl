@@ -394,6 +394,17 @@ struct OrderTree<T> {
     value: T
 }
 
+# GEN-45: make the order test return through core's list candidate.
+# The default comparison of this recursive field awaits hgl_core#993.
+impl const fn compare_<T>{
+    ordered: requires lt_(list<OrderTree<T>>, list<OrderTree<T>>) -> bool && lt_(T, T) -> bool
+}(lhs: OrderTree<T>, rhs: OrderTree<T>) -> CmpResult
+    requires compare_(T, T) -> CmpResult {
+    let children = lhs.children <=> rhs.children
+    if children != .equivalent { return children }
+    return lhs.value <=> rhs.value
+}
+
 /**
 A recursive list preserves the order of the remaining field when it has
 one and preserves comparison even when it has no order.
