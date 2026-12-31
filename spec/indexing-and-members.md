@@ -5,7 +5,10 @@ fixed-list read and write rejection code in IDX-6 and IDX-7 (GEN-33), and the
 write option's name, kind and values (GEN-26).
 `hgl/` exports `getitem_` and `getattr_`, and does not yet declare core's
 candidates for the language's own types or the write identities (`setitem_`
-and `setattr_`).
+and `setattr_`). The [accepted](../tests/conformance/language/accepted/date_properties.hgl),
+[rejected](../tests/conformance/language/rejected/date_properties.hgl) and
+[runtime](../tests/conformance/runtime/date_properties.hgl) cases cover the
+date and clock properties (IDX-8).
 
 ## Scope and API
 
@@ -373,8 +376,7 @@ export operator slice<S, R>{closed: ClosedEnds = .begin}(sequence: S, begin: i64
 
 ## Examples
 
-Accepted expressions for date and clock properties (IDX-8). Conformance
-planned. The two September values denote the same instant.
+Accepted expressions for date and clock properties (IDX-8). The two September values denote the same instant.
 
 | Expression | Result |
 | --- | --- |
