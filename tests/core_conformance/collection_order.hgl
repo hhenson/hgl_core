@@ -1,0 +1,310 @@
+module core_conformance part collection_order
+
+# It has a `compare_` that is not the order of its field.
+struct Priority {
+    level: i64
+}
+
+impl const fn compare_(lhs: Priority, rhs: Priority) -> CmpResult => rhs.level <=> lhs.level
+
+# It has an `==` of its own and no order.
+struct Alias {
+    name: str
+    at: zoned_datetime
+}
+
+impl const fn eq_(lhs: Alias, rhs: Alias) -> bool => lhs.name == rhs.name
+
+abstract struct Token {
+    id: i64
+}
+
+struct Coin : Token {}
+
+struct Note : Token {}
+
+const fn pair_below(lhs: Token, rhs: Token) -> bool => (lhs, 1) < (rhs, 2)
+
+fn list_order(lhs: list<i64>, rhs: list<i64>) -> CmpResult => lhs <=> rhs
+
+fn set_below(lhs: set<i64>, rhs: set<i64>) -> bool => lhs < rhs
+
+fn book_differs(lhs: dict<str, i64>, rhs: dict<str, i64>) -> bool => lhs != rhs
+
+/**
+A shorter list is below a longer one, whatever they hold. Of two of one length
+the first position that is not `equivalent` decides, and two empty lists are
+`equivalent`.
+
+Rules:
+    OPS-14
+
+Status:
+    agreed
+*/
+test length_orders_lists_before_their_positions {
+    let none: list<i64> = []
+    assert ([2] <=> [1, 1]) == .less
+    assert ([1, 1] <=> [2]) == .greater
+    assert ([1, 3] <=> [2, 0]) == .less
+    assert ([2, 0] <=> [1, 3]) == .greater
+    assert ([1, 2, 9] <=> [1, 3, 0]) == .less
+    assert ([1, 2] <=> [1, 2]) == .equivalent
+    assert (none <=> [0]) == .less
+    assert (none <=> none) == .equivalent
+}
+
+/**
+Two lists of one element type compare whatever the size of each, fixed or not,
+in either order.
+
+Rules:
+    OPS-14, OPS-12, TYPE-10, GEN-2
+
+Status:
+    agreed
+*/
+test lists_of_different_sizes_compare {
+    let short: list<i64, 1> = [9]
+    let long: list<i64, 2> = [1, 1]
+    let growing: list<i64> = [9]
+    assert short < long && short <= long && long > short && long >= short
+    assert short != long && !(short == long)
+    assert growing == short && short == growing
+    assert !(growing != short) && !(short != growing)
+    assert growing <= short && short >= growing
+    assert growing < long && long > growing
+    assert (growing <=> short) == .equivalent
+    assert (long <=> growing) == .greater
+}
+
+/**
+A list written out compares with a list of either kind, on either side.
+
+`[]` takes the type of the other operand, and an integer literal in a list is
+an `f64` beside a list of them.
+
+Rules:
+    OPS-14, OPS-12, EXPR-5, EXPR-9, GEN-5
+
+Status:
+    agreed
+*/
+test a_written_list_compares_with_a_list {
+    let short: list<i64, 1> = [9]
+    let growing: list<i64> = [9]
+    let prices: list<f64> = [1.0, 2.0]
+    assert [9] == short && short == [9]
+    assert !([9] != short) && !(short != [9])
+    assert [8] < short && short < [1, 1]
+    assert [9] == growing && growing == [9]
+    assert growing != [] && [] != growing
+    assert !(growing == []) && growing > [] && [] < growing
+    assert (growing <=> []) == .greater
+    assert prices == [1, 2] && prices < [1, 3]
+}
+
+/**
+A NaN that is reached makes two lists `unordered`, so a list that holds one is
+not equal to itself. One in a list of another length is not reached.
+
+Rules:
+    OPS-14, NUM-5, NUM-6
+
+Status:
+    agreed
+*/
+test a_nan_in_a_list_is_unordered_where_it_is_reached {
+    let nan: f64 = 0.0 /{zero: .nan} 0.0
+    assert ([1.0, nan] <=> [1.0, nan]) == .unordered
+    assert ([nan, 1.0] <=> [nan, 2.0]) == .unordered
+    assert ([1.0, nan] <=> [2.0, nan]) == .less
+    assert ([nan] <=> [nan, 1.0]) == .less
+    assert [nan] != [nan] && !([nan] <= [nan]) && !([nan] >= [nan])
+    assert [0.0] == [-0.0]
+}
+
+/**
+Two tuples of one type compare by their first position that is not
+`equivalent`, and two `tuple<>` are `equivalent`.
+
+Rules:
+    OPS-14, OPS-12
+
+Status:
+    agreed
+*/
+test tuples_compare_position_by_position {
+    let nan: f64 = 0.0 /{zero: .nan} 0.0
+    let none: tuple<> = ()
+    assert (1, "b") < (1, "c")
+    assert (2, "a") > (1, "c")
+    assert ((1, "b") <=> (1, "b")) == .equivalent
+    assert (1, "b") == (1, "b") && (1, "b") != (1, "c")
+    assert (1, "b") <= (1, "b") && (1, "b") >= (1, "b")
+    assert ((1, nan) <=> (1, nan)) == .unordered
+    assert ((1, nan) <=> (2, nan)) == .less
+    assert (none <=> none) == .equivalent
+    assert none == none
+}
+
+/**
+A position compares by the `<=>` of its own type: a program's `compare_`, a
+list's, and that of two values typed as one abstract struct.
+
+Rules:
+    OPS-14, OPS-12, GEN-16
+
+Status:
+    agreed
+*/
+test a_position_compares_by_the_order_of_its_type {
+    let urgent = Priority(level: 9)
+    let idle = Priority(level: 1)
+    assert urgent < idle
+    assert [urgent] < [idle] && (1, urgent) < (1, idle)
+    assert [[1], [2, 3]] < [[1], [3, 0]]
+    assert [[1], [9]] < [[1], [1, 1]] && [[9], [9]] > [[1], [1, 1]]
+    assert ([1, 2], "a") < ([1, 2], "b")
+    let coins: list<Token> = [Coin(id: 1)]
+    let more: list<Token> = [Coin(id: 2)]
+    let notes: list<Token> = [Note(id: 1)]
+    assert coins < more
+    assert (coins <=> notes) == .unordered && coins != notes
+    assert pair_below(Coin(id: 1), Coin(id: 1)) && !pair_below(Coin(id: 1), Note(id: 1))
+}
+
+/**
+A set of fewer members is below one of more. Two sets of one size are
+`equivalent` where they have the same members and `unordered` otherwise: a
+subset is not looked for.
+
+Rules:
+    OPS-14, OPS-12
+
+Status:
+    agreed
+*/
+test size_orders_sets {
+    let none: set<i64> = {,}
+    let one: set<i64> = {9,}
+    let low: set<i64> = {1, 2}
+    let again: set<i64> = {2, 1}
+    let high: set<i64> = {2, 3}
+    assert none < one && one < low && one < high && high > one
+    assert (none <=> none) == .equivalent
+    assert (low <=> again) == .equivalent && low == again
+    assert (low <=> high) == .unordered && low != high
+    assert !(low < high) && !(low <= high) && !(low > high) && !(low >= high)
+    assert low != {,} && low == {2, 1}
+}
+
+/**
+A set asks nothing of its members: those with no order compare, by their keys.
+
+Rules:
+    OPS-14, COLL-11
+
+Status:
+    agreed
+*/
+test a_set_of_members_with_no_order_compares {
+    let london = @2026-09-03T09:30+01:00[Europe/London]
+    let utc = @2026-09-03T08:30+00:00[UTC]
+    let one: set<zoned_datetime> = {london,}
+    let other: set<zoned_datetime> = {utc,}
+    let both: set<zoned_datetime> = {london, utc}
+    assert one < both && other < both
+    assert (one <=> one) == .equivalent
+    assert (one <=> other) == .unordered
+}
+
+/**
+A dictionary of fewer entries is below one of more. Two of one size are
+`equivalent` where they have the same keys and each value is `==`, and
+`unordered` otherwise.
+
+Rules:
+    OPS-14, OPS-12, NUM-5
+
+Status:
+    agreed
+*/
+test size_orders_dictionaries {
+    let none: dict<str, i64> = {:}
+    let few: dict<str, i64> = {"a": 9}
+    let left: dict<str, i64> = {"a": 1, "b": 2}
+    let again: dict<str, i64> = {"b": 2, "a": 1}
+    let right: dict<str, i64> = {"a": 1, "b": 3}
+    let keyed: dict<str, i64> = {"a": 1, "c": 2}
+    assert none < few && few < left && left > few
+    assert (none <=> none) == .equivalent && left != {:}
+    assert (left <=> again) == .equivalent && left == again
+    assert (left <=> right) == .unordered && left != right
+    assert (left <=> keyed) == .unordered && left != keyed
+    assert !(left < right) && !(left >= right)
+    let nan: f64 = 0.0 /{zero: .nan} 0.0
+    let odd: dict<str, f64> = {"a": nan}
+    assert (odd <=> odd) == .unordered && odd != odd
+}
+
+/**
+A dictionary's value counts by the `==` of its type and needs no order: a
+program's `eq_`, a nullable's and a `zoned_datetime`'s.
+
+Rules:
+    OPS-14, OPS-12, GEN-16
+
+Status:
+    agreed
+*/
+test a_dictionary_value_counts_by_its_equality {
+    let london = @2026-09-03T09:30+01:00[Europe/London]
+    let utc = @2026-09-03T08:30+00:00[UTC]
+    let first: dict<i64, Alias> = {1: Alias(name: "a", at: london)}
+    let second: dict<i64, Alias> = {1: Alias(name: "a", at: utc)}
+    assert (first <=> second) == .equivalent && first == second
+    let absent: dict<i64, i64?> = {1: null}
+    let held: dict<i64, i64?> = {1: 1}
+    assert (absent <=> absent) == .equivalent
+    assert (absent <=> held) == .unordered
+    let times: dict<i64, zoned_datetime> = {1: london}
+    let others: dict<i64, zoned_datetime> = {1: utc}
+    assert (times <=> times) == .equivalent
+    assert (times <=> others) == .unordered
+}
+
+/**
+A list and a tuple with a part that has no `compare_` keep the structural `==`.
+
+Rules:
+    OPS-14, OPS-2
+
+Status:
+    agreed
+*/
+test a_collection_of_unordered_parts_keeps_equality {
+    let london = @2026-09-03T09:30+01:00[Europe/London]
+    let utc = @2026-09-03T08:30+00:00[UTC]
+    assert [london] == [london] && [london] != [utc]
+    assert (1, london) == (1, london) && (1, london) != (1, utc)
+    let gaps: list<i64?> = [1, null]
+    assert gaps == gaps
+}
+
+/**
+In a graph the comparisons are the lifted value candidates: a result each time
+an operand ticks, an equal one included.
+
+Rules:
+    OPS-14, OPS-12, FN-6
+
+Status:
+    agreed
+*/
+test comparisons_of_collections_lift {
+    assert eval list_order(lhs: [[1, 2], _, _], rhs: [[1, 3], [1, 4], [1, 1]])
+        == [CmpResult.less, .less, .greater]
+    assert eval set_below(lhs: [{1,}, _], rhs: [{2,}, {2, 3}]) == [false, true]
+    assert eval book_differs(lhs: [{"a": 1}, _], rhs: [{"a": 1}, {"a": 2}]) == [false, true]
+}
