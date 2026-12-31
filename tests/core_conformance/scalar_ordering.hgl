@@ -73,18 +73,24 @@ struct RightMark {
 impl const fn compare_(lhs: LeftMark, rhs: RightMark) -> CmpResult =>
     lhs.value <=> rhs.value
 
-struct EqOnly {
+struct TaggedCode {
     tag: str
     code: i64
 }
 
-impl const fn eq_(lhs: EqOnly, rhs: EqOnly) -> bool => lhs.code == rhs.code
+impl const fn compare_(lhs: TaggedCode, rhs: TaggedCode) -> CmpResult {
+    if lhs.code == rhs.code { return .equivalent }
+    return .unordered
+}
 
-struct EqOnlyRight {
+struct CodeOnly {
     code: i64
 }
 
-impl const fn eq_(lhs: EqOnly, rhs: EqOnlyRight) -> bool => lhs.code == rhs.code
+impl const fn compare_(lhs: TaggedCode, rhs: CodeOnly) -> CmpResult {
+    if lhs.code == rhs.code { return .equivalent }
+    return .unordered
+}
 
 enum OrderedRank {
     low,
@@ -146,8 +152,8 @@ test unordered_outcome_is_only_unequal {
 }
 
 /**
-Mixed-type `<=>` gives all six Boolean comparisons, and `eq_` alone gives
-`!=` as its complement.
+Mixed-type `<=>` gives all six Boolean comparisons. A `<=>` that gives only
+`equivalent` and `unordered` gives `==`, with `!=` as its complement.
 
 Rules:
     OPS-12, OPS-3
@@ -155,7 +161,7 @@ Rules:
 Status:
     agreed
 */
-test mixed_type_and_eq_only_defaults {
+test mixed_type_and_same_type_defaults {
     let low = LeftMark(value: 1)
     let equal = RightMark(value: 1)
     let high = RightMark(value: 2)
@@ -164,13 +170,13 @@ test mixed_type_and_eq_only_defaults {
     assert low == equal && !(low != equal) && low <= equal && low >= equal
     assert !(low < equal) && !(low > equal)
 
-    let first = EqOnly(tag: "a", code: 7)
-    let second = EqOnly(tag: "b", code: 7)
-    let third = EqOnly(tag: "a", code: 8)
+    let first = TaggedCode(tag: "a", code: 7)
+    let second = TaggedCode(tag: "b", code: 7)
+    let third = TaggedCode(tag: "a", code: 8)
     assert first == second && !(first != second)
     assert !(first == third) && first != third
-    assert first == EqOnlyRight(code: 7) && !(first != EqOnlyRight(code: 7))
-    assert !(first == EqOnlyRight(code: 8)) && first != EqOnlyRight(code: 8)
+    assert first == CodeOnly(code: 7) && !(first != CodeOnly(code: 7))
+    assert !(first == CodeOnly(code: 8)) && first != CodeOnly(code: 8)
 }
 
 /**

@@ -20,13 +20,45 @@ class Site(NamedTuple):
     line: int
     kind: str
     name: str
+    owner: str | None = None
 
     def label(self):
         return f"{self.path}:{self.line} {self.kind} {self.name}"
 
 
+def rejection_owner(case):
+    """The pin labels declaration owners by source location and declaration header."""
+    decl = case.declaration
+    if case.suite != "language_rejected" or decl.kind == "test":
+        return None
+    if decl.kind in {"errors", "instantiate"}:
+        return decl.kind
+    if decl.kind in {"module", "use"}:
+        code = mapping.LINE_CONTINUATION.sub(" ", mapping.blank_noncode(case.text))
+        header = re.search(r"\b(module|use)\s+(\w+(?:\s*\.\s*\w+)*)(?:\s+part\s+(\w+))?", code)
+        if not header:
+            raise ValueError(f"{case.path}:{decl.line}: missing {decl.kind} header")
+        path = "".join(header[2].split())
+        return f"{decl.kind} {path}" + (f" part {header[3]}" if header[3] else "")
+    # The driver reports the owner category, omitting export and abstract.
+    kind = {"impl const fn": "impl fn", "native impl fn": "native fn",
+            "native impl const fn": "native const fn", "abstract struct": "struct"}
+    return f"{kind.get(decl.kind, decl.kind)} {decl.name}"
+
+
+def definitions(body):
+    # Preserve a terminal literal in the original slice even though the
+    # declaration scanner must ignore braces and keywords inside strings.
+    clean = mapping.blank_noncode(body, mark_string_ends=True)
+    return Counter((d.name, body[d.start:d.end]) for d in mapping.declarations(body, clean))
+
+
+def identifiers(text):
+    return set(re.findall(r"\w+", mapping.blank_noncode(text)))
+
+
 def examples(path, text, overloads):
-    """SDOC-9. Count only runnable fences in an Examples section."""
+    """SDOC-9. Yield each runnable fence and the code it contributes."""
     if "Examples:" not in text:
         return
     module = mapping.module_name(text, path)
@@ -35,7 +67,8 @@ def examples(path, text, overloads):
         indent = None
         number = 0
         qualified = None
-        for offset, line in enumerate(comment[1].splitlines(), mapping.line_at(text, comment.start())):
+        lines = iter(enumerate(comment[1].splitlines(), mapping.line_at(text, comment.start())))
+        for offset, line in lines:
             if not line.strip():
                 continue
             depth = len(line) - len(line.lstrip())
@@ -45,6 +78,12 @@ def examples(path, text, overloads):
                 indent = depth
             elif indent is not None and line.strip().removesuffix(" no-run") in ("~~~hgl", "```hgl"):
                 number += 1
+                fence = line.strip()[:3]
+                body = []
+                for _, content in lines:
+                    if content.strip() == fence:
+                        break
+                    body.append(content)
                 if line.strip().endswith(" no-run"):
                     continue
                 if qualified is None:
@@ -60,7 +99,8 @@ def examples(path, text, overloads):
                     overloads[qualified] += 1
                     if overloads[qualified] > 1:
                         qualified += f"~{overloads[qualified]}"
-                yield Site(path, offset, "example", f"{qualified}#example-{number}")
+                site = Site(path, offset, "example", f"{qualified}#example-{number}")
+                yield site, "\n".join(body)
 
 
 def compare(expected, actual):
@@ -73,10 +113,10 @@ def compare(expected, actual):
 
 
 class Plan:
-    def __init__(self, root):
+    def __init__(self, root, *, module_suites=mapping.MODULE_SUITES):
         self.root = root
         sources = {}
-        cases, errors = mapping.read_cases(root, sources=sources)
+        cases, errors = mapping.read_cases(root, sources=sources, module_suites=module_suites)
         if errors:
             raise ValueError("\n".join(errors))
         self.sources = {p: data for p, data in sources.items()
@@ -86,16 +126,23 @@ class Plan:
 
         self.sites = [
             Site(c.path, c.declaration.line,
-                 "rejection" if c.suite == "language_rejected" else "executable", c.name)
+                 "rejection" if c.suite == "language_rejected" else "executable", c.name, rejection_owner(c))
             for c in cases if c.suite != "runtime_realtime"
         ]
+        file_owners = {c.path for c in cases if c.declaration.kind == "module"}
+        self.example_names = {}
         overloads = Counter()
+
         def part(item):
             header = re.search(r"(?m)^module core part (\w+)", item[1][1])
             return header[1] if header else ""
 
         for path, (_, text) in sorted(self.sources.items(), key=part):
-            self.sites.extend(examples(path, text, overloads))
+            if path in file_owners:  # TST-18: the whole file is one rejection.
+                continue
+            for site, body in examples(path, text, overloads):
+                self.sites.append(site)
+                self.example_names.setdefault(path, set()).update(identifiers(body))
 
         self.outputs = streams.load_expectations(root / streams.EXPECTATIONS)
         wanted = {case.name for case in self.outputs}
@@ -157,15 +204,15 @@ class Plan:
                                   if s.kind == "rejection")
                     # Compare overloads as a multiset, including removed names.
                     # A reference anywhere in a companion selects its group.
-                    def definitions(body):
-                        return Counter((d.name, body[d.start:d.end]) for d in
-                                       mapping.declarations(body, mapping.blank_noncode(body)))
-
                     before, after = definitions(old or ""), definitions(text)
                     names = {"core"}
                     names.update(name for name, _ in (before - after) + (after - before))
-                    groups.update(g for g, body in self.sources.values()
-                                  if names.intersection(re.findall(r"\w+", body)))
+                    for source, (candidate, body) in self.sources.items():
+                        if candidate in groups:
+                            continue
+                        if (not names.isdisjoint(self.example_names.get(source, ()))
+                                or not names.isdisjoint(identifiers(body))):
+                            groups.add(candidate)
             else:
                 return set(self.sources)
         selected = self.expand(groups)

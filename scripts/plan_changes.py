@@ -1,6 +1,7 @@
 """Build the pack's selection, or replay the six first-parent changes ending at --history REV."""
 
 import argparse
+import ast
 import json
 import os
 import subprocess
@@ -37,6 +38,16 @@ def report(plan, selected, replay=False):
             print("landing group", site.label())
 
 
+def historical_modules(head):
+    # Module registrations change when isolated fixtures are added or retired.
+    tree = ast.parse(git("show", f"{head}:scripts/check_conformance.py"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "MODULE_SUITES" for t in node.targets):
+            return ast.literal_eval(node.value)
+    raise ValueError(f"{head}: missing module registrations")
+
+
 def history(rev):
     commits = git("rev-list", "--first-parent", "--max-count=7", rev).splitlines()
     if len(commits) != 7:
@@ -57,7 +68,7 @@ def history(rev):
                     raise ValueError(name)
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text(git("show", f"{head}:{name}"), encoding="utf-8")
-            plan = Plan(root)
+            plan = Plan(root, module_suites=historical_modules(head))
             delta = list(changes(base, head))
             selected = plan.select(delta)
             report(plan, selected, replay=True)

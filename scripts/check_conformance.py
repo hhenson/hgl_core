@@ -28,8 +28,6 @@ MODULE_SUITES = {
     "conformance.runtime": "runtime",
     "conformance.runtime.realtime": "runtime_realtime",
     "core_conformance": "core_conformance",
-    "core_conformance.abs_always_less": "core_conformance",
-    "core_conformance.abs_never_less": "core_conformance",
     "core_conformance.business_days_always_less": "core_conformance",
     "core_conformance.business_days_never_greater": "core_conformance",
     "core_conformance.cmp_result_always_equal": "core_conformance",
@@ -122,8 +120,8 @@ class Case:
     path: Path | None = None
 
 
-def blank_noncode(text):
-    """Preserve offsets while blanking comments and quoted strings."""
+def blank_noncode(text, *, mark_string_ends=False):
+    """Blank comments and strings, optionally marking literal ends for span trimming."""
     result = []
     index = 0
     state = "code"
@@ -169,7 +167,7 @@ def blank_noncode(text):
                 result.append("\n" if text[index + 1] == "\n" else " ")
                 index += 2
             elif text.startswith('"""', index):
-                result.extend("   ")
+                result.extend("  0" if mark_string_ends else "   ")
                 index += 3
                 state = "code"
             else:
@@ -188,6 +186,8 @@ def blank_noncode(text):
                 result.append(" ")
                 index += 1
                 if char == '"':
+                    if mark_string_ends:
+                        result[-1] = "0"
                     state = "code"
     return "".join(result)
 
@@ -532,7 +532,7 @@ def module_line_owner(text):
     return Declaration("module", f"module@{line}", keyword, len(text), line)
 
 
-def read_cases(root, *, sources=None):
+def read_cases(root, *, sources=None, module_suites=MODULE_SUITES):
     cases = []
     errors = []
     program_modules = {}
@@ -553,7 +553,7 @@ def read_cases(root, *, sources=None):
         if sources is not None:
             sources[relative] = (program_root or module, text)
         if program_root is not None:
-            if module in MODULE_SUITES:
+            if module in module_suites:
                 errors.append(
                     f"{relative}: program module {module} collides with fixed conformance module"
                 )
@@ -569,10 +569,10 @@ def read_cases(root, *, sources=None):
                 rejected_programs.setdefault(program_root, 0)
             suite = None
         else:
-            if module not in MODULE_SUITES:
+            if module not in module_suites:
                 errors.append(f"{relative}: unknown conformance module {module}")
                 continue
-            suite = MODULE_SUITES[module]
+            suite = module_suites[module]
             expected_directory = SUITE_DIRECTORIES[suite]
             if relative.parent != expected_directory:
                 errors.append(

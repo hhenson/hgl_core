@@ -36,17 +36,15 @@ def check_report(sites, text):
     rows = parse_case_lines(text)
     if any(outcome == "FAILED" for outcome, _, _ in rows):
         raise ValueError("failed case")
-    actual = [(kind, name.split()[0] if kind == "rejection" and ".hgl:" in name else name)
-              for _, kind, name in rows]
-    reported = set(actual)
+    actual = [(kind, name) for _, kind, name in rows]
     expected = []
     for site in sites:
         if site.kind == "output":
             continue
         kind = "executable" if site.kind == "example" else site.kind
         identity = site.name
-        if kind == "rejection" and (kind, identity) not in reported:
-            identity = f"{site.path}:{site.line}"
+        if site.owner is not None:
+            identity = f"{site.path}:{site.line} {site.owner}"
         expected.append((kind, identity))
     compare(expected, actual)
 

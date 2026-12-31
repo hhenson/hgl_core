@@ -12,7 +12,7 @@ from pathlib import Path
 import check_run_output as streams
 import plan_changes
 import run_conformance
-from conformance_plan import CORE, CPP, REJECT, STEPS, Plan, Site, compare
+from conformance_plan import CORE, CPP, REJECT, STEPS, Plan, Site, compare, definitions
 from run_conformance import check_gaps, check_report
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -73,6 +73,78 @@ class Selection(unittest.TestCase):
         self.assertTrue(all(s.path in selected for s in p.sites if s.kind == "rejection"))
         self.assertIn(Path("tests/conformance/runtime/unused_nodes.hgl"), selected)
         self.assertTrue(p.expand({"core"}) <= selected)
+        self.assertFalse(p.expand({"conformance.language.accepted"}) & selected)
+
+    def test_historical_modules(self):
+        source = 'MODULE_SUITES = {"retired": "core_conformance"}\nraise AssertionError'
+        with patch.object(plan_changes, "git", return_value=source):
+            self.assertEqual(plan_changes.historical_modules("old"), {"retired": "core_conformance"})
+
+    @staticmethod
+    def add_stream_case(root):
+        output = root / streams.EXPECTATIONS
+        output.parent.mkdir(parents=True)
+        output.write_text('{"core_conformance::watch": {"stdout": [], "stderr": []}}')
+        (output.parent / "watch.hgl").write_text("""module core_conformance
+# Rules:
+#     TST-1
+# Status:
+#     agreed
+test watch { assert label() == "b" }
+""")
+
+    def test_literal_edit_and_code_references(self):
+        for quote in ('"', '"""'):
+            old = f'const fn label() -> str => {quote}a{quote}'
+            self.assertNotEqual(definitions(old), definitions(old.replace("a"+quote, "b"+quote)))
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            core = root / "hgl/core/label.hgl"
+            core.parent.mkdir(parents=True)
+            old = 'module core part labels\nconst fn label() -> str => "a"\n'
+            core.write_text(old.replace('"a"', '"b"'))
+            self.add_stream_case(root)
+            base = root / "tests/conformance/language/accepted/programs"
+            for group, call in [("example", "label()"), ("prose", '"core label"')]:
+                folder = base / group
+                folder.mkdir(parents=True)
+                (folder / "case.hgl").write_text(f"""module sample.{group}
+/**
+Mention core and label in prose.
+Examples:
+    ~~~hgl no-run
+    assert label() == "b"
+    ~~~
+    ~~~hgl
+    assert {call} == "core label"
+    ~~~
+*/
+const value: i64 = 1
+""")
+            p = Plan(root)
+            selected = p.select([("M", "hgl/core/label.hgl", old)])
+            self.assertIn(streams.TEST_ROOT / "watch.hgl", selected)
+            self.assertIn((base / "example/case.hgl").relative_to(root), selected)
+            self.assertNotIn((base / "prose/case.hgl").relative_to(root), selected)
+
+    def test_module_owner_absorbs_examples(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            path = Path("tests/conformance/language/rejected/programs/shared_part/second.hgl")
+            (root / path).parent.mkdir(parents=True)
+            (root / path).write_text((ROOT / path).read_text() + """
+/**
+Examples:
+    ~~~hgl
+    assert helper() == 1
+    ~~~
+*/
+const fn helper() -> i64 => 1
+""")
+            self.add_stream_case(root)
+            p = Plan(root)
+            self.assertEqual([s.owner for s in p.rows({path})], ["module cold.shared_part part curves"])
+            self.assertIn(path, p.steps[REJECT])
 
     def test_shared_rejections_and_example(self):
         p = self.plan
@@ -150,12 +222,13 @@ class Evidence(unittest.TestCase):
                 compare([site], rows)
 
     def test_report(self):
-        sites = [Site(Path("a.hgl"), 3, "rejection", "a::fn"),
+        sites = [Site(Path("a.hgl"), 3, "rejection", "a::fn", "fn fn"),
                  Site(Path("a.hgl"), 8, "executable", "a::works")]
         good = "passed rejection a.hgl:3 fn fn\npassed executable a::works\n"
         check_report(sites, good)
         for bad in ["", good * 2, good.replace(":3", ":5"), good.replace("passed", "FAILED"),
-                    good.replace("works", "other")]:
+                    good.replace("works", "other"), good.replace("fn fn", "fn other"),
+                    good.replace("fn fn", "const fn fn"), good.replace("a.hgl:3 fn fn", "a::fn")]:
             with self.assertRaises(ValueError):
                 check_report(sites, bad)
 
