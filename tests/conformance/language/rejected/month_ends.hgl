@@ -1,0 +1,30 @@
+module conformance.language.rejected part month_ends
+
+/**
+A `time` holds no date, so `end_of_month` has no candidate for it.
+
+Rules:
+    TEN-10, GEN-5
+
+Status:
+    agreed
+*/
+const fn end_of_month_rejects_a_time() -> time {
+    # expect-error(operator, "operator.no_candidate")
+    return end_of_month(@09:30)
+}
+
+/**
+A zone's clock can skip or repeat the time of day on the last date, so
+`end_of_month` has no candidate for a `zoned_datetime`.
+
+Rules:
+    TEN-10, GEN-5
+
+Status:
+    agreed
+*/
+const fn end_of_month_rejects_a_zoned_datetime() -> zoned_datetime {
+    # expect-error(operator, "operator.no_candidate")
+    return end_of_month(@2026-09-06T00:30+01:00[Europe/London])
+}

@@ -1,8 +1,7 @@
 # Tenors and calendars
 
 Status: TEN-1 through TEN-12 are agreed, but for TEN-8's sentence that
-follows "Proposed:". `hgl/` does not yet declare `end_of_month` (TEN-10),
-nor the candidate of `day_of_week` for a `zoned_datetime` (TEN-11).
+follows "Proposed:".
 
 ## Scope and API
 
@@ -22,8 +21,8 @@ a moved date is rolled onto one.
 | `Weekdays` | A struct with no field: the calendar on which every day but a Saturday and a Sunday is a business day |
 | `Rolling` | An enum: `following`, `modified_following`, `preceding`, `modified_preceding` |
 
-`business_day`, `roll`, `Weekdays`, `Rolling`, `day_of_week` and
-`DayOfWeek` are declared in `hgl/core/calendar.hgl`, with the candidates
+`business_day`, `roll`, `Weekdays`, `Rolling`, `end_of_month`,
+`day_of_week` and `DayOfWeek` are declared in `hgl/core/calendar.hgl`, with the candidates
 that move a date. A tenor's own arithmetic, order and text are native, in
 `hgl/native/tenors.hgl`.
 
@@ -195,8 +194,7 @@ A tenor's own arithmetic, order, and text (TEN-2, TEN-3, TEN-9):
 | `convert<str>(13D)`; `convert<str>(18M)` | `"1W6D"`; `"1Y6M"` |
 | `convert<str>(-(13D))`; `convert<str>(1M - 1D)` | `"-1W6D"`; `"1M-1D"` |
 
-Month ends and weekdays (TEN-10 to TEN-12). Conformance planned for
-`end_of_month` and for the weekday of a `zoned_datetime`. 2026-02-28 is a
+Month ends and weekdays (TEN-10 to TEN-12). 2026-02-28 is a
 Saturday. The two September values denote the same instant:
 
 | Expression | Result |
@@ -213,7 +211,7 @@ Saturday. The two September values denote the same instant:
 | `day_of_week` lifted over `@2024-02-29` and then `@2024-03-07` | Two ticks of `DayOfWeek.thursday` |
 
 Accepted illustration, complete module: both operators for a type of a
-program's own. Conformance planned.
+program's own.
 
 ```hgl
 module examples.fiscal
@@ -225,6 +223,13 @@ struct Period {
 impl const fn end_of_month(day: Period) -> Period => Period(last: end_of_month(day.last))
 
 impl const fn day_of_week(day: Period) -> DayOfWeek => day_of_week(day.last)
+
+test fiscal {
+    let period = Period(last: @2026-02-10)
+    assert end_of_month(period) == Period(last: @2026-02-28)
+    assert day_of_week(period) == DayOfWeek.tuesday
+    assert day_of_week(end_of_month(period)) == DayOfWeek.saturday
+}
 ```
 
 Accepted illustration, complete module: a calendar and a rolling rule of a
