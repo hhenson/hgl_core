@@ -249,6 +249,55 @@ test a_collection_arrives_whole {
         [[{"a": 1}], [{"a": 1}, {"a": 1, "b": 2}]]
 }
 
+# Step 1 grows the list past position 2, which has no value until step 2.
+fn window_gap(step: i64) -> list<i64> {
+    when {
+        if step == 0 { return [1, 2] }
+        if step == 1 { return delta<list<i64>>(updated: {3: 5}) }
+        return delta<list<i64>>(updated: {2: 4})
+    }
+}
+
+fn window_over_gap(step: i64) -> list<list<i64>> => window_of_lists(window_gap(step))
+
+/**
+A list with a position that has no value is no arrival and no failure, and the window keeps what it holds.
+The list arrives once the position has a value.
+
+Rules:
+    OPS-17, ERR-15, TIME-1
+
+Status:
+    agreed
+*/
+test a_list_with_a_gap_does_not_arrive {
+    assert eval window_over_gap(step: [0, 1, 2]) == [[[1, 2]], _, [[1, 2], [1, 2, 4, 5]]]
+}
+
+struct WindowOffer {
+    bid: f64
+    ask: f64?
+}
+
+const fn window_no_asks(offers: list<WindowOffer>) -> list<bool> =>
+    [for offer in offers: offer.ask == null]
+
+fn window_of_offers(bid: f64, ask: f64?) -> list<bool> =>
+    window_no_asks(convert<rolling_window<WindowOffer, 3, 1>>(WindowOffer(bid: bid, ask: ask)))
+
+/**
+A field of a nullable type that has no value yet does not hold a struct back: it arrives null.
+
+Rules:
+    OPS-17, ERR-15, TIME-9
+
+Status:
+    agreed
+*/
+test an_optional_field_does_not_hold_a_struct_back {
+    assert eval window_of_offers(bid: [1.0, _], ask: [_, 2.0]) == [[true], [true, false]]
+}
+
 fn window_in_a_branch(on: bool, price: f64) -> list<f64> {
     if on { window_prices(convert<rolling_window<f64, 3, 1>>(price)) }
 }

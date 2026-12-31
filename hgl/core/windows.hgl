@@ -19,7 +19,9 @@ than its newest.
 | --- | --- |
 | A value, an equal one included | Takes it as one arrival |
 | A null of a `T?`, or a NaN | Takes it as any value |
-| A struct, a tuple or a fixed-size list with a part that has no value yet | Is silent |
+| A struct, a tuple or a fixed-size list with a part, not of a `T?`, that has no value yet | Is silent, until each such part has one |
+| One whose parts with no value yet are each of a `T?` | Takes it, with a null for each |
+| A `list` that grew past a position with no value | Is silent until the position has one. A `list` of `f64` is taken with a NaN there, and one of a `T?` with a null |
 | Nothing, and loses its value | Keeps what it holds |
 
 The values are not converted: for a window of `f64`, `not_null` comes
@@ -41,20 +43,16 @@ Examples:
 Rules:
     OPS-17, END-9, TYPE-11, ERR-15, FN-11, FN-12
 */
-impl fn convert<A, Max, Min>(value: A) -> rolling_window<A, Max, Min> =>
-    window_of(value, whole_value(value))
+impl fn convert<A, Max, Min>(value: A) -> rolling_window<A, Max, Min> => window_of(ok(value))
 
 impl fn convert<A, Max, Min>(value: atomic<A>) -> rolling_window<A, Max, Min> {
     when { return value }
 }
 
-# Lifted, so that it waits for a whole value at every depth (FN-11, FN-12).
-const fn whole_value<A>(value: A) -> result<A, error> => ok(value)
-
-# `value` is here for its `valid` alone: where the stream loses its value, a
-# type that admits null gives `whole` a null (FN-11), which is no arrival.
-fn window_of<A, Max, Min>(value: A, whole: result<A, error>) -> rolling_window<A, Max, Min> {
-    when valid(value) && modified(whole) {
+# `ok` of a connection holds its value only while it is whole, and is not valid
+# otherwise (ERR-15), so a value that is not whole is no arrival and no failure.
+fn window_of<A, Max, Min>(whole: result<A, error>) -> rolling_window<A, Max, Min> {
+    when {
         if is_ok(whole) { return whole.value }
     }
 }

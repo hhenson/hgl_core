@@ -389,7 +389,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
      of one entry brings the whole dictionary. A V is whole where
      `ok(value)` makes it a success (the language's ERR-15). A `Quote`
      whose `ask` has no value yet is not: nothing arrives, and nothing
-     fails.
+     fails. With an `ask` of `f64?` it is, and arrives with a null there. A
+     `list<i64>` with a position that has no value is not whole either.
   2. A null of a `V?` and a NaN arrive as any value does. They are held, and
      count towards the minimum and the maximum.
   3. V is the type published, and nothing is converted: an `i64` gives no
