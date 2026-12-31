@@ -2805,10 +2805,12 @@ Ticks:
       result included.
 
 Validity:
-    - Each connection given to it is valid before the call is admitted;
-      one that is silent gives the value it holds.
-    - A struct, a tuple or a fixed-size list is given only where it is
-      all valid as well.
+    - An operand that cannot be null needs a valid connection. One taken
+      as a nullable type reads as null while its connection is not valid
+      (the language's FN-11).
+    - A silent valid connection gives the value it holds.
+    - A struct, a tuple or a fixed-size list that is valid is given only
+      where it is all valid as well.
 
 Examples:
     ~~~hgl
@@ -2932,8 +2934,9 @@ Ticks:
     an equal result included.
 
 Validity:
-    As for `eq_`: each connection given to it is valid before the call is
-    admitted.
+    As for `eq_`: an operand that cannot be null needs a valid
+    connection, and one taken as a nullable type reads as null while its
+    connection is not valid (the language's FN-11).
 
 Examples:
     ~~~hgl
