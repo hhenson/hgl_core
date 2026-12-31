@@ -26,7 +26,7 @@ cargo = true
 name = "core"
 repo = "hgl_core"
 # The spec/hgl_core gitlink at the compiler pin above.
-rev = "7dbfd453c5185500942cb53f2e25490e47cbd3dc"
+rev = "20456271bc14447424066f2c52e7f1051b0f6174"
 
 [[step]]
 name = "rule-heads"
