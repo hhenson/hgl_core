@@ -53,14 +53,14 @@ struct AssertionTag {
     label: str
 }
 
-impl const fn eq_(lhs: AssertionTag, rhs: AssertionTag) -> bool => true
+impl const fn compare_(lhs: AssertionTag, rhs: AssertionTag) -> CmpResult => .equivalent
 
 fn assertion_tagged(tag: AssertionTag) -> AssertionTag {
     when all_valid(tag) { return tag }
 }
 
 /**
-A module's candidate of `eq_` does not change how a trace is compared.
+A module's candidate of `compare_` does not change how a trace is compared.
 The candidate makes any two tags equal in value code; the trace comparison
 still compares the published data, so a tag with another label differs.
 
@@ -70,7 +70,7 @@ Rules:
 Status:
     agreed
 */
-test a_trace_comparison_ignores_a_module_eq_candidate {
+test a_trace_comparison_ignores_a_module_compare_candidate {
     assert AssertionTag(label: "a") == AssertionTag(label: "b")
     assert eval assertion_tagged(tag: [AssertionTag(label: "a")]) == [AssertionTag(label: "a")]
     assert eval assertion_tagged(tag: [AssertionTag(label: "a")]) != [AssertionTag(label: "b")]
