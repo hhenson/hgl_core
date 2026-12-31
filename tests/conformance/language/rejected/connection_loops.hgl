@@ -81,6 +81,7 @@ fn tuple_loop(values: tuple<f64, f64>) -> tuple<f64, f64> {
 # expect-error(type, "for.sequence")
 /**
 A list comprehension has the same restriction on a growing input.
+The code `for.sequence` is proposed.
 
 Rules:
     CTRL-7, CTRL-15, EXPR-17

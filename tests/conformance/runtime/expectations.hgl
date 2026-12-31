@@ -61,7 +61,7 @@ test runtime_place_bounds {
 }
 
 /**
-The lifted call fails when its input arrives.
+The lifted guard waits for an input tick before it can fail.
 
 Rules:
     FN-20
@@ -70,6 +70,7 @@ Status:
     agreed
 */
 test lifted_place_bound {
+    assert eval lifted_round(x: [], n: 16) == []
     assert raises("numeric.out_of_range") { eval lifted_round(x: [_, 2.0], n: 16) }
 }
 

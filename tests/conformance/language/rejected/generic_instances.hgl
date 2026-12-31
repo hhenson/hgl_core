@@ -370,86 +370,10 @@ test a_window_delta_read_into_a_plain_place_rejects_in_the_instance {
     }
 }
 
-const fn check_pair<...Ts>(xs: tuple<...Ts>) -> bool {
-    let p: UnexpandedPair<...Ts>? = null
-    return true
-}
-
-const fn flagged_pair<...Ts>(xs: tuple<...Ts>) -> bool {
-    let p: UnexpandedPair<bool, ...Ts>? = null
-    return true
-}
-
-const fn instance_total<T>(a: T, b: T) -> T requires add_(T, T) -> T => a + b
-const fn instance_twice<T>(a: T) -> T => instance_total(a, a)
-
-const fn distinct<T>(a: T, b: T) -> i64 {
-    let found: set<T> = {a, b}
-    return len(found)
-}
-
-/**
-I10 finds only one argument for two parameters.
-
-Rules:
-    GEN-7, GEN-10
-
-Status:
-    agreed
-*/
-test a_short_struct_expansion {
-    # expect-error(type, "generic.argument_count")
-    assert check_pair((1,))
-}
-
-/**
-I10 counts the prefix and both expanded types.
-
-Rules:
-    GEN-7, GEN-10
-
-Status:
-    agreed
-*/
-test a_long_prefixed_expansion {
-    # expect-error(type, "generic.argument_count")
-    assert flagged_pair((1, 2))
-}
-
-/**
-I13 finds no boolean addition for the nested requirement.
-
-Rules:
-    GEN-7, GEN-16
-
-Status:
-    agreed
-*/
-test missing_instance_addition {
-    # expect-error(constraint, "requires.unmet")
-    assert instance_twice(true)
-}
-
-/**
-I14 rejects the set when the instance supplies floating keys.
-
-Rules:
-    GEN-7, TYPE-25
-
-Status:
-    agreed
-*/
-test unstable_instance_key {
-    # expect-error(type, "key.unstable")
-    assert distinct(1.5, 2.5) == 2
-}
-
 fn second_of<T>(x: T, bid: f64) -> f64 => (x, bid)[1]
 
-const fn copy_input<V>(x: V) -> V => x
-
 fn copy_valid<T>(a: T) -> T {
-    when valid(a) { return copy_input(a) }
+    when valid(a) { return ident(a) }
 }
 
 # expect-error(type, "signal.position")

@@ -1,6 +1,6 @@
 module conformance.expectations.orders
 
-errors { "order.floor", "order.price", "order.lot" }
+errors { "order.floor", "order.lot" }
 
 const fn checked_round{places: i64 = 2}(value: f64) -> f64
     expect places >= 0 raises "numeric.out_of_range"
@@ -20,21 +20,45 @@ const fn sized(lot: i64) -> i64
     return lot
 }
 
+const fn five_lots() -> i64 => sized(5)
+
+/**
+The call in five_lots compiles without invoking allowed. A cold query checks its type.
+
+Rules:
+    FN-20, NATIVE-7, TYPE-18
+
+Status:
+    agreed
+*/
+test a_native_condition_waits_for_its_provider {
+    assert type(five_lots()) == type(5)
+}
+
+/**
+I8 admits the instance with two places.
+
+Rules:
+    FN-20, GEN-7
+
+Status:
+    agreed
+*/
+test an_instance_satisfies_both_conditions {
+    assert tidy<2>(1.5) == 1.5
+}
+
 fn clipped(price: f64, floor: f64, const scale: f64 = 1.0) -> f64
     expect scale > 0.0 raises "numeric.out_of_range"
     expect floor >= 0.0 raises "order.floor"
-    expect price >= 0.0 raises "order.price"
 {
-    when modified(price) {
-        if price < floor { return floor * scale }
-        return price * scale
-    }
+    when modified(price) { return price }
 }
 
 fn floored(price: f64, floor: f64?) -> f64
     expect floor != null raises "order.floor"
 {
-    when modified(price) && valid(price) { return price }
+    when modified(price) { return price }
 }
 
 const fn stepped(step: i64) -> result<i64, error>

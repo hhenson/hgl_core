@@ -43,10 +43,22 @@ const fn saved_alias() -> str {
     return text
 }
 
+const fn replace_text(var text: str) -> str {
+    text = "new"
+    return "!"
+}
+
+const fn mutating_rhs() -> str {
+    var text = "old"
+    text += replace_text(text)
+    return text
+}
+
 /**
 `+=` on a `str` `var` appends in place: in a loop, in a branch, with a call
 or the text itself on the right, and after an alias was taken, which keeps
-its value.
+its value. The append reads the destination after the right operand
+changes it.
 
 Rules:
     TYPE-1, EXPR-3, EXPR-18
@@ -58,6 +70,7 @@ test values {
     assert join_pieces(["before", "", "after"]) == "beforeafter"
     assert joined("x", true) == "base:xx!base:xx!**abc0123456789"
     assert joined("x", false) == "base:xx!base:xx!**0123456789"
+    assert mutating_rhs() == "new!"
     assert aliases() == "abaa"
     assert saved_alias() == "aba"
 }

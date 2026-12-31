@@ -358,8 +358,6 @@ const fn held_generic_argument() -> i64 {
     return 1
 }
 
-const fn scale<T>(x: T) -> T => x
-
 /**
 Giving a generic operator type arguments still leaves a name without a call.
 
@@ -386,6 +384,6 @@ Status:
 */
 const fn held_specialized_function() -> i64 {
     # expect-error(type, "function.value")
-    let h = scale<i64>
+    let h = ident<i64>
     return 1
 }

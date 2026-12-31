@@ -41,7 +41,7 @@ native const fn larger(value: i64, limit: i64) -> bool {}
 A native value function cannot inject an endpoint.
 
 Rules:
-    NATIVE-2
+    NATIVE-3
 
 Status:
     agreed

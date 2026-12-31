@@ -126,10 +126,8 @@ test the_delta_of_a_type_parameter_is_its_instances {
 
 fn second_of<T>(x: T, bid: f64) -> f64 => (x, bid)[1]
 
-const fn copy_input<V>(x: V) -> V => x
-
 fn copy_valid<T>(a: T) -> T {
-    when valid(a) { return copy_input(a) }
+    when valid(a) { return retain_values(a) }
 }
 
 /**
@@ -142,8 +140,7 @@ Status:
     agreed
 */
 test an_ordinary_input_can_be_a_tuple_entry {
-    fn two_bids(bid: f64) -> f64 => second_of(bid, bid)
-    assert eval two_bids(bid: [1.0, 2.0]) == [1.0, 2.0]
+    assert eval second_of<f64>(x: [3.0, _, 4.0], bid: [_, 1.0, 2.0]) == [_, 1.0, 2.0]
 }
 
 /**
