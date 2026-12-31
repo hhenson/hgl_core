@@ -1,0 +1,92 @@
+module core_conformance part collection_work
+
+# scripts/check_collection_work.py also counts loop visits and writes for
+# these inputs in an instrumented copy of core.
+
+/**
+A growing list stays above an empty list.
+
+Rules:
+    OPS-14
+
+Status:
+    agreed
+*/
+test growing_list {
+    var items: list<i64> = []
+    for i in 0..<64 {
+        append(items, i)
+        assert items > []
+    }
+}
+
+/**
+A dictionary stays above an empty dictionary as keys arrive.
+
+Rules:
+    OPS-14
+
+Status:
+    agreed
+*/
+test growing_dictionary {
+    var entries: dict<i64, i64> = {:}
+    for i in 0..<64 {
+        entries[i] = i
+        assert entries > {:}
+    }
+}
+
+/**
+A growing set stays above the empty set.
+
+Rules:
+    OPS-14
+
+Status:
+    agreed
+*/
+test growing_set {
+    var entries: dict<i64, i64> = {:}
+    for i in 0..<64 {
+        entries[i] = i
+        assert keys(entries) > {,}
+    }
+}
+
+/**
+A growing set stays above a singleton even when their keys are disjoint.
+
+Rules:
+    OPS-14
+
+Status:
+    agreed
+*/
+test unequal_sets {
+    var entries: dict<i64, i64> = {-1: 1}
+    for i in 0..<64 {
+        entries[i] = i
+        assert keys(entries) > {99,}
+    }
+}
+
+/**
+Growing sets of the same keys stay equivalent despite different values
+in the source dictionaries.
+
+Rules:
+    OPS-14, COLL-11
+
+Status:
+    agreed
+*/
+test equal_sets {
+    var left: dict<i64, i64> = {:}
+    var right: dict<i64, i64> = {:}
+    for i in 0..<64 {
+        left[i] = i
+        right[i] = i + 1
+        assert keys(left) == keys(right)
+    }
+}
