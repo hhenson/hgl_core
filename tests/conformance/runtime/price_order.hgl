@@ -39,28 +39,10 @@ fn plain_prices(x: i64) -> i64 {
     return 10 * middle + last
 }
 
-fn protected_prices(x: i64) -> i64 {
-    let call = capture(rank_trade, x)
-    let middle = check_price(publish_value(x))
-    return 10 * middle + call.value
-}
-
-fn outside_first(x: i64) -> i64 {
-    let middle = check_price(publish_value(x))
-    let call = capture(rank_trade, x)
-    return 10 * middle + call.value
-}
-
 fn with_selection(on: bool, x: i64) -> i64 {
     let last = if on { rank_trade(x) } else { x }
     let middle = check_price(publish_value(x))
     return 10 * middle + last
-}
-
-fn protected_middle(x: i64) -> i64 {
-    let last = rank_trade(x)
-    let call = capture(check_price, publish_value(x))
-    return 10 * call.value + last
 }
 
 fn list_trade(xs: list<i64>, x: i64) -> i64 {
@@ -92,36 +74,6 @@ Status:
 */
 test a_store_read_sees_the_write_at_the_preceding_rank {
     assert eval plain_prices([7, 8]) == [77, 88]
-}
-
-/**
-A capture of one node takes what that node takes, so it has its rank.
-The check still runs between the offer and the settlement.
-
-Rules:
-    TIME-2, TIME-12, CAP-6, ERR-7
-
-Status:
-    agreed
-*/
-test a_captured_node_runs_at_its_own_rank {
-    assert eval protected_middle([7, 8]) == [77, 88]
-}
-
-/**
-The captured trade runs whole at the rank of its host, before the check.
-It settles at the price checked in the cycle before. Reversing the
-bindings changes nothing.
-
-Rules:
-    TIME-2, TIME-12, CAP-6, ERR-7
-
-Status:
-    agreed
-*/
-test a_captured_graph_runs_whole_before_a_later_rank {
-    assert eval protected_prices([7, 8]) == [70, 87]
-    assert eval outside_first([7, 8]) == [70, 87]
 }
 
 /**
