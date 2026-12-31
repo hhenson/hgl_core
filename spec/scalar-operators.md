@@ -1,6 +1,6 @@
 # Scalar operators and conversion
 
-Status: OPS-12, OPS-13, OPS-14 and OPS-16 are agreed, and OPS-15 but for its
+Status: OPS-12, OPS-13, OPS-14, OPS-16 and OPS-17 are agreed, and OPS-15 but for its
 sentences that begin "Proposed:". `hgl/` declares OPS-15's candidates for
 tuples, and none for structs yet (hgl_core#753). It declares OPS-12's
 default candidates and OPS-14's candidate for two values typed as one abstract
@@ -379,6 +379,37 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 - **OPS-16.** `contiguous(data)` gives the octets of a `bytes` in one block
   (the language's TYPE-24). The result equals `data`. Where `data` is one
   block already nothing is copied, and else the octets are, once.
+- **OPS-17.** `convert<rolling_window<V, Max, Min>>(value)` gives a window
+  (the language's TYPE-11) of what a connection publishes. `value` is a
+  connection of V or of `atomic<V>`, and V any type a window holds. The
+  sizes are tick counts or durations, and a minimum left out is the
+  maximum.
+  1. Each tick of `value` that leaves it with a whole V is one arrival, in
+     that cycle, of the whole V: an equal value arrives again, and a change
+     of one entry brings the whole dictionary. A V is whole where
+     `ok(value)` makes it a success (the language's ERR-15). A `Quote`
+     whose `ask` has no value yet is not: nothing arrives, and nothing
+     fails.
+  2. A null of a `V?` and a NaN arrive as any value does. They are held, and
+     count towards the minimum and the maximum.
+  3. V is the type published, and nothing is converted: an `i64` gives no
+     window of `f64`, an `f64?` or a `result<f64, error>` none of `f64`, and
+     a window none of another size (`operator.no_candidate`).
+     `convert<f64>(count)`, `not_null(price)` or `ok_value(outcome)` stands
+     inside the call.
+  4. The window ticks and is valid as END-9 says: valid from the first
+     arrival, all valid from the minimum, and one of a duration ticks as a
+     value leaves it too. A value function given the window waits for the
+     minimum (the language's FN-11). It is not called for a window that is
+     empty again, and keeps its last result.
+  5. Where `value` loses its value nothing arrives. The window keeps what
+     it holds, and in one of a duration each value still leaves by its age.
+  6. The window is empty where the call starts. In a branch or a mapped
+     child, the value that `value` holds at that start is the first
+     arrival, with the time of the start.
+  7. The candidates are temporal: a call in value code rejects
+     (`call.role`), and one in a hook or a value function finds none
+     (`operator.no_candidate`).
 
 | Operator | Operands | Result |
 | --- | --- | --- |
@@ -418,6 +449,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | An enum | `i64`, `str` |
 | A list, a set, a dictionary, a tuple, a struct | `str` |
 | `list<A>` where struct `A` inherits from abstract struct `B` | `list<B>` |
+| A connection of V or of `atomic<V>` | `rolling_window<V, Max, Min>` (OPS-17) |
 | A list, set, dictionary or nonempty tuple delta | `str` |
 | A nullable whose payload's type has `str` | `str` |
 | `error` | `str` |
@@ -442,6 +474,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `datetime` to `date` | The date of the instant, in UTC |
 | `tenor` to `str` | Its text, in its largest units (TEN-9) |
 | `list<A>` to `list<B>` | The same elements |
+| A connection of V or of `atomic<V>` to `rolling_window<V, Max, Min>` | The window of the values published (OPS-17) |
 | `Type` to `str` | Its canonical diagnostic spelling (TYPE-18, FMT-5) |
 | `requestor_id` or `request_id` to `str` | The implementation's text: equal ids of one type give equal text, and unequal ids unequal text ([services](services.md), CSVC-23) |
 | An enum to `str` | The member's name: `"buy"` for `Side.buy` (the language's TYPE-7) |
@@ -706,6 +739,48 @@ Their types are `result<i64, error>` for the first three, `i64`, and
 `result<f64, error>`. With `nan: 0` a NaN converts to 0; an infinity still
 fails. Deliberate source rejection: `convert<i64>(price, invalid: policy)`
 with `policy` no constant, which leaves the result type unresolved.
+
+Accepted illustration, complete module (OPS-17):
+
+```hgl
+module examples.window_of_a_stream
+
+struct Quote {
+    bid: f64
+    ask: f64
+}
+
+const fn mean(prices: list<f64>) -> f64 => (prices[0] + prices[1] + prices[2]) / 3.0
+
+const fn count(prices: list<f64>) -> i64 => len(prices)
+
+fn counted(quotes: rolling_window<Quote, 3, 1>) -> i64 {
+    when { return len(quotes) }
+}
+
+fn smoothed(price: f64) -> f64 => mean(convert<rolling_window<f64, 3>>(price))
+
+fn recent(price: f64) -> i64 => count(convert<rolling_window<f64, 3us, 0s>>(price))
+
+fn quoted(bid: f64, ask: f64) -> i64 =>
+    counted(convert<rolling_window<Quote, 3, 1>>(Quote(bid: bid, ask: ask)))
+
+test window_of_a_stream {
+    assert eval smoothed(price: [1.0, 2.0, 3.0, 7.0]) == [_, _, 2.0, 4.0]
+    assert eval{length: 10us} recent(price: [1.0, 2.0]) == [1, 2, _, _, 1, _]
+    assert eval quoted(bid: [1.0, _, 2.0], ask: [_, 3.0, _]) == [_, 1, 2]
+}
+```
+
+`mean` waits for three prices. In `recent` the first price leaves at 4us,
+one smallest step after its age is 3us, and `count` is called again. The
+second leaves at 5us. The window is then empty, `count` is not called, and
+1 stays. The first `Quote` arrives at 1us, when it has both prices.
+
+A window of a duration written with no minimum, `rolling_window<f64, 5m>`,
+is all valid only in a cycle in which its oldest value is exactly 5m older
+than its newest. A minimum of `0s` asks for one value, and one of `4m` for
+values that span four minutes.
 
 An `i64` and its octets convert with configuration parameters in braces
 (OPS-4, OPS-6 to OPS-8):

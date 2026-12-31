@@ -528,7 +528,7 @@
         ]
       }
     },
-    "spec/scalar-operators.md#8": {
+    "spec/scalar-operators.md#9": {
       "unsupported": "Core's operators on the parts of a struct are hgl_core#753.",
       "diagnostics": [
         {

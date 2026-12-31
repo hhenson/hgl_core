@@ -1,0 +1,60 @@
+module core part windows
+
+# A window of what a connection publishes (OPS-17).
+
+/**
+A window of the values a connection publishes: `convert<rolling_window<f64, 3>>(price)`.
+
+The call writes the whole window type: the last three values, or with
+`rolling_window<f64, 5m, 0s>` those of the last five minutes. A value
+function takes the window as a list, oldest first, once the window holds
+its minimum.
+
+With no minimum written it is the maximum. For a tick count that is a full
+window. For a duration, write one: `rolling_window<f64, 5m>` is all valid
+only in a cycle in which its oldest value is exactly five minutes older
+than its newest.
+
+| `value` publishes | The window |
+| --- | --- |
+| A value, an equal one included | Takes it as one arrival |
+| A null of a `T?`, or a NaN | Takes it as any value |
+| A struct, a tuple or a fixed-size list with a part that has no value yet | Is silent |
+| Nothing, and loses its value | Keeps what it holds |
+
+The values are not converted: for a window of `f64`, `not_null` comes
+before it for an `f64?`, `ok_value` for a result, and `convert<f64>` for
+an `i64`. In a branch or a mapped child the window starts empty, and takes
+the value held at that start.
+
+Examples:
+    ~~~hgl
+    const fn mean(prices: list<f64>) -> f64 =>
+        (prices[0] + prices[1] + prices[2]) / 3.0
+    const fn count(prices: list<f64>) -> i64 => len(prices)
+    fn smoothed(price: f64) -> f64 => mean(convert<rolling_window<f64, 3>>(price))
+    fn recent(price: f64) -> i64 => count(convert<rolling_window<f64, 3us, 0s>>(price))
+    assert eval smoothed(price: [1.0, 2.0, 3.0, 7.0]) == [_, _, 2.0, 4.0]
+    assert eval{length: 10us} recent(price: [1.0, 2.0]) == [1, 2, _, _, 1, _]
+    ~~~
+
+Rules:
+    OPS-17, END-9, TYPE-11, ERR-15, FN-11, FN-12
+*/
+impl fn convert<A, Max, Min>(value: A) -> rolling_window<A, Max, Min> =>
+    window_of(value, whole_value(value))
+
+impl fn convert<A, Max, Min>(value: atomic<A>) -> rolling_window<A, Max, Min> {
+    when { return value }
+}
+
+# Lifted, so that it waits for a whole value at every depth (FN-11, FN-12).
+const fn whole_value<A>(value: A) -> result<A, error> => ok(value)
+
+# `value` is here for its `valid` alone: where the stream loses its value, a
+# type that admits null gives `whole` a null (FN-11), which is no arrival.
+fn window_of<A, Max, Min>(value: A, whole: result<A, error>) -> rolling_window<A, Max, Min> {
+    when valid(value) && modified(whole) {
+        if is_ok(whole) { return whole.value }
+    }
+}
