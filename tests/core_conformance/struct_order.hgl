@@ -1,0 +1,103 @@
+module core_conformance part struct_order
+
+abstract struct PointKey {
+    key: i64
+}
+
+struct Point : PointKey {
+    x: f64
+    y: i64
+}
+
+struct Box<T> {
+    item: T
+}
+
+struct Empty {}
+
+struct Tree {
+    value: i64
+    children: atomic<list<Tree>> = []
+}
+
+struct DescendingRank {
+    rank: i64
+}
+
+impl const fn compare_(lhs: DescendingRank, rhs: DescendingRank) -> CmpResult =>
+    rhs.rank <=> lhs.rank
+
+/**
+Struct comparison visits inherited fields first and stops at the first
+non-equivalent field, including an unordered NaN.
+
+Rules:
+    OPS-14, GEN-10, NUM-5
+
+Status:
+    agreed
+*/
+test struct_order_visits_inherited_fields_first {
+    let nan: f64 = 0.0 /{zero: .nan} 0.0
+    let lhs = Point(key: 1, x: nan, y: 9)
+    let rhs = Point(key: 2, x: 0.0, y: 0)
+    assert lhs < rhs
+    assert (lhs <=> lhs) == .unordered
+    assert lhs != lhs
+    let early = Point(key: 2, x: 0.0, y: 9)
+    let late = Point(key: 2, x: 1.0, y: 0)
+    assert early < late
+    assert rhs < early
+    assert rhs == Point(key: 2, x: 0.0, y: 0)
+}
+
+/**
+A generic struct compares its instantiated fields, and an empty struct
+is equivalent to another value of the same type.
+
+Rules:
+    OPS-14, GEN-10
+
+Status:
+    agreed
+*/
+test generic_and_empty_structs_compare {
+    assert Box(item: "a") < Box(item: "b")
+    assert (Empty() <=> Empty()) == .equivalent
+}
+
+/**
+A struct holding a list of itself compares through that list.
+
+Rules:
+    OPS-14, GEN-10
+
+Status:
+    agreed
+*/
+test struct_comparison_recurses_through_a_list_field {
+    let lhs = Tree(value: 0, children: [Tree(value: 1)])
+    let rhs = Tree(value: 0, children: [Tree(value: 2)])
+    assert (lhs <=> rhs) == .less
+    assert lhs == Tree(value: 0, children: [Tree(value: 1)])
+}
+
+/**
+A more specific comparison decides the order of a struct, including
+where lists and tuples compare it as a part.
+
+Rules:
+    OPS-14, GEN-5
+
+Status:
+    agreed
+*/
+test specific_struct_comparison_is_used_in_collections {
+    let lhs = DescendingRank(rank: 2)
+    let rhs = DescendingRank(rank: 1)
+    assert lhs < rhs
+    assert [lhs] < [rhs]
+    assert (0, lhs) < (0, rhs)
+    assert [Box(item: 1)] < [Box(item: 2)]
+    assert (0, Box(item: 1)) < (0, Box(item: 2))
+}

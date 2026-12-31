@@ -11,6 +11,7 @@ impl const fn compare_(lhs: TolerantCode, rhs: TolerantCode, slack: i64 = 0) -> 
 
 struct TemporalOnlyOrder {
     rank: i64
+    missing_order: i64?
 }
 
 impl fn compare_(lhs: TemporalOnlyOrder, rhs: TemporalOnlyOrder) -> CmpResult {
