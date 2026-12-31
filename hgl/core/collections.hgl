@@ -355,14 +355,12 @@ impl const fn add_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V> {
     return joined
 }
 
-# COLL-9, two dictionaries. `kept` has every key of `lhs`, so its read finds one.
+# COLL-9. A lookup that finds null still finds the key.
 impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V> {
-    var kept: dict<K, bool> = {:}
-    for key, value in lhs { kept[key] = true }
-    for key, value in rhs { kept[key] = false }
     var rest: dict<K, V> = {:}
     for key, value in lhs {
-        if kept[key] { rest[key] = value }
+        let found: result<V, error> = _dict_get(rhs, key)
+        if is_err(found) { rest[key] = value }
     }
     return rest
 }

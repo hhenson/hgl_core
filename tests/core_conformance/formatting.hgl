@@ -437,6 +437,24 @@ test graph_format_borrows_mixed_inputs {
     ]
 }
 
+/**
+An unpublished nullable input holds the text. Publishing null makes the
+input valid and gives the text with that null.
+
+Rules:
+    FMT-5, FMT-6, FMT-8
+
+Status:
+    agreed
+*/
+test graph_format_waits_for_nullable_input {
+    fn line(n: i64, x: i64?) -> str => format("{} {}", n, x)
+    fn shown(n: i64, x: i64?) -> str =>
+        format{require_valid: false, not_valid: "-"}("{} {x}", n, x: x)
+    assert eval shown(n: [1, _, 2], x: [_, null, 3]) == ["1 -", "1 null", "2 3"]
+    assert eval line(n: [1, _], x: [_, null]) == [_, "1 null"]
+}
+
 # A valid null command invalidates the bid; a price publishes it.
 fn format_bid_feed(command: f64?) -> f64 {
     inject out
@@ -578,6 +596,23 @@ test graph_format_without_arguments {
     assert eval{start: opening} sampled{n: 1}() == ["open 09:30"]
     assert eval sampled{n: 2}() == []
     assert raises("numeric.out_of_range") { eval sampled{n: 0}() }
+}
+
+/**
+A duration published before the trigger is formatted at the trigger's tick.
+
+Rules:
+    FMT-4, FMT-6, FMT-8
+
+Status:
+    agreed
+*/
+test graph_format_trigger_held_duration {
+    fn stamp(d: duration, beat: bool) -> str => format{trigger: beat}("{:%H:%M}", d)
+    fn named(d: duration, beat: bool) -> str =>
+        format{trigger: beat}("{elapsed:%H:%M}", elapsed: d)
+    assert eval stamp(d: [90m, _], beat: [_, true]) == [_, "01:30"]
+    assert eval named(d: [90m, _, 15m], beat: [_, true, true]) == [_, "01:30", "00:15"]
 }
 
 /**
