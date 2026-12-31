@@ -19,17 +19,13 @@ source is `hgl/`.
 | `scalar_ordering` | Unsigned octet order, text code points, Boolean order, signed durations and OPS-12 comparison defaults |
 | `parent_order` | Two values typed as one abstract struct: field order, different structs and generic arguments, nested parents, a program's candidate for the parent, OPS-12's defaults over the outcome, and a concrete struct's structural `==` |
 | `collection_order` | `<=>` and the comparisons OPS-12 derives from it for lists of any size, tuples, sets and dictionaries: written operands, NaN, parts with an order of their own, dictionary values that count by `==`, parts with no order, and lifted |
-| `cmp_result_ordering` | Isolated module (`core_conformance.cmp_result_ordering`) checking OPS-12 defaults with a test-scoped user order on `CmpResult` |
-| `cmp_result_name_conversion` | Isolated module (`core_conformance.cmp_result_name_conversion`) checking OPS-12 defaults with a test-scoped string-based `convert(CmpResult) -> i64` |
-| `cmp_result_constant_conversion` | Isolated module (`core_conformance.cmp_result_constant_conversion`) checking OPS-12 defaults with a test-scoped constant `convert(CmpResult) -> i64` |
-| `cmp_result_always_equal` | Isolated module (`core_conformance.cmp_result_always_equal`) checking OPS-12 defaults with a test-scoped `compare_(CmpResult, CmpResult)` returning `equivalent` |
 | `identity_arithmetic` | Addition and subtraction under the identity policy, null operands, `atomic` operands, ordinary lifting and generic candidates |
 | `lists` | Append, extend, independence of an earlier list value, and an index outside a list |
 | `slices` | `slice` of a `str`, a `bytes`, a list and a program's type: against Python's slices, ends and steps at the limits of an `i64`, a step of 0, each `closed`, joined `bytes`, and what the lifted call waits for and publishes |
 | `collection_operations` | `len` of lists, fixed lists, sets, dictionaries, `str` and `bytes`, `has` of dictionaries and sets, `remove` on places and node `state`, and lifted `has` and `len` |
 | `collection_membership` | `in_` of a list, a set, a dictionary by key and by entry: hits, misses, empty collections, signed zero and NaN, a tuple as an entry or a key, null values, and lifted |
 | `collection_construction` | `make_set_` and `make_dict_` called by name with values and lifted over connections |
-| `collection_arithmetic` | Module of its own (`core_conformance.collection_arithmetic`), since `identity_arithmetic` declares a `+` for the same collections: `+` of lists, of a list and an entry, of sets, of a set and a member and of dictionaries, `-` of sets, of a set and a member and of dictionaries, their compound forms, lifted, under `.identity` and in a reduction |
+| `collection_arithmetic` | Collection arithmetic in its own module: `+` of lists, of a list and an entry, of sets, of a set and a member and of dictionaries, `-` of sets, of a set and a member and of dictionaries, their compound forms, lifted, under `.identity` and in a reduction |
 | `tuple_arithmetic` | Module of its own (`core_conformance.tuple_arithmetic`), with test-scoped operators for its own structs: `+`, `-`, `*`, `/`, `//`, `%` and unary `-` of a tuple part by part, one value for every part, nested tuples, collection and null parts, a program's own candidates, compound forms, and lifted |
 | `join` | Separator configuration in the list and positional-pack forms |
 | `mapping` | Fixed-size and keyed mapping, callback arguments and lifetimes, fixed-size reduction and growing ordered folds |
@@ -51,16 +47,10 @@ source is `hgl/`.
 | `tenors` | Tenor arithmetic, text, calendar extension and rolling rules |
 | `month_ends` | `end_of_month` of a date and of both types with a time in it, both ends of the range, and lifted |
 | `weekdays` | `day_of_week` of a date and of the three types with a time in it, the numbers of `DayOfWeek`, lifted, and for a program's type |
-| `business_days_never_greater` | Isolated module (`core_conformance.business_days_never_greater`) checking business-day counts with a test-scoped `compare_(i64, i64)` returning `equivalent` |
-| `business_days_always_less` | Isolated module (`core_conformance.business_days_always_less`) checking business-day counts with a test-scoped `compare_(i64, i64)` returning `less` |
-| `rolling_always_equal` | Isolated module (`core_conformance.rolling_always_equal`) checking the four rolling rules with a test-scoped `compare_(Rolling, Rolling)` returning `equivalent` |
-| `nullable_reduce_never_unequal` | Isolated module (`core_conformance.nullable_reduce_never_unequal`) checking a nullable reduction's removed member with a test-scoped `compare_(bool, bool)` returning `equivalent` |
-| `debug_print_format_candidate` | Isolated module (`core_conformance.debug_print_format_candidate`) checking `debug_print` in a graph, with and without `trigger`, under test-scoped temporal candidates of `format` that fail the run, and in value code under a test-scoped value candidate that fails the run |
-| `format_value_candidate_text` | Isolated module (`core_conformance.format_value_candidate_text`) checking collection text under test-scoped value candidates of `format` for one `str`, one `i64` and one `Marked` argument |
-| `format_value_candidate_delta_text` | Isolated module (`core_conformance.format_value_candidate_delta_text`) checking delta text under test-scoped value candidates of `format` for one `str` and one `i64` |
-| `dictionary_get_always_present` | Isolated module (`core_conformance.dictionary_get_always_present`) checking a dictionary's read with a fallback with a test-scoped two-argument `get(dict<str, i64>, str)` giving 99 for every key |
-| `keys_always_empty` | Isolated module (`core_conformance.keys_always_empty`) checking `make_set_`, by name and lifted, with a test-scoped `keys(dict<i64, bool>)` giving the empty set |
-| `set_has_always_absent` | Isolated module (`core_conformance.set_has_always_absent`) checking `in_` of a set, by name and lifted, with a test-scoped `has(set<date>, date)` returning false |
+| `format_value_candidate_text` | Isolated module (`core_conformance.format_value_candidate_text`) checking collection text under test-scoped value candidates of `format` for a `Marked` argument containing a program-owned type |
+| `dictionary_get_always_present` | Isolated module (`core_conformance.dictionary_get_always_present`) checking a dictionary's read with a fallback with a test-scoped two-argument `get(dict<BookKey, i64>, BookKey)` giving 99 for every key |
+| `keys_always_empty` | Isolated module (`core_conformance.keys_always_empty`) checking `make_set_`, by name and lifted, with a test-scoped `keys(dict<Quote, bool>)` giving the empty set |
+| `set_has_always_absent` | Isolated module (`core_conformance.set_has_always_absent`) checking `in_` of a set, by name and lifted, with a test-scoped `has(set<TradingDay>, TradingDay)` returning false |
 | `store_put_does_nothing` | Isolated module (`core_conformance.store_put_does_nothing`) checking an eval's recording with a module-level `put` of a recording of its own enum that writes nothing |
 | `logging_names` | Isolated module (`core_conformance.logging_names`) checking that a module can declare its own `log` beside `log_message` |
 | `window_conversion` | A window made of a stream by `convert`: each place it is given, ticks and durations, equal values and nulls, whole structs, tuples and collections, a list with a gap, an optional field, and a branch's and a child's start |

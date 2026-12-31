@@ -247,8 +247,8 @@ impl const fn in_<T>(entry: T, values: list<T>) -> bool
 }
 
 # COLL-11: a member is found by its key, as a dictionary finds one, and not by
-# `==`. It calls no `has`, of which a program may declare a candidate for the
-# set (CORE-11), so it looks at each member until one is found.
+# `==`. A program may supply `has` for a set of a type it declares, so
+# membership reads the stored keys directly (CORE-11).
 impl const fn in_<T>(entry: T, values: set<T>) -> bool {
     var sought: dict<T, bool> = {:}
     sought[entry] = true

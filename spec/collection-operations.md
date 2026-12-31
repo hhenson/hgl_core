@@ -117,12 +117,11 @@ impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
 
 `list_entry` is a private operator of core, with a candidate for a list
 alone. The bodies of `add_` and `sub_` call private functions of core or
-native functions, and no operator a program can declare a candidate of
-([foundation](foundation.md), CORE-11): a program's own `difference` or
-`remove` changes no `-`. The candidates of `in_` that compare with `==`
+native functions for their collection operations (CORE-11). The candidates of `in_` that compare with `==`
 require `eq_`, and so follow a `compare_` that a program declares (OPS-12;
 CORE-11, way 4). A key and a member are found with a private native
-function: a program's own `has` or `get` changes no `in_`.
+function even where a program supplies `has` or `get` for a collection
+with a type it declares.
 
 Each candidate takes its operator's parameter names (the language's
 GEN-6), so a dictionary and a set are `has`'s `store`. `len`, `has`,

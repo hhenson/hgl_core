@@ -4336,22 +4336,22 @@ impl const fn eq_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: f64, rhs: i64) -> bool =>
 
 # NUM-13: the sign is read from core's own `compare_` of numbers.
 impl const fn abs(value: i64) -> i64 {
-    if below_zero(value) { return -value }
+    if value < 0 { return -value }
     return value
 }
 # A zero is subtracted too, so `-0.0` gives `0.0`. A NaN is unordered. The
 # literal is an `i64`: core's `compare_` of an `f64` and an `i64` is concrete.
 impl const fn abs(value: f64) -> f64 {
-    let sign = cmp_outcome_number(compare_(value, 0))
-    if sign == cmp_outcome_number(CmpResult.less)
-        || sign == cmp_outcome_number(CmpResult.equivalent) {
+    let sign = convert<i64>(compare_(value, 0))
+    if sign == convert<i64>(CmpResult.less)
+        || sign == convert<i64>(CmpResult.equivalent) {
         return 0.0 - value
     }
     return value
 }
 # The sign is that of the count of microseconds.
 impl const fn abs(value: duration) -> duration {
-    if below_zero(value // 1us) { return -value }
+    if value // 1us < 0 { return -value }
     return value
 }
 
@@ -4362,50 +4362,48 @@ impl const fn sqrt(value: i64) -> f64 => sqrt(convert<f64>(value))
 # comparison of two types that have `<=>` reads its outcome, unless core has a
 # more specific candidate. The same-type candidate lets a contextual
 # literal (such as `.member` or `[]`) take its type from the other operand.
-# Each body reads the `CmpResult` member through core's unexported native
-# `cmp_outcome_number` and compares `i64` values with core's concrete `eq_`
-# and `or_`.
+# Each body reads the `CmpResult` member's number and compares the integers.
 impl const fn eq_<T>(lhs: T, rhs: T) -> bool
     requires compare_(T, T) -> CmpResult =>
-    cmp_outcome_number(compare_(lhs, rhs)) == cmp_outcome_number(CmpResult.equivalent)
+    convert<i64>(compare_(lhs, rhs)) == convert<i64>(CmpResult.equivalent)
 impl const fn eq_<L, R>(lhs: L, rhs: R) -> bool
     requires L != R && compare_(L, R) -> CmpResult =>
-    cmp_outcome_number(compare_(lhs, rhs)) == cmp_outcome_number(CmpResult.equivalent)
+    convert<i64>(compare_(lhs, rhs)) == convert<i64>(CmpResult.equivalent)
 impl const fn lt_<T>(lhs: T, rhs: T) -> bool
     requires compare_(T, T) -> CmpResult =>
-    cmp_outcome_number(compare_(lhs, rhs)) == cmp_outcome_number(CmpResult.less)
+    convert<i64>(compare_(lhs, rhs)) == convert<i64>(CmpResult.less)
 impl const fn lt_<L, R>(lhs: L, rhs: R) -> bool
     requires L != R && compare_(L, R) -> CmpResult =>
-    cmp_outcome_number(compare_(lhs, rhs)) == cmp_outcome_number(CmpResult.less)
+    convert<i64>(compare_(lhs, rhs)) == convert<i64>(CmpResult.less)
 impl const fn le_<T>(lhs: T, rhs: T) -> bool
     requires compare_(T, T) -> CmpResult {
-    let outcome = cmp_outcome_number(compare_(lhs, rhs))
-    return outcome == cmp_outcome_number(CmpResult.less)
-        || outcome == cmp_outcome_number(CmpResult.equivalent)
+    let outcome = convert<i64>(compare_(lhs, rhs))
+    return outcome == convert<i64>(CmpResult.less)
+        || outcome == convert<i64>(CmpResult.equivalent)
 }
 impl const fn le_<L, R>(lhs: L, rhs: R) -> bool
     requires L != R && compare_(L, R) -> CmpResult {
-    let outcome = cmp_outcome_number(compare_(lhs, rhs))
-    return outcome == cmp_outcome_number(CmpResult.less)
-        || outcome == cmp_outcome_number(CmpResult.equivalent)
+    let outcome = convert<i64>(compare_(lhs, rhs))
+    return outcome == convert<i64>(CmpResult.less)
+        || outcome == convert<i64>(CmpResult.equivalent)
 }
 impl const fn gt_<T>(lhs: T, rhs: T) -> bool
     requires compare_(T, T) -> CmpResult =>
-    cmp_outcome_number(compare_(lhs, rhs)) == cmp_outcome_number(CmpResult.greater)
+    convert<i64>(compare_(lhs, rhs)) == convert<i64>(CmpResult.greater)
 impl const fn gt_<L, R>(lhs: L, rhs: R) -> bool
     requires L != R && compare_(L, R) -> CmpResult =>
-    cmp_outcome_number(compare_(lhs, rhs)) == cmp_outcome_number(CmpResult.greater)
+    convert<i64>(compare_(lhs, rhs)) == convert<i64>(CmpResult.greater)
 impl const fn ge_<T>(lhs: T, rhs: T) -> bool
     requires compare_(T, T) -> CmpResult {
-    let outcome = cmp_outcome_number(compare_(lhs, rhs))
-    return outcome == cmp_outcome_number(CmpResult.greater)
-        || outcome == cmp_outcome_number(CmpResult.equivalent)
+    let outcome = convert<i64>(compare_(lhs, rhs))
+    return outcome == convert<i64>(CmpResult.greater)
+        || outcome == convert<i64>(CmpResult.equivalent)
 }
 impl const fn ge_<L, R>(lhs: L, rhs: R) -> bool
     requires L != R && compare_(L, R) -> CmpResult {
-    let outcome = cmp_outcome_number(compare_(lhs, rhs))
-    return outcome == cmp_outcome_number(CmpResult.greater)
-        || outcome == cmp_outcome_number(CmpResult.equivalent)
+    let outcome = convert<i64>(compare_(lhs, rhs))
+    return outcome == convert<i64>(CmpResult.greater)
+        || outcome == convert<i64>(CmpResult.equivalent)
 }
 
 # OPS-12: `!=` is the complement of `==`, with its options.

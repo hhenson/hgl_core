@@ -1,60 +1,10 @@
 module core part graph_formatting
 
 const fn _at_least_one(count: i64) -> result<i64, error> {
-    if cmp_outcome_number(compare_(count, 1.0)) == cmp_outcome_number(CmpResult.less) {
+    if count < 1 {
         return err(error(message: "sample is below 1", code: "numeric.out_of_range"))
     }
     return ok(count)
-}
-
-# The public candidates of `format` and `debug_print` constrain the payload
-# types. These helpers only borrow the endpoints for `_format`.
-# The graph candidate of `format` as a function. A function has no
-# candidates, so no program's `format` answers core's calls of it (CORE-11).
-fn _format_on_inputs<...As, ...Ks>{
-    const require_valid: bool = true,
-    const not_valid: str = "<not valid>",
-    const ticked: str = "*",
-    const sample: i64 = 1,
-}(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str
-    requires (any k in arg_keys(As) { k == k } || any k in arg_keys(Ks) { k == k })
-{
-    inject clock
-    state given: i64 = 0
-    start { let admitted: i64 = _at_least_one(sample) }
-    when valid([]) {
-        # modified([]) is true when no input published in this cycle.
-        if !modified([]) && (!require_valid || valid()) {
-            given = given + 1
-            if given % sample == 0 {
-                return _format{not_valid: not_valid, ticked: ticked}(
-                    fmt_str, clock, ...args, ...kwargs)
-            }
-        }
-    }
-}
-
-# The trigger candidate of `format` as a function. A function has no
-# candidates, so no program's `format` answers core's calls of it (CORE-11).
-fn _format_on_trigger<...As, ...Ks>{
-    trigger: signal,
-    const require_valid: bool = true,
-    const not_valid: str = "<not valid>",
-    const ticked: str = "*",
-    const sample: i64 = 1,
-}(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str {
-    inject clock
-    state given: i64 = 0
-    start { let admitted: i64 = _at_least_one(sample) }
-    when modified(trigger) && valid([]) {
-        if !require_valid || valid() {
-            given = given + 1
-            if given % sample == 0 {
-                return _format{not_valid: not_valid, ticked: ticked}(
-                    fmt_str, clock, ...args, ...kwargs)
-            }
-        }
-    }
 }
 
 /**
@@ -127,12 +77,19 @@ impl fn format<...As, ...Ks>{
           && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
           && (any k in arg_keys(As) { k == k } || any k in arg_keys(Ks) { k == k })
 {
-    return _format_on_inputs{
-        require_valid: require_valid,
-        not_valid: not_valid,
-        ticked: ticked,
-        sample: sample,
-    }(fmt_str, ...args, ...kwargs)
+    inject clock
+    state given: i64 = 0
+    start { let admitted: i64 = _at_least_one(sample) }
+    when valid([]) {
+        # modified([]) is true when no input published in this cycle.
+        if !modified([]) && (!require_valid || valid()) {
+            given = given + 1
+            if given % sample == 0 {
+                return _format{not_valid: not_valid, ticked: ticked}(
+                    fmt_str, clock, ...args, ...kwargs)
+            }
+        }
+    }
 }
 
 /**
@@ -264,11 +221,16 @@ impl fn format<...As, ...Ks>{
     requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
           && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
 {
-    return _format_on_trigger{
-        trigger: trigger,
-        require_valid: require_valid,
-        not_valid: not_valid,
-        ticked: ticked,
-        sample: sample,
-    }(fmt_str, ...args, ...kwargs)
+    inject clock
+    state given: i64 = 0
+    start { let admitted: i64 = _at_least_one(sample) }
+    when modified(trigger) && valid([]) {
+        if !require_valid || valid() {
+            given = given + 1
+            if given % sample == 0 {
+                return _format{not_valid: not_valid, ticked: ticked}(
+                    fmt_str, clock, ...args, ...kwargs)
+            }
+        }
+    }
 }

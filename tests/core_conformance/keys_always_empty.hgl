@@ -1,7 +1,9 @@
 module core_conformance.keys_always_empty
 
+enum Quote { bid, ask, next }
+
 /**
-A program's `keys` of a `dict<i64, bool>` that gives the empty set does
+A program's `keys` of a `dict<Quote, bool>` that gives the empty set does
 not empty a set of `i64`: `make_set_` reads its members without `keys`,
 by name and lifted. The candidate is declared inside this test in its own
 module so TST-1 isolates it from the rest of `core_conformance`.
@@ -13,17 +15,17 @@ Status:
     proposed
 */
 test keys_always_empty_does_not_affect_make_set {
-    impl const fn keys(dictionary: dict<i64, bool>) -> set<i64> => {,}
+    impl const fn keys(dictionary: dict<Quote, bool>) -> set<Quote> => {,}
 
-    fn both(bid: i64, ask: i64) -> set<i64> => make_set_(bid, ask)
+    fn both(bid: Quote, ask: Quote) -> set<Quote> => make_set_(bid, ask)
 
-    let flags: dict<i64, bool> = {1: true}
-    let none: set<i64> = {,}
-    let wanted: set<i64> = {1, 2}
+    let flags: dict<Quote, bool> = {Quote.bid: true}
+    let none: set<Quote> = {,}
+    let wanted: set<Quote> = {Quote.bid, Quote.ask}
     assert keys(flags) == none
-    assert make_set_(1, 2) == wanted
-    assert eval both(bid: [1, 3], ask: [2, _]) == [
-        delta<set<i64>>(added: {1, 2}),
-        delta<set<i64>>(added: {3,}, removed: {1,})
+    assert make_set_(Quote.bid, Quote.ask) == wanted
+    assert eval both(bid: [Quote.bid, Quote.next], ask: [Quote.ask, _]) == [
+        delta<set<Quote>>(added: {Quote.bid, Quote.ask}),
+        delta<set<Quote>>(added: {Quote.next,}, removed: {Quote.bid,})
     ]
 }

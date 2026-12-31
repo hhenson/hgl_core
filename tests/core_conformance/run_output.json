@@ -95,14 +95,6 @@
     "stdout": [],
     "stderr": []
   },
-  "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_graph_lines": {
-    "stdout": ["value 2 2 2"],
-    "stderr": []
-  },
-  "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines": {
-    "stdout": ["at 2 2 2", "at 3 3 3"],
-    "stderr": []
-  },
   "core_conformance::writes_to_process_streams": {
     "stdout": ["stdout-line"],
     "stderr": ["stderr-line"]

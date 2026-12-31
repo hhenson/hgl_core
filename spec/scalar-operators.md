@@ -102,8 +102,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   other comparison forms return a bool.
 - **OPS-4.** `convert<T>(value)` converts a value to the type T. Core
   supplies the conversions of the second table below. A program can
-  declare candidates of its own (GEN-4, GEN-5). A call with no matching
-  candidate rejects. An integer literal fits an expected `f64`, but an
+  declare candidates for types it owns (hgl_spec#708, GEN-4, GEN-5). A
+  call with no matching candidate rejects. An integer literal fits an expected `f64`, but an
   `i64` binding needs conversion there (EXPR-5). Contextual typing,
   widening and reading an argument as its parameter requires are
   distinct from conversion (GEN-5d).
@@ -115,8 +115,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   a single link. A call by name evaluates every argument in written
   order (EXPR-2, EXPR-6, EXPR-20). A link that carries a configuration
   is a call of its own: it joins no chain, and evaluates both its
-  operands (EXPR-20). Core's own candidates have no option, so such a
-  link calls a candidate of a program or a library.
+  operands (EXPR-20). Core's Boolean candidates have no options. A
+  configured link needs a matching candidate for a type declared in
+  the implementing library or project (hgl_spec#708).
 - **OPS-6.** Core's conversions yield what the third table below says.
   The text of a number is all of the text: nothing stands before or
   after it, a space among them. The text a number converts to converts back

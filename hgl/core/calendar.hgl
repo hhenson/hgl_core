@@ -325,23 +325,13 @@ const fn on_or_before_in_month<C>(day: date, calendar: C) -> date?
     return at
 }
 
-# `value > 0` and `value < 0` of an `i64`. Each reads core's concrete
-# `compare_(i64, f64)` through `cmp_outcome_number` and compares with core's
-# concrete `eq_(i64, i64)`, so no program candidate of `compare_` on two
-# `i64` redirects a count of business days (GEN-5).
-const fn above_zero(value: i64) -> bool =>
-    cmp_outcome_number(compare_(value, 0.0)) == cmp_outcome_number(CmpResult.greater)
-
-const fn below_zero(value: i64) -> bool =>
-    cmp_outcome_number(compare_(value, 0.0)) == cmp_outcome_number(CmpResult.less)
-
 # TEN-6: the business day `count` business days after the one on or after
 # `day`, for a count that is not negative.
 const fn business_days_on<C>(day: date, count: i64, calendar: C) -> date
     requires business_day(C, date) -> bool {
     var at: date = on_or_after(day, calendar)
     var left: i64 = count
-    while above_zero(left) {
+    while left > 0 {
         at = moved(at, 1D)
         if business_day(calendar, at) { left -= 1 }
     }
@@ -354,7 +344,7 @@ const fn business_days_back<C>(day: date, count: i64, calendar: C) -> date
     requires business_day(C, date) -> bool {
     var at: date = on_or_before(day, calendar)
     var left: i64 = count
-    while above_zero(left) {
+    while left > 0 {
         at = moved(at, -1D)
         if business_day(calendar, at) { left -= 1 }
     }
@@ -365,7 +355,7 @@ const fn business_days_back<C>(day: date, count: i64, calendar: C) -> date
 const fn moved_on<C>(day: date, by: tenor, calendar: C) -> date {
     let count = business_days(by)
     if count != null {
-        if below_zero(count) { return business_days_back(day, -count, calendar) }
+        if count < 0 { return business_days_back(day, -count, calendar) }
         return business_days_on(day, count, calendar)
     }
     return moved(day, by)
@@ -375,7 +365,7 @@ const fn moved_on<C>(day: date, by: tenor, calendar: C) -> date {
 const fn moved_back<C>(day: date, by: tenor, calendar: C) -> date {
     let count = business_days(by)
     if count != null {
-        if below_zero(count) { return business_days_on(day, -count, calendar) }
+        if count < 0 { return business_days_on(day, -count, calendar) }
         return business_days_back(day, count, calendar)
     }
     return moved(day, -by)
@@ -416,15 +406,12 @@ impl const fn mul_(lhs: i64, rhs: tenor) -> tenor => mul_(rhs, lhs)
 # rule needs: a calendar may have no business day the other way, and a
 # modified rule's first search ends with the month. `following`, `preceding`
 # and a modified rule's second search have no other end than the `date`
-# range, where they fail with `numeric.out_of_range`. The member is read by
-# its number, not by a `switch`, so no program candidate of `compare_` on two
-# `Rolling` redirects it (CTRL-6, GEN-5).
+# range, where they fail with `numeric.out_of_range`.
 impl const fn roll<C>(rolling_rule: Rolling, calendar: C, day: date) -> date
     requires business_day(C, date) -> bool {
-    let rule = rolling_number(rolling_rule)
-    if rule == rolling_number(Rolling.following) { return on_or_after(day, calendar) }
-    if rule == rolling_number(Rolling.preceding) { return on_or_before(day, calendar) }
-    if rule == rolling_number(Rolling.modified_following) {
+    if rolling_rule == Rolling.following { return on_or_after(day, calendar) }
+    if rolling_rule == Rolling.preceding { return on_or_before(day, calendar) }
+    if rolling_rule == Rolling.modified_following {
         let after = on_or_after_in_month(day, calendar)
         if after != null { return after }
         return on_or_before(day, calendar)
