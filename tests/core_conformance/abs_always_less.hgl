@@ -21,6 +21,7 @@ test abs_ignores_an_order_that_always_holds {
     assert 2 < 1 && 2.0 <= 1.0 && 2s < 1s
     assert (2 <=> 1) == CmpResult.less && (2.0 <=> 1.0) == CmpResult.less
     assert (2s <=> 1s) == CmpResult.less
+    # `==` of two numbers stays core's own, whatever `compare_` is declared (OPS-12).
     assert abs(3) == 3
     assert abs(-3) == 3
     assert abs(2.5) == 2.5

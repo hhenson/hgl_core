@@ -2733,7 +2733,9 @@ equality. `ne_` is the complement; `compare_` gives the full outcome,
 and a tolerance does not configure it. Of two types that have a value
 candidate of `compare_`, `==` is true where that outcome is `equivalent`
 (OPS-12): a type or pair declares a value `compare_` alone to have `==`.
-For a struct that declares a value `compare_`, `==` reads that outcome and not the fields.
+For a struct that declares a value `compare_`, `==` reads that outcome and
+not the fields. Two numbers, and two zoned datetimes, keep core's own `==`
+whatever `compare_` a program declares for them.
 
 | Operands | Equal where |
 | --- | --- |
@@ -2748,7 +2750,7 @@ For a struct that declares a value `compare_`, `==` reads that outcome and not t
 | Two sets | They have the same members |
 | Two `result<T, error>` | Their tags are equal, and then their payloads; neither is raised |
 | Two values of any other one type: an enum's, a `timezone`, a `zoned_time`, a `T?` and null | They compare as `==` compares two values of one type |
-| Any pair with a program-declared value `compare_` | It gives `CmpResult.equivalent` (OPS-12) |
+| Any other pair with a program-declared value `compare_` | It gives `CmpResult.equivalent` (OPS-12) |
 
 With a tolerance, two finite numbers are equal where
 
@@ -2956,15 +2958,19 @@ export operator ne_<L, R>(lhs: L, rhs: R) -> bool
 Whether the left operand is below the right: `a < b` is `lt_(a, b)`.
 
 Core's built-in ordering covers two values of one ordered scalar or
-`tenor` type, an `i64` with an `f64` in either order, and two values
-typed as one abstract struct (OPS-14). A program declares a value
+`tenor` type, an `i64` with an `f64` in either order, two sets or two
+dictionaries of one type, two lists, two tuples or two concrete structs
+of one type whose parts all have an order, and two values typed as one
+abstract struct (OPS-14). `hgl/` does not declare the candidates for collections and concrete
+structs yet (hgl_core#198, hgl_core#957): until it does,
+`<` of those is rejected (`operator.no_candidate`). A program declares a value
 candidate of `compare_` (same-type or mixed-type) to have `<`, `<=`, `>`
 and `>=` of any other pair, and no candidate of the four themselves
 (OPS-12); a temporal-only `compare_` gives no default. A `compare_` can
 say that its type has no order, and the four are then rejected. Any pair
 with no value `compare_` candidate is rejected where it is written
-(`operator.no_candidate`): core declares no order of its own for the
-zoned types, collections, or concrete structs. Under OPS-12's defaults,
+(`operator.no_candidate`). The zoned types have no order, and nor has a
+list, a tuple or a concrete struct that holds one. Under OPS-12's defaults,
 each of `<`, `<=`, `>` and `>=` gives `true` for the outcomes of `compare_`
 that `compare_`'s table shows, so a NaN, two tenors that are not
 ordered, or any other `unordered` outcome makes all four false.
@@ -2977,7 +2983,10 @@ ordered, or any other `unordered` outcome makes all four false.
 | Two `bytes` | Lexicographically by unsigned octets |
 | Two `tenor` | Count by count: one is below another of its form where no count of it is greater and one is less. Two of different forms, or where one count is less and another greater, are unordered |
 | Two values typed as one abstract struct with no program-declared `compare_` for it | Where core's `compare_(lhs, rhs)` is `CmpResult.less`: they hold one concrete struct with the same generic arguments, and its first field that is not `equivalent` is below (OPS-14) |
-| Any pair with a program-declared value `compare_` | Where `compare_(lhs, rhs)` is `CmpResult.less` (OPS-12) |
+| Two lists of one element type | The shorter is below. Of one length, the first position that is not `equivalent` decides (OPS-14) |
+| Two tuples, or two concrete structs with no declared `compare_` | The first position, or field, that is not `equivalent` decides, a parent's fields first (OPS-14) |
+| Two sets, or two dictionaries | The one with fewer members, or entries, is below. Of one size neither is (OPS-14) |
+| Any pair with a program-declared value `compare_` that does not say its type has no order | Where `compare_(lhs, rhs)` is `CmpResult.less` (OPS-12) |
 
 Type Args:
     L: The left operand's type.
@@ -3033,9 +3042,10 @@ Whether the left operand is below or equal to the right: `a <= b` is
 Core's built-in ordering covers two values of one ordered type (`i64`,
 `f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
 `civil_datetime`, `duration` or `tenor`), an `i64` and an `f64` in
-either order, and two values typed as one abstract struct (OPS-14),
-ordered as `lt_`'s table says; tenors and abstract structs are only
-partly ordered. A program declares a value candidate of `compare_`
+either order, and the collections and structs that `lt_` takes
+(OPS-14), ordered as `lt_`'s table says, with the same candidates not
+declared yet; tenors, collections and structs are only partly ordered. A
+program declares a value candidate of `compare_`
 (same-type or mixed-type) to have `<=`, and no candidate of `le_`
 (OPS-12); a temporal-only `compare_` gives no default. Any pair with no
 value `compare_` is rejected where it is written
@@ -3092,9 +3102,10 @@ Whether the left operand is above the right: `a > b` is `gt_(a, b)`.
 Core's built-in ordering covers two values of one ordered type (`i64`,
 `f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
 `civil_datetime`, `duration` or `tenor`), an `i64` and an `f64` in
-either order, and two values typed as one abstract struct (OPS-14),
-ordered as `lt_`'s table says; tenors and abstract structs are only
-partly ordered. A program declares a value candidate of `compare_`
+either order, and the collections and structs that `lt_` takes
+(OPS-14), ordered as `lt_`'s table says, with the same candidates not
+declared yet; tenors, collections and structs are only partly ordered. A
+program declares a value candidate of `compare_`
 (same-type or mixed-type) to have `>`, and no candidate of `gt_`
 (OPS-12); a temporal-only `compare_` gives no default. Any pair with no
 value `compare_` is rejected where it is written
@@ -3150,9 +3161,10 @@ Whether the left operand is above or equal to the right: `a >= b` is
 Core's built-in ordering covers two values of one ordered type (`i64`,
 `f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
 `civil_datetime`, `duration` or `tenor`), an `i64` and an `f64` in
-either order, and two values typed as one abstract struct (OPS-14),
-ordered as `lt_`'s table says; tenors and abstract structs are only
-partly ordered. A program declares a value candidate of `compare_`
+either order, and the collections and structs that `lt_` takes
+(OPS-14), ordered as `lt_`'s table says, with the same candidates not
+declared yet; tenors, collections and structs are only partly ordered. A
+program declares a value candidate of `compare_`
 (same-type or mixed-type) to have `>=`, and no candidate of `ge_`
 (OPS-12); a temporal-only `compare_` gives no default. Any pair with no
 value `compare_` is rejected where it is written
@@ -3212,11 +3224,20 @@ Core's built-in candidates compare two values of one ordered type
 (`i64`, `f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
 `civil_datetime`, `duration` or `tenor`) or an `i64` and an `f64` in
 either order, ordered as `lt_`'s table says; tenors are only partly
-ordered. A program may declare `compare_` for other types or mixed-type
+ordered. Core also compares two zoned datetimes, `equivalent` where `==` is true
+and `unordered` where not (OPS-2); two lists of one element type, two
+tuples or two concrete structs of one type, where each part has a
+`compare_`; two sets of one type; and two dictionaries of one type whose
+values have `==` (OPS-14). `hgl/` does not declare these yet
+(hgl_core#198, hgl_core#957, hgl_core#967): until it does, `<=>` of them is
+rejected. A program may declare `compare_` for other types or mixed-type
 pairs; any pair with no candidate is rejected where it is written
 (`operator.no_candidate`). Of core's
 own candidates, a NaN on either side gives `unordered`, and so do two
-tenors that are not ordered and two values typed as one abstract struct
+tenors that are not ordered, two zoned datetimes that are not equal, two
+sets or two dictionaries of one size that are not equal, two lists, tuples
+or concrete structs whose first parts that are not `equivalent` are
+`unordered`, and two values typed as one abstract struct
 as the next paragraph says; a candidate a program declares may give
 `unordered` too. `0.0` and `-0.0` are `equivalent`. The outcome is an
 enum, not a `bool` or a number: it is compared with a member,
@@ -3262,7 +3283,9 @@ Args:
 Returns:
     `CmpResult.less`, `CmpResult.equivalent` or `CmpResult.greater` as
     `lhs` is below, equal to or above `rhs`, and `CmpResult.unordered`
-    where they have no order.
+    where these two values are none of the three. A type without `<` can
+    still give `less` or `greater`: two `list<zoned_datetime>` of different
+    lengths do (OPS-14).
 
 Ticks:
     As for `lt_`: lifted where a graph gives it a connection, the result
@@ -4435,6 +4458,15 @@ operator same_operand<A, B>(value: A) -> B
 
 impl const fn same_operand<T>(value: T) -> T => value
 
+# Named only in the requirements below: the types that are read whole only while
+# they are all valid (TIME-1).
+operator whole_if_all_valid<T>(value: T) -> T
+
+impl const fn whole_if_all_valid<T>(value: T) -> T
+    requires T in struct => value
+impl const fn whole_if_all_valid<...Ts>(value: tuple<...Ts>) -> tuple<...Ts> => value
+impl const fn whole_if_all_valid<T, N>(value: list<T, N>) -> list<T, N> => value
+
 # A struct, a tuple or a fixed-size list is read whole only while it is all
 # valid, and a `T` can be one. A list's position read at an index worked out at
 # run time is checked there (TIME-1), and gives an `err` where it cannot be
@@ -4442,11 +4474,12 @@ impl const fn same_operand<T>(value: T) -> T => value
 # cannot be read whole is left out. OPS-9 takes a struct and a tuple part by
 # part, and these bodies do not yet (hgl_core#747).
 #
-# `valid` admits the whole read of the other candidates' types, but for a
-# nullable struct (hgl-compiler#1605). A growing list with a gap, or a
-# dictionary with a partly valid entry, still fails that read (TIME-1). The
-# hgraph target writes no list of sets, dictionaries, nullable structs or
-# results yet (hgl-compiler#1604, #2320).
+# `valid` admits the whole read of the other candidates' types. The nullable of
+# a struct, a tuple or a fixed-size list is read whole only while it is all
+# valid, as its T is (TIME-9), and has a candidate that checks that. A growing
+# list with a gap, or a dictionary with a partly valid entry, still fails the
+# read (TIME-1). The hgraph target writes no list of sets, dictionaries, nullable
+# structs or results yet (hgl-compiler#1604, #2320).
 operator sum_of_present<L, R, O>(lhs: L, rhs: R) -> O
 
 impl fn sum_of_present<L, R, O>(lhs: L, rhs: R) -> O
@@ -4465,8 +4498,11 @@ impl fn sum_of_present<T>(lhs: list<T>, rhs: list<T>) -> list<T>
     requires sum_unless_null(list<T>, list<T>) -> list<T> =>
     sum_of_valid(lhs, rhs)
 impl fn sum_of_present<T>(lhs: T?, rhs: T?) -> T?
-    requires sum_unless_null(T?, T?) -> T? =>
+    requires !whole_if_all_valid(T) -> T && sum_unless_null(T?, T?) -> T? =>
     sum_of_valid(lhs, rhs)
+impl fn sum_of_present<T>(lhs: T?, rhs: T?) -> T?
+    requires whole_if_all_valid(T) -> T && sum_unless_null(T?, T?) -> T? =>
+    sum_of_whole(last_not_null(lhs), last_not_null(rhs), 0, lhs, rhs)
 impl fn sum_of_present<T, E>(lhs: result<T, E>, rhs: result<T, E>) -> result<T, E>
     requires sum_unless_null(result<T, E>, result<T, E>) -> result<T, E> =>
     sum_of_valid(lhs, rhs)
@@ -4480,17 +4516,62 @@ fn sum_of_valid<T>(lhs: T, rhs: T) -> T
     when valid([]) { invalidate(out) }
 }
 
-fn sum_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> O
-    requires same_operand(L) -> O && same_operand(R) -> O && sum_unless_null(O, O) -> O {
+# TADD-3's order of cases, for operands read with a check: both, the left alone,
+# the right alone, and neither, which gives an `err`. An `err` stands for an
+# operand that is not there.
+const fn sum_of_checked<T>(lhs: result<T, error>, rhs: result<T, error>) -> result<T, error>
+    requires sum_unless_null(T, T) -> T {
+    if is_err(lhs) { return rhs }
+    if is_err(rhs) { return lhs }
+    return ok(sum_unless_null(lhs.value, rhs.value))
+}
+
+# Gives an operand that was read with a check as the result's type.
+const fn checked_operand<A, B>(value: result<A, error>) -> result<B, error>
+    requires same_operand(A) -> B {
+    if is_err(value) { return err(value.error) }
+    let converted: B = same_operand(value.value)
+    return ok(converted)
+}
+
+# A nullable operand is null, or has a value that is whole, or gives an `err`: it
+# is not valid, or a part of it is not. `held` is that value as `last_not_null`
+# keeps it. It follows each part that is withdrawn, and keeps the last value
+# through a null, so the null is asked of the operand itself.
+const fn whole_operand<T>(is_null: bool, held: result<T, error>) -> result<T?, error> {
+    if is_null { return ok(null) }
+    if is_err(held) { return err(held.error) }
+    return ok(held.value)
+}
+
+# `left` and `right` hold what `last_not_null` gives of `lhs` and `rhs`. Their
+# one position is read at an index worked out at run time, so the read is
+# checked there. The pinned compiler rejects `all_valid(lhs)` for a `T?`, also
+# under `T in struct` (`endpoint.argument`). A `T?` may be omitted, so `lhs` and
+# `rhs` come last (`default.order`).
+fn sum_of_whole<T>(
+    left: list<T, 1>, right: list<T, 1>, const position: i64, lhs: T?, rhs: T?) -> T? {
     inject out
     when valid([]) {
-        let lhs: result<L, error> = left[position]
-        let rhs: result<R, error> = right[position]
-        if is_ok(lhs) && is_ok(rhs) {
-            return sum_unless_null(same_operand(lhs.value), same_operand(rhs.value))
-        }
-        if is_ok(lhs) { return same_operand(lhs.value) }
-        if is_ok(rhs) { return same_operand(rhs.value) }
+        let left_held: result<T, error> = left[position]
+        let right_held: result<T, error> = right[position]
+        let left_whole = whole_operand(valid(lhs) && lhs == null, left_held)
+        let right_whole = whole_operand(valid(rhs) && rhs == null, right_held)
+        let outcome = sum_of_checked(left_whole, right_whole)
+        if is_ok(outcome) { return outcome.value }
+        invalidate(out)
+    }
+}
+
+fn sum_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> O {
+    inject out
+    when valid([]) {
+        let left_read: result<L, error> = left[position]
+        let right_read: result<R, error> = right[position]
+        let lhs: result<O, error> = checked_operand(left_read)
+        let rhs: result<O, error> = checked_operand(right_read)
+        let outcome = sum_of_checked(lhs, rhs)
+        if is_ok(outcome) { return outcome.value }
         invalidate(out)
     }
 }
@@ -4517,8 +4598,13 @@ impl fn difference_of_present<T>(lhs: list<T>, rhs: list<T>) -> list<T>
         && negation_unless_null(list<T>) -> list<T> =>
     difference_of_valid(lhs, rhs)
 impl fn difference_of_present<T>(lhs: T?, rhs: T?) -> T?
-    requires difference_unless_null(T?, T?) -> T? && negation_unless_null(T?) -> T? =>
+    requires !whole_if_all_valid(T) -> T
+        && difference_unless_null(T?, T?) -> T? && negation_unless_null(T?) -> T? =>
     difference_of_valid(lhs, rhs)
+impl fn difference_of_present<T>(lhs: T?, rhs: T?) -> T?
+    requires whole_if_all_valid(T) -> T
+        && difference_unless_null(T?, T?) -> T? && negation_unless_null(T?) -> T? =>
+    difference_of_whole(last_not_null(lhs), last_not_null(rhs), 0, lhs, rhs)
 impl fn difference_of_present<T, E>(lhs: result<T, E>, rhs: result<T, E>) -> result<T, E>
     requires difference_unless_null(result<T, E>, result<T, E>) -> result<T, E>
         && negation_unless_null(result<T, E>) -> result<T, E> =>
@@ -4533,18 +4619,38 @@ fn difference_of_valid<T>(lhs: T, rhs: T) -> T
     when valid([]) { invalidate(out) }
 }
 
-fn difference_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> O
-    requires same_operand(L) -> O && same_operand(R) -> O
-        && difference_unless_null(O, O) -> O && negation_unless_null(O) -> O {
+# As `sum_of_checked`, but the right alone is negated.
+const fn difference_of_checked<T>(
+    lhs: result<T, error>, rhs: result<T, error>) -> result<T, error>
+    requires difference_unless_null(T, T) -> T && negation_unless_null(T) -> T {
+    if is_err(rhs) { return lhs }
+    if is_err(lhs) { return ok(negation_unless_null(rhs.value)) }
+    return ok(difference_unless_null(lhs.value, rhs.value))
+}
+
+fn difference_of_whole<T>(
+    left: list<T, 1>, right: list<T, 1>, const position: i64, lhs: T?, rhs: T?) -> T? {
     inject out
     when valid([]) {
-        let lhs: result<L, error> = left[position]
-        let rhs: result<R, error> = right[position]
-        if is_ok(lhs) && is_ok(rhs) {
-            return difference_unless_null(same_operand(lhs.value), same_operand(rhs.value))
-        }
-        if is_ok(lhs) { return same_operand(lhs.value) }
-        if is_ok(rhs) { return negation_unless_null(same_operand(rhs.value)) }
+        let left_held: result<T, error> = left[position]
+        let right_held: result<T, error> = right[position]
+        let left_whole = whole_operand(valid(lhs) && lhs == null, left_held)
+        let right_whole = whole_operand(valid(rhs) && rhs == null, right_held)
+        let outcome = difference_of_checked(left_whole, right_whole)
+        if is_ok(outcome) { return outcome.value }
+        invalidate(out)
+    }
+}
+
+fn difference_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> O {
+    inject out
+    when valid([]) {
+        let left_read: result<L, error> = left[position]
+        let right_read: result<R, error> = right[position]
+        let lhs: result<O, error> = checked_operand(left_read)
+        let rhs: result<O, error> = checked_operand(right_read)
+        let outcome = difference_of_checked(lhs, rhs)
+        if is_ok(outcome) { return outcome.value }
         invalidate(out)
     }
 }
