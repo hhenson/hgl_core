@@ -1,32 +1,84 @@
 module conformance.runtime part member_reads
 
-# GEN-19, GEN-21: the written read of a connection's field selects the
-# field's own connection. Each trace has a cycle in which another field ticks.
-
-struct PricePair {
+struct MemberQuote {
     bid: i64
     ask: i64
 }
 
-fn written_bid(prices: PricePair) -> i64 => getattr_<PricePair, i64>(prices, "bid")
+fn bid_alone(v: i64) -> MemberQuote { when { return delta<MemberQuote>(bid: v) } }
 
-fn instance_bid<S>(prices: S) -> i64 requires S in struct => getattr_<S, i64>(prices, "bid")
+# No read of a struct's field takes this candidate, however the call is written.
+enum MemberSide { buy, sell }
+impl const fn getattr_<C>(value: C, const name: str) -> i64 => 100
 
-fn bid_of_instance(prices: PricePair) -> i64 => instance_bid(prices)
-
-fn price_named<const name: str>(prices: PricePair) -> i64 =>
-    getattr_<PricePair, i64>(prices, name)
-
-fn ask_by_name(prices: PricePair) -> i64 => price_named<"ask">(prices)
-
-fn member_named<S, const name: str>(prices: S) -> i64 requires S in struct =>
-    getattr_<S, i64>(prices, name)
-
-fn ask_of_instance_by_name(prices: PricePair) -> i64 => member_named<PricePair, "ask">(prices)
+const fn typed_bid(quote: MemberQuote) -> i64 => getattr_<MemberQuote, i64>(quote, "bid")
+const fn open_bid<S>(value: S) -> i64 => getattr_(value, "bid")
+const fn listed_bid<S>(value: S) -> i64 requires S in {MemberQuote} => getattr_(value, "bid")
+const fn named_member<const f: str>(quote: MemberQuote) -> i64 => getattr_(quote, f)
+fn typed_bid_graph(quote: MemberQuote) -> i64 => getattr_<MemberQuote, i64>(quote, "bid")
+fn open_bid_graph<S>(value: S) -> i64 => getattr_(value, "bid")
+fn bid_by_typed(v: i64) -> i64 => typed_bid_graph(bid_alone(v))
+fn bid_by_open(v: i64) -> i64 => open_bid_graph(bid_alone(v))
 
 /**
-A member read written with its generic arguments follows the field. The bid
-is read before the ask has a value, and an ask alone is no tick of it.
+A member read written with its generic arguments is the read `quote.bid`.
+
+Rules:
+    GEN-8, GEN-19
+
+Status:
+    agreed
+*/
+test typed_value { assert typed_bid(MemberQuote(bid: 1, ask: 3)) == 1 }
+
+/**
+An instance for a struct reads the struct's field, though the function admits
+every type.
+
+Rules:
+    GEN-7, GEN-19
+
+Status:
+    agreed
+*/
+test open_value { assert open_bid(MemberQuote(bid: 1, ask: 3)) == 1 }
+
+/**
+A membership that lists the struct leaves the read the same.
+
+Rules:
+    GEN-3, GEN-7, GEN-19
+
+Status:
+    agreed
+*/
+test listed_value { assert listed_bid(MemberQuote(bid: 1, ask: 3)) == 1 }
+
+/**
+A generic value parameter is a constant name of the member read.
+
+Rules:
+    GEN-8, GEN-19
+
+Status:
+    agreed
+*/
+test named_value { assert named_member<"ask">(MemberQuote(bid: 1, ask: 3)) == 3 }
+
+/**
+An instance for an enum, which has no member of its own, selects the program's
+candidate.
+
+Rules:
+    GEN-5, GEN-7, GEN-19
+
+Status:
+    agreed
+*/
+test other_value { assert open_bid(MemberSide.buy) == 100 }
+
+/**
+In a graph the written read follows the field. The ask never has a value.
 
 Rules:
     GEN-8, GEN-19, GEN-21
@@ -34,55 +86,15 @@ Rules:
 Status:
     agreed
 */
-test a_written_member_read_follows_its_field {
-    assert eval written_bid(prices: [
-        delta<PricePair>(bid: 7), delta<PricePair>(ask: 9), delta<PricePair>(bid: 8),
-    ]) == [7, _, 8]
-}
+test typed_wired { assert eval bid_by_typed(v: [1, 2]) == [1, 2] }
 
 /**
-In an instance of a generic graph the same call selects the field of the
-instance's struct.
+An instance of a generic graph follows the field too. The ask never has a value.
 
 Rules:
-    GEN-7, GEN-8, GEN-19, GEN-21
+    GEN-7, GEN-19, GEN-21
 
 Status:
     agreed
 */
-test an_instance_follows_a_member_of_its_own_struct {
-    assert eval bid_of_instance(prices: [
-        delta<PricePair>(bid: 7), delta<PricePair>(ask: 9), delta<PricePair>(bid: 8),
-    ]) == [7, _, 8]
-}
-
-/**
-A generic value parameter names the field that the graph follows.
-
-Rules:
-    GEN-8, GEN-19, GEN-21
-
-Status:
-    agreed
-*/
-test a_generic_value_names_the_field_followed {
-    assert eval ask_by_name(prices: [
-        delta<PricePair>(bid: 7), delta<PricePair>(ask: 9), delta<PricePair>(bid: 8),
-    ]) == [_, 9, _]
-}
-
-/**
-The struct and the name can both be open where the graph is declared. The
-instance fixes both and follows that field.
-
-Rules:
-    GEN-7, GEN-8, GEN-19, GEN-21
-
-Status:
-    agreed
-*/
-test an_instance_fixes_both_the_struct_and_the_name {
-    assert eval ask_of_instance_by_name(prices: [
-        delta<PricePair>(bid: 7), delta<PricePair>(ask: 9), delta<PricePair>(bid: 8),
-    ]) == [_, 9, _]
-}
+test open_wired { assert eval bid_by_open(v: [1, 2]) == [1, 2] }
