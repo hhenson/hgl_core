@@ -587,19 +587,6 @@
           "}"
         ]
       }
-    },
-    "spec/tenor-operations.md#2": {
-      "unsupported": "TEN-10 / hgl_core#744: core does not yet declare `end_of_month`.",
-      "diagnostics": [
-        {
-          "code": "impl.unknown_operator",
-          "line": 7
-        },
-        {
-          "code": "name.unknown",
-          "line": 7
-        }
-      ]
     }
   }
 }

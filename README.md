@@ -63,7 +63,7 @@ set and a dictionary written with connections are, and `in_`, the call that
 `hgl/native/slices.hgl` the natives it is written with.
 `hgl/core/filters.hgl` has `ok_value`, `err_value` and `not_null`, as HGL.
 `hgl/core/calendar.hgl` has the calendar and rolling-rule operators and, as
-HGL, the candidates that move a date by a tenor.
+HGL, the candidates that move a date by a tenor, `end_of_month` and `day_of_week`.
 Providers implement only those native declarations. `replay` and `record`,
 which an eval's run is wired with, are HGL in `hgl/core/core.hgl`. [Core conformance tests](https://github.com/hhenson/hgl_core/blob/main/tests/core_conformance/README.md) cover
 scalar wrappers, identity arithmetic, list operations and tenors.

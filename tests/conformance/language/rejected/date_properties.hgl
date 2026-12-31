@@ -1,0 +1,48 @@
+module conformance.language.rejected part date_properties
+
+/**
+A `date` has no clock property: reading its `hour` rejects with
+`member.unknown`.
+
+Rules:
+    IDX-8, TYPE-2, GEN-19
+
+Status:
+    agreed
+*/
+const fn read_hour_of_a_date(trade: date) -> i64 {
+    # expect-error(name, "member.unknown")
+    return trade.hour
+}
+
+/**
+A name that is no property rejects with `member.unknown` where `getattr_` is
+called by name too.
+
+Rules:
+    IDX-8, TYPE-2, GEN-19
+
+Status:
+    agreed
+*/
+const fn read_unknown_date_property(trade: date) -> i64 {
+    # expect-error(name, "member.unknown")
+    return getattr_(trade, "day_of_week")
+}
+
+/**
+A date property is read-only: assigning to it rejects with
+`binding.immutable`.
+
+Rules:
+    IDX-8, TYPE-2, GEN-20
+
+Status:
+    agreed
+*/
+const fn assign_date_month(initial: date) -> date {
+    var trade = initial
+    # expect-error(name, "binding.immutable")
+    trade.month = 3
+    return trade
+}

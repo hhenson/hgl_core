@@ -1,0 +1,71 @@
+module core_conformance part month_ends
+
+/**
+`end_of_month` of a date is the last date of its month and year. The 31st of
+a month before a shorter one stays in its own month, and the first and last
+months of the range do not leave it.
+
+Rules:
+    TEN-10
+
+Status:
+    agreed
+*/
+test a_date_has_its_month_end {
+    assert end_of_month(@2026-02-10) == @2026-02-28
+    assert end_of_month(@2024-02-29) == @2024-02-29
+    assert end_of_month(@2026-01-31) == @2026-01-31
+    assert end_of_month(@9999-12-01) == @9999-12-31
+    assert end_of_month(@9999-12-31) == @9999-12-31
+    assert end_of_month(@0001-01-01) == @0001-01-31
+}
+
+/**
+`end_of_month` keeps the time of day, up to the last microsecond of the last
+date. A `datetime` is read in UTC: the one written on 6 September with an
+offset is on 5 September there.
+
+Rules:
+    TEN-10, IDX-8
+
+Status:
+    agreed
+*/
+test a_month_end_keeps_the_time_of_day {
+    assert end_of_month(@2026-02-10T09:30:15.123456) == @2026-02-28T09:30:15.123456
+    assert end_of_month(@2026-02-10T09:30:15.123456Z) == @2026-02-28T09:30:15.123456Z
+    assert end_of_month(@2026-09-06T00:30+01:00) == @2026-09-30T23:30Z
+    assert end_of_month(@9999-12-01T23:59:59.999999) == @9999-12-31T23:59:59.999999
+    assert end_of_month(@9999-12-01T23:59:59.999999Z) == @9999-12-31T23:59:59.999999Z
+}
+
+/**
+The month of a `datetime` is its month in UTC, where the offset written puts
+it in another month.
+
+Rules:
+    TEN-10, IDX-8
+
+Status:
+    agreed
+*/
+test a_month_end_is_of_the_month_in_utc {
+    assert end_of_month(@2026-03-01T00:30+01:00) == @2026-02-28T23:30Z
+}
+
+fn lifted_month_end(day: date) -> date => end_of_month(day)
+
+/**
+`end_of_month` lifted over a connection ticks each time the connection
+ticks, even with the same date.
+
+Rules:
+    TEN-10, TEN-11, FN-6
+
+Status:
+    agreed
+*/
+test lifted_month_end_ticks_with_its_operand {
+    assert eval lifted_month_end(day: [@2026-02-10, _, @2026-02-11, @2026-02-28]) ==
+        [@2026-02-28, _, @2026-02-28, @2026-02-28]
+}
