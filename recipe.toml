@@ -9,7 +9,6 @@ repo = "hgl_core"
 unit = "repository"
 env = { HGL_HGRAPH_REPO = "hgraph", HGL_HGRAPH_TAG_FILE = "compiler:HGRAPH_TAG", HGL_HGRAPH_SCRIPTS_TREE = "432c5891b90e65b982bd96f1fb886c93da79f0f0", CARGO_TERM_COLOR = "never" }
 
-# hgl-compiler main includes #2429. Wiring evaluates every temporal branch.
 # Only fetched when provisioning a missing SDK.
 [[source]]
 name = "date"
@@ -19,14 +18,14 @@ sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
 [[git]]
 name = "compiler"
 repo = "hgl-compiler"
-rev = "36af0ccfea0004a263daa5b1cf1cb82cf21df3c1"
+rev = "1d291ace28329dd716db1cf7ffe2a4521b0b08b8"
 cargo = true
 
 [[git]]
 name = "core"
 repo = "hgl_core"
 # The spec/hgl_core gitlink at the compiler pin above.
-rev = "20456271bc14447424066f2c52e7f1051b0f6174"
+rev = "d627d0d1568537f00041e5099ee625d6ae38f6f9"
 
 [[step]]
 name = "rule-heads"
