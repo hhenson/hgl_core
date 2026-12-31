@@ -1,9 +1,9 @@
 module core_conformance.cmp_result_always_equal
 
 /**
-A program-defined `eq_(CmpResult, CmpResult)` that always returns true
-does not interfere with core's OPS-12 comparison defaults: ordered types
-still distinguish `<`, `<=`, `>`, `>=`, `==` and `!=`, and an unordered
+A program-defined `compare_(CmpResult, CmpResult)` that always returns
+`equivalent` does not interfere with core's OPS-12 comparison defaults:
+ordered types still distinguish `<`, `<=`, `>`, `>=`, `==` and `!=`, and an unordered
 outcome still makes every Boolean comparison except `!=` false. The
 candidate is declared inside this test in its own module so TST-1
 isolates it from the rest of `core_conformance`.
@@ -23,7 +23,7 @@ test cmp_result_always_equal_does_not_affect_defaults {
         id: i64
     }
 
-    impl const fn eq_(lhs: CmpResult, rhs: CmpResult) -> bool => true
+    impl const fn compare_(lhs: CmpResult, rhs: CmpResult) -> CmpResult => .equivalent
 
     impl const fn compare_(lhs: OrderedPair, rhs: OrderedPair) -> CmpResult =>
         lhs.n <=> rhs.n
