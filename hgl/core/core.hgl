@@ -2726,18 +2726,18 @@ Whether two values are equal: `a == b` is `eq_(a, b)`.
 Core's built-in candidates compare two values of one type, an `i64` with
 an `f64` in either order, and two lists of one element type that has a
 `compare_` and of different sizes; any other pair needs a value candidate
-of `compare_` that the program declares for a type of its own, and is
-otherwise rejected where it is written (`operator.no_candidate`). Only core
-declares candidates of `eq_` (OPS-12). A
+of `compare_`, which a program can declare where at least one of the two
+types is its own, and is otherwise rejected where it is written
+(`operator.no_candidate`). Only core declares candidates of `eq_` (OPS-12). A
 number compares exactly unless a tolerance is given. A NaN is equal to
 nothing, itself included, and so a struct, a list, a tuple or a
 dictionary that holds one is not equal to itself under structural
 equality. `ne_` is the complement; `compare_` gives the full outcome,
 and a tolerance does not configure it. Of two types that have a value
-candidate of `compare_`, `==` is true where that outcome is `equivalent`
-(OPS-12): a type or pair declares a value `compare_` alone to have `==`.
-For a struct that declares a value `compare_`, `==` reads that outcome and
-not the fields.
+candidate of `compare_`, `==` with no option is true where that outcome is
+`equivalent` (OPS-12): a type or pair declares a value `compare_` alone to
+have `==`. For a struct that declares a value `compare_`, `==` reads that
+outcome and not the fields.
 
 | Operands | Equal where |
 | --- | --- |
@@ -2892,12 +2892,12 @@ Whether two values differ: `a != b` is `ne_(a, b)`.
 Core's built-in equality covers two values of one type, an `i64` and an
 `f64` in either order, or two lists of one element type that has a
 `compare_` and of different sizes. A program declares a value candidate of
-`compare_` for a type of its own to have `==` and `!=` of any other pair,
-and no candidate of `ne_` (OPS-12): `a != b` is `!(a == b)` wherever `==`
-has a value candidate. A temporal-only `compare_` gives neither. Any pair
-with no value `eq_` candidate is rejected where it is written
-(`operator.no_candidate`). Core's default is the complement of `eq_`,
-with core's own options, `abs`, `rel` and `utc` (and no other): true
+`compare_` to have `==` and `!=` of any other pair, at least one of whose
+types is its own, and no candidate of `ne_` (OPS-12): `a != b` is
+`!(a == b)` wherever `==` has a value candidate. A temporal-only `compare_`
+gives neither. Any pair with no value `eq_` candidate is rejected where it
+is written (`operator.no_candidate`). Core's default is the complement of
+`eq_`, with core's own options, `abs`, `rel` and `utc` (and no other): true
 exactly where `eq_` is false. So a NaN is unequal to everything, itself
 included.
 
@@ -2967,14 +2967,15 @@ export operator ne_<L, R>(lhs: L, rhs: R) -> bool
 /**
 Whether the left operand is below the right: `a < b` is `lt_(a, b)`.
 
-Core's built-in ordering covers two values of one ordered scalar or
-`tenor` type, an `i64` with an `f64` in either order, two values typed
-as one abstract struct, and two lists, tuples, sets, dictionaries or
-concrete structs as the table says (OPS-14). `hgl/` does not declare the
+Core's built-in ordering covers two values of one ordered scalar or `tenor`
+type, an `i64` with an `f64` in either order, two values typed as one
+abstract struct, and two lists, tuples, sets, dictionaries or concrete
+structs as the table says (OPS-14). `hgl/` does not declare the fieldwise
 order of concrete structs yet (hgl_core#957): until it does, `<` of two is
-rejected (`operator.no_candidate`). A program declares a value candidate of
-`compare_` (same-type or mixed-type) for a type of its own to have `<`,
-`<=`, `>` and `>=`, and no candidate of the four themselves (OPS-12); a
+rejected (`operator.no_candidate`) unless the struct has a `compare_` of its
+own. A program declares a value candidate of `compare_` (same-type or
+mixed-type), at least one of the two types being its own, to have `<`, `<=`,
+`>` and `>=`, and no candidate of the four themselves (OPS-12); a
 temporal-only `compare_` gives no default. A `compare_` can say that its
 type has no order, and the four are then rejected. Any pair with no value
 `compare_` candidate is rejected where it is written
@@ -3064,20 +3065,21 @@ Whether the left operand is below or equal to the right: `a <= b` is
 `le_(a, b)`.
 
 Core's built-in ordering covers two values of one ordered type (`i64`,
-`f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
-`civil_datetime`, `duration` or `tenor`), an `i64` and an `f64` in
-either order, two values typed as one abstract struct, and two lists,
-tuples, sets, dictionaries or concrete structs (OPS-14), ordered as `lt_`'s
-table says; tenors, abstract structs and these collections and structs are
-only partly ordered. `hgl/` does not declare the order of concrete structs
-yet (hgl_core#957). A program declares a value candidate of `compare_`
-(same-type or mixed-type) for a type of its own to have `<=`, and no
-candidate of `le_` (OPS-12); a temporal-only `compare_` gives no default.
-Any pair with no value `compare_` is rejected where it is written
-(`operator.no_candidate`), and so is a type whose `compare_` says that it
-has no order. Core's default is true for the outcomes `less`
-and `equivalent`, so a NaN or any other `unordered` outcome makes it
-false, and `a <= b` is not `!(a > b)` where the two are unordered.
+`f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`, `civil_datetime`,
+`duration` or `tenor`), an `i64` and an `f64` in either order, two values
+typed as one abstract struct, and two lists, tuples, sets, dictionaries or
+concrete structs (OPS-14), ordered as `lt_`'s table says; tenors, abstract
+structs and these collections and structs are only partly ordered. `hgl/`
+does not declare the fieldwise order of concrete structs yet (hgl_core#957),
+so only one with a `compare_` of its own can have an order. A program
+declares a value candidate of `compare_` (same-type or mixed-type), at least
+one of the two types being its own, to have `<=`, and no candidate of `le_`
+(OPS-12); a temporal-only `compare_` gives no default. Any pair with no
+value `compare_` is rejected where it is written (`operator.no_candidate`),
+and so is a type whose `compare_` says that it has no order. Core's default
+is true for the outcomes `less` and `equivalent`, so a NaN or any other
+`unordered` outcome makes it false, and `a <= b` is not `!(a > b)` where the
+two are unordered.
 
 Type Args:
     L: The left operand's type.
@@ -3140,19 +3142,20 @@ export operator le_<L, R>(lhs: L, rhs: R) -> bool
 Whether the left operand is above the right: `a > b` is `gt_(a, b)`.
 
 Core's built-in ordering covers two values of one ordered type (`i64`,
-`f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
-`civil_datetime`, `duration` or `tenor`), an `i64` and an `f64` in
-either order, two values typed as one abstract struct, and two lists,
-tuples, sets, dictionaries or concrete structs (OPS-14), ordered as `lt_`'s
-table says; tenors, abstract structs and these collections and structs are
-only partly ordered. `hgl/` does not declare the order of concrete structs
-yet (hgl_core#957). A program declares a value candidate of `compare_`
-(same-type or mixed-type) for a type of its own to have `>`, and no
-candidate of `gt_` (OPS-12); a temporal-only `compare_` gives no default.
-Any pair with no value `compare_` is rejected where it is written
-(`operator.no_candidate`), and so is a type whose `compare_` says that it
-has no order. Core's default is true for the outcome
-`greater`, so a NaN or any other `unordered` outcome makes it false.
+`f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`, `civil_datetime`,
+`duration` or `tenor`), an `i64` and an `f64` in either order, two values
+typed as one abstract struct, and two lists, tuples, sets, dictionaries or
+concrete structs (OPS-14), ordered as `lt_`'s table says; tenors, abstract
+structs and these collections and structs are only partly ordered. `hgl/`
+does not declare the fieldwise order of concrete structs yet (hgl_core#957),
+so only one with a `compare_` of its own can have an order. A program
+declares a value candidate of `compare_` (same-type or mixed-type), at least
+one of the two types being its own, to have `>`, and no candidate of `gt_`
+(OPS-12); a temporal-only `compare_` gives no default. Any pair with no
+value `compare_` is rejected where it is written (`operator.no_candidate`),
+and so is a type whose `compare_` says that it has no order. Core's default
+is true for the outcome `greater`, so a NaN or any other `unordered` outcome
+makes it false.
 
 Type Args:
     L: The left operand's type.
@@ -3215,21 +3218,21 @@ Whether the left operand is above or equal to the right: `a >= b` is
 `ge_(a, b)`.
 
 Core's built-in ordering covers two values of one ordered type (`i64`,
-`f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
-`civil_datetime`, `duration` or `tenor`), an `i64` and an `f64` in
-either order, two values typed as one abstract struct, and two lists,
-tuples, sets, dictionaries or concrete structs (OPS-14), ordered as `lt_`'s
-table says; tenors, abstract structs and these collections and structs are
-only partly ordered. `hgl/` does not declare the order of concrete structs
-yet (hgl_core#957). A program declares a value candidate of `compare_`
-(same-type or mixed-type) for a type of its own to have `>=`, and no
-candidate of `ge_` (OPS-12); a temporal-only `compare_` gives no default.
-Any pair with no value `compare_` is rejected where it is written
-(`operator.no_candidate`), and so is a type whose `compare_` says that it
-has no order. Core's default is true for the outcomes
-`greater` and `equivalent`, so a NaN or any other `unordered` outcome
-makes it false, and `a >= b` is not `!(a < b)` where the two are
-unordered.
+`f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`, `civil_datetime`,
+`duration` or `tenor`), an `i64` and an `f64` in either order, two values
+typed as one abstract struct, and two lists, tuples, sets, dictionaries or
+concrete structs (OPS-14), ordered as `lt_`'s table says; tenors, abstract
+structs and these collections and structs are only partly ordered. `hgl/`
+does not declare the fieldwise order of concrete structs yet (hgl_core#957),
+so only one with a `compare_` of its own can have an order. A program
+declares a value candidate of `compare_` (same-type or mixed-type), at least
+one of the two types being its own, to have `>=`, and no candidate of `ge_`
+(OPS-12); a temporal-only `compare_` gives no default. Any pair with no
+value `compare_` is rejected where it is written (`operator.no_candidate`),
+and so is a type whose `compare_` says that it has no order. Core's default
+is true for the outcomes `greater` and `equivalent`, so a NaN or any other
+`unordered` outcome makes it false, and `a >= b` is not `!(a < b)` where the
+two are unordered.
 
 Type Args:
     L: The left operand's type.
@@ -3296,10 +3299,11 @@ Core's built-in candidates compare two values of one ordered type
 (`i64`, `f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
 `civil_datetime`, `duration` or `tenor`) or an `i64` and an `f64` in
 either order, ordered as `lt_`'s table says; tenors are only partly
-ordered. A program declares `compare_` for types of its own, two different
-ones among them; any pair with no candidate is rejected where it is written
-(`operator.no_candidate`). Of core's own candidates, a NaN on either side
-gives `unordered`, and so do two tenors that are not ordered, and two zoned
+ordered. A program declares `compare_` for two types, the same or
+different, of which at least one is its own: its `Account` with an `i64`,
+and not an `i64` with a `str`. Any pair with no candidate is rejected where
+it is written (`operator.no_candidate`). Of core's own candidates, a NaN on
+either side gives `unordered`, and so do two tenors that are not ordered, and two zoned
 datetimes, two values typed as one abstract struct, two concrete structs and
 two collections as the next paragraphs say; a candidate a program declares
 may give `unordered` too. `0.0` and `-0.0` are `equivalent`. The outcome is
@@ -3336,16 +3340,18 @@ part that has no value `compare_`, a `T?` among them, has `==` and neither
 `<=>` nor an order. One with a part whose `compare_` says that its type has
 no order has `==` and `<=>`, and no `<`.
 
-Two zoned datetimes are `equivalent` where `==` is true and `unordered`
-where it is not, and have no order (OPS-2).
+Two zoned datetimes are `equivalent` where `==` with no option is true and
+`unordered` where it is not, and have no order (OPS-2).
 
-`hgl/` does not declare the candidate for concrete structs (hgl_core#957)
-or for zoned datetimes (hgl_core#967) yet. Until it does, `<=>` of two is
-rejected, and so is that of two lists or tuples that hold one.
+`hgl/` does not declare the fieldwise candidate for concrete structs
+(hgl_core#957) or the one for zoned datetimes (hgl_core#967) yet. Until it
+does, `<=>` is rejected of two zoned datetimes, of two values of a concrete
+struct with no `compare_` of its own, and of two lists or tuples that hold
+either.
 
-`compare_` is the one comparison a program declares (OPS-12), for a type of
-its own. A value candidate gives all six Boolean comparisons, of which only
-core declares candidates; a temporal-only one gives none. A candidate can say in its
+`compare_` is the one comparison a program declares (OPS-12). A value
+candidate gives all six Boolean comparisons, of which only core declares
+candidates; a temporal-only one gives none. A candidate can say in its
 declaration that its type has no order (the language's GEN-44): the type
 then has `==` and `!=`, and `<`, `<=`, `>` and `>=` are rejected. The six
 are true for the outcomes this table shows:

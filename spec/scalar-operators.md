@@ -8,14 +8,14 @@ dictionaries and two values typed as one abstract struct; it does not yet
 declare the one for two values of one concrete struct (hgl_core#957), the
 `compare_` of two zoned datetimes (OPS-2), whose `==` it declares directly, or
 what the order of a list and of a tuple rests on (hgl_core#967). The language's
-GEN-43 to GEN-46 came with commit dd17fe1c1702 of hgl_spec. Agreed operator
+GEN-43 to GEN-47 came with commit dd17fe1c1702 of hgl_spec. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the
 domains of the conversion operator, what each conversion yields, its
 options, and generic temporal identity handling. No native ABI is
 specified. Run `python3 -B scripts/check_conformance.py --map -` from the
 repository root to list each rule's cases. The sentences of OPS-2, OPS-7,
-OPS-9 and OPS-12 that begin "Proposed:" are
+OPS-9, OPS-12 and OPS-14 that begin "Proposed:" are
 proposed: OPS-2 admits, and `hgl/` declares, the comparison of two
 `civil_datetime` values; which of the two is below is proposed. `hgl/` does
 not take a struct or a tuple part by part under `.identity` yet (OPS-9,
@@ -63,7 +63,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   that is false unless given, `a =={utc: true} b`, declared by the
   candidates of `eq_` and `ne_` for two zoned datetimes. They have a
   `compare_` that says its type has no order (OPS-12): `equivalent` where
-  `==` is true, and `unordered` where it is not. Proposed: it takes `utc`
+  `==` with no option is true, and `unordered` where it is not. Proposed: it takes `utc`
   too: `a <=>{utc: true} b` is `equivalent` where `a =={utc: true} b` is
   true, and `unordered` where that is false.
   A `tenor`'s order is its own (TEN-3). Numbers compare as the numeric
@@ -262,7 +262,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 - **OPS-12.** `<=>` gives a type its order and its equality, and is the one
   comparison a program implements. Only core declares candidates of `eq_`,
   `ne_`, `lt_`, `le_`, `gt_`, and `ge_`; one declared anywhere else is
-  rejected where it is declared (the language's GEN-43). All six are called,
+  rejected where it is declared (the language's GEN-43). A library or project
+  other than core declares a candidate of `compare_` only where at least one
+  of the two types is its own: its `Account` with an `i64`, and not an `i64`
+  with a `str`. All six are called,
   by sign and by name, given as function values, and named in a `requires`
   as any operator is.
 
@@ -363,9 +366,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   `zoned_datetime` among them, has `==`, `!=`, and `<=>`, and none of `<`,
   `<=`, `>`, and `>=`. Core's candidate says so in its declaration: its
   order rests on `lt_` of each part, and its `compare_` does not (the
-  language's GEN-45). So a struct that holds a list of itself has the order
-  its other fields have. A set and a dictionary are ordered by size first
-  and ask no part for an order: a `set<zoned_datetime>` has `<`.
+  language's GEN-45). Proposed: a struct that holds a list of itself so has
+  an order where its other fields have one (the language's GEN-47).
+  A set and a dictionary are ordered by size first and ask no part for an
+  order: a `set<zoned_datetime>` has `<`.
 
   Core declares one too for two values typed as one abstract
   struct (the language's TYPE-3). It asks nothing of the fields, has an
@@ -735,10 +739,10 @@ test collection_order {
 }
 ```
 
-Deliberate source rejection, with the language's code for a type without an
-order (GEN-46): `<` of two `list<zoned_datetime>`, whose elements have none.
-`==` and `<=>` of the two are accepted (OPS-14). While core has no `compare_`
-for the elements, `<` gives `operator.no_candidate`
+Deliberate source rejection: `<` of two `list<zoned_datetime>`, whose
+elements have no order. `==` and `<=>` of the two are accepted (OPS-14).
+Proposed: the code is `operator.unordered` (the language's GEN-46). While core
+has no `compare_` for the elements, `<` gives `operator.no_candidate`
 (`conformance.language.rejected::list_of_unordered_elements_has_no_order`),
 and so does `<=>`.
 
@@ -778,9 +782,9 @@ test parent_order {
 ```
 
 Deliberate source rejection: `london < utc`, two values typed as `Timed`,
-whose `at` has no order. The code is the language's for a type without an
-order (GEN-46). It is `operator.no_candidate` while core has no `compare_`
-for `at`
+whose `at` has no order. Proposed: the code is `operator.unordered` (the
+language's GEN-46). While core has no `compare_` for `at`, it is
+`operator.no_candidate`
 (`conformance.language.rejected::concrete_struct_with_an_unordered_field_has_no_order`).
 
 Accepted expression fragments for OPS-8, with `price` an `f64` in scope:
