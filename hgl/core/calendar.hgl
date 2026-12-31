@@ -635,10 +635,11 @@ The last date of the month that a date falls in.
 | `civil_datetime` | The same time of day on the last date of its month |
 | `datetime` | The same time of day in UTC on the last date of its month in UTC |
 
-It takes no calendar and no rolling rule: `roll` makes the result a
-business day. There is no candidate for a `zoned_datetime`, whose clock
-can skip or repeat the time of day on the last date. A program gives a
-type of its own a candidate with `impl`.
+It takes no calendar and no rolling rule, so the result can be no business
+day. Where it is a `date`, `roll` with a rule of `Rolling` gives a business
+day for it. There is no candidate for a `zoned_datetime`, whose clock can
+skip or repeat the time of day on the last date. A program gives a type of
+its own a candidate with `impl`.
 
 Type Args:
     D: The operand's type, and the result's. It is inferred.

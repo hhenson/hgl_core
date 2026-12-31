@@ -194,7 +194,8 @@ A tenor's own arithmetic, order, and text (TEN-2, TEN-3, TEN-9):
 | `convert<str>(13D)`; `convert<str>(18M)` | `"1W6D"`; `"1Y6M"` |
 | `convert<str>(-(13D))`; `convert<str>(1M - 1D)` | `"-1W6D"`; `"1M-1D"` |
 
-Month ends and weekdays (TEN-10 to TEN-12). 2026-02-28 is a Saturday. The two September values denote the same instant:
+Month ends and weekdays (TEN-10 to TEN-12). 2026-02-28 is a
+Saturday. The two September values denote the same instant:
 
 | Expression | Result |
 | --- | --- |
@@ -222,6 +223,13 @@ struct Period {
 impl const fn end_of_month(day: Period) -> Period => Period(last: end_of_month(day.last))
 
 impl const fn day_of_week(day: Period) -> DayOfWeek => day_of_week(day.last)
+
+test fiscal {
+    let period = Period(last: @2026-02-10)
+    assert end_of_month(period) == Period(last: @2026-02-28)
+    assert day_of_week(period) == DayOfWeek.tuesday
+    assert day_of_week(end_of_month(period)) == DayOfWeek.saturday
+}
 ```
 
 Accepted illustration, complete module: a calendar and a rolling rule of a

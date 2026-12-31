@@ -70,21 +70,28 @@ test lifted_month_end_ticks_with_its_operand {
         [@2026-02-28, _, @2026-02-28, @2026-02-28]
 }
 
+struct FiscalPeriod {
+    last: date
+}
+
+impl const fn end_of_month(day: FiscalPeriod) -> FiscalPeriod =>
+    FiscalPeriod(last: end_of_month(day.last))
+
+impl const fn day_of_week(day: FiscalPeriod) -> DayOfWeek => day_of_week(day.last)
+
 /**
-A program's candidate of `end_of_month` for a type of its own is the one a
-call with that type selects, and gives a value of that type.
+A module's candidates of `end_of_month` and `day_of_week` for a type of its
+own are the ones its calls with that type select, one inside the other too.
 
 Rules:
-    TEN-10, GEN-4, GEN-5
+    TEN-10, TEN-11, GEN-4, GEN-5
 
 Status:
     agreed
 */
-test end_of_month_takes_a_programs_own_type {
-    struct Period {
-        last: date
-    }
-    impl const fn end_of_month(day: Period) -> Period => Period(last: end_of_month(day.last))
-
-    assert end_of_month(Period(last: @2026-02-10)) == Period(last: @2026-02-28)
+test month_ends_and_weekdays_take_a_modules_own_type {
+    let period = FiscalPeriod(last: @2026-02-10)
+    assert end_of_month(period) == FiscalPeriod(last: @2026-02-28)
+    assert day_of_week(period) == DayOfWeek.tuesday
+    assert day_of_week(end_of_month(period)) == DayOfWeek.saturday
 }

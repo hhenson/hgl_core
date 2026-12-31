@@ -28,8 +28,10 @@ shows. Production artifacts ship none of these modules.
 
 Read this table from the top: a rejected declaration stays in
 `language/rejected/` even when its rejected source holds an `eval` or `run`.
-The compiler rejects that source before any run. The coverage gates enforce
-the full rule:
+The compiler rejects that source before any run. A call that no candidate of a
+core operator takes is such a rejection too: it stays in `language/rejected/`,
+and `tests/core_conformance/` holds no `# expect-error`. The coverage gates
+enforce the full rule:
 
 - `language/accepted/` holds neither `eval` nor `run`.
 - Under `language/rejected/`, an `eval` or `run` may stand only in a
