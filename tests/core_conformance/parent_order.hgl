@@ -62,8 +62,7 @@ const fn badge_order(lhs: Badge, rhs: Badge) -> CmpResult => lhs <=> rhs
 /**
 Two values typed as one abstract struct compare by the concrete struct each
 holds: field by field where it is one struct, and `unordered` where they hold
-different structs. A `zoned_datetime` field, which has no `compare_`, counts by
-its `==`.
+different structs. A zoned field compares by instant and zone.
 
 Rules:
     OPS-14, OPS-3, TYPE-3, GEN-3
@@ -180,9 +179,8 @@ test a_program_compare_for_the_parent_is_selected {
 }
 
 /**
-Two values typed as one concrete struct do not take the parent's candidate: a
-`Timed`, whose `at` has no `compare_`, keeps OPS-2's structural `==`, field by
-field.
+Two concrete `Timed` values compare field by field. A different rank
+decides before the unordered pair of zoned datetimes.
 
 Rules:
     OPS-14, OPS-2, GEN-3
@@ -196,6 +194,8 @@ test a_concrete_struct_keeps_structural_equality {
     assert london == london
     assert london != utc
     assert london != Timed(rank: 2, at: london.at)
+    assert (london <=> utc) == .unordered
+    assert (london <=> Timed(rank: 2, at: utc.at)) == .less
 }
 
 /**
@@ -217,4 +217,28 @@ test the_comparisons_read_the_parent_outcome {
     assert !(low < london) && !(low >= london)
     assert low != london && !(low == london)
     assert london == london
+}
+
+struct EmptyOrder {}
+
+/**
+A concrete struct compares inherited fields first, including in a list or
+tuple. An empty struct is equivalent to itself. A NaN field is unordered.
+
+Rules:
+    OPS-14, OPS-12, NUM-5
+
+Status:
+    agreed
+*/
+test concrete_order_reads_inherited_fields_first {
+    let left = Child(id: 1, size: 9)
+    let right = Child(id: 2, size: 0)
+    assert left < right
+    assert [left] < [right]
+    assert (left, 9) < (right, 0)
+    assert Boxed<i64>(value: 1) < Boxed<i64>(value: 2)
+    assert (EmptyOrder() <=> EmptyOrder()) == .equivalent
+    let odd = Fixed(rate: 0.0 /{zero: .nan} 0.0)
+    assert (odd <=> odd) == .unordered
 }

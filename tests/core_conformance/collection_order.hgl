@@ -278,7 +278,8 @@ test a_dictionary_value_counts_by_its_equality {
 }
 
 /**
-A list and a tuple with a part that has no `compare_` keep the structural `==`.
+Zoned parts compare without an order. A nullable element lacks `compare_`
+and keeps structural equality.
 
 Rules:
     OPS-14, OPS-2
@@ -291,6 +292,8 @@ test a_collection_of_unordered_parts_keeps_equality {
     let utc = @2026-09-03T08:30+00:00[UTC]
     assert [london] == [london] && [london] != [utc]
     assert (1, london) == (1, london) && (1, london) != (1, utc)
+    assert ([london] <=> [utc]) == .unordered
+    assert ((1, london) <=> (1, utc)) == .unordered
     let gaps: list<i64?> = [1, null]
     assert gaps == gaps
 }
@@ -338,4 +341,76 @@ test growing_collections_compare_with_empty_on_each_tick {
         {1: 1}, delta<dict<i64, i64>>(updated: {2: 2}),
         delta<dict<i64, i64>>(updated: {3: 3})
     ]) == [false, false, false]
+}
+
+struct Unranked {
+    id: i64
+    label: str
+}
+
+impl const fn compare_{ordered: false}(lhs: Unranked, rhs: Unranked) -> CmpResult {
+    if lhs.id == rhs.id { return .equivalent }
+    return .unordered
+}
+
+struct UnrankedEntry {
+    rank: i64
+    item: Unranked
+}
+
+/**
+Equality and comparison follow the declared comparison through each part.
+A set still orders by size.
+
+Rules:
+    OPS-12, OPS-14, GEN-44, GEN-45
+
+Status:
+    proposed
+*/
+test unordered_parts_keep_their_comparison {
+    let a = Unranked(id: 1, label: "a")
+    let b = Unranked(id: 1, label: "b")
+    let c = Unranked(id: 2, label: "c")
+    assert a == b && a != c
+    assert (a <=> b) == .equivalent && (a <=> c) == .unordered
+    assert [a] == [b] && [a] != [c]
+    assert ([a] <=> [c]) == .unordered
+    assert ([a] <=> [a, c]) == .less
+    assert (1, a) == (1, b) && (1, a) != (1, c)
+    assert ((1, a) <=> (1, c)) == .unordered
+    let first = UnrankedEntry(rank: 1, item: a)
+    let same = UnrankedEntry(rank: 1, item: b)
+    let other = UnrankedEntry(rank: 1, item: c)
+    assert first == same && first != other
+    assert (first <=> other) == .unordered
+    let one: set<Unranked> = {a,}
+    let two: set<Unranked> = {a, c}
+    assert one < two
+}
+
+struct OrderTree<T> {
+    children: atomic<list<OrderTree<T>>> = []
+    value: T
+}
+
+/**
+A recursive list preserves the order of the remaining field when it has
+one and preserves comparison even when it has no order.
+
+Rules:
+    OPS-14, GEN-45, GEN-47
+
+Status:
+    proposed
+*/
+test recursive_list_preserves_the_value_order {
+    let low = OrderTree(value: 1)
+    let high = OrderTree(value: 2)
+    assert low < high
+    assert OrderTree(children: [low], value: 2) < OrderTree(children: [high], value: 1)
+    let a = OrderTree(value: Unranked(id: 1, label: "a"))
+    let b = OrderTree(value: Unranked(id: 2, label: "b"))
+    assert a == a && a != b
+    assert (a <=> b) == .unordered
 }

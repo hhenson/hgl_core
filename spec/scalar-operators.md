@@ -3,11 +3,8 @@
 Status: OPS-12, OPS-13, OPS-14, OPS-16 and OPS-17 are agreed, and OPS-15 but for its
 sentences that begin "Proposed:". `hgl/` declares OPS-15's candidates for
 tuples, and none for structs yet (hgl_core#753). It declares OPS-12's
-default candidates and OPS-14's candidates for lists, tuples, sets,
-dictionaries and two values typed as one abstract struct; it does not yet
-declare the one for two values of one concrete struct (hgl_core#957), the
-`compare_` of two zoned datetimes (OPS-2), whose `==` it declares directly, or
-what the order of a list and of a tuple rests on (hgl_core#967). The language's
+default candidates, OPS-14's collection and struct comparisons and
+OPS-2's comparison of zoned datetimes. The language's
 GEN-43 to GEN-47 came with commit dd17fe1c1702 of hgl_spec. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the
@@ -713,8 +710,7 @@ Executable conformance is planned.
 
 Accepted illustration of the order of values that hold others (OPS-14),
 a fragment with `Point` as above. Lists, tuples, sets and dictionaries are
-covered by `core_conformance`'s part `collection_order`; the line of `Point`
-waits on the candidate for a concrete struct:
+covered by `core_conformance`'s part `collection_order`.
 
 ```hgl
 test collection_order {
@@ -747,10 +743,8 @@ test collection_order {
 
 Deliberate source rejection: `<` of two `list<zoned_datetime>`, whose
 elements have no order. `==` and `<=>` of the two are accepted (OPS-14).
-Proposed: the code is `operator.unordered` (the language's GEN-46). While core
-has no `compare_` for the elements, `<` gives `operator.no_candidate`
-(`conformance.language.rejected::list_of_unordered_elements_has_no_order`),
-and so does `<=>`.
+Proposed: the code is `operator.unordered` (the language's GEN-46).
+Case `conformance.language.rejected::list_of_unordered_elements_has_no_order`.
 
 Accepted illustration of the order of two values seen through an abstract
 struct (OPS-14), a fragment. `order` is covered by
@@ -789,9 +783,8 @@ test parent_order {
 
 Deliberate source rejection: `london < utc`, two values typed as `Timed`,
 whose `at` has no order. Proposed: the code is `operator.unordered` (the
-language's GEN-46). While core has no `compare_` for `at`, it is
-`operator.no_candidate`
-(`conformance.language.rejected::concrete_struct_with_an_unordered_field_has_no_order`).
+language's GEN-46).
+Case `conformance.language.rejected::concrete_struct_with_an_unordered_field_has_no_order`.
 
 Accepted expression fragments for OPS-8, with `price` an `f64` in scope:
 
