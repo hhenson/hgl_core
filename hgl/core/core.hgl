@@ -2804,6 +2804,8 @@ Ticks:
 Validity:
     - Each connection given to it is valid before the call is admitted;
       one that is silent gives the value it holds.
+    - A connection of a nullable type need not be valid: while it is not,
+      it reads as null (the language's FN-11).
     - A struct, a tuple or a fixed-size list is given only where it is
       all valid as well.
 
@@ -2927,7 +2929,8 @@ Ticks:
 
 Validity:
     As for `eq_`: each connection given to it is valid before the call is
-    admitted.
+    admitted. A connection of a nullable type need not be valid: while it
+    is not, it reads as null (the language's FN-11).
 
 Examples:
     ~~~hgl

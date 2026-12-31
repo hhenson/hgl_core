@@ -1,0 +1,88 @@
+module conformance.runtime part member_reads
+
+# GEN-19, GEN-21: the written read of a connection's field selects the
+# field's own connection. Each trace has a cycle in which another field ticks.
+
+struct PricePair {
+    bid: i64
+    ask: i64
+}
+
+fn written_bid(prices: PricePair) -> i64 => getattr_<PricePair, i64>(prices, "bid")
+
+fn instance_bid<S>(prices: S) -> i64 requires S in struct => getattr_<S, i64>(prices, "bid")
+
+fn bid_of_instance(prices: PricePair) -> i64 => instance_bid(prices)
+
+fn price_named<const name: str>(prices: PricePair) -> i64 =>
+    getattr_<PricePair, i64>(prices, name)
+
+fn ask_by_name(prices: PricePair) -> i64 => price_named<"ask">(prices)
+
+fn member_named<S, const name: str>(prices: S) -> i64 requires S in struct =>
+    getattr_<S, i64>(prices, name)
+
+fn ask_of_instance_by_name(prices: PricePair) -> i64 => member_named<PricePair, "ask">(prices)
+
+/**
+A member read written with its generic arguments follows the field. The bid
+is read before the ask has a value, and an ask alone is no tick of it.
+
+Rules:
+    GEN-8, GEN-19, GEN-21
+
+Status:
+    agreed
+*/
+test a_written_member_read_follows_its_field {
+    assert eval written_bid(prices: [
+        delta<PricePair>(bid: 7), delta<PricePair>(ask: 9), delta<PricePair>(bid: 8),
+    ]) == [7, _, 8]
+}
+
+/**
+In an instance of a generic graph the same call selects the field of the
+instance's struct.
+
+Rules:
+    GEN-7, GEN-8, GEN-19, GEN-21
+
+Status:
+    agreed
+*/
+test an_instance_follows_a_member_of_its_own_struct {
+    assert eval bid_of_instance(prices: [
+        delta<PricePair>(bid: 7), delta<PricePair>(ask: 9), delta<PricePair>(bid: 8),
+    ]) == [7, _, 8]
+}
+
+/**
+A generic value parameter names the field that the graph follows.
+
+Rules:
+    GEN-8, GEN-19, GEN-21
+
+Status:
+    agreed
+*/
+test a_generic_value_names_the_field_followed {
+    assert eval ask_by_name(prices: [
+        delta<PricePair>(bid: 7), delta<PricePair>(ask: 9), delta<PricePair>(bid: 8),
+    ]) == [_, 9, _]
+}
+
+/**
+The struct and the name can both be open where the graph is declared. The
+instance fixes both and follows that field.
+
+Rules:
+    GEN-7, GEN-8, GEN-19, GEN-21
+
+Status:
+    agreed
+*/
+test an_instance_fixes_both_the_struct_and_the_name {
+    assert eval ask_of_instance_by_name(prices: [
+        delta<PricePair>(bid: 7), delta<PricePair>(ask: 9), delta<PricePair>(bid: 8),
+    ]) == [_, 9, _]
+}

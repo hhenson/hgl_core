@@ -1,0 +1,186 @@
+module conformance.runtime part window_routes
+
+struct BidSheet {
+    bids: rolling_window<i64, 2, 1>
+    tag: i64
+}
+
+fn bid_sheet(price: i64) -> BidSheet {
+    when {
+        if price == 0 { return delta<BidSheet>(tag: 4) }
+        return delta<BidSheet>(bids: price)
+    }
+}
+
+fn designate_sheet(side: bool, left: BidSheet, right: BidSheet) -> ref BidSheet {
+    when modified(side) {
+        if side { return right }
+        return left
+    }
+}
+
+fn route_alarm(branch: rolling_window<i64, 2, 1>, saved: rolling_window<i64, 2, 1>) -> list<bool, 3> {
+    inject alarm
+    start { schedule(alarm, 2us) }
+    when modified(branch) && valid([]) { return [scheduled(), modified(branch), modified(saved)] }
+    when scheduled() && modified([]) && valid([]) { return [scheduled(), modified(branch), modified(saved)] }
+}
+
+fn alarm_on_branch(price: i64, side: bool) -> list<bool, 3> {
+    let book = bid_sheet(price)
+    let branch = if side { book } else { book }
+    let saved = designate_sheet(side, book, book)
+    return route_alarm(branch.bids, saved.bids)
+}
+
+/**
+The active branch samples the quiet bids and takes the alarm cycle.
+Both paths lead to the same book. The columns give the alarm, the branch
+tick and the tick through the repeated designation. Repeating the choice
+leaves the alarm due. Changing it starts a new child.
+
+Rules:
+    CTRL-2, TYPE-11, TIME-3, TIME-10, TIME-11, FN-16, CAP-5
+
+Status:
+    agreed
+*/
+test switching_branches_over_one_book_takes_the_alarm_cycle {
+    assert eval alarm_on_branch([7, 8, _, 1], [false, _, false]) ==
+        [[false, true, true], [false, true, true], [true, false, false], [false, true, true]]
+    assert eval alarm_on_branch([7, 8, _, 1], [false, _, true]) ==
+        [[false, true, true], [false, true, true], [false, true, false], [false, true, true]]
+}
+
+/**
+A tag can make the book valid before its first bid.
+The first switch finds no bids. A first bid after the switch reaches
+both readers. Switching as just the tag changes samples a held bid.
+
+Rules:
+    CTRL-2, TYPE-11, TIME-3, TIME-10, TIME-11, END-7, END-9
+
+Status:
+    agreed
+*/
+test the_branch_samples_only_a_valid_window_field {
+    assert eval alarm_on_branch([0, _, 0, 1], [true, _, false, false]) ==
+        [_, _, [true, false, false], [false, true, true]]
+    assert eval alarm_on_branch([7, 8, 0, 1], [true, _, false, false]) ==
+        [[false, true, true], [false, true, true], [false, true, false], [false, true, true]]
+}
+
+fn saved_bid_alarm(branch: rolling_window<i64, 2, 1>, saved: rolling_window<i64, 2, 1>) -> list<bool, 3> {
+    inject alarm
+    start { schedule(alarm, 2us) }
+    when modified(saved) && valid([]) { return [scheduled(), modified(branch), modified(saved)] }
+    when scheduled() && modified([]) && valid([]) { return [scheduled(), modified(branch), modified(saved)] }
+}
+
+fn alarm_on_saved(price: i64, side: bool) -> list<bool, 3> {
+    let book = bid_sheet(price)
+    let branch = if side { book } else { book }
+    let saved = designate_sheet(side, book, book)
+    return saved_bid_alarm(branch.bids, saved.bids)
+}
+
+/**
+A passive branch still reports its sample in the alarm handler.
+The active input follows the repeated designation and stays quiet.
+An earlier switch by itself wakes neither handler.
+
+Rules:
+    CTRL-2, TYPE-11, TIME-3, TIME-10, TIME-11, FN-16, CAP-5
+
+Status:
+    agreed
+*/
+test the_alarm_can_see_a_passive_branch_sample {
+    assert eval alarm_on_saved([7, _, _, 1], [false, true, false]) ==
+        [[false, true, true], _, [true, true, false], [false, true, true]]
+}
+
+fn route_request(branch: rolling_window<i64, 2, 1>, saved: rolling_window<i64, 2, 1>) -> list<bool, 3> {
+    inject scheduler
+    start { schedule(scheduler, 2us) }
+    when modified(branch) && valid([]) { return [scheduled(), modified(branch), modified(saved)] }
+    when scheduled() && modified([]) && valid([]) { return [scheduled(), modified(branch), modified(saved)] }
+}
+
+fn request_on_branch(price: i64, side: bool) -> list<bool, 3> {
+    let book = bid_sheet(price)
+    let branch = if side { book } else { book }
+    let saved = designate_sheet(side, book, book)
+    return route_request(branch.bids, saved.bids)
+}
+
+/**
+A scheduled request stays due when the branch samples the quiet bids.
+The input handler reports the request and the two modification flags.
+
+Rules:
+    CTRL-2, TYPE-11, TIME-3, TIME-9, TIME-10, CAP-4
+
+Status:
+    agreed
+*/
+test the_scheduler_is_still_due_on_a_branch_sample {
+    assert eval request_on_branch([7, 8, _, 1], [false, _, true]) ==
+        [[false, true, true], [false, true, true], [true, true, false], [false, true, true]]
+}
+
+fn bid_changes(w: rolling_window<i64, 2, 1>) -> i64 {
+    when modified(w) {
+        let arrival: result<i64, error> = delta_value(w)
+        let loss: result<i64, error> = removed_value(w)
+        var n = 0
+        if is_ok(arrival) { n = arrival.value }
+        if is_ok(loss) { n = n + 10 * loss.value }
+        return n
+    }
+}
+
+fn changes_by_branch(price: i64, side: bool) -> i64 {
+    let book = bid_sheet(price)
+    let taken = if side { book } else { book }
+    return bid_changes(taken.bids)
+}
+
+fn changes_by_reference(price: i64, side: bool) -> i64 {
+    let book = bid_sheet(price)
+    let taken = designate_sheet(side, book, book)
+    return bid_changes(taken.bids)
+}
+
+/**
+Only the continuing reader sees 9 displace 7.
+Tens count the bid that left and units the one that arrived. A tick
+without either gives zero. Both paths see 1 displace 8 next.
+
+Rules:
+    CTRL-2, TYPE-11, TIME-10, FN-16, ERR-14, END-9
+
+Status:
+    agreed
+*/
+test a_repeat_designation_keeps_the_displacement_a_new_branch_samples {
+    assert eval changes_by_reference([7, 8, 9, 1], [false, _, true]) == [0, 8, 79, 81]
+    assert eval changes_by_branch([7, 8, 9, 1], [false, _, true]) == [0, 8, 0, 81]
+}
+
+/**
+A switch alone wakes the branch reader on a valid bid.
+The same switch before the first bid gives nothing. The branch is
+already following the window when 6 arrives.
+
+Rules:
+    CTRL-2, TYPE-11, TIME-3, TIME-10, ERR-14
+
+Status:
+    agreed
+*/
+test a_quiet_switch_can_wake_the_reader_without_a_timer {
+    assert eval changes_by_branch([0, _, _, 6], [false, _, true, true]) == [_, _, _, 6]
+    assert eval changes_by_reference([7, 8, _, 1], [false, _, true]) == [0, 8, _, 71]
+    assert eval changes_by_branch([7, 8, _, 1], [false, _, true]) == [0, 8, 0, 71]
+}

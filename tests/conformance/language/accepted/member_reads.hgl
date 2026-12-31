@@ -1,0 +1,57 @@
+module conformance.language.accepted part member_reads
+
+struct TwoPrices {
+    bid: i64
+    ask: i64
+}
+
+const fn written_bid(prices: TwoPrices) -> i64 => getattr_<TwoPrices, i64>(prices, "bid")
+
+const fn instance_bid<S>(prices: S) -> i64 requires S in struct => getattr_<S, i64>(prices, "bid")
+
+const fn price_named<const name: str>(prices: TwoPrices) -> i64 =>
+    getattr_<TwoPrices, i64>(prices, name)
+
+/**
+A member read written as a call with its generic arguments is the read
+`prices.bid`.
+
+Rules:
+    GEN-8, GEN-19
+
+Status:
+    agreed
+*/
+test a_member_read_can_write_its_generic_arguments {
+    assert written_bid(TwoPrices(bid: 7, ask: 9)) == 7
+}
+
+/**
+The struct of the read is the generic parameter of the function around it.
+Each instance reads the field of its own struct.
+
+Rules:
+    GEN-7, GEN-8, GEN-19
+
+Status:
+    agreed
+*/
+test an_instance_reads_a_member_of_its_own_struct {
+    assert instance_bid(TwoPrices(bid: 7, ask: 9)) == 7
+}
+
+/**
+The name of the member is a generic value parameter, a constant of each
+instance.
+
+Rules:
+    GEN-8, GEN-19
+
+Status:
+    agreed
+*/
+test a_generic_value_can_name_the_member {
+    let prices = TwoPrices(bid: 7, ask: 9)
+    assert price_named<"bid">(prices) == 7
+    assert price_named<"ask">(prices) == 9
+}
