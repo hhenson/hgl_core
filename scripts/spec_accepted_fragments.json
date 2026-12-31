@@ -436,85 +436,15 @@
           ""
         ]
       },
-      "unsupported": "OPS-14 / hgl_core#198: core does not yet declare the collection-order candidates.",
+      "unsupported": "OPS-14 / hgl_core#957: core does not yet declare the order of two values of one concrete struct.",
       "diagnostics": [
-        {
-          "code": "operator.no_candidate",
-          "line": 2
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 5
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 5
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 6
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 8
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 9
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 10
-        },
         {
           "code": "operator.no_candidate",
           "line": 11
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 16
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 16
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 17
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 18
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 18
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 23
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 24
-        },
-        {
-          "code": "operator.no_candidate",
-          "line": 25
-        }
-      ]
-    },
-    "spec/scalar-operators.md#5": {
-      "unsupported": "OPS-14 / hgl_core#198: pair_below and its assertion await the tuple-order candidate; order remains checked.",
-      "diagnostics": [
-        {
-          "code": "operator.no_candidate",
-          "line": 14
         }
       ],
       "supported_excludes": [
-        14,
-        25
+        11
       ]
     },
     "spec/scalar-operators.md#6": {
@@ -528,7 +458,7 @@
         ]
       }
     },
-    "spec/scalar-operators.md#8": {
+    "spec/scalar-operators.md#9": {
       "unsupported": "Core's operators on the parts of a struct are hgl_core#753.",
       "diagnostics": [
         {

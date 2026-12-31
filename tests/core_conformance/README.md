@@ -20,6 +20,7 @@ source is `hgl/`.
 | `duration_remainder` | Remainder of two durations, signs, identity, least duration and `zero` policies |
 | `scalar_ordering` | Unsigned octet order, text code points, Boolean order, signed durations and OPS-12 comparison defaults |
 | `parent_order` | Two values typed as one abstract struct: field order, different structs and generic arguments, nested parents, a program's candidate for the parent, OPS-12's defaults over the outcome, and a concrete struct's structural `==` |
+| `collection_order` | `<=>` and the comparisons OPS-12 derives from it for lists of any size, tuples, sets and dictionaries: written operands, NaN, parts with an order of their own, dictionary values that count by `==`, parts with no order, and lifted |
 | `cmp_result_ordering` | Isolated module (`core_conformance.cmp_result_ordering`) checking OPS-12 defaults with a test-scoped user order on `CmpResult` |
 | `cmp_result_name_conversion` | Isolated module (`core_conformance.cmp_result_name_conversion`) checking OPS-12 defaults with a test-scoped string-based `convert(CmpResult) -> i64` |
 | `cmp_result_constant_conversion` | Isolated module (`core_conformance.cmp_result_constant_conversion`) checking OPS-12 defaults with a test-scoped constant `convert(CmpResult) -> i64` |
@@ -64,6 +65,7 @@ source is `hgl/`.
 | `set_has_always_absent` | Isolated module (`core_conformance.set_has_always_absent`) checking `in_` of a set, by name and lifted, with a test-scoped `has(set<date>, date)` returning false |
 | `store_put_does_nothing` | Isolated module (`core_conformance.store_put_does_nothing`) checking an eval's recording with a module-level `put` of a recording of its own enum that writes nothing |
 | `logging_names` | Isolated module (`core_conformance.logging_names`) checking that a module can declare its own `log` beside `log_message` |
+| `window_conversion` | A window made of a stream by `convert`: each place it is given, ticks and durations, equal values and nulls, whole structs, tuples and collections, a list with a gap, an optional field, and a branch's and a child's start |
 | `value_filters` | `ok_value`, `err_value` and `not_null`: what each drops, a value kept through a drop, a withdrawn input, a null inside a success and errors of another type |
 | `zoned_datetimes` | A duration added to a zoned datetime, equality by instant and zone or as UTC, both ends of the instant range, an elapsed hour across London's repeated hour, and a skipped local time |
 
