@@ -1,8 +1,9 @@
 module core part collections
 
 # The operators a set and a dictionary written out with connections are
-# the calls of (the language's EXPR-33), and `+` and `-` of lists, sets and
-# dictionaries. Contract: spec/collection-operations.md, COLL-7 to COLL-10.
+# the calls of (the language's EXPR-33), `in_`, the call that `x in c` is
+# (EXPR-21), and `+` and `-` of lists, sets and dictionaries. Contract:
+# spec/collection-operations.md, COLL-5 to COLL-11.
 
 /**
 The set of its arguments: `{bid, ask}`, with an entry that is a connection, is `make_set_(bid, ask)`.
@@ -147,6 +148,110 @@ impl const fn make_dict_<K, V>(entries: ...tuple<K, V>) -> dict<K, V> {
     var out: dict<K, V> = {:}
     for entry in entries { out[entry[0]] = entry[1] }
     return out
+}
+
+/**
+Whether a collection holds a value: `in_(x, c)`, the call that `x in c` is.
+
+| `entry` | `values` | True where |
+| --- | --- | --- |
+| `T` | `list<T>` or `list<T, N>` | An entry of the list equals `entry` by `==` |
+| `T` | `set<T>` | `entry` is a member of the set |
+| `K` | `dict<K, V>` | The dictionary has `entry` as a key, whatever value it holds |
+| `tuple<K, V>` | `dict<K, V>` | The dictionary has the first item of the tuple as a key, and the value of that key equals the second item by `==` |
+
+The types say whether a tuple is an entry or itself a key: given a
+`dict<str, i64>`, `("a", 1)` is an entry, and given a
+`dict<tuple<str, i64>, bool>` it is a key.
+
+Of a collection that holds nothing it is false. As `==` has it, `-0.0`
+finds `0.0` in a list, and a NaN finds nothing there. A value whose type
+no candidate takes is rejected where the call is written
+(`operator.no_candidate`). `has` asks a set or a dictionary the same with
+the collection first, and `get` gives the value a key holds.
+
+Type Args:
+    T: The type of `entry`. It is inferred.
+    C: The type of `values`. It is inferred.
+
+Args:
+    entry: The entry, member, key or key-value pair looked for.
+    values: The list, set or dictionary asked.
+
+Returns:
+    True where `values` holds `entry`.
+
+Ticks:
+    Given a connection in a graph, the call is lifted: a tick of either
+    argument activates it, and each admitted evaluation publishes its
+    answer, one equal to the last included.
+
+Validity:
+    Lifted, the call needs both `entry` and `values` valid, and every
+    struct, tuple, fixed-size list or window among them or inside them
+    `all_valid`: it publishes nothing while `entry` is not valid,
+    whatever `values` holds.
+
+Examples:
+    ~~~hgl
+    let names: list<str> = ["ask", "bid"]
+    let closed_days: set<str> = {"sat", "sun"}
+    let limits: dict<str, i64> = {"ask": 101, "bid": 100}
+    assert in_("bid", names) && !in_("mid", names)
+    assert in_("sat", closed_days) && !in_("mon", closed_days)
+    assert in_("bid", limits) && !in_("mid", limits)
+    ~~~
+
+    A key and its value are tested together, unless the pair is the key.
+
+    ~~~hgl
+    let limits: dict<str, i64> = {"a": 1}
+    let seen: dict<tuple<str, i64>, bool> = {("a", 1): false}
+    assert in_(("a", 1), limits)
+    assert !in_(("a", 2), limits) && !in_(("b", 1), limits)
+    assert in_(("a", 1), seen)
+    ~~~
+
+    Lifted in a graph, each admitted evaluation publishes its answer.
+
+    ~~~hgl
+    fn listed(name: str, limits: dict<str, i64>) -> bool => in_(name, limits)
+    assert eval listed(
+        name: ["bid", "ask", _],
+        limits: [{"bid": 100}, _, delta<dict<str, i64>>(removed: {"bid",})],
+    ) == [true, false, false]
+    ~~~
+
+Rules:
+    COLL-5, COLL-6, COLL-11, EXPR-21, GEN-5, OPS-2, FN-6, FN-11, FN-12
+*/
+export operator in_<T, C>(entry: T, values: C) -> bool
+
+# COLL-6. A list<T, N> too (TYPE-10).
+impl const fn in_<T>(entry: T, values: list<T>) -> bool
+    requires eq_(T, T) -> bool {
+    for item in values {
+        if item == entry { return true }
+    }
+    return false
+}
+
+# The requirement closes the call of `has` (CORE-11, way 4). It selects a more
+# specific `has` of the set where a program declares one.
+impl const fn in_<T>(entry: T, values: set<T>) -> bool
+    requires has(set<T>, T) -> bool =>
+    has(values, entry)
+
+# COLL-2: a key is there exactly where its read is a success, a null included.
+impl const fn in_<K, V>(entry: K, values: dict<K, V>) -> bool {
+    let found: result<V, error> = _dict_get(values, entry)
+    return is_ok(found)
+}
+impl const fn in_<K, V>(entry: tuple<K, V>, values: dict<K, V>) -> bool
+    requires eq_(V, V) -> bool {
+    let found: result<V, error> = _dict_get(values, entry[0])
+    if is_ok(found) { return found.value == entry[1] }
+    return false
 }
 
 # COLL-8, two lists. Of the generic join and of the entry's candidate each is

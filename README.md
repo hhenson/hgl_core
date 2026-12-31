@@ -57,7 +57,8 @@ scheduling, and the global store's candidates,
 `hgl/native/lists.hgl` the operations that give a list more entries, and
 `hgl/native/tenors.hgl` a tenor's arithmetic, order, and text.
 `hgl/core/collections.hgl` has `make_set_` and `make_dict_`, the calls a
-set and a dictionary written with connections are, as HGL.
+set and a dictionary written with connections are, and `in_`, the call that
+`x in c` is, as HGL.
 `hgl/core/slices.hgl` has `slice`, which `x[a:b:c]` calls, and
 `hgl/native/slices.hgl` the natives it is written with.
 `hgl/core/filters.hgl` has `ok_value`, `err_value` and `not_null`, as HGL.

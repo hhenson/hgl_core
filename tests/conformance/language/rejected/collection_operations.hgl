@@ -15,6 +15,20 @@ const fn has_rejects_a_list(values: list<i64>) -> bool {
 }
 
 /**
+`in_` has no candidate for a value that is no collection.
+
+Rules:
+    COLL-6, EXPR-21
+
+Status:
+    agreed
+*/
+const fn in_rejects_a_number(entry: i64) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return in_(entry, 7)
+}
+
+/**
 `remove` requires a writable place, so a dictionary bound with `let` is
 rejected with `binding.immutable`.
 

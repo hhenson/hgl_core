@@ -1133,7 +1133,7 @@ Whether the run's store or a dictionary has a key, or a set has a member.
 | `set<T>` | A `T` | True where `key` is a member of the set |
 
 A list has no candidate (`operator.no_candidate`): `has` does not search
-one.
+one, and `in_` does.
 
 The store is asked where `inject global_state` is: in a node's hooks and
 a source's body, and in a graph where it is built, evaluated once then,

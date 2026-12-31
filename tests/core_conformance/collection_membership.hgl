@@ -1,0 +1,177 @@
+module core_conformance part collection_membership
+
+/**
+`in_` of a list is true exactly where an entry equals the value by `==`, for
+a growing list and one of a fixed size, and false for an empty list.
+
+Rules:
+    COLL-6, EXPR-21, TYPE-10
+
+Status:
+    agreed
+*/
+test in_of_a_list {
+    let names: list<str> = ["ask", "bid"]
+    let fixed: list<i64, 3> = [1, 2, 3]
+    let empty: list<str> = []
+    assert in_("ask", names)
+    assert in_("bid", names)
+    assert !in_("mid", names)
+    assert in_(3, fixed)
+    assert !in_(4, fixed)
+    assert !in_("ask", empty)
+}
+
+/**
+`in_` of a list of floats compares as `==` does: either zero finds the other,
+and a NaN finds nothing, a NaN in the list included.
+
+Rules:
+    COLL-6, EXPR-21, OPS-2, NUM-4
+
+Status:
+    agreed
+*/
+test in_of_a_float_list_compares_by_equality {
+    let nan: f64 = 0.0 /{zero: .nan} 0.0
+    let below: list<f64> = [2.5, -0.0]
+    let above: list<f64> = [2.5, 0.0]
+    let unknown: list<f64> = [nan, 2.5]
+    assert in_(0.0, below)
+    assert in_(-0.0, below)
+    assert in_(-0.0, above)
+    assert !in_(1.0, below)
+    assert !in_(nan, unknown)
+    assert in_(2.5, unknown)
+}
+
+/**
+`in_` of a set is true exactly where the value is a member, and false for an
+empty set.
+
+Rules:
+    COLL-6, EXPR-21
+
+Status:
+    agreed
+*/
+test in_of_a_set {
+    let holidays: set<date> = {@2026-12-25,}
+    let empty: set<date> = {,}
+    assert in_(@2026-12-25, holidays)
+    assert !in_(@2026-12-26, holidays)
+    assert !in_(@2026-12-25, empty)
+}
+
+/**
+`in_` of a dictionary given a key is true exactly where the dictionary has
+the key, one that holds null included, and false for an empty dictionary.
+
+Rules:
+    COLL-6, EXPR-21, COLL-2
+
+Status:
+    agreed
+*/
+test in_of_a_dictionary_tests_the_key {
+    let limits: dict<str, i64> = {"ask": 101, "bid": 100}
+    let unset: dict<str, i64?> = {"ask": null}
+    let empty: dict<str, i64> = {:}
+    assert in_("bid", limits)
+    assert !in_("mid", limits)
+    assert in_("ask", unset)
+    assert !in_("bid", unset)
+    assert !in_("bid", empty)
+}
+
+/**
+`in_` of a dictionary given a key and value is true exactly where the
+dictionary has the key with a value equal by `==`: a wrong value, a wrong
+key and an empty dictionary each give false.
+
+Rules:
+    COLL-6, EXPR-21, GEN-5
+
+Status:
+    agreed
+*/
+test in_of_a_dictionary_tests_an_entry {
+    let limits: dict<str, i64> = {"a": 1, "b": 2}
+    let empty: dict<str, i64> = {:}
+    let pair: tuple<str, i64> = ("a", 1)
+    assert in_(pair, limits)
+    assert in_(("b", 2), limits)
+    assert !in_(("a", 2), limits)
+    assert !in_(("c", 1), limits)
+    assert !in_(pair, empty)
+
+    let rates: dict<str, f64> = {"flat": -0.0}
+    let flat: tuple<str, f64> = ("flat", 0.0)
+    assert in_(flat, rates)
+
+    let unset: dict<str, i64?> = {"ask": null}
+    let held: tuple<str, i64?> = ("ask", null)
+    let other: tuple<str, i64?> = ("ask", 1)
+    assert in_(held, unset)
+    assert !in_(other, unset)
+}
+
+/**
+A tuple is the key itself for a dictionary whose keys are tuples of its type.
+An entry of that dictionary is the pair of such a tuple and a value.
+
+Rules:
+    COLL-6, EXPR-21, GEN-5
+
+Status:
+    agreed
+*/
+test in_of_a_dictionary_with_tuple_keys {
+    let seen: dict<tuple<str, i64>, bool> = {("a", 1): false}
+    let key: tuple<str, i64> = ("a", 1)
+    let entry: tuple<tuple<str, i64>, bool> = (("a", 1), false)
+    let changed: tuple<tuple<str, i64>, bool> = (("a", 1), true)
+    assert in_(key, seen)
+    assert !in_(("a", 2), seen)
+    assert in_(entry, seen)
+    assert !in_(changed, seen)
+}
+
+fn membership_of_key(name: str, limits: dict<str, i64>) -> bool => in_(name, limits)
+
+fn membership_of_entry(entry: tuple<str, i64>, limits: dict<str, i64>) -> bool =>
+    in_(entry, limits)
+
+fn membership_of_list(entry: i64, values: list<i64>) -> bool => in_(entry, values)
+
+fn membership_of_set(entry: str, values: set<str>) -> bool => in_(entry, values)
+
+/**
+Lifted `in_` publishes on each admitted evaluation, a repeated answer
+included, and publishes nothing while its entry is not valid.
+
+Rules:
+    COLL-5, COLL-6, FN-6, FN-11
+
+Status:
+    agreed
+*/
+test in_lifted_over_connections {
+    assert eval membership_of_key(
+        name: ["bid", "ask", _],
+        limits: [{"bid": 100}, _, delta<dict<str, i64>>(removed: {"bid",})],
+    ) == [true, false, false]
+    assert eval membership_of_key(name: [_, "bid"], limits: [{"bid": 100}, _]) == [_, true]
+
+    assert eval membership_of_entry(
+        entry: [("bid", 100), ("bid", 101), _],
+        limits: [{"bid": 100}, _, delta<dict<str, i64>>(updated: {"bid": 101})],
+    ) == [true, false, true]
+
+    assert eval membership_of_list(entry: [3, _], values: [[1, 2], [1, 2, 3]]) == [false, true]
+
+    assert eval membership_of_set(
+        entry: ["sat", "mon", _],
+        values: [{"sat", "sun"}, _, delta<set<str>>(added: {"mon",})],
+    ) == [true, false, true]
+}
