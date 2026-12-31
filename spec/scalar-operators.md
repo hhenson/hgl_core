@@ -272,9 +272,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   `a != b` is `!(a == b)`. So a type declares `compare_` alone to have all
   seven.
 
-  A type without an order says so at its `compare_`, in the declaration:
-  `impl const fn compare_{ordered: false}(lhs: Account, rhs: Account) -> CmpResult`
-  (the language's GEN-44 and GEN-45). It then has `==`, `!=`, and `<=>`, and
+  A type without an order says so at its `compare_`, in the declaration (the
+  language's GEN-44). Proposed, with the language's GEN-45: it is written
+  `impl const fn compare_{ordered: false}(lhs: Account, rhs: Account) -> CmpResult`.
+  The type then has `==`, `!=`, and `<=>`, and
   `<`, `<=`, `>`, and `>=` have no candidate for it. This is read from the
   declaration, never from the body: a type whose `compare_` gives
   `unordered` for some values, or for all, has the four unless its
@@ -291,25 +292,19 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   Core may declare a direct candidate of any of the six beside its default,
   such as an `==` that stops at the first field that differs. Called
   with no option, or with each option at its default, it gives in every case
-  what the outcome of core's `compare_` for those types gives. Core declares
+  what the outcome of `compare_` gives. Core declares
   three kinds of `eq_` more specific than the default:
-  - For two numbers. With no tolerance it is true where core's `<=>` is
+  - For two numbers. With no tolerance it is true where `<=>` is
     `equivalent`. With `abs` or `rel` it is NUM-4's closeness, which `<=>`
     does not show: `1.0 =={abs: 0.01} 1.005` is true, and `1.0 <=> 1.005` is
     `less`.
-  - For two zoned datetimes. With `utc` false it is true where core's `<=>`
+  - For two zoned datetimes. With `utc` false it is true where `<=>`
     is `equivalent`. With `utc: true` it compares the instants alone (OPS-2).
   - For two values of one type that has no candidate of `compare_`: OPS-2's
     structural `==`.
 
-  Proposed: a `compare_` that a program declares for two numbers, or for two
-  zoned datetimes, gives them `<=>`, `<`, `<=`, `>`, and `>=`. Their `==` and
-  `!=` stay core's, since its direct candidates are the ones selected. So
-  the `==` of two `i64` in a core body is closed to a program (CORE-11).
-
-  Core's `ne_`
-  carries the options core's `eq_` declares, `abs`, `rel`, and `utc`, and the
-  six have no other. Proposed: an option that a program's `compare_` declares
+  Core's `ne_` carries the options core's `eq_` declares, `abs`, `rel`, and
+  `utc`, and the six have no other. Proposed: an option that a program's `compare_` declares
   configures `<=>` alone, and the six read the outcome with that option at
   its default. The defaults are HGL. A provider supplies `compare_` for the
   ordered types and the zoned datetimes OPS-2 names, and those three kinds of

@@ -2734,8 +2734,7 @@ and a tolerance does not configure it. Of two types that have a value
 candidate of `compare_`, `==` is true where that outcome is `equivalent`
 (OPS-12): a type or pair declares a value `compare_` alone to have `==`.
 For a struct that declares a value `compare_`, `==` reads that outcome and
-not the fields. Two numbers, and two zoned datetimes, keep core's own `==`
-whatever `compare_` a program declares for them.
+not the fields.
 
 | Operands | Equal where |
 | --- | --- |
@@ -2750,7 +2749,7 @@ whatever `compare_` a program declares for them.
 | Two sets | They have the same members |
 | Two `result<T, error>` | Their tags are equal, and then their payloads; neither is raised |
 | Two values of any other one type: an enum's, a `timezone`, a `zoned_time`, a `T?` and null | They compare as `==` compares two values of one type |
-| Any other pair with a program-declared value `compare_` | It gives `CmpResult.equivalent` (OPS-12) |
+| Any pair with a program-declared value `compare_` | It gives `CmpResult.equivalent` (OPS-12) |
 
 With a tolerance, two finite numbers are equal where
 
