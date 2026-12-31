@@ -87,7 +87,7 @@ needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
 
 [[step]]
 name = "core-run-output"
-run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk python3 -B scripts/test_check_run_output.py && toolchain/with-sdk python3 -B scripts/check_run_output.py --hgl toolchain/bin/hgl"
+run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk python3 -B scripts/test_check_run_output.py && toolchain/with-sdk python3 -B scripts/check_run_output.py --hgl toolchain/bin/hgl && toolchain/with-sdk python3 -B scripts/check_collection_work.py toolchain/bin/hgl"
 platforms = ["linux"]
 paths = [
   "hgl/**",
@@ -97,6 +97,7 @@ paths = [
   "tests/conformance/runtime/*.hgl",
   "scripts/check_conformance.py",
   "scripts/check_run_output.py",
+  "scripts/check_collection_work.py",
   "recipe.toml",
   "tests.toml",
 ]

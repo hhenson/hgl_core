@@ -89,6 +89,29 @@ test value_tree_of_nothing_fails {
     assert raises("value.index_out_of_range") { dictionary_total_without_zero({:}) }
 }
 
+const fn zero_sum(values: list<f64>) -> f64 => reduce(add_, values, -0.0)
+
+/**
+Adding the tree identity on either side preserves the sign of each singleton
+sum, visible in its reciprocal.
+
+Rules:
+    RED-6, RED-7, RED-8, NUM-2, NUM-3
+
+Status:
+    agreed
+*/
+test addition_identity_preserves_signed_zero {
+    let identity = zero_sum([])
+    assert 1.0 / identity == 1.0 / -0.0
+    assert 1.0 / zero_sum([-0.0]) == 1.0 / -0.0
+    assert 1.0 / zero_sum([0.0]) == 1.0 / 0.0
+    assert 1.0 / add_(identity, -0.0) == 1.0 / -0.0
+    assert 1.0 / add_(-0.0, identity) == 1.0 / -0.0
+    assert 1.0 / add_(identity, 0.0) == 1.0 / 0.0
+    assert 1.0 / add_(0.0, identity) == 1.0 / 0.0
+}
+
 const fn list_digits(digits: list<i64>) -> i64 => reduce(reduced_digit, digits, 1)
 const fn fixed_digits(digits: list<i64, 3>) -> i64 => reduce(reduced_digit, digits, 1)
 const fn no_digits(digits: list<i64, 0>) -> i64 => reduce(reduced_digit, digits, 7)
