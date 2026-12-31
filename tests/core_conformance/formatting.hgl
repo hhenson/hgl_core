@@ -437,6 +437,21 @@ test graph_format_borrows_mixed_inputs {
     ]
 }
 
+/**
+An unpublished nullable input holds the text. Publishing null makes the
+input valid and gives the text with that null.
+
+Rules:
+    FMT-5, FMT-6, FMT-8
+
+Status:
+    agreed
+*/
+test graph_format_waits_for_nullable_input {
+    fn line(n: i64, x: i64?) -> str => format("{} {}", n, x)
+    assert eval line(n: [1, _], x: [_, null]) == [_, "1 null"]
+}
+
 # A valid null command invalidates the bid; a price publishes it.
 fn format_bid_feed(command: f64?) -> f64 {
     inject out
