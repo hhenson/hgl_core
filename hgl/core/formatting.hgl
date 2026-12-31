@@ -7,6 +7,8 @@ const fn _at_least_one(count: i64) -> result<i64, error> {
     return ok(count)
 }
 
+# The public candidates of `format` and `debug_print` constrain the payload
+# types. These helpers only borrow the endpoints for `_format`.
 # The graph candidate of `format` as a function. A function has no
 # candidates, so no program's `format` answers core's calls of it (CORE-11).
 fn _format_on_inputs<...As, ...Ks>{
@@ -15,9 +17,7 @@ fn _format_on_inputs<...As, ...Ks>{
     const ticked: str = "*",
     const sample: i64 = 1,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str
-    requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str} }
-          && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str} }
-          && (any k in arg_keys(As) { k == k } || any k in arg_keys(Ks) { k == k })
+    requires (any k in arg_keys(As) { k == k } || any k in arg_keys(Ks) { k == k })
 {
     inject clock
     state given: i64 = 0
@@ -42,10 +42,7 @@ fn _format_on_trigger<...As, ...Ks>{
     const not_valid: str = "<not valid>",
     const ticked: str = "*",
     const sample: i64 = 1,
-}(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str
-    requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str} }
-          && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str} }
-{
+}(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str {
     inject clock
     state given: i64 = 0
     start { let admitted: i64 = _at_least_one(sample) }
@@ -65,7 +62,8 @@ Format the current scalar inputs when one of them publishes.
 
 A call that gives a temporal argument selects this graph candidate (FMT-6).
 It takes at least one positional or named input of type `i64`, `f64`,
-`bool` or `str`; a call over other types lifts the value candidate. In a
+`bool`, `str`, `duration` or their nullable forms. A published null is valid
+and writes `null`. A call over other types lifts the value candidate. In a
 marked place, a retained input keeps its value and a newly published input
 gets the tick prefix. A call that gives a `trigger` selects the trigger
 candidate in its place.
@@ -125,8 +123,8 @@ impl fn format<...As, ...Ks>{
     const ticked: str = "*",
     const sample: i64 = 1,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str
-    requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str} }
-          && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str} }
+    requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
+          && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
           && (any k in arg_keys(As) { k == k } || any k in arg_keys(Ks) { k == k })
 {
     return _format_on_inputs{
@@ -201,9 +199,10 @@ A call that gives `{trigger: beat}` selects this graph candidate (FMT-8).
 The text ticks in each cycle in which the trigger ticks and in no other:
 a publication of an argument alone gives no text. A call with no
 arguments gives a text at each tick of the trigger, and none when the
-graph starts. The arguments are inputs of type `i64`, `f64`, `bool` or
-`str`. A marked place marks an argument that published in the trigger's
-cycle.
+graph starts. The arguments are inputs of type `i64`, `f64`, `bool`,
+`str`, `duration` or their nullable forms. A published null is valid
+and writes `null`. A marked place marks an argument that published in
+the trigger's cycle.
 
 Type Args:
     As: The positional input payload types, in order.
@@ -262,8 +261,8 @@ impl fn format<...As, ...Ks>{
     const ticked: str = "*",
     const sample: i64 = 1,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str
-    requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str} }
-          && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str} }
+    requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
+          && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
 {
     return _format_on_trigger{
         trigger: trigger,

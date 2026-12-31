@@ -1,9 +1,9 @@
 module core_conformance.business_days_never_greater
 
 /**
-A program-defined `gt_(i64, i64)` that always returns false does not
+A program-defined `compare_(i64, i64)` that never returns `greater` does not
 change a date moved by business days: core counts the days left without
-`>` of two `i64`. The candidate is declared inside this test in its own
+`<=>` of two `i64`. The candidate is declared inside this test in its own
 module so TST-1 isolates it from the rest of `core_conformance`.
 
 Rules:
@@ -13,7 +13,7 @@ Status:
     agreed
 */
 test business_days_never_greater_does_not_affect_counts {
-    impl const fn gt_(lhs: i64, rhs: i64) -> bool => false
+    impl const fn compare_(lhs: i64, rhs: i64) -> CmpResult => .equivalent
 
     assert !(2 > 1)
     assert @2026-01-02 + 2B == @2026-01-06
