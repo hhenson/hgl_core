@@ -503,6 +503,97 @@ test identity_arithmetic_leaves_out_a_null_struct {
         [IdentityPair(x: 1, y: 2), IdentityPair(x: -5, y: -7), IdentityPair(x: -2, y: -3), null]
 }
 
+# A null command withdraws its field, so an operand can lose one field and keep
+# the other.
+fn withdrawable_pair(x: i64?, y: i64?) -> IdentityPair? =>
+    IdentityPair(x: identity_operand(x), y: identity_operand(y))
+
+fn withdrawn_left_sum(x: i64?, y: i64?, other: IdentityPair?) -> IdentityPair? =>
+    withdrawable_pair(x, y) +{invalid: .identity} other
+fn withdrawn_right_sum(other: IdentityPair?, x: i64?, y: i64?) -> IdentityPair? =>
+    other +{invalid: .identity} withdrawable_pair(x, y)
+fn withdrawn_left_difference(x: i64?, y: i64?, other: IdentityPair?) -> IdentityPair? =>
+    withdrawable_pair(x, y) -{invalid: .identity} other
+fn withdrawn_right_difference(other: IdentityPair?, x: i64?, y: i64?) -> IdentityPair? =>
+    other -{invalid: .identity} withdrawable_pair(x, y)
+
+fn withdrawable_validity(value: IdentityPair?) -> bool {
+    when valid([]) { return valid(value) }
+}
+
+fn withdrawn_sum_validity(x: i64?, y: i64?, other: IdentityPair?) -> bool =>
+    withdrawable_validity(withdrawn_left_sum(x, y, other))
+fn withdrawn_difference_validity(x: i64?, y: i64?, other: IdentityPair?) -> bool =>
+    withdrawable_validity(withdrawn_left_difference(x, y, other))
+
+/**
+Under `invalid: .identity` a nullable struct that was whole and loses a field is
+left out until it is whole again. The result is what the other operand alone
+gives, also when that one ticks later, and holds nothing of the withdrawn value.
+Where the other has no value, the result is invalid.
+
+In the first four cases the operand has one field, then both, then loses one.
+Then the other operand ticks, and last the field returns.
+
+Rules:
+    OPS-9, END-4, TADD-3, TIME-1, TIME-9
+
+Status:
+    agreed
+*/
+test identity_arithmetic_leaves_out_a_nullable_struct_that_loses_a_field {
+    assert eval withdrawn_left_sum(
+        x: [1, _, _, _, _],
+        y: [_, 2, null, _, 5],
+        other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _]) == [
+        IdentityPair(x: 10, y: 20),
+        IdentityPair(x: 11, y: 22),
+        IdentityPair(x: 10, y: 20),
+        IdentityPair(x: 30, y: 40),
+        IdentityPair(x: 31, y: 45),
+    ]
+    assert eval withdrawn_right_sum(
+        other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _],
+        x: [1, _, _, _, _],
+        y: [_, 2, null, _, 5]) == [
+        IdentityPair(x: 10, y: 20),
+        IdentityPair(x: 11, y: 22),
+        IdentityPair(x: 10, y: 20),
+        IdentityPair(x: 30, y: 40),
+        IdentityPair(x: 31, y: 45),
+    ]
+    assert eval withdrawn_left_difference(
+        x: [1, _, _, _, _],
+        y: [_, 2, null, _, 5],
+        other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _]) == [
+        IdentityPair(x: -10, y: -20),
+        IdentityPair(x: -9, y: -18),
+        IdentityPair(x: -10, y: -20),
+        IdentityPair(x: -30, y: -40),
+        IdentityPair(x: -29, y: -35),
+    ]
+    assert eval withdrawn_right_difference(
+        other: [IdentityPair(x: 10, y: 20), _, _, IdentityPair(x: 30, y: 40), _],
+        x: [1, _, _, _, _],
+        y: [_, 2, null, _, 5]) == [
+        IdentityPair(x: 10, y: 20),
+        IdentityPair(x: 9, y: 18),
+        IdentityPair(x: 10, y: 20),
+        IdentityPair(x: 30, y: 40),
+        IdentityPair(x: 29, y: 35),
+    ]
+    # The field is withdrawn in the cycle in which the other operand ticks.
+    assert eval withdrawn_left_sum(
+        x: [1, _],
+        y: [2, null],
+        other: [IdentityPair(x: 10, y: 20), IdentityPair(x: 30, y: 40)]) ==
+        [IdentityPair(x: 11, y: 22), IdentityPair(x: 30, y: 40)]
+    assert eval withdrawn_sum_validity(x: [1, _, _], y: [2, null, 5], other: []) ==
+        [true, false, true]
+    assert eval withdrawn_difference_validity(x: [1, _, _], y: [2, null, 5], other: []) ==
+        [true, false, true]
+}
+
 # Its `bool` has no `+`, so it is added only as a whole.
 struct IdentityFlag {
     done: bool

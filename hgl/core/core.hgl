@@ -4434,6 +4434,15 @@ operator same_operand<A, B>(value: A) -> B
 
 impl const fn same_operand<T>(value: T) -> T => value
 
+# Named only in the requirements below: the types that are read whole only while
+# they are all valid (TIME-1).
+operator whole_if_all_valid<T>(value: T) -> T
+
+impl const fn whole_if_all_valid<T>(value: T) -> T
+    requires T in struct => value
+impl const fn whole_if_all_valid<...Ts>(value: tuple<...Ts>) -> tuple<...Ts> => value
+impl const fn whole_if_all_valid<T, N>(value: list<T, N>) -> list<T, N> => value
+
 # A struct, a tuple or a fixed-size list is read whole only while it is all
 # valid, and a `T` can be one. A list's position read at an index worked out at
 # run time is checked there (TIME-1), and gives an `err` where it cannot be
@@ -4442,10 +4451,11 @@ impl const fn same_operand<T>(value: T) -> T => value
 # part, and these bodies do not yet (hgl_core#747).
 #
 # `valid` admits the whole read of the other candidates' types, but for a
-# nullable struct (hgl-compiler#1605). A growing list with a gap, or a
-# dictionary with a partly valid entry, still fails that read (TIME-1). The
-# hgraph target writes no list of sets, dictionaries, nullable structs or
-# results yet (hgl-compiler#1604, #2320).
+# nullable struct, which has a candidate of its own that asks `all_valid`
+# (TIME-9). A nullable tuple or fixed-size list is left to the first candidate.
+# A growing list with a gap, or a dictionary with a partly valid entry, still
+# fails that read (TIME-1). The hgraph target writes no list of sets,
+# dictionaries, nullable structs or results yet (hgl-compiler#1604, #2320).
 operator sum_of_present<L, R, O>(lhs: L, rhs: R) -> O
 
 impl fn sum_of_present<L, R, O>(lhs: L, rhs: R) -> O
@@ -4464,8 +4474,11 @@ impl fn sum_of_present<T>(lhs: list<T>, rhs: list<T>) -> list<T>
     requires sum_unless_null(list<T>, list<T>) -> list<T> =>
     sum_of_valid(lhs, rhs)
 impl fn sum_of_present<T>(lhs: T?, rhs: T?) -> T?
-    requires sum_unless_null(T?, T?) -> T? =>
+    requires !whole_if_all_valid(T) -> T && sum_unless_null(T?, T?) -> T? =>
     sum_of_valid(lhs, rhs)
+impl fn sum_of_present<T>(lhs: T?, rhs: T?) -> T?
+    requires T in struct && sum_unless_null(T?, T?) -> T? =>
+    sum_of_all_valid(lhs, rhs)
 impl fn sum_of_present<T, E>(lhs: result<T, E>, rhs: result<T, E>) -> result<T, E>
     requires sum_unless_null(result<T, E>, result<T, E>) -> result<T, E> =>
     sum_of_valid(lhs, rhs)
@@ -4477,6 +4490,27 @@ fn sum_of_valid<T>(lhs: T, rhs: T) -> T
     when valid(lhs) { return lhs }
     when valid(rhs) { return rhs }
     when valid([]) { invalidate(out) }
+}
+
+# A nullable struct that holds a null is all valid. One that lost a field is
+# not, though it is valid, and is left out. An operand alone is read into a
+# `let` and not passed on: `return lhs` would publish only what `lhs` received
+# in this cycle, which is nothing where the other operand woke the node (TIME-7).
+fn sum_of_all_valid<T>(lhs: T?, rhs: T?) -> T?
+    requires T in struct && sum_unless_null(T?, T?) -> T? {
+    inject out
+    when valid([]) {
+        if all_valid(lhs) && all_valid(rhs) { return sum_unless_null(lhs, rhs) }
+        if all_valid(lhs) {
+            let left: T? = lhs
+            return left
+        }
+        if all_valid(rhs) {
+            let right: T? = rhs
+            return right
+        }
+        invalidate(out)
+    }
 }
 
 fn sum_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> O
@@ -4516,8 +4550,13 @@ impl fn difference_of_present<T>(lhs: list<T>, rhs: list<T>) -> list<T>
         && negation_unless_null(list<T>) -> list<T> =>
     difference_of_valid(lhs, rhs)
 impl fn difference_of_present<T>(lhs: T?, rhs: T?) -> T?
-    requires difference_unless_null(T?, T?) -> T? && negation_unless_null(T?) -> T? =>
+    requires !whole_if_all_valid(T) -> T
+        && difference_unless_null(T?, T?) -> T? && negation_unless_null(T?) -> T? =>
     difference_of_valid(lhs, rhs)
+impl fn difference_of_present<T>(lhs: T?, rhs: T?) -> T?
+    requires T in struct
+        && difference_unless_null(T?, T?) -> T? && negation_unless_null(T?) -> T? =>
+    difference_of_all_valid(lhs, rhs)
 impl fn difference_of_present<T, E>(lhs: result<T, E>, rhs: result<T, E>) -> result<T, E>
     requires difference_unless_null(result<T, E>, result<T, E>) -> result<T, E>
         && negation_unless_null(result<T, E>) -> result<T, E> =>
@@ -4530,6 +4569,21 @@ fn difference_of_valid<T>(lhs: T, rhs: T) -> T
     when valid(lhs) { return lhs }
     when valid(rhs) { return negation_unless_null(rhs) }
     when valid([]) { invalidate(out) }
+}
+
+fn difference_of_all_valid<T>(lhs: T?, rhs: T?) -> T?
+    requires T in struct
+        && difference_unless_null(T?, T?) -> T? && negation_unless_null(T?) -> T? {
+    inject out
+    when valid([]) {
+        if all_valid(lhs) && all_valid(rhs) { return difference_unless_null(lhs, rhs) }
+        if all_valid(lhs) {
+            let left: T? = lhs
+            return left
+        }
+        if all_valid(rhs) { return negation_unless_null(rhs) }
+        invalidate(out)
+    }
 }
 
 fn difference_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> O
