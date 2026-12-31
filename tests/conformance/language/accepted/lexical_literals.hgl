@@ -493,7 +493,8 @@ test a_quote_in_a_text_block_needs_an_escape_only_to_avoid_three_in_a_row {
 /**
 A `zoned_datetime` that leaves out its offset takes it from its zone. London is
 at +01:00 on 3 September 2026 and at +00:00 on 15 January, so each literal
-equals the one that writes that offset.
+equals the one that writes that offset. The zone's rule holds for later years
+too: London is at +01:00 on 1 July 2050.
 
 Rules:
     LEX-11, LEX-12, TYPE-2
@@ -506,6 +507,8 @@ test a_zoned_datetime_without_an_offset_takes_its_zones_offset {
         @2026-09-03T09:30+01:00[Europe/London]
     assert @2026-01-15T09:30[Europe/London] ==
         @2026-01-15T09:30+00:00[Europe/London]
+    assert @2050-07-01T09:30[Europe/London] ==
+        @2050-07-01T09:30+01:00[Europe/London]
 }
 
 /**
