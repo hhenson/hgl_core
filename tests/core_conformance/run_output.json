@@ -91,6 +91,22 @@
     "stdout": ["ungated <not valid>", "ungated 7"],
     "stderr": []
   },
+  "core_conformance::debug_print_tells_an_invalid_nullable_from_null": {
+    "stdout": ["1 <not valid>", "1 null", "2 3"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_writes_a_line_before_a_duration_is_valid": {
+    "stdout": ["1 <not valid>", "1 01:30"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_trigger_writes_a_nullable": {
+    "stdout": ["held <not valid>", "held null", "held 4"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_trigger_writes_a_duration": {
+    "stdout": ["<not valid>", "01:30"],
+    "stderr": []
+  },
   "core_conformance::debug_print_sample_below_one_fails_at_start": {
     "stdout": [],
     "stderr": []

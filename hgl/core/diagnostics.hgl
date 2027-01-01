@@ -50,11 +50,12 @@ export operator debug_print<...As, ...Ks>(
 Write a line whenever an argument ticks, in a graph.
 
 Each text `format` gives is written with a newline and flushed, as it
-ticks. The arguments are inputs of type `i64`, `f64`, `bool` or `str`,
-at least one. The options are `format`'s (FMT-8), except that
-`require_valid` is false unless given, so that a line shows what has
-no value yet (`<not valid>`). Giving a `trigger` selects the trigger
-candidate in its place.
+ticks. The arguments are inputs of the types `format` takes in a graph:
+`i64`, `f64`, `bool`, `str`, `duration` or their nullable forms, at
+least one. A published null is valid and writes `null`. The options are
+`format`'s (FMT-8), except that `require_valid` is false unless given,
+so that a line shows what has no value yet (`<not valid>`). Giving a
+`trigger` selects the trigger candidate in its place.
 
 Type Args:
     As: The types of the positional arguments.
@@ -89,8 +90,8 @@ impl fn debug_print<...As, ...Ks>{
     const sample: i64 = 1,
     const require_valid: bool = false,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks})
-    requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str} }
-          && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str} }
+    requires each k in arg_keys(As) { graph_format_input(As[k]) -> bool }
+          && each k in arg_keys(Ks) { graph_format_input(Ks[k]) -> bool }
           && (any k in arg_keys(As) { k == k } || any k in arg_keys(Ks) { k == k })
 {
     write(
@@ -103,8 +104,9 @@ impl fn debug_print<...As, ...Ks>{
 Write a line whenever the trigger ticks, in a graph.
 
 A tick of an argument alone writes none, and the arguments are written as
-they stand. A call with no arguments writes a line at each tick of the
-trigger, and none when the graph starts (DBG-8).
+they stand. They are of the types the candidate without a trigger takes.
+A call with no arguments writes a line at each tick of the trigger, and
+none when the graph starts (DBG-8).
 
 Type Args:
     As: The types of the positional arguments.
@@ -141,8 +143,8 @@ impl fn debug_print<...As, ...Ks>{
     const sample: i64 = 1,
     const require_valid: bool = false,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks})
-    requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str} }
-          && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str} }
+    requires each k in arg_keys(As) { graph_format_input(As[k]) -> bool }
+          && each k in arg_keys(Ks) { graph_format_input(Ks[k]) -> bool }
 {
     write(
         _format_on_trigger{trigger: trigger, sample: sample, require_valid: require_valid}(

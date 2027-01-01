@@ -5,8 +5,10 @@ begins "Proposed:". The operator and its value, input,
 trigger and start candidates are declared in `hgl/core/diagnostics.hgl`.
 The graph declaration below describes the three temporal candidates
 together. Core does not declare the option `print_delta` (DBG-4) yet.
-A graph call over another type than `i64`, `f64`, `bool` or `str` selects
-the value candidate until `print_delta` is declared (hgl_core#423).
+A graph call with no trigger over another type than `i64`, `f64`, `bool`,
+`str`, `duration` or their nullable forms, the types `format` takes in a
+graph, selects the value candidate until `print_delta` is declared
+(hgl_core#423).
 
 ## Scope and API
 
