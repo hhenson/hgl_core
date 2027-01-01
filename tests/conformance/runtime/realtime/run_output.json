@@ -14,7 +14,7 @@
   "conformance.runtime.realtime::a_wall_clock_wake_at_evaluation_time_is_dropped": {
     "stdout": [
       {"holds": ["-", "T", ":", ".", "Z"]},
-      {"holds": ["[warning] Dropped wake requested by conformance.runtime.realtime::again", " for ", {"line": 1}, "Z at or before the evaluation time"]}
+      {"holds": ["[warning] Dropped wake requested by conformance.runtime.realtime::again", [" for ", {"line": 1}, " at or before the evaluation time"]]}
     ],
     "stderr": []
   }

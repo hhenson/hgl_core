@@ -9,9 +9,10 @@ case's full name to the lines it writes to stdout and to stderr, each line
 ended by one newline. An empty list asserts that nothing is written.
 A pair of lines in an inner list may appear in either order.
 `{"holds": [TEXT, ...]}` stands for one line that holds each text, for a log
-record whose form is the target's. `{"line": N}` in place of a TEXT is the
-text of the stream's Nth line, counted from 1, which has to come before: a case
-prints an instant that no file can know and the record has to name it. The real-time tier has a file of its own,
+record whose form is the target's. A list in place of a TEXT is one
+text joined from its items, where `{"line": N}` is the stream's Nth line, counted
+from 1, which has to come before: a case prints an instant that no file can know
+and the record has to name it there. The real-time tier has a file of its own,
 `tests/conformance/runtime/realtime/run_output.json`, given by `--expectations`.
 
 The harness builds the listed cases with `hgl test --target hgraph --keep DIR`
@@ -64,14 +65,17 @@ class Holds:
 
 
 def held_part(part, before):
-    """A text as bytes, or the number of one of the `before` lines that precede it."""
-    if isinstance(part, str) and part and "\n" not in part:
-        return part.encode("utf-8")
-    if isinstance(part, dict) and set(part) == {"line"}:
-        number = part["line"]
-        if type(number) is int and 1 <= number <= before:
-            return number
-    raise ExpectationError('expected a text or {"line": N} of an earlier line')
+    """The pieces of one text: bytes, or the number of one of the `before` earlier lines."""
+    pieces = []
+    for item in part if isinstance(part, list) and part else [part]:
+        number = item.get("line") if isinstance(item, dict) and set(item) == {"line"} else None
+        if isinstance(item, str) and item and "\n" not in item:
+            pieces.append(item.encode("utf-8"))
+        elif isinstance(part, list) and type(number) is int and 1 <= number <= before:
+            pieces.append(number)
+        else:
+            raise ExpectationError('expected a text, or a list of texts and {"line": N}')
+    return pieces
 
 
 def stream_groups(lines):
@@ -99,23 +103,30 @@ def stream_groups(lines):
     return groups
 
 
-def expected_bytes(groups, actual):
+def compare(groups, actual):
+    """Return whether `actual` conforms, and the bytes to show as expected in a diff."""
     # Match a pair in its observed order only at its own position.
     expected = bytearray()
+    held = True
     for group in groups:
         if isinstance(group, Holds):
             line, end, _ = actual[len(expected):].partition(b"\n")
             earlier = expected.split(b"\n")
-            parts = [earlier[p - 1] if isinstance(p, int) else p for p in group.parts]
-            if end and all(part and part in line for part in parts):
+            pieces = [
+                [earlier[p - 1] if isinstance(p, int) else p for p in part] for part in group.parts
+            ]
+            parts = [b"".join(part) for part in pieces]
+            # An empty earlier line names nothing that a record could hold.
+            if end and all(map(all, pieces)) and all(part in line for part in parts):
                 expected.extend(line + end)
             else:
+                held = False
                 expected.extend(b"<a line that holds " + b", ".join(parts) + b">\n")
         elif len(group) == 2 and actual.startswith(group[1] + group[0], len(expected)):
             expected.extend(group[1] + group[0])
         else:
             expected.extend(b"".join(group))
-    return bytes(expected)
+    return held and expected == actual, bytes(expected)
 
 
 def unique_keys(pairs):
@@ -226,9 +237,12 @@ def run_case(keep, case, scratch):
         ("stdout", case.stdout, done.stdout),
         ("stderr", case.stderr, done.stderr),
     ):
-        expected = expected_bytes(groups, actual)
-        if expected != actual:
-            problems.append(diff(stream, expected, actual).rstrip("\n"))
+        conforms, expected = compare(groups, actual)
+        if not conforms:
+            problems.append(
+                diff(stream, expected, actual).rstrip("\n")
+                or f"{stream} has a line without a text that it has to hold"
+            )
     return problems
 
 

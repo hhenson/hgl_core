@@ -260,7 +260,7 @@ class RunOutputTest(unittest.TestCase):
         ):
             with self.subTest(text=text):
                 line = f"[2027-01-02 01:38:30.329] [hgraph] {text}\n".encode()
-                self.assertEqual(check_run_output.expected_bytes(groups, line) == line, holds)
+                self.assertEqual(check_run_output.compare(groups, line)[0], holds)
 
     def test_real_time_dropped_wake_names_the_time_asked_for(self):
         name = "conformance.runtime.realtime::a_wall_clock_wake_at_evaluation_time_is_dropped"
@@ -273,6 +273,8 @@ class RunOutputTest(unittest.TestCase):
             (asked, True),
             ("2027-01-02T01:38:30.329124Z", False),
             ("Z", False),
+            (f"2027-01-02T01:38:30.329124Z (now {asked})", False),
+            (f"2027-01-02T01:38:30.329124Z, asked at {asked},", False),
         ):
             with self.subTest(logged=logged):
                 written = (
@@ -280,15 +282,28 @@ class RunOutputTest(unittest.TestCase):
                     f"requested by conformance.runtime.realtime::again for {logged} "
                     "at or before the evaluation time\n"
                 ).encode()
-                self.assertEqual(
-                    check_run_output.expected_bytes(groups, written) == written, holds
-                )
+                self.assertEqual(check_run_output.compare(groups, written)[0], holds)
 
     def test_a_held_line_has_to_come_before(self):
         for number in (0, 2, True, "1"):
             with self.subTest(number=number):
                 with self.assertRaises(check_run_output.ExpectationError):
-                    check_run_output.stream_groups(["first", {"holds": [{"line": number}]}])
+                    check_run_output.stream_groups(["first", {"holds": [[{"line": number}]]}])
+
+    def test_output_equal_to_the_placeholder_still_fails(self):
+        for lines, written in (
+            (["", {"holds": [[{"line": 1}]]}], "\n<a line that holds >\n"),
+            ([{"holds": ["a", "b"]}], "<a line that holds a, b"),
+        ):
+            with self.subTest(written=written):
+                result, out = self.run_check(
+                    {NAME: {"stdout": written}}, {NAME: {"stdout": lines, "stderr": []}}
+                )
+                self.assertEqual(result, 1, out)
+        self.assertFalse(check_run_output.compare(
+            check_run_output.stream_groups(["", {"holds": [[{"line": 1}]]}]),
+            b"\n<a line that holds >\n",
+        )[0])
 
     def test_real_time_expectations_name_every_case_of_the_tier(self):
         cases = check_run_output.load_expectations(
