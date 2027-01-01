@@ -1,4 +1,4 @@
-"""Count OPS-14 loop visits and marking writes in a temporary copy of core.
+"""Count OPS-14 and COLL-9 loop visits and key writes in a temporary copy of core.
 
 Run with the hgraph SDK and python3 -B scripts/check_collection_work.py HGL.
 Pass a second argument pointing to an earlier hgl/ to measure it with the
@@ -7,8 +7,11 @@ same inputs. Counts exclude input construction and native work.
 The original comparison counts all 2,080 growing entries against empty.
 For sets it also visits and marks each member before counting. With two
 equal growing sets that is 4,160 writes and 10,400 visits including lookup.
+
+A key write puts one key in a temporary dictionary or in a resulting set.
 """
 
+import re
 import shutil
 import subprocess
 import sys
@@ -20,14 +23,21 @@ from check_run_output import executable
 MODULE = "core_conformance"
 TICKS = 64
 TOTAL = TICKS * (TICKS + 1) // 2
+# `marked` and `still_marked` are in earlier cores, for a baseline.
+SUBTRACTION = ("sub_", "members_without", "without_member", "marked", "still_marked")
+KEY_WRITE = re.compile(r"(held\[member\] =|rest\[member\] =|_set_insert\()")
 # Each tick probes the left once. Against a singleton, count one right and
-# at most two left. For equal sets count both, mark one and look up the other.
+# at most two left. For equal sets count both and look up each left member.
+# A singleton less a growing set visits and keeps its one member. A growing
+# set less its latest member visits all and writes the others and that member.
 BUDGETS = {
     "growing_list": (TICKS, 0),
     "growing_dictionary": (TICKS, 0),
     "growing_set": (TICKS, 0),
     "unequal_sets": (4 * TICKS, 0),
-    "equal_sets": (TICKS + 4 * TOTAL, TOTAL),
+    "equal_sets": (TICKS + 3 * TOTAL, 0),
+    "subtract_growing_set": (TICKS, TICKS),
+    "subtract_latest_member": (TOTAL, TOTAL),
 }
 
 
@@ -35,7 +45,7 @@ def instrument(core):
     for name, functions in (
         ("collection_order", ("compare_", "entry_count")),
         ("mapping", ("list_length",)),
-        ("collections", ("marked",)),
+        ("collections", SUBTRACTION),
     ):
         path = core / "core" / (name + ".hgl")
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -48,10 +58,8 @@ def instrument(core):
                 lines[index] = head + '{\n        write("v")'
                 if tail.strip():
                     lines[index] += "\n        " + tail.strip()
-            if active and name == "collections" and "held[member] =" in line:
-                lines[index] = lines[index].replace(
-                    "held[member] =", 'write("w")\n        held[member] ='
-                )
+            if active and name == "collections" and KEY_WRITE.search(line):
+                lines[index] = KEY_WRITE.sub(r'write("w")\n        \1', lines[index])
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

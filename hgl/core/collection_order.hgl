@@ -49,10 +49,8 @@ impl const fn compare_<T>(lhs: set<T>, rhs: set<T>) -> CmpResult {
     let by_size = order_of_sizes(lhs, rhs)
     if !is_equivalent(by_size) { return by_size }
 
-    let right = marked(rhs)
     for member in lhs {
-        let found: result<bool, error> = _dict_get(right, member)
-        if is_err(found) { return .unordered }
+        if !_set_has(rhs, member) { return .unordered }
     }
     return .equivalent
 }
