@@ -41,10 +41,20 @@ Core owns numerical domains, public configuration, results, and errors.
   remainder by an infinity is the numerator as it is, whatever its sign.
 - **NUM-2.** An unrepresentable i64 result produces an HGL error with code
   `numeric.out_of_range`; it neither wraps nor silently promotes. Floating
-  arithmetic rounds to binary64 and
-  preserves IEEE special values, including signed zero and overflow infinity.
+  arithmetic rounds to binary64 and preserves IEEE special values,
+  including signed zero and overflow infinity. For `+`, `-`, `*` and `/`
+  with one i64 and one f64, in either order, use the exact integer and
+  the represented f64 value. Round only the result to binary64, to nearest
+  with ties to even. Thus `9007199254740993 - 9007199254740992.0` is
+  `1.0`. NUM-3 still governs division by zero.
   Mixed numeric comparison must not first round an i64 operand to f64 and
   thereby lose a distinction between the operand values.
+
+  In a hot loop, rounding the integer first would cost a conversion and
+  a binary64 operation per pair, but lose the unit in that difference.
+  Rounding once permits the same operations for exactly representable
+  integers. Unless that is known ahead of time, a fast path needs a
+  check and other inputs may need wider arithmetic or a correction.
 - **NUM-3.** The `zero` option of a division is a `ZeroPolicy`, an enum with
   members `ieee`, `nan`, `error`, and `fail`, written `.ieee`, `.nan`,
   `.error`, and `.fail` where the option is given. True division `/`, whose
