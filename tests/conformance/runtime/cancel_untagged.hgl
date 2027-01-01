@@ -1,0 +1,89 @@
+module conformance.runtime part cancel_untagged
+
+fn keep_quote(const order: str?) -> i64 {
+    inject scheduler
+    start {
+        schedule(scheduler, 1us, tag: "quote")
+        schedule(scheduler, 3us, tag: order)
+        un_schedule(scheduler)
+    }
+    when scheduled() { return 7 }
+}
+
+/**
+A cancellation without a tag passes over tagged wakes.
+The quote at 1us survives in both runs. The wake at 3us is cancelled
+only in the first run. In the second, every wake has a tag.
+
+Rules:
+    CAP-4, CAP-8, TIME-8
+
+Status:
+    agreed
+*/
+test cancelling_without_a_tag_keeps_the_earlier_quote {
+    assert eval keep_quote(order: null) == [_, 7]
+    assert eval keep_quote(order: "order") == [_, 7, _, 7]
+}
+
+fn named_only(const moved: str) -> bool {
+    inject scheduler
+    start {
+        schedule(scheduler, 1us, tag: "z")
+        schedule(scheduler, 1us, tag: "a")
+        un_schedule(scheduler)
+        schedule(scheduler, 3us, tag: moved)
+    }
+    when scheduled() { return scheduler.is_scheduled }
+}
+
+/**
+A cancellation without a tag leaves both names at one time pending.
+Moving either wake to 3us leaves the other at 1us.
+
+Rules:
+    CAP-4, CAP-8, TIME-9
+
+Status:
+    agreed
+*/
+test a_bare_cancellation_does_not_choose_between_two_tags {
+    assert eval named_only(moved: "z") == [_, true, _, false]
+    assert eval named_only(moved: "a") == [_, true, _, false]
+}
+
+fn cancel_later(change: i64) -> tuple<bool, datetime?> {
+    inject scheduler
+    start {
+        schedule(scheduler, 2us, tag: "")
+        schedule(scheduler, 3us)
+        schedule(scheduler, 4us)
+    }
+    when modified(change) {
+        un_schedule(scheduler, tag: null)
+        return (scheduled(), scheduler.next_scheduled_time)
+    }
+    when scheduled() { return (scheduled(), scheduler.next_scheduled_time) }
+}
+
+/**
+The next time still includes tagged wakes after a cancellation with a null tag.
+The wake with the empty tag is due at 2us. The input at 1us cancels
+the first untagged wake at 3us and leaves the second at 4us.
+Cancelling on delivery at 2us also leaves the due flag set.
+
+Rules:
+    CAP-4, CAP-8, TIME-9
+
+Status:
+    agreed
+*/
+test a_null_tag_cancels_the_first_untagged_wake_only {
+    let t = @2026-01-05T09:30:00Z
+    assert eval{start: t} cancel_later(change: [_, 1]) == [
+        _, (false, t + 2us), (true, t + 4us), _, (true, null),
+    ]
+    assert eval{start: t} cancel_later(change: [_, _, 1]) == [
+        _, _, (true, t + 4us), _, (true, null),
+    ]
+}

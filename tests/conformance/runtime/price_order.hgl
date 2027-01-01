@@ -1,0 +1,135 @@
+module conformance.runtime part price_order
+
+# Written out in one graph, offer_price runs at rank 1, check_price at 2
+# and settle_price at 3. In a child, the offer and the settlement both run
+# at the rank of the child's host. The store adds no edges. The tens digit
+# is the offer that check_price read. The units digit is the checked price
+# that settle_price read. Each read gives zero before the first write.
+
+fn offer_price(x: i64) -> i64 {
+    inject global_state
+    when {
+        put(global_state, "offer", x)
+        return x
+    }
+}
+
+fn check_price(x: i64) -> i64 {
+    inject global_state
+    when {
+        put(global_state, "checked", x)
+        if has(global_state, "offer") { return get<i64>(global_state, "offer") }
+        return 0
+    }
+}
+
+fn settle_price(x: i64) -> i64 {
+    inject global_state
+    when {
+        if has(global_state, "checked") { return get<i64>(global_state, "checked") }
+        return 0
+    }
+}
+
+fn rank_trade(x: i64) -> i64 => settle_price(publish_value(offer_price(x)))
+
+fn plain_prices(x: i64) -> i64 {
+    let last = rank_trade(x)
+    let middle = check_price(publish_value(x))
+    return 10 * middle + last
+}
+
+fn with_selection(on: bool, x: i64) -> i64 {
+    let last = if on { rank_trade(x) } else { x }
+    let middle = check_price(publish_value(x))
+    return 10 * middle + last
+}
+
+fn list_trade(xs: list<i64>, x: i64) -> i64 {
+    let last = map(rank_trade, xs)
+    let middle = check_price(publish_value(x))
+    return 10 * middle + last[0]
+}
+
+fn book_trade(xs: dict<str, i64>, x: i64) -> i64 {
+    let last = map(rank_trade, xs)
+    let middle = check_price(publish_value(x))
+    return 10 * middle + last["X"]
+}
+
+fn late_offer(x: i64) -> i64 {
+    let call = capture(rank_trade, publish_value(publish_value(x)))
+    let middle = check_price(publish_value(x))
+    return 10 * middle + call.value
+}
+
+/**
+Each read sees the value stored at the preceding rank.
+
+Rules:
+    TIME-2, TIME-12, CAP-6
+
+Status:
+    agreed
+*/
+test a_store_read_sees_the_write_at_the_preceding_rank {
+    assert eval plain_prices([7, 8]) == [77, 88]
+}
+
+/**
+With two extra steps before the capture, the check runs first.
+It reads no offer at the start, then the offer from the first cycle.
+
+Rules:
+    TIME-2, TIME-12, CAP-6, ERR-7
+
+Status:
+    agreed
+*/
+test a_later_offer_leaves_the_previous_price_for_the_check {
+    assert eval late_offer([7, 8]) == [7, 78]
+}
+
+/**
+On entry, while selected and on reentry, the branch runs whole before the
+check: it settles at the last price checked, and the check reads this offer.
+When the other branch runs the check reads the last offer, if any.
+
+Rules:
+    TIME-2, TIME-12, CAP-6, CTRL-2
+
+Status:
+    agreed
+*/
+test a_selected_branch_runs_whole_before_a_later_rank {
+    assert eval with_selection([true, _], [7, 8]) == [70, 87]
+    assert eval with_selection([false, true, _, false, true], [1, 2, 3, 4, 5]) == [1, 21, 32, 34, 54]
+}
+
+/**
+The only child runs whole before the check.
+Change the offer and the price independently.
+
+Rules:
+    TIME-2, TIME-12, CAP-6, MAP-6, MAP-7
+
+Status:
+    agreed
+*/
+test a_list_member_runs_whole_before_a_later_rank {
+    assert eval list_trade([[2], [3]], [7, 8]) == [20, 37]
+}
+
+/**
+The only child runs whole before the check.
+The same key stays present for the next offer.
+
+Rules:
+    TIME-2, TIME-12, CAP-6, MAP-5, MAP-7
+
+Status:
+    agreed
+*/
+test a_dictionary_member_runs_whole_before_a_later_rank {
+    assert eval book_trade([{"X": 2}, {"X": 3}], [7, 8]) == [20, 37]
+}
