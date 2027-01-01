@@ -1,5 +1,6 @@
 module core part indexing
 
-/** On hgraph, finding a character walks the UTF-8 text from its start. A negative index can require a walk of the whole text. */
+# IDX-3: on hgraph, finding a character walks the UTF-8 text from its start. A
+# negative index can require a walk of the whole text.
 native impl const fn getitem_(container: str, key: i64) -> str
 native impl const fn getitem_(container: bytes, key: i64) -> i64

@@ -181,7 +181,15 @@ Without the sink, an unused charge is wired out.
   with `out.lifecycle`. Admitted reads of `out`, its parts, `valid(out)`
   and `all_valid(out)` see what the writes so far have made.
   The evaluation's writes do not move `last_modified(out)` (END-6).
-  Conformance planned.
+  The
+  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/own_result.hgl)
+  check the three tick reads in a handler's body, and a write and a read of
+  `out` in `start`. The
+  [runtime cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/own_result.hgl)
+  check `out`, `valid(out)` and `last_modified(out)` after a write, and
+  [a dictionary's case](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/keyed_cancellation.hgl)
+  `all_valid(out)`. Conformance planned for a tick read in a handler's
+  condition, in `stop` and of a `ref` result.
 - **END-4.** Invalidation clears validity, modification, payload, and delta.
   The transition to invalid notifies active subscribers. A node awakened by
   it can observe the invalid input in `when valid([])`. An explicit
@@ -211,14 +219,16 @@ Without the sink, an unused charge is wired out.
   runs. This includes a write in a later handler, a write whose
   overlap depends on a run-time key, index or delta (including an
   index from the end of a growing list), and a write by a call taking
-  a `var` endpoint. The
-  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/invalidation.hgl)
-  check a `return` and a whole write after the invalidation, and the
-  [runtime cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/partial_invalidation.hgl)
-  a sibling's write and a `return` after an invalidation on some paths.
-  Conformance planned for a write in a later handler, a write whose
-  overlap a run-time key, index or delta decides, and a write by a
-  call taking a `var` endpoint.
+  a `var` endpoint. Rejection cases check
+  [a `return` of a value](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/invalidation.hgl)
+  after the invalidation, and
+  [an assignment, a write of the field or the whole, a set's delta and a `ref` result's `return`](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/own_result.hgl).
+  The
+  [runtime cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/own_result.hgl)
+  check a sibling's write, a write after an invalidation on some paths,
+  and a write in a later handler. Conformance planned for a write whose
+  overlap a run-time key, index or delta decides, and a write by a call
+  taking a `var` endpoint.
 - **END-5.** All writes of one evaluation accumulate into one final
   state. The cycle has at most one publication and one delta per
   endpoint. The delta is the net change from what the endpoint held

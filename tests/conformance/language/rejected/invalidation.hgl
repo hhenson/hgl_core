@@ -89,21 +89,3 @@ fn return_after_voiding(price: i64) -> i64 {
         return price
     }
 }
-
-/**
-A complete struct gives each of its fields a value, the cleared one among them.
-
-Rules:
-    END-4, END-11, TIME-7
-
-Status:
-    agreed
-*/
-fn whole_after_voided_field(price: i64) -> VoidedQuote {
-    inject out
-    when {
-        invalidate(out.bid)
-        # expect-error(phase, "out.write_after_invalidate")
-        out = VoidedQuote(bid: price, ask: price)
-    }
-}

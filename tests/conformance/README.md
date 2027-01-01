@@ -113,6 +113,7 @@ and leave the probe out of its subscriptions.
 | Services | [Declarations](language/accepted/services.hgl), [qualified names](language/accepted/programs/service_alias/), [rejections](language/rejected/services.hgl), [requests](runtime/service_requests.hgl), [subscriptions](runtime/service_windows.hgl), [channels](runtime/service_channels.hgl) and [publication](runtime/service_publish.hgl) |
 | Notifications and admission | [Input activity](runtime/input_activity.hgl), [handler order](runtime/handler_order.hgl), [header selectors and guards](runtime/header_selectors.hgl) and [unguarded reads](language/rejected/payload_guards.hgl) |
 | What a node writes to and reads of its own result (TIME-7, TIME-9) | [Traces](runtime/own_result.hgl) and [rejections](language/rejected/own_result.hgl) |
+| What of its own result a node may invalidate (END-4, END-11) | [Traces of one field](runtime/partial_invalidation.hgl) and [rejections](language/rejected/invalidation.hgl) |
 | A connection given as an abstract struct (TIME-9a) | [Traces](runtime/abstract_connections.hgl) and [rejections](language/rejected/abstract_connections.hgl) |
 | The nullable of a struct and its children | [Traces](runtime/nullable_children.hgl) |
 | The first child of a selection, and a store set before a run | [Starting reads](runtime/starting_reads.hgl) |

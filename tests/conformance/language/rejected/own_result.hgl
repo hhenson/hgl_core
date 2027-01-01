@@ -67,7 +67,7 @@ fn field_after_clearing_it(step: f64) -> OwnSides {
 After `invalidate(out.bid)`, a complete value of the whole gives the field one and is rejected.
 
 Rules:
-    TIME-7
+    TIME-7, END-4, END-11
 
 Status:
     agreed

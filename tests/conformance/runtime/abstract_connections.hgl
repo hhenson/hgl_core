@@ -55,6 +55,27 @@ test a_graph_result_of_an_abstract_struct_publishes_the_declared_field {
     assert eval cargo_by_graph(cargo: [Drum(label: "a", radius: 2.0)]) == [delta<Cargo>(label: "a")]
 }
 
+fn drum_through_node(drum: Drum) -> Cargo => cargo_by_node(drum)
+
+/**
+A node whose result is an abstract struct publishes the declared fields alone.
+A radius is no tick of the node's input, so it publishes nothing before the
+label or after it.
+
+Rules:
+    TIME-9, TYPE-3, TST-5
+
+Status:
+    agreed
+*/
+test a_node_result_of_an_abstract_struct_publishes_the_declared_field {
+    assert eval drum_through_node(drum: [
+        delta<Drum>(radius: 2.0),
+        delta<Drum>(label: "a"),
+        delta<Drum>(radius: 2.0),
+    ]) == [_, delta<Cargo>(label: "a"), _]
+}
+
 /**
 A node given a struct for an abstract one observes the declared fields alone.
 The radius neither makes `cargo` valid nor wakes the node. The label does both.
@@ -168,6 +189,8 @@ fn radius_through_graph(drum: Drum) -> f64 => drum_radius(cargo_by_graph(drum))
 
 fn crate_radius(crate: Crate) -> f64 => drum_radius(crate)
 
+fn crate_radius_through_graph(crate: Crate) -> f64 => drum_radius(cargo_by_graph(crate))
+
 /**
 A connection keeps its struct through a graph that declares an abstract one.
 A lifted value function takes the whole `Drum`, and a cast finds it. The
@@ -184,6 +207,7 @@ test a_connection_keeps_its_struct_through_a_graph {
     assert eval lifted_area(drum: [drum]) == [12.0]
     assert eval radius_through_graph(drum: [drum, delta<Drum>(radius: 5.0)]) == [2.0, 5.0]
     assert eval crate_radius(crate: [Crate(label: "b", side: 3.0)]) == [0.0]
+    assert eval crate_radius_through_graph(crate: [Crate(label: "b", side: 3.0)]) == [0.0]
 }
 
 fn radius_through_node(drum: Drum) -> f64 => drum_radius(cargo_by_node(drum))
