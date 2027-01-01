@@ -2,9 +2,9 @@
 # Linux runs the audits, conformance and native tests. Both platforms
 # run the script regressions selected below.
 #
-# Compiler pin: hgl-compiler main at 1e7f676aeee72af4feb903ff108109652408b182
-# includes private set lookup and insertion (#5127 and #4950) and the
-# recursive order check for GEN-47 (#5162).
+# Compiler pin: hgl-compiler main at 188d5c70394040c95bae3c584620a95e1ae28ee3
+# builds a program's own enum `Action` (hgl-compiler#5341), passes an input on
+# without a whole read (the rule of hgl-compiler#2417) and has HGraph 0.9.46.
 #
 # The compiler step builds hgl with --release (hgl-ai#1723): the rejection
 # cases run about 7x faster than on a debug build, for a few seconds more to
@@ -33,7 +33,7 @@ sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
 [[git]]
 name = "compiler"
 repo = "hgl-compiler"
-rev = "1e7f676aeee72af4feb903ff108109652408b182"
+rev = "188d5c70394040c95bae3c584620a95e1ae28ee3"
 cargo = true
 
 [[git]]
@@ -107,6 +107,9 @@ paths = [
   "spec/**",
   "scripts/check_spec_accepted.py",
   "scripts/spec_accepted_fragments.json",
+  "scripts/compiler_exceptions.py",
+  "scripts/compiler_exceptions.json",
+  "tests/conformance/language/rejected/**/*.hgl",
   "recipes/**",
 ]
 cargo_group = "script-tests"
@@ -210,12 +213,18 @@ env_file="$HGL_AI_BUILD_DIR/hgl-core-compiler.env"
 [ -f "$env_file" ] || { echo "conformance-rejections: $env_file missing" >&2; exit 1; }
 hgl=$(sed -n 's/^HGL_BIN=//p' "$env_file" | head -n 1)
 [ -x "$hgl" ] || { echo "conformance-rejections: missing hgl at $hgl" >&2; exit 1; }
+tree="$HGL_AI_BUILD_DIR/conformance-rejections"
+rm -rf "$tree"
+python3 -B scripts/compiler_exceptions.py "$tree"
+cd "$tree"
 "$hgl" test hgl tests/conformance --rejections-only
 '''
 platforms = ["linux"]
 paths = [
   "hgl/**",
   "tests/conformance/language/rejected/**/*.hgl",
+  "scripts/compiler_exceptions.py",
+  "scripts/compiler_exceptions.json",
   "recipes/**",
 ]
 cargo_group = "conformance-rejections"
@@ -224,7 +233,7 @@ memory_per_job_mib = 256
 memcap_gb = 2
 time = "20m"
 parser = "hgl-test"
-needs = ["step:compiler"]
+needs = ["tool:python3", "step:compiler"]
 
 [[step]]
 name = "core-conformance-rejections"
@@ -246,48 +255,43 @@ time = "20m"
 parser = "hgl-test"
 needs = ["step:compiler"]
 
-# CONF-1: a run and a result for each pack. scripts/conformance_pack.sh sets up
-# the compiler, the SDK, hgraph-deps and g++-15 for both.
 [[step]]
-name = "conformance-language-cpp"
-run = "sh scripts/conformance_pack.sh language"
+name = "conformance-cpp"
+run = '''
+set -eu
+env_file="$HGL_AI_BUILD_DIR/hgl-core-compiler.env"
+[ -f "$env_file" ] || { echo "conformance-cpp: $env_file missing" >&2; exit 1; }
+hgl=$(sed -n 's/^HGL_BIN=//p' "$env_file" | head -n 1)
+sdk=$(sed -n 's/^HGL_HGRAPH_SDK=//p' "$env_file" | head -n 1)
+[ -x "$hgl" ] || { echo "conformance-cpp: missing hgl at $hgl" >&2; exit 1; }
+[ -f "$sdk/hgl-sdk.txt" ] || { echo "conformance-cpp: missing SDK at $sdk" >&2; exit 1; }
+export HGL_HGRAPH_SDK="$sdk"
+export PATH="$HGL_SDK_HGRAPH_DEPS/bin:$PATH"
+tree="$HGL_AI_BUILD_DIR/conformance-cpp"
+rm -rf "$tree"
+python3 -B scripts/compiler_exceptions.py "$tree"
+cd "$tree"
+"$hgl" test hgl tests/conformance --target hgraph
+'''
 platforms = ["linux"]
 paths = [
   "hgl/**",
   "native/**",
   "tests/conformance/language/accepted/**/*.hgl",
   "tests/conformance/language/rejected/**/*.hgl",
+  "tests/conformance/runtime/*.hgl",
+  "scripts/compiler_exceptions.py",
+  "scripts/compiler_exceptions.json",
   "recipes/**",
-  "scripts/conformance_pack.sh",
 ]
-env = { CMAKE_BUILD_PARALLEL_LEVEL = "8" }
-cargo_group = "conformance-language-cpp"
+env = { CXX = "g++-15", CMAKE_BUILD_PARALLEL_LEVEL = "8", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
+cargo_group = "conformance-cpp"
 parallel_safe = true
 memory_per_job_mib = 1280
 memcap_gb = 16
 time = "60m"
 parser = "hgl-test"
-needs = ["step:compiler", "sdk:hgraph-deps", "tool:g++-15"]
-
-[[step]]
-name = "conformance-runtime-cpp"
-run = "sh scripts/conformance_pack.sh runtime"
-platforms = ["linux"]
-paths = [
-  "hgl/**",
-  "native/**",
-  "tests/conformance/runtime/**/*.hgl",
-  "recipes/**",
-  "scripts/conformance_pack.sh",
-]
-env = { CMAKE_BUILD_PARALLEL_LEVEL = "8" }
-cargo_group = "conformance-runtime-cpp"
-parallel_safe = true
-memory_per_job_mib = 1280
-memcap_gb = 16
-time = "60m"
-parser = "hgl-test"
-needs = ["step:compiler", "sdk:hgraph-deps", "tool:g++-15"]
+needs = ["tool:python3", "step:compiler", "sdk:hgraph-deps", "tool:g++-15"]
 
 # Both this step and core-run-output compile the per-file units of
 # tests/core_conformance. Bound Ninja in each tree (hgl-ai#2035).

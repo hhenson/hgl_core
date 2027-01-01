@@ -19,7 +19,8 @@ RUNTIME_PACK = "conformance.runtime"
 HGRAPH = Path("tests/hgraph")
 
 # What code calls without its name: the symbols of EXPR-18 to EXPR-21, EXPR-33,
-# GEN-19 and GEN-20, and the nodes an eval or a run wires (CEVAL-1, CRUN-8). A
+# GEN-19 and GEN-20, the nodes an eval or a run wires (CEVAL-1, CRUN-8) with the
+# type of its configuration (RUN-6), and the types of capabilities (CAP-1). A
 # pattern may match more than the call, such as the `<` of a type: that only
 # selects more.
 IMPLICIT = [(re.compile(pattern), frozenset(names.split())) for pattern, names in (
@@ -37,9 +38,16 @@ IMPLICIT = [(re.compile(pattern), frozenset(names.split())) for pattern, names i
     (r"\|\|", "or_ any_"),
     (r"\bin\b", "in_"),
     (r"\{", "make_set_ make_dict_"),
-    (r"\[", "getitem_ setitem_"),
+    (r"\[", "getitem_ setitem_ slice"),
     (r"\.\s*[A-Za-z_]", "getattr_ setattr_"),
-    (r"\b(?:eval|run)\b", "replay record"),
+    (r"\b(?:eval|run)\b", "replay record RunConfig"),
+    (r"\blogger\b", "Logger"),
+    (r"\bclock\b", "Clock"),
+    (r"\bscheduler\b", "Scheduler"),
+    (r"\balarm\b", "Alarm"),
+    (r"\bglobal_state\b", "GlobalState"),
+    (r"\brun_config\b", "RunConfig"),
+    (r"\bbuffer_pool\b", "BufferPool"),
 )]
 
 

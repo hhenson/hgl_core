@@ -122,13 +122,32 @@ integration_test opt_in { assert true }
                                     "getitem_(container: bytes, key: i64)")
         self.assertIn(Path("tests/hgraph/byte_index.hgl"), selected)
 
+    def test_brackets_use_slice(self):
+        selected = self.select_edit("hgl/core/slices.hgl", "entries[taken[0] - index * step]",
+                                    "entries[taken[0] + index * step]")
+        self.assertIn(Path("tests/conformance/runtime/connection_slices.hgl"), selected)
+
+    def test_types_used_without_their_names(self):
+        for name, old, new, path in (
+            ("RunConfig", "start: datetime", "start: datetime?", "eval_entry.hgl"),
+            ("Scheduler", "is_scheduled: i64", "is_scheduled: bool", "scheduled_wakes.hgl"),
+        ):
+            filename = "hgl/native/capabilities.hgl"
+            text = (ROOT / filename).read_text()
+            start = text.index(f"export native type {name} {{")
+            before = text[:start] + text[start:].replace(f"    {new}\n", f"    {old}\n", 1)
+            self.assertNotEqual(before, text)
+            selected = self.plan.select([("M", filename, before)])
+            self.assertIn(Path("tests/conformance/runtime") / path, selected)
+
     def test_private_helper_reaches_its_callers(self):
         selected = self.select_edit("hgl/core/collections.hgl", "var joined = rhs\n    extend(joined, rhs)",
                                     "var joined = lhs\n    extend(joined, rhs)")
         self.assertIn(Path("tests/core_conformance/collection_arithmetic.hgl"), selected)
 
     def test_implicit_calls_follow_the_language(self):
-        # EXPR-18 to EXPR-21, EXPR-33, GEN-19 and GEN-20; CEVAL-1 and CRUN-8 for a run.
+        # EXPR-18 to EXPR-21, EXPR-33, GEN-19 and GEN-20; CEVAL-1, CRUN-8 and RUN-6 for a
+        # run; CAP-1 for the capabilities.
         calls = {
             "a + b": "add_", "a - b": "sub_", "a * b": "mul_", "a / b": "div_",
             "a // b": "floordiv_", "a % b": "mod_", "-a": "neg_",
@@ -139,18 +158,23 @@ integration_test opt_in { assert true }
             "{a, b}": "make_set_", "{a: b}": "make_dict_",
             "a += b": "iadd_", "a -= b": "isub_", "a *= b": "imul_", "a /= b": "idiv_",
             "a //= b": "ifloordiv_", "a %= b": "imod_",
-            "a[b]": "getitem_", "a.b": "getattr_", "a[b] = c": "setitem_", "a.b = c": "setattr_",
+            "a[b]": "getitem_", "a[b:c:d]": "slice", "a.b": "getattr_", "a[b] = c": "setitem_", "a.b = c": "setattr_",
             "eval a()": "replay record", "run a()": "record",
+            "eval{start: a} b()": "RunConfig", "run{length: a} b()": "RunConfig",
+            "inject logger": "Logger", "inject clock": "Clock", "inject scheduler": "Scheduler",
+            "inject alarm": "Alarm", "inject global_state": "GlobalState",
+            "inject run_config": "RunConfig", "inject buffer_pool": "BufferPool",
         }
         for code, names in calls.items():
             self.assertLessEqual(set(names.split()), uses(code), code)
         known = {name for names in calls.values() for name in names.split()}
         self.assertLessEqual(set().union(*(names for _, names in IMPLICIT)), known)
-        # A core operator named as these are is one of them, and a run's nodes exist.
+        # A core operator named as these are is one of them. The setters and compound
+        # identities have no core declaration yet, and the other names must have one.
         core = {name for group, text in self.plan.sources.values() if group == "core"
                 for name, _ in definitions(text)}
         self.assertLessEqual({name for name in core if name.endswith("_")}, known)
-        self.assertLessEqual({"replay", "record"}, core)
+        self.assertLessEqual({name for name in known if not name.endswith("_")}, core)
         self.assertFalse(uses('fn f() -> str => "a[0] + b"') & {"sub_", "gt_", "getitem_", "add_"})
 
     def test_packs_have_separate_runs(self):
