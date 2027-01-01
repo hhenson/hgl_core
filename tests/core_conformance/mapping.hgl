@@ -1008,6 +1008,63 @@ test keyed_map_follows_a_child_reference_designation {
     ]
 }
 
+fn pick_mapped_set(
+    choice: i64, ref a: set<i64>, ref b: set<i64>, ref c: set<i64>,
+) -> ref set<i64> {
+    when {
+        if choice == 0 { return a }
+        if choice == 1 { return b }
+        return c
+    }
+}
+
+fn mapped_set_by_value(n: i64, a: set<i64>, b: set<i64>, c: set<i64>) -> set<i64> =>
+    pick_mapped_set(n, a, b, c)
+
+fn map_set_by_value(
+    ks: dict<str, i64>, a: set<i64>, b: set<i64>, c: set<i64>,
+) -> dict<str, set<i64>> => map(mapped_set_by_value, ks, a, b, c)
+
+/**
+A key whose child moves to a quiet set with the same members ticks without
+an entry in `updated`.
+
+Sets `a` and `b` both hold `{7,}` and `c` holds `{7, 8}`. In cycle 1 key
+`"x"` moves from `a` to `b` and `"y"` from `a` to `c`, so the delta names
+`"y"` alone. In cycle 2 only `"x"` moves, back to `a`, and the delta names
+no change. In cycle 3 `"x"` moves to `c` and has the member it gained. A
+scalar publishes whole, so a move to an equal one is in `updated`.
+
+Rules:
+    MAP-10, END-3, END-10, TIME-10, CTRL-13, TYPE-16
+
+Status:
+    agreed
+*/
+test keyed_map_omits_a_child_moved_to_a_set_with_the_same_members {
+    assert eval map_set_by_value(
+        ks: [
+            {"x": 0, "y": 0},
+            delta<dict<str, i64>>(updated: {"x": 1, "y": 2}),
+            delta<dict<str, i64>>(updated: {"x": 0}),
+            delta<dict<str, i64>>(updated: {"x": 2}),
+        ],
+        a: [{7,}],
+        b: [{7,}],
+        c: [{7, 8}],
+    ) == [
+        {"x": {7,}, "y": {7,}},
+        delta<dict<str, set<i64>>>(updated: {"y": delta<set<i64>>(added: {8,})}),
+        delta<dict<str, set<i64>>>(),
+        delta<dict<str, set<i64>>>(updated: {"x": delta<set<i64>>(added: {8,})}),
+    ]
+    assert eval map_ref_by_value(
+        ks: [{"x": 0}, delta<dict<str, i64>>(updated: {"x": 1})],
+        a: [5.0],
+        b: [5.0],
+    ) == [{"x": 5.0}, delta<dict<str, f64>>(updated: {"x": 5.0})]
+}
+
 fn join_label(key: i64, first: i64, second: str, third: bool) -> i64 => key
 
 fn inner_labels(a: dict<i64, i64>, b: dict<i64, str>, c: dict<i64, bool>) -> dict<i64, i64> =>

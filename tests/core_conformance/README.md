@@ -10,7 +10,7 @@ source is `hgl/`.
 | Part | What it checks |
 | --- | --- |
 | `scalar_operator_wrappers` | Operand order, numeric precision, tolerance options, special values, text repeated a count and `bytes` joined |
-| `bytes_in_blocks` | `contiguous`, `is_contiguous`, `+=` of a `bytes` on `var` and `state`, and equality, ordering, dictionary keys and set members for multi-piece `bytes` |
+| `bytes_in_blocks` | `contiguous`, `is_contiguous`, also read in wiring, `+=` of a `bytes` on `var` and `state`, and equality, ordering, dictionary keys and set members for multi-piece `bytes` |
 | `absolute_value` | `abs` of the three types, their least values, signed zero, NaN and infinity, beside the option `abs`, lifted, and for a program's type |
 | `square_root` | `sqrt` of numbers, rounding, special values, repeated ticks and a program's candidate |
 | `numeric_constants` | Folded numeric constants against required constants and node evaluation, including special values and failures. Mixed arithmetic rounding above 2^53 is a `no-run` example (hgl-compiler#5131). |

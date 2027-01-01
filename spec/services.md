@@ -483,6 +483,15 @@ flowchart LR
      fail. It may make a setting and an offer that returns at once (item
      3), and no offer that waits.
 
+     The connector does not bound the tokens that one arrival holds: an
+     offer that collapses adds nothing to what `max_pending` counts
+     (CSVC-2, item 6). While no cycle takes the arrival, as where the
+     call is not live (CSVC-19), each such offer with a token adds one.
+     To bound them is the implementation's affair. It can count the
+     tokens it has offered that are not yet given up and, at a limit of
+     its own, make no further offer with a token until one is given up.
+     An offer with no token adds none.
+
   Illustration, the note's C++ shape, here for
   `channel fix_channel(send: Msg) -> atomic<Msg>` and
   `native adaptor fix_socket{host: str, port: i64} serves fix_channel`
@@ -1718,6 +1727,7 @@ written, before a cycle begins where the row does not say otherwise.
 | `wire(x)` | A is offered, and the cycle that takes it fails | t1, when that cycle has ended |
 | `wire(x)`, in a branch that is not selected | A is offered, and cycles run that do not take it | Nothing, until a cycle that takes A has ended or the run ends |
 | `wire(x)` | A, then B with t2: B collapses into A's arrival (CSVC-20, item 5) | t1, then t2, when the cycle that takes the one arrival has ended |
+| `wire(x)`, in a branch that is not selected | A, then `delta<dict<str, i64>>()` with t2, and the same with t3, between cycles: each collapses into A's arrival, and none is refused. An implementation that keeps to two tokens does not make the offer with t3 | Nothing, until a cycle that takes A has ended or the run ends: then t1, t2 and t3, in that order |
 | `wire(x)` | A, then C with t2: two arrivals, as both name `"a"` | t1, when the cycle that takes A has ended, and t2, when the one that takes C has |
 | `wire(x)` | A, then C with t2, then B with t3 by the kind that returns at once: the queue is full, and B is refused (CSVC-2, item 3) | t3, by the time the offer of B returns. t1 and t2 as in the row above |
 | `wire(x)`, for each of two instances | A to the first, A with t2 to the second, then B with t3 to the first, where it collapses into A's arrival. One cycle takes both arrivals | t1, then t2, then t3, when that cycle has ended |
