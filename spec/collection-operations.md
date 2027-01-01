@@ -52,6 +52,8 @@ native impl const fn has<T>(store: set<T>, key: T) -> bool
 export operator in_<T, C>(entry: T, values: C) -> bool
 impl const fn in_<T>(entry: T, values: list<T>) -> bool    # a list<T, N> too
     requires eq_(T, T) -> bool
+impl const fn in_<T>(entry: T, values: list<T?>) -> bool   # a list<T?, N> too
+    requires eq_(T?, T?) -> bool
 impl const fn in_<T>(entry: T, values: set<T>) -> bool
 impl const fn in_<K, V>(entry: K, values: dict<K, V>) -> bool
 impl const fn in_<K, V>(entry: tuple<K, V>, values: dict<K, V>) -> bool
@@ -161,14 +163,17 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
   included. So `has(limits, name)` publishes nothing while its key is not
   valid, whatever the dictionary holds. For a list whose entries take null,
   `in_(entry, values)` does not wait for `entry`, an `i64?` for a
-  `list<i64?>`: it is a null while it is not valid (LIFT-5). `remove` marks a
+  `list<i64?>`: it is a null while it is not valid (LIFT-5). It waits for an
+  `i64` looked for there, which is never a null (COLL-6). `remove` marks a
   `var`, so it is not lifted and is no candidate for a connection (FN-15): a
   call that gives it one rejects (`connection.as_constant`). A key leaves a
   temporal dictionary, and a member a temporal set, by its delta (TYPE-16).
 - **COLL-6.** `entry in values` calls `in_(entry, values)` (the language's
   EXPR-21). For a list it is true exactly where one of the list's entries
   compares equal to `entry` by `==`; for a set, exactly where `entry` is a
-  member. For a
+  member. A list whose entries take null is also asked for a value that
+  takes none, an `i64` in a `list<i64?>`: a null in the list is not equal
+  to it, and only an `i64?` that holds null finds one. For a
   dictionary the key candidate is true exactly where the dictionary has
   `entry` as a key, whatever value it holds. The dictionary-entry
   candidate takes `entry: tuple<K, V>` and is true exactly where the
