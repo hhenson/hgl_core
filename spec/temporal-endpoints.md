@@ -331,7 +331,7 @@ Without the sink, an unused charge is wired out.
   The [endpoint read cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/endpoint_reads.hgl)
   check the read forms and the endpoint binding. The
   [collection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/collection_ticks.hgl)
-  check both reads and a whole read, and the
+  check both reads, a whole read and a struct passed on, and the
   [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/collection_children.hgl)
   an unadmitted read at a constant index, of a field, and of a struct
   whole.
@@ -500,7 +500,14 @@ Without the sink, an unused charge is wired out.
   follower's silence on a repeat. The
   [selector cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/equal_calls.hgl)
   switch between quiet results to check which calls share an endpoint
-  (FN-3). The
+  (FN-3). They also compare calls in
+  [branches](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/branch_alias.hgl),
+  [maps](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/mapped_calls.hgl)
+  and [captures](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/capture_calls.hgl),
+  [function arguments](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/bound_calls.hgl),
+  [pack entries and signals](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/pack_order.hgl)
+  and [lifted date operations](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/payment_dates.hgl).
+  The
   [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/references.hgl)
   cover a read of a `ref` parameter's value and of its `delta_value`, an
   assignment to a part of a `ref` result's `out`, a `signal` parameter

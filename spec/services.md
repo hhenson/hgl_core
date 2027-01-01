@@ -1890,7 +1890,9 @@ position. Then position 0 of `levels` is set to 9. The adaptor's
 `delta<Levels>(levels: delta<list<i64>>(updated: {0: 9}, size_modified: 2))`.
 
 The [channel cases](../tests/conformance/runtime/service_channels.hgl)
-cover the `Pair`, the list and the list in a struct.
+check the list in a struct. Conformance is planned for the `Pair` and for
+the list alone, each under the plain call and under `burst`
+(hgl_core#1081): the compiler does not make these arrivals yet.
 
 ### Fed-back keys and requests
 
