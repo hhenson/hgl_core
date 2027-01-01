@@ -358,6 +358,126 @@ fn map_resultless_fixed_with_a_wrong_key_type(items: list<i64, 2>) {
     map(mapping_rejection_record_text_key, items)
 }
 
+const fn mapping_rejection_text_key_optional(key: str, member: i64?) -> i64 => 1
+
+fn mapping_rejection_record_text_key_optional(key: str, value: i64?) { when {} }
+
+const fn mapping_rejection_nullable_position(key: i64?, member: i64) -> i64 => member
+
+/**
+A map over a growing list injects an `i64` position.
+
+Rules:
+    MAP-6, MAP-9
+
+Status:
+    agreed
+*/
+fn map_positional_with_a_wrong_key_type(items: list<i64>) -> list<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(keyed_callback_with_text_key, items)
+}
+
+/**
+A map over a list of a fixed size injects an `i64` position.
+
+Rules:
+    MAP-6, MAP-9
+
+Status:
+    agreed
+*/
+fn map_fixed_with_a_wrong_key_type(items: list<i64, 2>) -> list<i64, 2> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(keyed_callback_with_text_key, items)
+}
+
+/**
+The same holds of a list of no positions, which starts no child.
+
+Rules:
+    MAP-6, MAP-9
+
+Status:
+    agreed
+*/
+fn map_no_positions_with_a_wrong_key_type(items: list<i64, 0>) -> list<i64, 0> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(keyed_callback_with_text_key, items)
+}
+
+/**
+The position is an `i64`, and a `key` parameter of `i64?` is not its type.
+
+Rules:
+    MAP-6, MAP-9
+
+Status:
+    agreed
+*/
+fn map_fixed_with_a_nullable_key_type(items: list<i64, 2>) -> list<i64, 2> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(mapping_rejection_nullable_position, items)
+}
+
+/**
+A parameter of `T?` leaves the type of a growing list's position as it is.
+
+Rules:
+    MAP-2, MAP-6, MAP-9
+
+Status:
+    agreed
+*/
+fn map_nullable_positional_with_a_wrong_key_type(items: list<i64>) -> list<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(mapping_rejection_text_key_optional, items)
+}
+
+/**
+A parameter of `T?` leaves the type of a fixed list's position as it is.
+
+Rules:
+    MAP-2, MAP-6, MAP-9
+
+Status:
+    agreed
+*/
+fn map_nullable_fixed_with_a_wrong_key_type(items: list<i64, 2>) -> list<i64, 2> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(mapping_rejection_text_key_optional, items)
+}
+
+/**
+A resultless map over a growing list for a parameter of `T?` injects an `i64`
+position.
+
+Rules:
+    MAP-2, MAP-6, MAP-9, MAP-10
+
+Status:
+    agreed
+*/
+fn map_resultless_nullable_positional_with_a_wrong_key_type(items: list<i64>) {
+    # expect-error(operator, "operator.no_candidate")
+    map(mapping_rejection_record_text_key_optional, items)
+}
+
+/**
+A resultless map over a fixed-size list for a parameter of `T?` injects an `i64`
+position.
+
+Rules:
+    MAP-2, MAP-6, MAP-9, MAP-10
+
+Status:
+    agreed
+*/
+fn map_resultless_nullable_fixed_with_a_wrong_key_type(items: list<i64, 2>) {
+    # expect-error(operator, "operator.no_candidate")
+    map(mapping_rejection_record_text_key_optional, items)
+}
+
 /**
 The dictionary key is a connection and cannot bind a `const` parameter.
 

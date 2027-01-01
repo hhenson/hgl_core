@@ -3961,9 +3961,9 @@ export operator any_(values: ...bool) -> bool
 Read an element or entry by index or key: `x[k]` is `getitem_(x, k)`.
 
 Core's read contract covers lists, ordinary tuples, and dictionaries,
-alongside candidates a program declares for its own types. Of a list, a
-dictionary or an ordinary tuple, the brackets and the written
-`getitem_(x, k)` bind core's candidate whatever a program declares
+alongside candidates a program declares for its own types. Of a list, an
+ordinary tuple, a `str`, a `bytes`, a window or a dictionary, the brackets
+and the written `getitem_(x, k)` bind core's candidate whatever a program declares
 (GEN-19d, condition 1), of an ordinary value, of a structural connection
 and of an atomic one. An assignment into a place, `x[k] = v`, calls
 `setitem_` rather than `getitem_`. In a hook, a child of a type with
@@ -4003,8 +4003,9 @@ Ticks:
       connection through the temporal candidate, or lifts the value
       candidate where the type declares none. Core's structural
       candidate selects the child connection without creating a node for
-      an in-bounds constant `list<V, N>`, non-negative constant
-      `list<V>`, or tuple index, and follows the selected child for a
+      an in-bounds constant `list<V, N>` or tuple index, one below zero
+      such as `pair[-1]` included, or a non-negative constant `list<V>`
+      index, and follows the selected child for a
       connection index or key, or a negative constant index on a growing
       `list<V>`. Changing the index from `0` to `-2` on a list of two
       keeps the same position and gives no tick of its own. Keeping

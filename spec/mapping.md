@@ -471,7 +471,12 @@ of `T?`.
 - **MAP-9.** Where `f` has a parameter of the name `key` gives, `"key"`
   unless the call says otherwise, that parameter is the child's key: a
   connection of K, or of `i64` for a position, which publishes once, in
-  the cycle the child starts. No argument is given for it. So an `f` whose
+  the cycle the child starts. No argument is given for it. Over
+  dictionaries, sets and growing lists, an `f` that declares that parameter
+  `const` rejects (`connection.as_constant`). Over lists of a fixed size
+  the position is known where the graph is built, so `const key: i64` takes
+  it. A call that gives no connection selects a value candidate (MAP-11).
+  So an `f` whose
   only parameter is `key: str` has none left for a split argument, and
   `map{key: "k"}(f, wanted)` gives it the members of a `set<str>`. That
   parameter is no `atomic<K>`. A child that asks a service by a struct key
@@ -523,7 +528,10 @@ of `T?`.
   a value (MAP-9). A parameter of a value function is no `atomic` (the
   language's FN-1), so a set is split for a K alone. A split argument that
   lacks the key or the position gives
-  null to a parameter of `T?`. Proposed: at any other parameter the read of
+  null to a parameter of `T?`, also where that parameter has a default: the
+  default stands for an argument that the call leaves out. In a graph it
+  stands for an invalid input too (MAP-8, the language's FN-11).
+  Proposed: at any other parameter the read of
   that entry fails, and the call with it, with the code of a strict read:
   `value.missing_key` for a key, and `value.index_out_of_range` for a position.
   Proposed: no `join`, and no `keys` of a map by key, rejects a call because an

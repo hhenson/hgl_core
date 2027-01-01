@@ -2,7 +2,8 @@
 
 Status: OPS-12, OPS-13, OPS-14, OPS-16 and OPS-17 are agreed, and OPS-15 but for its
 sentences that begin "Proposed:". `hgl/` declares OPS-15's candidates for
-tuples, and none for structs yet (hgl_core#753). It declares OPS-12's
+tuples, and none for structs yet (hgl_core#753). It declares no
+`convert<str>` for a struct yet (OPS-4, OPS-6, hgl-compiler#751). It declares OPS-12's
 default candidates and OPS-14's candidates for lists, tuples, sets,
 dictionaries, concrete structs and values typed as one abstract struct.
 The pinned compiler rejects comparison of a recursive struct holding a list

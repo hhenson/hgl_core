@@ -105,9 +105,9 @@ export operator slice<S, R>{closed: ClosedEnds = .begin}(sequence: S, begin: i64
   likewise all the members it has: any other name rejects (`member.unknown`)
   whatever is declared, and a candidate of `getattr_` or `setattr_` declared
   outside core naming a native type as its first parameter's type rejects
-  where declared (GEN-19c, condition 5). The brackets of a list, a
-  dictionary and an ordinary tuple, and the written `getitem_(x, k)` call on
-  one, bind core's candidate whatever is declared (GEN-19d, condition 1): of
+  where declared (GEN-19c, condition 5). The brackets of a list, an
+  ordinary tuple, a `str`, a `bytes`, a window and a dictionary, and the
+  written `getitem_(x, k)` call on one, bind core's candidate whatever is declared (GEN-19d, condition 1): of
   an ordinary value, of a structural connection and of an atomic one, each as
   GEN-19a has it. Of a hook's child they call none (GEN-19c). A candidate of
   `getitem_` declared outside core that writes one of those types as its

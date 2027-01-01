@@ -298,6 +298,10 @@ Given a `ref` parameter, `modified` observes the reference, not the
 endpoint it designates: a tick of that endpoint does not make the
 parameter modified (the language's TIME-10).
 
+A node cannot ask whether its own result ticked: in a handler's condition
+or body and in `stop`, `modified` of `out` or of a place in it rejects with
+`out.tick_read`, also where the result is a `ref`.
+
 `start` gives no temporal input to `modified`: it runs before any input has a
 value (the language's TIME-5).
 
@@ -428,7 +432,15 @@ value that left a window with `removed_value`.
 
 A `ref` parameter, a child of one, and `out` of a `ref` result are not
 given to `delta_value`: the read rejects with `ref.read` (the language's
-FN-16).
+FN-16). Of any other result, `delta_value` of `out` or of a place in it
+rejects with `out.tick_read` in a handler's condition or body and in `stop`.
+
+A struct's delta names in `removed` the fields that lost their value, and a
+tuple's the positions. In a delta that a program writes, a constant name
+that is no field rejects with `member.unknown`, and a constant position
+outside the tuple with `delta.index_bounds`. One made as the program runs
+fails the write that publishes the delta, with `value.no_field` or
+`value.index_out_of_range`.
 
 `start` gives no temporal input to `delta_value`: it runs before any input has a
 value (the language's TIME-5).
@@ -532,8 +544,9 @@ error. The read requires a `result<V, error>` place. A `V` or a
 For a window of a nullable `V` the value is the `V` itself, a null
 included. A window that is a child of a `ref` parameter, or of `out` of
 a `ref` result, is not given to `removed_value`: the read rejects with
-`ref.read` (the language's FN-16). The value that arrived is
-`delta_value`.
+`ref.read` (the language's FN-16). Of any other result, a window that is
+`out` or a place in it rejects with `out.tick_read` in a handler's condition
+or body and in `stop`. The value that arrived is `delta_value`.
 
 `start` gives no temporal input to `removed_value`: it runs before any input has a
 value (the language's TIME-5).

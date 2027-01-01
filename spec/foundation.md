@@ -72,13 +72,15 @@ proposed. Core is defined by this charter and the contracts the
      body asks for the candidate the instance selects, a program's
      included.
 
-  Brackets on a list, a dictionary or a tuple, and a dot on a struct, are
-  the language's and need none of the four ways: a read or an assignment
-  through one binds core's candidate whatever a program declares, but for
-  a read of a hook's child, which calls none (GEN-19c), and a
-  program's candidate of `getitem_` or `setitem_` for a list, a dictionary
-  or a tuple, or of `getattr_` or `setattr_` for a struct, rejects where
-  declared (GEN-19d; GEN-19, condition 6; GEN-20, condition 4). A read
+  Brackets on a list, a tuple, a `str`, a `bytes`, a window or a
+  dictionary, and a dot on a struct, are the language's and need none of
+  the four ways: a read or an assignment through one binds core's candidate
+  whatever a program declares, but for a read of a hook's child, which
+  calls none (GEN-19c). An element of a `str`, a `bytes` or a window is
+  read-only (GEN-20b). A program's candidate of `getitem_` or `setitem_`
+  for one of those six types, or of `getattr_` or `setattr_` for a struct,
+  rejects where declared (GEN-19d; GEN-19, conditions 6 and 7; GEN-20,
+  condition 4). A read
   through a `T?` or a `result` of one of those is closed in the same way,
   by brackets or `getitem_` called by name (`maybe[0]` and
   `getitem_(maybe, 0)` for a `list<i64>?`), and by a dot or `getattr_`
@@ -86,7 +88,7 @@ proposed. Core is defined by this charter and the contracts the
   parameter's type is a type parameter alone
   (`impl const fn getitem_<C>(container: C, key: i64)`) is none for it,
   and a candidate declared outside core of `getitem_` for the `T?` or
-  `result` of a list, a dictionary or a tuple, or of `getattr_` for that
+  `result` of one of those six types, or of `getattr_` for that
   of a struct, an `error` or a native type, rejects where declared
   (GEN-19e, conditions 1 and 4-6). An assignment through a place that
   holds the `T?` of one of those is closed in the same way: it is the
