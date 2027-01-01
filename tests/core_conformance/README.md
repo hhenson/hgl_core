@@ -65,7 +65,7 @@ source is `hgl/`.
 | `store_put_does_nothing` | Isolated module (`core_conformance.store_put_does_nothing`) checking an eval's recording with a module-level `put` of a recording of its own enum that writes nothing |
 | `logging_names` | Isolated module (`core_conformance.logging_names`) checking that a module can declare its own `log` beside `log_message` |
 | `window_conversion` | A window made of a stream by `convert`: each place it is given, ticks and durations, equal values and nulls, whole structs, tuples and collections, a list with a gap, an optional field, and a branch's and a child's start |
-| `value_filters` | `ok_value`, `err_value` and `not_null`: what each drops, a value kept through a drop, a withdrawn input, a null inside a success and errors of another type |
+| `value_filters` | `ok_value`, `err_value` and `not_null`: what each drops, a value kept through a drop, a withdrawn input, a null inside a success, errors of another type and vacant list positions. The nullable list trace is a `no-run` example (hgl-compiler#2587). |
 | `zoned_datetimes` | A duration added to a zoned datetime, equality and comparison by instant and zone or as UTC, both ends of the instant range, an elapsed hour across London's repeated hour, and a skipped local time |
 
 Run `hgl test hgl tests/core_conformance --target hgraph --test-path tests/core_conformance`

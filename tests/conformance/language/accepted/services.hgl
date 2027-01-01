@@ -1,0 +1,121 @@
+module conformance.language.accepted part services
+
+struct ServicePair {
+    a: i64
+    b: i64
+}
+
+channel svc_sink(send: i64)
+channel svc_wire(send: i64) -> i64
+channel svc_pairs(send: i64) -> ServicePair
+channel svc_lists() -> atomic<list<i64>>
+subscribe svc_held(status: str) -> i64
+feed svc_input() -> i64
+feed svc_count() -> i64
+
+const fn svc_link(sent: i64) -> result<channel_status, error> => ok(.connecting)
+
+adaptor svc_echo serves svc_wire, svc_sink {
+    svc_wire = svc_wire.send
+    svc_wire.status = svc_link(svc_wire.send)
+    svc_sink.status = svc_link(svc_sink.send)
+}
+
+/**
+A subscription can name its key status. An output and its status can
+coexist, and a sink can assign just its status.
+
+Rules:
+    SVC-2, SVC-9, SVC-14, SVC-32, SVC-38, SVC-48, SVC-49
+
+Status:
+    agreed
+*/
+test status_can_be_the_only_assignment_for_a_sink {
+    bind svc_echo
+    assert true
+}
+
+adaptor svc_batches serves svc_count {
+    let again = svc_input() > 0
+    let reset_pair = ServicePair(a: svc_input(), b: 2)
+    let numbers: atomic<list<i64>> = burst(svc_wire{reset: again}(7))
+    let pairs: atomic<list<delta<ServicePair>>> = burst(svc_pairs{reset: reset_pair}(7))
+    let lists: atomic<list<list<i64>>> = burst(svc_lists())
+    svc_sink(7)
+    svc_count = 1
+}
+
+/**
+Both a boolean and a struct can reset a call. A burst holds scalar
+values, struct deltas or unwrapped atomic lists.
+
+Rules:
+    SVC-13, SVC-14, SVC-16, SVC-41, SVC-47
+
+Status:
+    agreed
+*/
+test channel_reset_and_burst_types_are_inferred {
+    assert true
+}
+
+channel svc_generic<T>(send: T) -> T
+adaptor svc_generic_echo<T> serves svc_generic<T> {
+    svc_generic = svc_generic.send
+}
+native adaptor svc_socket{host: str} serves svc_wire
+
+/**
+The path selects a concrete generic binding. Queue limits belong on
+the native binding and the host option belongs to the adaptor.
+
+Rules:
+    SVC-3, SVC-11, SVC-15, SVC-20, SVC-30, SVC-35, SVC-44
+
+Status:
+    agreed
+*/
+test generic_and_native_channel_bindings {
+    bind svc_generic_echo<i64> at "numbers"
+    bind{max_pending: 8, max_status_pending: 3} svc_socket{host: "example"}
+    assert true
+}
+
+subscribe svc_by_pair(key: atomic<ServicePair>) -> i64
+subscribe svc_by_field(key: atomic<ServicePair> with key {.a}) -> i64
+subscribe svc_by_tuple(key: atomic<tuple<str, ServicePair with key {.a}>>) -> i64
+request svc_sum{timeout: duration = 1s}(pair: atomic<ServicePair>) -> response<atomic<ServicePair>, i64>
+request svc_price{timeout: duration = 1s}(price: f64) -> response<f64, i64>
+
+/**
+A subscription can use an atomic composite or selected parts of it.
+Requests can also carry floating point values.
+
+Rules:
+    SVC-2, SVC-6, SVC-7, SVC-42
+
+Status:
+    agreed
+*/
+test service_atomic_argument_types {
+    assert true
+}
+
+subscribe svc_symbol(symbol: str) -> i64
+
+fn svc_prices(symbols: list<str>) -> list<i64> =>
+    map(svc_symbol{path: "exchange"}, symbols)
+
+/**
+A qualified service instance fits a temporal function parameter.
+
+Rules:
+    SVC-3, SVC-5
+
+Status:
+    agreed
+*/
+test service_path_is_fixed_at_the_reference {
+    assert true
+}

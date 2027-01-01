@@ -980,3 +980,73 @@ Status:
 test generic_nullable_whole_list_read {
     assert eval observe_list(step: [0, 1, 2]) == [false, true, false]
 }
+
+const fn total_or_error(xs: result<list<i64>, error>) -> str {
+    if is_ok(xs) { return convert<str>(sum_readings(xs.value)) }
+    let code = xs.error.code
+    if code == null { return "no code" }
+    return code
+}
+
+const fn total_or_missing(xs: list<i64>?) -> i64 {
+    if xs == null { return -1 }
+    return sum_readings(xs)
+}
+
+fn pack_result(parts: ...list<i64>) -> str {
+    when { return total_or_error(parts[0]) }
+}
+
+fn pack_nullable(parts: ...list<i64>) -> i64 {
+    when { return total_or_missing(parts[0]) }
+}
+
+fn pack_plain(parts: ...list<i64>) -> i64 {
+    when { return sum_readings(parts[0]) }
+}
+
+fn packed_outcome(step: i64) -> str => pack_result(publish_list(step))
+fn packed_optional(step: i64) -> i64 => pack_nullable(publish_list(step))
+fn packed_required(step: i64) -> i64 => pack_plain(publish_list(step))
+
+/**
+A result parameter receives the list, the error for a gap, then the complete list.
+
+Rules:
+    ERR-14, TIME-1, FN-19
+
+Status:
+    agreed
+*/
+test a_pack_entry_passed_to_a_result_parameter {
+    assert eval packed_outcome(step: [0, 1, 2]) == ["1", "value.unset_read", "8"]
+}
+
+/**
+A nullable parameter receives null while position 1 is missing.
+
+Rules:
+    ERR-14, TIME-1, FN-19
+
+Status:
+    agreed
+*/
+test a_pack_entry_passed_to_a_nullable_parameter {
+    assert eval packed_optional(step: [0, 1, 2]) == [1, -1, 8]
+}
+
+/**
+A parameter requiring the list reads the first publication and fails on the gap.
+
+Rules:
+    ERR-14, TIME-1, FN-19, TST-10
+
+Status:
+    agreed
+*/
+test a_pack_entry_passed_to_a_required_parameter {
+    assert eval packed_required(step: [0]) == [1]
+    assert raises("value.unset_read") {
+        eval packed_required(step: [0, 1])
+    }
+}

@@ -1,0 +1,84 @@
+module core_conformance part lifted_patterns
+
+const fn formatted_value(const pattern: str, value: i64) -> str =>
+    format(pattern, value)
+
+fn currency_pair(value: i64) -> str =>
+    formatted_value("USD {}", value) + "|" + formatted_value("EUR {:04}", value)
+
+/**
+The same price gets two formats. Repeating the price publishes both again.
+
+Rules:
+    FN-6, FMT-3, FMT-4
+
+Status:
+    agreed
+*/
+test each_lifted_call_keeps_its_format {
+    assert eval currency_pair([7, 8, 8]) ==
+        ["USD 7|EUR 0007", "USD 8|EUR 0008", "USD 8|EUR 0008"]
+}
+
+const fn formatted_quantity<...As, ...Ks>(const pattern: str, args: ...As, labels: ...{Ks}) -> str =>
+    format(pattern, ...args, ...labels)
+
+fn labelled_quantity(quantity: i64, unit: str, const pattern: str) -> str =>
+    formatted_quantity(pattern, quantity, label: unit)
+
+/**
+Either pack can arrive first. A new label uses the last quantity.
+
+Rules:
+    FN-6, FN-8, FMT-2, FMT-3, LIFT-4
+
+Status:
+    agreed
+*/
+test a_lifted_call_forwards_both_packs {
+    assert eval labelled_quantity([7, _, _], [_, "kg", "g"], "{label} {}") ==
+        [_, "kg 7", "g 7"]
+    assert eval labelled_quantity([_, 7, _], ["kg", _, "g"], "{:03} {label}") ==
+        [_, "007 kg", "007 g"]
+}
+
+const fn pattern_line(const pattern: str, values: list<i64>, day: date) {
+    debug_print(pattern, values, asof: day)
+}
+
+fn dated_prices(values: list<i64>, day: date, const pattern: str) -> date {
+    pattern_line(pattern, values, day)
+    return day
+}
+
+/**
+The date passes through immediately. Printing waits for prices and writes
+the whole list after a change to one position or to the day.
+
+Rules:
+    FN-6, FN-12, DBG-3, FMT-5, LIFT-4
+
+Status:
+    agreed
+*/
+test a_lifted_sink_prints_whole_values {
+    assert eval dated_prices(
+        values: [_, [7, 8], delta<list<i64>>(updated: {1: 9}), _],
+        day: [@2026-01-05, _, _, @2026-01-06], pattern: "{} on {asof:%d}"
+    ) == [@2026-01-05, _, _, @2026-01-06]
+}
+
+/**
+Each publication of the same date prints 06 Jan before the held list.
+
+Rules:
+    FN-6, DBG-3, FMT-3, FMT-4
+
+Status:
+    agreed
+*/
+test a_lifted_sink_uses_the_callers_pattern {
+    assert eval dated_prices(
+        values: [[7], _, _], day: [@2026-01-06, _, @2026-01-06], pattern: "{asof:%d} Jan {}"
+    ) == [@2026-01-06, _, @2026-01-06]
+}

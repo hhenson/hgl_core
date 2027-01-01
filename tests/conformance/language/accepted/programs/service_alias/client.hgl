@@ -1,0 +1,38 @@
+module conformance.service_alias.client
+
+use conformance.service_alias.market as market
+
+const fn link(sent: i64) -> result<channel_status, error> => ok(.connected)
+
+adaptor receiver serves market::ticks {
+    let ticks = 1
+    let wire = 7
+    market::ticks = market::wire(wire) + ticks
+}
+
+adaptor relay serves market::wire {
+    market::wire = market::wire{path: "upstream"}(market::wire.send)
+    let upstream: channel_status = market::wire.status
+    market::wire.status = link(market::wire.send)
+}
+
+adaptor echo serves market::wire {
+    market::wire = market::wire.send
+}
+
+/**
+Qualified names leave both short names free. The relay reads the upstream
+status and assigns the status of the instance it serves.
+
+Rules:
+    SVC-3, SVC-12, SVC-43, SVC-48, SVC-49
+
+Status:
+    agreed
+*/
+test qualified_channel_status_belongs_to_each_instance {
+    bind receiver
+    bind relay
+    bind echo at "upstream"
+    assert true
+}
