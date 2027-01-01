@@ -2,8 +2,9 @@
 
 Status: OPS-12, OPS-13, OPS-14, OPS-16 and OPS-17 are agreed, and OPS-15 but for its
 sentences that begin "Proposed:". `hgl/` declares OPS-15's candidates for
-tuples, and none for structs yet (hgl_core#753). It declares OPS-12's
-default candidates, OPS-14's collection and struct comparisons and
+tuples, and none for structs yet (hgl_core#753). It declares no
+`convert<str>` for a struct yet (OPS-4, OPS-6, hgl-compiler#751). It declares
+OPS-12's default candidates, OPS-14's collection and struct comparisons and
 OPS-2's comparison of zoned datetimes. The pinned compiler rejects the
 default comparison of a struct holding a list of itself (hgl_core#993).
 The language's GEN-43 to GEN-47 came with commit dd17fe1c1702 of hgl_spec.

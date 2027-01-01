@@ -1,0 +1,112 @@
+module conformance.runtime part leaving_by_key
+
+# The expected price comes from a separate input. Zero checks absence,
+# a positive amount checks a tick, and a negative amount checks a quiet
+# price sampled by this child at 1us. A failed check reads an absent key.
+fn tally(key: i64, a: i64, want: i64) -> i64 {
+    inject clock, global_state
+    state visits: i64 = 0
+    when valid([]) {
+        visits += 1
+        return visits
+    }
+    stop {
+        if is_active(a) { let bad: i64 = get(global_state, "price active at stop") }
+        if valid(want) {
+            if want == 0 {
+                if valid(a) || modified(a) || last_modified(a) != null {
+                    let bad: i64 = get(global_state, "stale")
+                }
+            } else if valid(a) {
+                let move: i64? = delta_value(a)
+                if want < 0 {
+                    if a != -want || modified(a) || move != null || last_modified(a) != earliest_start + 1us {
+                        let bad: i64 = get(global_state, "lost sample")
+                    }
+                } else {
+                    if a != want || move != want { let bad: i64 = get(global_state, "wrong price") }
+                    if !modified(a) || last_modified(a) != clock.evaluation_time {
+                        let bad: i64 = get(global_state, "wrong time")
+                    }
+                }
+            } else { let bad: i64 = get(global_state, "missed price") }
+        } else { let bad: i64 = get(global_state, "missed check") }
+    }
+}
+
+fn watch_entry(live: set<i64>, prices: dict<i64, i64>, want: i64) -> i64 =>
+    map{keys: live}(tally, prices, want)[1]
+
+/**
+The key leaves as the first price arrives, the only price leaves,
+a new price replaces the old one or the book stays empty.
+
+Rules:
+    MAP-2, MAP-5, MAP-7, MAP-8, TIME-5, END-2, END-3, END-4, END-6
+
+Status:
+    agreed
+*/
+test price_and_key_change_together {
+    assert eval watch_entry(live: [{1,}, delta<set<i64>>(removed: {1,})],
+        prices: [{:}, {1: 9}], want: [_, 9]) == [1]
+    assert eval watch_entry(live: [{1,}, delta<set<i64>>(removed: {1,})],
+        prices: [{1: 7}, delta<dict<i64, i64>>(removed: {1,})], want: [_, 0]) == [1]
+    assert eval watch_entry(live: [{1,}, delta<set<i64>>(removed: {1,})],
+        prices: [{1: 7}, {1: 9}], want: [_, 9]) == [1]
+    assert eval watch_entry(live: [{1,}, delta<set<i64>>(removed: {1,})],
+        prices: [{:}, _], want: [_, 0]) == [1]
+}
+
+/**
+The same changes wake a child that stays selected.
+
+Rules:
+    MAP-2, MAP-5, MAP-7, MAP-8, TIME-5, END-2, END-3, END-4, END-6
+
+Status:
+    agreed
+*/
+test a_change_with_the_key_still_selected {
+    assert eval watch_entry(live: [{1,}], prices: [{:}, {1: 9}], want: [_, 9]) == [1, 2]
+    assert eval watch_entry(live: [{1,}], prices: [{1: 7}, delta<dict<i64, i64>>(removed: {1,})],
+        want: [_, 0]) == [1, 2]
+}
+
+/**
+The producer publishes at 0us. The child samples at 1us. Check
+shutdown at entry, removal and shutdown after a quiet cycle, and
+a repeat of the same amount during removal.
+
+Rules:
+    MAP-2, MAP-5, MAP-7, MAP-8, TIME-5, END-2, END-3, END-6, CTRL-2
+
+Status:
+    agreed
+*/
+test the_price_keeps_its_sample_time {
+    assert eval watch_entry(live: [_, {1,}], prices: [{1: 7}], want: [_, 7]) == [_, 1]
+    assert eval watch_entry(live: [_, {1,}, delta<set<i64>>(removed: {1,})],
+        prices: [{1: 7}], want: [_, _, -7]) == [_, 1]
+    assert eval watch_entry(live: [_, {1,}], prices: [{1: 7}], want: [_, _, -7]) == [_, 1, 2]
+    assert eval watch_entry(live: [_, {1,}, delta<set<i64>>(removed: {1,})],
+        prices: [{1: 7}, _, {1: 7}], want: [_, _, 7]) == [_, 1]
+}
+
+/**
+The count restarts on re-entry. Check the new child at shutdown
+and when a first price arrives during its own removal.
+
+Rules:
+    MAP-2, MAP-5, MAP-7, MAP-8, TIME-5, END-2, END-3, END-4, END-6
+
+Status:
+    agreed
+*/
+test a_returning_key_starts_afresh {
+    assert eval watch_entry(live: [{1,}, delta<set<i64>>(removed: {1,}), {1,}],
+        prices: [{1: 7}, delta<dict<i64, i64>>(removed: {1,}), {1: 8}], want: [_, 0, 8]) == [1, _, 1]
+    assert eval watch_entry(live: [{1,}, delta<set<i64>>(removed: {1,}), {1,}, delta<set<i64>>(removed: {1,})],
+        prices: [{1: 7}, {1: 8}, delta<dict<i64, i64>>(removed: {1,}), {1: 9}],
+        want: [_, 8, _, 9]) == [1, _, 1]
+}
