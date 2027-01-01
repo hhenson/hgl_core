@@ -157,3 +157,27 @@ Status:
 test an_option_only_the_value_candidate_declares_selects_it_lifted {
     assert eval r8_upper_mark(count: [1]) == ["value"]
 }
+
+operator a2_bump<T>(value: T) -> i64
+impl const fn a2_bump(var value: i64) -> i64 {
+    value += 1
+    return 1
+}
+impl const fn a2_bump<T>(value: T) -> i64 => 2
+
+fn a2_wired(count: i64) -> i64 => a2_bump(count)
+
+/**
+A2 drops a value candidate that marks a parameter `var` where an argument is a
+connection, before any is ranked. The first candidate is the concrete one, and
+the call still selects the generic one and lifts it.
+
+Rules:
+    GEN-5, FN-15, FN-6
+
+Status:
+    agreed
+*/
+test a_var_candidate_is_none_for_a_connection {
+    assert eval a2_wired(count: [5, _, 7]) == [2, _, 2]
+}
