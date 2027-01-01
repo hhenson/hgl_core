@@ -2785,7 +2785,9 @@ itself: for a `T?` or a `result`, and for a list, a tuple or a concrete
 struct with a part that has no `compare_`. Of any other list, tuple or
 dictionary it passes over the program's `compare_` and compares part by part.
 It does not reject two sets that stand alone, and compares them, as it does
-a set that is a part, by their `==`, the program's included.
+a set that is a part, by their `==`, the program's included. Two `result`
+values that stand alone and whose `compare_` is the program's are read as what
+they hold, where that takes a tolerance, and a failure is raised (ERR-15).
 
 Rejected for now, alone and as an element, a position, a field, a
 dictionary's value or what a `T?` or a `result` holds: a concrete struct

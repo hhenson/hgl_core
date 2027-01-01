@@ -367,6 +367,27 @@ test a_wrapper_or_collection_with_its_own_comparison_is_given_no_tolerance {
 }
 
 /**
+Two results that a program declares a `compare_` for, and that hold a type which
+takes a tolerance, are read for what they hold, and that is compared.
+
+By the program's `compare_` two of one `id` are equal and two of different `id`
+are not. With a tolerance each field decides, `id` and `size` alike.
+
+Rules:
+    OPS-18, ERR-15
+
+Status:
+    agreed
+*/
+test results_with_their_own_comparison_are_read_for_a_tolerance {
+    let seen: result<Lot, error> = ok(Lot(id: 1, size: 1.0, note: null))
+    let resized: result<Lot, error> = ok(Lot(id: 1, size: 9.0, note: null))
+    let other: result<Lot, error> = ok(Lot(id: 2, size: 1.0, note: null))
+    assert seen == resized && seen != other
+    assert seen !={abs: 0.25} resized && seen =={abs: 5.0} other
+}
+
+/**
 A tolerance that is negative or not finite fails where no pair of numbers is
 compared: for two empty lists, for two of different lengths and for two of text.
 

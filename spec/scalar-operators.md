@@ -503,7 +503,11 @@ owns symbol syntax, precedence, and phase checking. An instant is a
      language's GEN-43), and a tolerance does not configure `<=>` (NUM-7). So
      two values of a type whose `==` is a program's `compare_` take no
      tolerance (`operator.no_candidate`), and as a part of another value they
-     compare by that `==`, which is given none.
+     compare by that `==`, which is given none. Two such `result`
+     values that stand alone, and are no connections, are then read, as any
+     operand is that no candidate takes whole (the language's ERR-15): where the
+     type they hold takes a tolerance, what they hold is compared, and a failure
+     is raised.
   5. A tolerance that NUM-4 refuses fails with `numeric.invalid_tolerance`
      also where no two numbers are compared, as for two empty lists.
   6. `!=` is the complement of `==` with the same options. A call with neither
@@ -979,6 +983,6 @@ Deliberate source rejections under OPS-18 (`operator.no_candidate`):
 - `a !={rel: 0.25} b` for two values of a struct with a `compare_` of its own
   (`conformance.language.rejected::an_own_comparison_takes_no_tolerance`).
 - `a =={abs: 0.25} b` for two values of a `result` or of a `T?` type that a
-  program declares a `compare_` for
+  program declares a `compare_` for, where the type held takes no tolerance
   (`conformance.language.rejected::a_result_with_its_own_comparison_takes_no_tolerance`,
   `conformance.language.rejected::a_nullable_with_its_own_comparison_takes_no_tolerance`).
