@@ -102,6 +102,9 @@ impl const fn parts_within<T, E>(
     return part_within(abs, rel, lhs.error, rhs.error)
 }
 
+# Only a struct with no `compare_`. Of one that has it, no requirement says
+# whether it is core's, by fields, or the program's, which takes no tolerance
+# (hgl_core#1010).
 impl const fn parts_within<S>(abs: f64, rel: f64, lhs: S, rhs: S) -> bool
     requires S in struct && !compare_(S, S)
         && each T in field_types(S) { part_within(f64, f64, T, T) -> bool } {
@@ -128,10 +131,9 @@ impl const fn part_within<T>(abs: f64, rel: f64, lhs: T, rhs: T) -> bool
 
 # Named only in the requirements above: the types whose values hold others. One
 # that `parts_within` does not take is rejected, and never compared exactly: a
-# value typed as an abstract struct, an `any`, and what holds one. A struct with
-# a `compare_` is none of them: core declares no `compare_` of a concrete struct
-# (hgl_core#957), so it is the program's. Each candidate gives its operand's
-# type, which leaves out a type only widened to a `T?` or an `any` (GEN-16c).
+# value typed as an abstract struct, an `any`, a struct whose `compare_` may be
+# core's, and what holds one. Each candidate gives its operand's type, which
+# leaves out a type only widened to a `T?` or an `any` (GEN-16c).
 operator has_parts<T>(value: T) -> T
 
 impl const fn has_parts<T>(value: list<T>) -> list<T> => value
@@ -142,10 +144,18 @@ impl const fn has_parts<K, V>(value: dict<K, V>) -> dict<K, V> => value
 impl const fn has_parts<T>(value: T?) -> T? => value
 impl const fn has_parts<T, E>(value: result<T, E>) -> result<T, E> => value
 impl const fn has_parts<S>(value: S) -> S
-    requires S in struct && !compare_(S, S) => value
+    requires S in struct && !compared_by_program(S) -> S => value
 impl const fn has_parts<S>(value: S) -> S
     requires S in abstract struct => value
 impl const fn has_parts(value: any) -> any => value
+
+# Named only in the requirement above: a struct whose `compare_` is surely the
+# program's, since core's own asks one of every field (OPS-14).
+operator compared_by_program<S>(value: S) -> S
+
+impl const fn compared_by_program<S>(value: S) -> S
+    requires S in struct && compare_(S, S) -> CmpResult
+        && !each T in field_types(S) { compare_(T, T) -> CmpResult } => value
 
 # Named only in the requirements above.
 operator two_lists<L, R>(lhs: L, rhs: R) -> bool

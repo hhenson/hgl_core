@@ -15,6 +15,7 @@ struct Station {
 # Two are equal where their whole parts are, whatever a tolerance says.
 struct Rounded {
     value: f64
+    note: str?
 }
 
 impl const fn compare_(lhs: Rounded, rhs: Rounded) -> CmpResult =>
@@ -290,10 +291,10 @@ Status:
     agreed
 */
 test a_part_with_its_own_comparison_is_given_no_tolerance {
-    let low = Rounded(value: 1.25)
-    let same = Rounded(value: 1.75)
-    let under = Rounded(value: 1.875)
-    let over = Rounded(value: 2.0)
+    let low = Rounded(value: 1.25, note: null)
+    let same = Rounded(value: 1.75, note: null)
+    let under = Rounded(value: 1.875, note: null)
+    let over = Rounded(value: 2.0, note: null)
     assert [low] =={abs: 0.125} [same]
     assert [under] !={abs: 0.5} [over]
     assert (low, 1.0) =={abs: 0.125} (same, 1.125)

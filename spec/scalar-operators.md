@@ -4,12 +4,15 @@ Status: OPS-12, OPS-13, OPS-14 and OPS-16 to OPS-18 are agreed, and OPS-15 but f
 sentences that begin "Proposed:". `hgl/` declares OPS-15's candidates for
 tuples, and none for structs yet (hgl_core#753). It declares OPS-12's
 default candidates and OPS-14's candidates for lists, tuples, sets,
-dictionaries and two values typed as one abstract struct; it does not yet
-declare the one for two values of one concrete struct (hgl_core#957), the
-`compare_` of two zoned datetimes (OPS-2), whose `==` it declares directly, or
-what the order of a list and of a tuple rests on (hgl_core#967). Of OPS-18 it
-declares no candidate for two values typed as one abstract struct, for an `any`,
-or for what holds either, and rejects them (`operator.no_candidate`). It takes a
+dictionaries, concrete structs and values typed as one abstract struct.
+The pinned compiler rejects comparison of a recursive struct holding a list
+of itself (hgl_core#993).
+It declares `==` directly for two zoned datetimes (OPS-2). Their
+`compare_` and the order requirements for lists and tuples await
+hgl_core#967. Of OPS-18 it takes two values of one concrete struct only where a
+field has no `compare_`, a `T?` among them (hgl_core#1010). It has no candidate
+for two values typed as one abstract struct or for an `any` (hgl_core#1009). It
+rejects all of these, and what holds one (`operator.no_candidate`). It takes a
 list, a tuple, a dictionary, a `T?` and a `result` part by part also where a
 program declares a `compare_` for that type (hgl_core#1009). The language's
 GEN-43 to GEN-47 came with commit dd17fe1c1702 of hgl_spec. Agreed operator
@@ -743,9 +746,8 @@ that NaN. A `Tagged<i64>` is no `Tagged<f64>`, so the two are `unordered`
 Executable conformance is planned.
 
 Accepted illustration of the order of values that hold others (OPS-14),
-a fragment with `Point` as above. Lists, tuples, sets and dictionaries are
-covered by `core_conformance`'s part `collection_order`; the line of `Point`
-waits on the candidate for a concrete struct:
+a fragment with `Point` as above. See the `collection_order` and
+`struct_order` parts of `core_conformance`:
 
 ```hgl
 test collection_order {

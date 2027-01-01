@@ -435,17 +435,7 @@
           "}",
           ""
         ]
-      },
-      "unsupported": "OPS-14 / hgl_core#957: core does not yet declare the order of two values of one concrete struct.",
-      "diagnostics": [
-        {
-          "code": "operator.no_candidate",
-          "line": 11
-        }
-      ],
-      "supported_excludes": [
-        11
-      ]
+      }
     },
     "spec/scalar-operators.md#6": {
       "scope": {
