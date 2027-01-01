@@ -1,0 +1,214 @@
+module conformance.language.rejected part own_result
+
+# TIME-7, TIME-9: writes of a result that its own evaluation has invalidated,
+# and reads of a result where it has no value or no tick to read.
+
+struct OwnSides {
+    bid: f64
+    ask: f64
+}
+
+/**
+A write that every path reaches after `invalidate(out)` is rejected.
+
+Rules:
+    TIME-7
+
+Status:
+    agreed
+*/
+fn write_after_clearing(step: i64) -> i64 {
+    inject out
+    when {
+        invalidate(out)
+        # expect-error(phase, "out.write_after_invalidate")
+        out = step
+    }
+}
+
+/**
+A `return` of a `ref` parameter after `invalidate(out)` is a write, whatever the parameter holds.
+Even the empty designation gives the result a value.
+
+Rules:
+    TIME-7, FN-16, TIME-10
+
+Status:
+    agreed
+*/
+fn designation_after_clearing(step: i64, ref low: i64) -> ref i64 {
+    inject out
+    when modified(step) {
+        invalidate(out)
+        # expect-error(phase, "out.write_after_invalidate")
+        return low
+    }
+}
+
+/**
+After `invalidate(out.bid)`, a write of that field is rejected.
+
+Rules:
+    TIME-7
+
+Status:
+    agreed
+*/
+fn field_after_clearing_it(step: f64) -> OwnSides {
+    inject out
+    when {
+        invalidate(out.bid)
+        # expect-error(phase, "out.write_after_invalidate")
+        out.bid = step
+    }
+}
+
+/**
+After `invalidate(out.bid)`, a complete value of the whole gives the field one and is rejected.
+
+Rules:
+    TIME-7
+
+Status:
+    agreed
+*/
+fn whole_after_clearing_a_field(step: f64) -> OwnSides {
+    inject out
+    when {
+        invalidate(out.bid)
+        # expect-error(phase, "out.write_after_invalidate")
+        out = OwnSides(bid: step, ask: 1.0)
+    }
+}
+
+/**
+A delta of a set gives an invalidated result a value, though it only removes.
+It would make the set valid and empty.
+
+Rules:
+    TIME-7, TYPE-16
+
+Status:
+    agreed
+*/
+fn set_removal_after_clearing(step: i64) -> set<i64> {
+    inject out
+    when {
+        invalidate(out)
+        # expect-error(phase, "out.write_after_invalidate")
+        out = delta<set<i64>>(removed: {1,})
+    }
+}
+
+/**
+`start` does not write `out`.
+
+Rules:
+    TIME-7
+
+Status:
+    agreed
+*/
+fn result_written_in_start(value: i64) -> i64 {
+    inject out
+    start {
+        # expect-error(phase, "out.lifecycle")
+        out = 1
+    }
+    when { return value }
+}
+
+/**
+`start` does not read `out`.
+
+Rules:
+    TIME-7
+
+Status:
+    agreed
+*/
+fn result_read_in_start(value: i64) -> i64 {
+    inject out
+    state first: i64 = 0
+    start {
+        # expect-error(phase, "out.lifecycle")
+        first = out
+    }
+    when { return value }
+}
+
+/**
+`modified` is not asked of a node's own result, which has no tick until the evaluation ends.
+
+Rules:
+    TIME-9
+
+Status:
+    agreed
+*/
+fn own_result_asked_modified(step: i64) -> dict<i64, i64> {
+    inject out
+    when {
+        out = delta<dict<i64, i64>>(updated: {8: step})
+        # expect-error(phase, "out.tick_read")
+        if modified(out) { out = delta<dict<i64, i64>>(removed: {8,}) }
+    }
+}
+
+/**
+`delta_value` is not read of a node's own result.
+
+Rules:
+    TIME-9
+
+Status:
+    agreed
+*/
+fn own_delta_read(step: i64) -> dict<i64, i64> {
+    inject out
+    when {
+        out = delta<dict<i64, i64>>(updated: {8: step})
+        # expect-error(phase, "out.tick_read")
+        return delta_value(out)
+    }
+}
+
+struct OwnPrices {
+    bid: i64
+    prices: rolling_window<i64, 2>
+}
+
+/**
+`removed_value` of a window in a node's own result is a read of its tick.
+The `result` place admits the read of any other window.
+
+Rules:
+    TIME-9, TYPE-11
+
+Status:
+    agreed
+*/
+fn own_departure_read(step: i64) -> OwnPrices {
+    inject out
+    when {
+        # expect-error(phase, "out.tick_read")
+        let old: result<i64, error> = removed_value(out.prices)
+    }
+}
+
+/**
+`removed_value` of a window in a `ref` parameter is a read of what it designates.
+
+Rules:
+    FN-16, TIME-9
+
+Status:
+    agreed
+*/
+fn designated_departure_read(step: i64, ref low: OwnPrices) -> i64 {
+    when modified(step) {
+        # expect-error(phase, "ref.read")
+        let old: result<i64, error> = removed_value(low.prices)
+        return step
+    }
+}
