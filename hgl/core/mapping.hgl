@@ -88,7 +88,8 @@ lists whose sizes can change, they may run at the same time.
 
 In value code it maps ordinary collections by the same forms, and `f` is a value
 function that gives a result. A split argument that lacks a key or a position
-gives null to a parameter of `T?`, and fails the call at any other.
+gives null to a parameter of `T?`, one with a default included, and fails the
+call at any other.
 
 Type Args:
     R: The child's result type.
@@ -136,7 +137,7 @@ Validity:
 
 Raises:
     - `operator.no_candidate`: No argument splits, the split arguments have incompatible collection types, or the child's key parameter has the wrong type.
-    - `connection.as_constant`: In a graph, the child declares its injected key or position `const`.
+    - `connection.as_constant`: In a graph, where the call takes no value candidate (MAP-11), over dictionaries, sets or lists whose sizes can change, the child declares its injected key or position `const`. Over lists of one fixed size a `const key: i64` takes the position.
     - `value.missing_key`, `value.index_out_of_range`: Proposed (MAP-11): in value code, or in a graph call with no connection, a split argument lacks a key, or a position, and its parameter takes no null.
 
 Examples:
