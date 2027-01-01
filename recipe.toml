@@ -95,11 +95,13 @@ for suite in test_*.py; do
   python3 -B -m unittest -v "$suite"
 done
 cd ..
-# Replay while introducing the selector, where the builder has main.
+# Replay the six changes through the last main revision in this checkout.
+# A newer main may already use syntax this checkout's mapper cannot read.
 for main in refs/remotes/origin/main refs/heads/main; do
   if git rev-parse --verify --quiet "$main^{commit}" >/dev/null; then
-    if ! git cat-file -e "$main:scripts/conformance_plan.py" 2>/dev/null; then
-      python3 -B scripts/plan_changes.py --history "$main"
+    base=$(git merge-base "$main" HEAD)
+    if ! git cat-file -e "$base:scripts/conformance_plan.py" 2>/dev/null; then
+      python3 -B scripts/plan_changes.py --history "$base"
     fi
     break
   fi
