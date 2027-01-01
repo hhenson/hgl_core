@@ -60,6 +60,21 @@ class Selection(unittest.TestCase):
         self.assertEqual(command[command.index("--test-path") + 1], str(path))
         self.assertEqual(p.command(CORE, p.steps[CORE], "scratch").count(str(path)), 1)
 
+    def test_hgraph_omits_opt_in_integration_test(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            self.add_stream_case(root)
+            path = Path("tests/hgraph/mixed.hgl")
+            (root / path).parent.mkdir()
+            (root / path).write_text("""module mixed
+test ordinary { assert true }
+integration_test opt_in { assert true }
+""")
+            p = Plan(root)
+            selected = p.select([("A", path, None)])
+            self.assertEqual(selected, {path})
+            check_report(p.rows(p.steps[CORE] & selected), "passed executable mixed::ordinary\n")
+
     def test_program_companions_and_mixed(self):
         p = self.plan
         program = Path("tests/conformance/language/accepted/programs/type_identity")

@@ -137,7 +137,7 @@ class Plan:
             module = mapping.module_name(text, relative)
             self.sources[relative] = (module, text)
             for decl in mapping.declarations(text, mapping.blank_noncode(text)):
-                if decl.kind in {"test", "integration_test"}:
+                if decl.kind == "test":  # TST-17 leaves integration tests opt-in.
                     self.sites.append(Site(relative, decl.line, "executable", f"{module}::{decl.name}"))
 
         file_owners = {c.path for c in cases if c.declaration.kind == "module"}
