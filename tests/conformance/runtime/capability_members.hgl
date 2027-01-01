@@ -159,6 +159,29 @@ test the_evaluation_time_is_one_instant_for_a_cycle {
         [_, opening]
 }
 
+const fn time_and_value(clock: Clock, value: f64) -> tuple<datetime, f64> =>
+    (clock.evaluation_time, value)
+
+fn timed_value(value: f64) -> tuple<datetime, f64> {
+    inject clock
+    when { return time_and_value(clock, value) }
+}
+
+/**
+A value function with a parameter of type `Clock` reads a property of the clock a node gives it.
+
+Rules:
+    TIME-8, CAP-8
+
+Status:
+    agreed
+*/
+test a_value_function_reads_the_clock_it_is_given {
+    let opening = @2026-01-05T09:30:00Z
+    assert eval{start: opening} timed_value(value: [1.5, _, 2.5]) ==
+        [(opening, 1.5), _, (opening + 2us, 2.5)]
+}
+
 fn branch_start(open: bool, value: i64) -> datetime {
     if open { evaluation_time_in_start(value) }
 }
