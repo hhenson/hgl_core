@@ -1,0 +1,62 @@
+module conformance.language.rejected part abstract_connections
+
+# TIME-9a: a node has no value to read of an abstract struct, nor of a type
+# that has one in it.
+
+abstract struct HeldShape { label: str }
+
+struct HeldRound : HeldShape { radius: f64 }
+
+/**
+A node cannot give an abstract struct whole.
+`all_valid` admits a whole read of any other struct. An `atomic` result
+requires a value, and a connection of an abstract struct alone has none.
+
+Rules:
+    TIME-9, TYPE-3
+
+Status:
+    agreed
+*/
+fn abstract_struct_given_whole(shape: HeldShape) -> atomic<HeldShape> {
+    when all_valid(shape) {
+        # expect-error(type, "type.mismatch")
+        return shape
+    }
+}
+
+/**
+A node cannot test which struct a connection of an abstract one is.
+
+Rules:
+    TIME-9, EXPR-34
+
+Status:
+    agreed
+*/
+fn abstract_struct_tested_in_a_node(shape: HeldShape) -> bool {
+    when all_valid(shape) {
+        # expect-error(type, "type.mismatch")
+        return shape is HeldRound
+    }
+}
+
+const fn held_labels(book: dict<str, HeldShape>) -> i64 => len(book)
+
+/**
+A node cannot give a value function a dictionary of an abstract struct.
+The default admission admits the whole read of any other dictionary. A
+dictionary of `atomic<HeldShape>` would be accepted.
+
+Rules:
+    TIME-9, TYPE-3
+
+Status:
+    agreed
+*/
+fn abstract_entries_given_whole(book: dict<str, HeldShape>) -> i64 {
+    when {
+        # expect-error(type, "type.mismatch")
+        return held_labels(book)
+    }
+}

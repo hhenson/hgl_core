@@ -1,0 +1,63 @@
+module conformance.runtime part nullable_children
+
+# TYPE-9, TIME-9: the nullable of a struct has the children of the struct. A
+# published null is a whole value, and leaves no child valid.
+
+struct SidedQuote {
+    bid: f64
+    ask: f64
+}
+
+const fn ask_or_minus_one(quote: SidedQuote?) -> f64 {
+    if quote == null { return -1.0 }
+    return quote.ask
+}
+
+fn lifted_ask(quote: SidedQuote?) -> f64 => ask_or_minus_one(quote)
+
+fn bid_presence(bid: f64) -> bool {
+    when valid([]) { return valid(bid) }
+}
+
+fn bid_value(bid: f64) -> f64 {
+    when { return bid }
+}
+
+fn watch_nullable_bid(quote: SidedQuote?) -> bool => bid_presence(quote.bid)
+
+fn read_nullable_bid(quote: SidedQuote?) -> f64 => bid_value(quote.bid)
+
+/**
+A lifted value function is given the null of a nullable struct as a whole value.
+
+Rules:
+    TIME-9, TIME-1, FN-11
+
+Status:
+    agreed
+*/
+test a_lifted_function_takes_a_null_struct_whole {
+    assert eval lifted_ask(quote: [
+        SidedQuote(bid: 1.0, ask: 3.0), null, SidedQuote(bid: 2.0, ask: 4.0),
+    ]) == [3.0, -1.0, 4.0]
+}
+
+/**
+A null struct invalidates each field that was valid, which wakes the reader of the field.
+The reader that requires no validity publishes false. The one that requires
+the bid to be valid is not admitted.
+
+Rules:
+    TIME-9, TIME-3, TYPE-9
+
+Status:
+    agreed
+*/
+test a_null_struct_wakes_the_reader_of_a_field_it_invalidates {
+    assert eval watch_nullable_bid(quote: [
+        SidedQuote(bid: 1.0, ask: 3.0), null, SidedQuote(bid: 2.0, ask: 4.0),
+    ]) == [true, false, true]
+    assert eval read_nullable_bid(quote: [
+        SidedQuote(bid: 1.0, ask: 3.0), null, SidedQuote(bid: 2.0, ask: 4.0),
+    ]) == [1.0, _, 2.0]
+}
