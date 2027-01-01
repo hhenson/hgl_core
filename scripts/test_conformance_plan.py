@@ -110,7 +110,7 @@ integration_test opt_in { assert true }
             ("hgl/core/collections.hgl", "held[member] = false\n    return", "return",
              "tests/core_conformance/collection_arithmetic.hgl"),
             ("hgl/core/formatting.hgl", "given = given + 1", "given = given + 2",
-             "tests/core_conformance/debug_print_format_candidate.hgl"),
+             "tests/core_conformance/format_value_candidate_text.hgl"),
         ]:
             text = (ROOT / source).read_text(encoding="utf-8")
             self.assertIn(old, text)
@@ -140,7 +140,18 @@ integration_test opt_in { assert true }
         for code, names in {
             "a /{zero: .nan} b": {"div_"}, "a +={mode: .fast} b": {"iadd_", "add_"},
             "a == {abs: b} c": {"eq_"}, "a == ({b: c})": {"eq_", "make_dict_"},
-            "a<b": {"lt_"}, "1<2": {"lt_"}, "return -a": {"sub_", "neg_"}, '"ab"[i]': {"getitem_"},
+            "a<b": {"lt_"}, "1<2": {"lt_"}, '"ab"[i]': {"getitem_"},
+            "return -a": {"neg_"}, "return - a": {"neg_"}, "assert - a": {"neg_"}, "f(- a)": {"neg_"},
+            "a -b": {"sub_"}, "a\n    - b": {"sub_"}, "a - -b": {"sub_", "neg_"}, "x.if - a": {"getattr_", "sub_"},
+            "f<N + 1>()": {"add_"}, "fn f<const N: i64 = M * 2>() -> list<list<i64, N - 1>, N>": {"mul_", "sub_"},
+            "f<-1>()": {"neg_"}, "inner<outer<N // 2>>()": {"floordiv_"},
+            "next.rows[0].qty = 1": {"getattr_", "getitem_", "setattr_", "setitem_"},
+            "next.rows[0] = v": {"getattr_", "getitem_", "setattr_", "setitem_"},
+            "next[i[0]].qty += v": {"getattr_", "getitem_", "setattr_", "setitem_", "iadd_", "add_"},
+            "a[0][1] = v": {"getitem_", "setitem_"}, "a = b[0].c": {"getattr_", "getitem_"},
+            "let x: a.T = b": {"getattr_"}, "a[0] == b": {"getitem_", "eq_"},
+            "f({quote\n    .name: bid})": {"getattr_", "make_dict_"}, "f({\n    a: 1,\n    b: 2,\n})": {"make_dict_"},
+            "f({a +\n    b: c})": {"add_", "make_dict_"},
             "a\n    .name": {"getattr_"}, "a \\\n  + b": {"add_"},
             "fn f<T>(x: T) -> T requires T in {i64, str} => x + x": {"add_"},
             "fn f<T>(x: T) -> T requires T in struct {\n    return x + x\n}": {"add_"},

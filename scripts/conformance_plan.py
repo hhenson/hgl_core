@@ -27,11 +27,19 @@ OPERATORS = {
 # Longest first. `..<` is a range and no comparison.
 OPERATOR = re.compile(r"\.\.<|" + "|".join(map(re.escape, sorted(OPERATORS, key=len, reverse=True))))
 # LEX-27: the `<` of generics touches its name, and a comparison stands apart.
-GENERICS = re.compile(r"(?<=\w)<(?!=)(?:[^<>{}&|]|\{[\d:*\s]*\})*>(?!\w)")
-# What stands before a `:` in a block, and never in a dictionary's key.
-STATEMENT = re.compile(r"\n|^(?:let|var|const|state|cache)\b")
-ASSIGN = r"\s*(?://|[-+*/%])?=(?!=)"
-MEMBER = r"[\w)\]}?](?:\s*\n\s*)?\.\s*[A-Za-z_]\w*"
+GENERICS = re.compile(r"(?<=\w)<(?!=)([^<>{}&|]*)>(?!\w)")
+# The `{1:*}` of `...Ts{1:*}`, whose `*` is no operator.
+CARDINALITY = re.compile(r"(?<=[\w>])\{\s*(?:\d+|\d+\s*:\s*\w+|\w+\s*:\s*\*)\s*\}")
+# What stands before a `:` in a block, and never in a dictionary's key: the word
+# of a declaration, or a line break where one statement ends and another begins.
+STATEMENT = re.compile(
+    r"^(?:let|var|const|state|cache)\b"
+    r"|(?:[)\]}?]|(?<!\w)(?!(?:in|is|as|if|else)\b)\w+)[ \t]*\n\s*(?!(?:in|is|as|else)\b)[\w(\[!{]")
+# LEX-10: `in` and `case` may also be names, and the others are reserved.
+BEFORE_EXPRESSION = re.compile(
+    r"(?<![\w.])(?:(in|case)|return|if|else|switch|when|while|yield|assert|eval|run)\s*$")
+ASSIGNMENT = re.compile(r"(?<![=!<>])(?://|[-+*/%])?=(?!=)")
+MEMBER = re.compile(r"[\w)\]}?](?:\s*\n\s*)?\.\s*[A-Za-z_]")
 
 
 class Site(NamedTuple):
@@ -74,7 +82,7 @@ def definitions(body):
 
 def without_requirements(code):
     """Blank each `requires` clause: its signs are constraints and call nothing (GEN-3).
-    `sign_calls` has written `=>` as `⇒` and taken the generics out."""
+    `sign_calls` has written `=>` as `⇒` and the brackets of generics as parentheses."""
     result, kept = [], 0
     for clause in re.finditer(r"\brequires\b", code):
         if clause.start() < kept:
@@ -125,12 +133,36 @@ def collection_calls(code):
                                        lambda part: "x" if re.search("[A-Za-z_]", part[0]) else "0", body)
         # Only an entry of a set or a key of a dictionary that is a connection
         # makes a call, and a connection has a name.
-        keys = [entry.partition(":")[0].strip() for entry in body.split(",")]
+        keys = [entry.partition(":")[0].strip() for entry in body.split(",") if ":" in entry]
         if ":" not in body:
             if "," in body and re.search(r"[A-Za-z_]", body):
                 yield "make_set_"
         elif any(re.search(r"[A-Za-z_]", key) and not STATEMENT.search(key) for key in keys):
             yield "make_dict_"
+
+
+def place_writes(code):
+    """GEN-20, GEN-21: an assignment writes back each level of its place."""
+    for sign in ASSIGNMENT.finditer(code):
+        place, names = code[:sign.start()].rstrip(), set()
+        while True:
+            if member := re.search(r"\.\s*[A-Za-z_]\w*$", place):
+                place = place[:member.start()].rstrip()
+                names.add("setattr_")
+            elif place.endswith("]"):
+                depth, start = 1, len(place) - 1
+                while depth and start:
+                    start -= 1
+                    depth += {"]": 1, "[": -1}.get(place[start], 0)
+                if not re.search(r"[\w)\]}?]$", place[:start]):
+                    break  # A list, and no index (LEX-27).
+                place = place[:start]
+                names.add("setitem_")
+            else:
+                break
+        # In `let x: a.T = v` the type is no place.
+        if not re.search(r"(?<!:):\s*\w+$", place):
+            yield from names
 
 
 def sign_calls(text, *, connections=True):
@@ -139,30 +171,28 @@ def sign_calls(text, *, connections=True):
     code = mapping.LINE_CONTINUATION.sub(" ", mapping.blank_noncode(text, mark_string_ends=True))
     code = re.sub(r"(?<!<)=>", "⇒", code).replace("->", "→")
     code = re.sub(r"(?m)^[ \t]*(?:export[ \t]+)?(?:module|use)\b.*", "", code)
+    code = CARDINALITY.sub("", code)
     plain = None
-    while plain != code:
-        plain, code = code, GENERICS.sub("", code)
+    while plain != code:  # Generic arguments may be expressions, as in `f<N + 1>()` (GEN-13).
+        plain, code = code, GENERICS.sub(r"(\1)", code)
     code = without_requirements(code)
     names = {name for sign in OPERATOR.finditer(code) for name in OPERATORS.get(sign[0], ())}
     for minus in re.finditer(r"-(?!=)", code):
         before = code[:minus.start()]
+        word = BEFORE_EXPRESSION.search(before)
         operand = re.search(r"[\w)\]}?]\s*$", before)
-        if operand:
+        if operand and (not word or word[1]):
             names.add("sub_")
-        # `return -x` has a word before its unary minus.
-        if not operand or before[-1].isspace() and not code[minus.end():minus.end() + 1].isspace():
+        if not operand or word:
             names.add("neg_")
     # The `in` of a loop, and that before `arg_keys`, are no membership (EXPR-21).
     if re.search(r"\bin\b(?!\s+arg_keys\b)", re.sub(r"\bfor\s+[\w\s,()]+?\s+in\b", " ", code)):
         names.add("in_")
     if re.search(r"[\w)\]}?]\[", code):
         names.add("getitem_")
-        if re.search(r"\]" + ASSIGN, code):
-            names.add("setitem_")
-    if re.search(MEMBER, code):
+    if MEMBER.search(code):
         names.add("getattr_")
-        if re.search(MEMBER + ASSIGN, code):
-            names.add("setattr_")
+    names.update(place_writes(code))
     if connections:
         names.update(collection_calls(code))
     return names

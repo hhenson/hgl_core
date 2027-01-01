@@ -183,7 +183,7 @@ export PATH="$HGL_SDK_HGRAPH_DEPS/bin:$PATH"
 exec "$@"' > "$t/with-sdk"
 # The tester starts only programs of the pack, so python3 needs a script in front of it.
 printf '%s\n' '#!/bin/sh
-exec python3 -B scripts/check_open_calls.py toolchain/bin/hgl' > "$t/core-bodies"
+exec python3 -B scripts/check_open_calls.py toolchain/bin/hgl 2>&1' > "$t/core-bodies"
 chmod +x "$t/with-sdk" "$t/core-bodies"
 tar -cf "$HGL_AI_BUILD_DIR/hgl.tar" hgl -C "$pack" \
   toolchain/bin toolchain/unsupported_cases.toml toolchain/with-sdk \
