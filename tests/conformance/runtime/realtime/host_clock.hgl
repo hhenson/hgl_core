@@ -116,6 +116,13 @@ integration_test a_run_stops_at_its_configurations_end {
     assert never_early(seen, 100ms)
 }
 
+# The values a trace of a bool result holds, whenever each was published.
+const fn published(seen: list<tuple<datetime, bool>>) -> list<bool> {
+    var values: list<bool> = []
+    for tick in seen { append(values, tick[1]) }
+    return values
+}
+
 fn again(x: i64) -> bool {
     inject scheduler, clock
     when scheduled() { return true }
@@ -141,5 +148,5 @@ Status:
 @timeout(5s)
 integration_test a_wall_clock_wake_at_evaluation_time_is_dropped {
     let seen = run{length: 500ms} again(x: [7])
-    assert [for tick in seen: tick[1]] == [false]
+    assert published(seen) == [false]
 }

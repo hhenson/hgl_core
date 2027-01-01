@@ -49,7 +49,7 @@ needs = ["tool:tar"]
 # own hgraph-deps and g++-15.
 [[step]]
 name = "conformance-cpp"
-run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/bin/hgl test hgl tests/conformance --target hgraph"
+run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/bin/hgl test hgl tests/conformance --target hgraph && toolchain/with-sdk toolchain/bin/hgl test hgl tests/conformance/runtime/realtime --target hgraph --integration-only"
 platforms = ["linux"]
 paths = [
   "hgl/**",
