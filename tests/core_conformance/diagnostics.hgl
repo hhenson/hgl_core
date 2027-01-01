@@ -188,7 +188,7 @@ test debug_print_trigger_writes_when_the_trigger_ticks {
     assert eval diagnostic_on_beat(price: [1, 2, 3, _], beat: [_, true, _, true]) == [1, 2, 3, _]
 }
 
-fn diagnostic_held(elapsed: duration, note: str?, beat: bool) -> duration {
+fn diagnostic_held(elapsed: duration, beat: bool, note: str?) -> duration {
     debug_print{trigger: beat}("{:%H:%M} {note}", elapsed, note: note)
     return elapsed
 }
@@ -204,7 +204,7 @@ Status:
     agreed
 */
 test debug_print_trigger_writes_held_duration_and_null {
-    assert eval diagnostic_held(elapsed: [90m, _], note: [null, _], beat: [_, true]) == [90m, _]
+    assert eval diagnostic_held(elapsed: [90m, _], beat: [_, true], note: [null, _]) == [90m, _]
 }
 
 fn diagnostic_elapsed(elapsed: duration, note: str?) -> duration {
