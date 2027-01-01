@@ -65,9 +65,14 @@ proposed. Core is defined by this charter and the contracts the
   asks for (way 4). A call is closed in one of four ways:
   1. It calls a function. A function has one body and no candidates.
   2. It calls a private operator of core. No other module names it.
-  3. It calls an exported operator, and a concrete core candidate of the
-     call's setting takes each operand as the type it is. A program's
-     equal candidate is ambiguous with it, and none outranks it (GEN-5).
+  3. It calls an exported operator whose candidate is fixed by its
+     operand types and setting. A concrete core candidate taking the
+     operands as written admits no more specific candidate (GEN-5).
+     The ownership rule (hgl_spec#708) also closes a core operator
+     call whose signature contains only core-owned types. A library
+     can implement an operator it declares or for a type it declares.
+     Applications and other modules count with their project. Tests
+     follow the same rule.
   4. It calls an exported operator that the body's `requires` states. The
      body asks for the candidate the instance selects, a program's
      included.
@@ -96,8 +101,8 @@ proposed. Core is defined by this charter and the contracts the
   assignment rejects (GEN-20g, condition 5).
 
   A generic body that needs core's own result of an exported operator,
-  over types that name its parameters, has no concrete candidate to rely
-  on. It calls a private function that holds the implementation. Core's
+  over types that can include a program-owned type, can admit a program's
+  candidate. It calls a private function that holds the implementation. Core's
   candidate of the operator stays for programs and gives what the function
   gives: a candidate written in HGL is the call of the function, and a
   native candidate has beside it a private native function of its
@@ -114,5 +119,5 @@ proposed. Core is defined by this charter and the contracts the
   }
   ```
 
-  `hgl check --open-calls hgl` checks the four ways. The gate fails on
-  any `open` or `undecided` call.
+  `hgl check --open-calls hgl` reports calls the compiler classifies as
+  open or undecided. The gate fails on either finding.
