@@ -136,8 +136,6 @@ git_local -C "$src" submodule update --init --quiet spec/hgl_core
   CARGO_TARGET_DIR="$target" cargo build --release --locked --bin hgl
 )
 cp "$target/release/hgl" "$t/bin/hgl"
-# PROBE
-python3 -B scripts/check_spec_accepted.py --hgl "$t/bin/hgl" 2>&1 || true
 cp "$src/crates/hgl_hgraph/ci/unsupported_cases.toml" "$t/unsupported_cases.toml"
 tag=${HGL_AI_HGRAPH_TAG:-$(cat -- "$src/HGRAPH_TAG")}
 sdk="$HGL_SDK_HGRAPH_SDKS/hgraph-sdk-$tag"

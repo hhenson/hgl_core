@@ -118,7 +118,7 @@ and leave the probe out of its subscriptions.
 | Window readiness, a value leaving a window of a duration, what arrived and what left, and a window recorded and replayed | [Window ticks](runtime/window_ticks.hgl) |
 | Branch selection and failure propagation | [Conditional graphs](runtime/conditional_graphs.hgl) and [captured failures](runtime/captured_failures.hgl) |
 | Unused results and sinks | [Graph membership](runtime/unused_nodes.hgl) and [process stream checks](../core_conformance/README.md) |
-| Wakes and source suspension | [Scheduling](runtime/scheduled_wakes.hgl) and [source timing](runtime/source_timing.hgl) |
+| Wakes and source suspension | [Scheduling](runtime/scheduled_wakes.hgl), [the warning of a dropped wake](runtime/dropped_wakes.hgl) and [source timing](runtime/source_timing.hgl) |
 | What a reader of a reference observes, and what wakes a node holding one | [References](runtime/reference_ticks.hgl) |
 | Text and octet reads | [Positions and bounds](language/accepted/element_reads.hgl), [ticks and joins](runtime/element_reads.hgl) |
 | Date and clock properties | [Values](language/accepted/date_properties.hgl), [ticks](runtime/date_properties.hgl) and [rejections](language/rejected/date_properties.hgl) |
