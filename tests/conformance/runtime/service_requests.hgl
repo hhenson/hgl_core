@@ -1,0 +1,307 @@
+module conformance.runtime part service_requests
+
+feed svc_limit() -> i64
+subscribe svc_scaled(key: i64) -> i64
+request svc_double{timeout: duration = 1s}(value: i64) -> response<i64, i64>
+feed svc_key_count() -> i64
+feed svc_pending() -> i64
+
+const fn svc_tenfold(keys: set<i64>) -> dict<i64, i64> {
+    var entries: dict<i64, i64> = {:}
+    for key in keys { entries[key] = key * 10 }
+    return entries
+}
+
+const fn svc_twice(value: i64) -> result<i64, error> => ok(value * 2)
+
+adaptor svc_desk serves svc_limit, svc_scaled, svc_double, svc_key_count, svc_pending {
+    svc_limit = 100
+    svc_scaled = svc_tenfold(svc_scaled.keys)
+    svc_key_count = len(svc_scaled.keys)
+    svc_double = map(svc_twice, svc_double.requests)
+    svc_pending = len(svc_double.requests)
+}
+
+fn svc_under(value: i64) -> bool => value < svc_limit()
+fn svc_lookup(key: i64) -> i64 => svc_scaled(key)
+
+fn svc_answer(outcome: result<i64, error>) -> i64 {
+    when { return outcome }
+}
+
+fn svc_asked(value: i64) -> i64 => svc_answer(svc_double(value).outcome)
+fn svc_sent(value: i64) -> i64 => svc_double(value).request
+
+/**
+A feed answers immediately, a subscription waits a step for its key,
+and each request returns its original argument and answer after two steps.
+
+Rules:
+    SVC-1, SVC-4, SVC-5, SVC-6, SVC-21, SVC-22, SVC-23, SVC-24, SVC-27, CSVC-5, CSVC-6, CSVC-7, CSVC-32, CSVC-35
+
+Status:
+    agreed
+*/
+test service_desk_timing {
+    bind svc_desk
+    assert eval svc_under(value: [7, 200]) == [true, false]
+    assert eval svc_lookup(key: [3]) == [_, 30]
+    assert eval svc_asked(value: [1, _, 5]) == [_, _, 2, _, 10]
+    assert eval svc_sent(value: [1, _, 5]) == [_, _, 1, _, 5]
+}
+
+fn svc_watch_keys(active: bool, key: i64) -> i64 {
+    let active_key = if active { key }
+    let price = svc_scaled(active_key)
+    return svc_key_count()
+}
+
+fn svc_watch_requests(value: i64) -> i64 {
+    let reply = svc_double(value)
+    return svc_pending()
+}
+
+/**
+Both collections start valid and empty. Invalidating the key leaves it,
+and each answered request leaves one step after the answer is taken.
+
+Rules:
+    SVC-9, SVC-23, SVC-37, CSVC-6, CSVC-15, CSVC-24, CSVC-29
+
+Status:
+    agreed
+*/
+test service_members_follow_joins_and_removals {
+    bind svc_desk
+    assert eval svc_watch_keys(active: [true, false, true], key: [3]) == [0, 1, 0, 1]
+    assert eval svc_watch_requests(value: [1, _, 5]) == [0, 1, 0, 1, 0]
+}
+
+fn svc_expired(value: i64) -> str => outcome_code(svc_double{timeout: 1us}(value).outcome)
+
+fn svc_watch_expiry(value: i64) -> i64 {
+    let reply = svc_double{timeout: 1us}(value)
+    return svc_pending()
+}
+
+/**
+A deadline at the feedback step prevents insertion. Only the timeout
+response crosses back, one step after the deadline.
+
+Rules:
+    SVC-7, SVC-24, CSVC-16, CSVC-25, CSVC-26, CSVC-27
+
+Status:
+    agreed
+*/
+test service_timeout_precedes_insertion {
+    bind svc_desk
+    assert eval svc_expired(value: [1]) == [_, _, "request.timeout"]
+    assert eval svc_watch_expiry(value: [1]) == [0]
+}
+
+const fn svc_unanswered(entries: dict<tuple<requestor_id, request_id>, i64>) ->
+    dict<tuple<requestor_id, request_id>, result<i64, error>> => {:}
+
+adaptor svc_silent serves svc_double {
+    svc_double = svc_unanswered(svc_double.requests)
+}
+
+fn svc_timed_out(value: i64) -> str => outcome_code(svc_double(value).outcome)
+
+/**
+The default second runs from sending. The timeout keeps the argument
+and reaches the client a microsecond after the deadline.
+
+Rules:
+    SVC-7, SVC-8, CSVC-7, CSVC-16, CSVC-25, CSVC-27
+
+Status:
+    agreed
+*/
+test service_timeout_is_timed_from_send {
+    bind svc_silent
+    assert eval svc_sent(value: [0us: 7]) == [1000001us: 7]
+    assert eval svc_timed_out(value: [0us: 7]) == [1000001us: "request.timeout"]
+}
+
+feed svc_id_check() -> bool
+
+const fn svc_keys_differ(entries: dict<tuple<requestor_id, request_id>, i64>) -> bool {
+    for left, a in entries {
+        for right, b in entries {
+            if left[1] != right[1] {
+                return left[0] == right[0] && a == b &&
+                    convert<str>(left[0]) == convert<str>(right[0]) &&
+                    convert<str>(left[1]) != convert<str>(right[1])
+            }
+        }
+    }
+    return false
+}
+
+adaptor svc_identity serves svc_double, svc_id_check {
+    svc_double = svc_unanswered(svc_double.requests)
+    svc_id_check = svc_keys_differ(svc_double.requests)
+}
+
+fn svc_check_ids(value: i64) -> bool {
+    let reply = svc_double(value)
+    return svc_id_check()
+}
+
+/**
+Two equal outstanding requests have one client id and distinct request
+ids. Their text conversions preserve each comparison.
+
+Rules:
+    SVC-6, CSVC-6, CSVC-14, CSVC-23
+
+Status:
+    agreed
+*/
+test service_equal_requests_have_distinct_keys {
+    bind svc_identity
+    assert eval{length: 3us} svc_check_ids(value: [7, 7]) == [false, false, true]
+}
+
+const fn svc_group(entries: dict<tuple<requestor_id, request_id>, i64>) ->
+    dict<tuple<requestor_id, request_id>, result<i64, error>> {
+    var replies: dict<tuple<requestor_id, request_id>, result<i64, error>> = {:}
+    for key, value in entries {
+        if len(entries) == 5 && value > 0 && value < 4 {
+            replies[key] = ok(value)
+        }
+        if len(entries) == 2 && value == 4 { replies[key] = ok(value) }
+    }
+    return replies
+}
+
+adaptor svc_grouped serves svc_double {
+    svc_double = svc_group(svc_double.requests)
+}
+
+const fn svc_delivery_id(sent: i64, outcome: result<i64, error>) -> i64 {
+    if is_ok(outcome) {
+        if outcome.value == sent { return sent }
+    } else if sent == 0 && outcome_code(outcome) == "request.timeout" {
+        return -1
+    }
+    # Zero is outside the expected set of deliveries.
+    return 0
+}
+
+fn svc_waiting(value: i64) -> i64 {
+    let reply = svc_double{timeout: 7us}(value)
+    return svc_delivery_id(reply.request, reply.outcome)
+}
+
+const fn svc_delivery_order(items: list<tuple<datetime, i64>>) -> bool {
+    if len(items) != 5 { return false }
+    var due = earliest_start + 6us
+    var delivered_ids: dict<i64, bool> = {:}
+    for item in items {
+        if item[0] != due { return false }
+        if item[1] == 4 && due < earliest_start + 7us { return false }
+        if item[1] == -1 && due < earliest_start + 8us { return false }
+        delivered_ids[item[1]] = true
+        due += 1us
+    }
+    return delivered_ids == {-1: true, 1: true, 2: true, 3: true, 4: true}
+}
+
+/**
+Three replies are taken at 5us, another at 6us and a timeout at 7us.
+Each success echoes its own request. Only request 0 times out.
+Exactly one eligible response arrives per step, in any permitted order.
+
+Rules:
+    SVC-8, SVC-24, CSVC-7, CSVC-17, CSVC-27, CSVC-35
+
+Status:
+    agreed
+*/
+test service_waiting_responses_fill_consecutive_cycles {
+    bind svc_grouped
+    let deliveries = eval svc_waiting(value: [0, 1, 2, 3, 4])
+    assert svc_delivery_order(deliveries)
+}
+
+fn svc_cancel(active: bool, value: i64) -> i64 {
+    if active { svc_double{timeout: 2us}(value).request }
+}
+
+/**
+Removing the child at the deadline cancels its waiting response.
+A replacement child receives only its own request.
+
+Rules:
+    SVC-9, CSVC-26, CSVC-36
+
+Status:
+    agreed
+*/
+test service_removed_client_receives_no_reply {
+    bind svc_desk
+    assert eval svc_cancel(active: [true, _, false, true], value: [1, _, _, 5]) ==
+        [_, _, _, _, _, 5]
+}
+
+fn svc_at_deadline(entries: dict<tuple<requestor_id, request_id>, i64>) ->
+    dict<tuple<requestor_id, request_id>, result<i64, error>> {
+    inject scheduler
+    state answers: dict<tuple<requestor_id, request_id>, result<i64, error>> = {:}
+    when scheduled() { return answers }
+    when modified(entries) && all_valid(entries) {
+        for key, value in entries {
+            answers[key] = ok(value * 2)
+            schedule(scheduler, 1us)
+        }
+    }
+}
+
+adaptor svc_last_chance serves svc_double, svc_pending {
+    svc_double = svc_at_deadline(svc_double.requests)
+    svc_pending = len(svc_double.requests)
+}
+
+fn svc_due(value: i64) -> i64 => svc_answer(svc_double{timeout: 2us}(value).outcome)
+
+fn svc_due_count(active: bool, value: i64) -> i64 {
+    let request_value = if active { svc_due(value) }
+    return svc_pending()
+}
+
+/**
+The adaptor retains a key and replies at the deadline. Its reply wins
+unless the client leaves. The entry has already left in either case.
+
+Rules:
+    SVC-7, CSVC-15, CSVC-25, CSVC-26, CSVC-35, CSVC-36
+
+Status:
+    agreed
+*/
+test service_reply_at_deadline_beats_timeout {
+    bind svc_last_chance
+    assert eval svc_due(value: [7]) == [_, _, _, 14]
+    assert eval svc_due_count(active: [true], value: [7]) == [0, 1, 0]
+    assert eval svc_due_count(active: [true, _, false], value: [7]) == [0, 1, 0]
+    assert eval svc_cancel(active: [true, _, false], value: [7]) == []
+}
+
+fn svc_both(a: i64, b: i64) -> i64 => svc_scaled(a) + svc_scaled(b)
+
+/**
+The later client samples a held stream without waiting for another tick.
+
+Rules:
+    SVC-5, SVC-37, CSVC-29
+
+Status:
+    agreed
+*/
+test service_late_subscription_samples_its_key {
+    bind svc_desk
+    assert eval svc_both(a: [3], b: [_, _, 3]) == [_, _, 60]
+}
