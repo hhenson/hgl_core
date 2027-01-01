@@ -2759,7 +2759,7 @@ each field type has a value `compare_`.
 | Two lists, or two tuples | They are of one length and each position is equal: by `<=>` where the type of each position has a value `compare_`, by `==` otherwise (OPS-14) |
 | Two dictionaries | They have the same keys and each value is equal |
 | Two sets | They have the same members |
-| Two `result<T, error>` | Their tags are equal, and then their payloads; neither is raised, except with a tolerance where the type's `compare_` is the program's, as said below |
+| Two `result<T, error>` | Their tags are equal, and then their payloads; neither is raised, except where a tolerance has two that stand alone read for what they hold, as said below |
 | Two values of any other one type: an enum's, a `timezone`, a `zoned_time`, a `T?` and null | They compare as `==` compares two values of one type |
 | Any pair with a program-declared value `compare_` | It gives `CmpResult.equivalent` (OPS-12) |
 
@@ -2827,16 +2827,21 @@ Returns:
 
 Raises:
     - `numeric.invalid_tolerance`: `abs` or `rel` is negative or non-finite.
-    - `value.null`: with a tolerance, an operand is null and stands alone, and
-      the `compare_` of its `T?` type is the program's.
-    - The code of a failure: with a tolerance, an operand that stands alone is
-      an Err, and the `compare_` of its `result` type is the program's.
-    - The code of a failure of a program's `compare_`, where two operands or
-      two of their parts are compared by it. The positions of a list or a
-      tuple and the fields of a struct are compared in order, and none after
-      the first that differs.
+    - `value.null`: with a tolerance, a null operand that is read for what it
+      holds. That is so for two values of one `T?` type that stand alone and
+      are no connections, where the type's `compare_` is the program's and T
+      takes a tolerance.
 
-    An Err or a null that is a part of an operand is compared and not raised.
+    Two values of one `result` type are read under the same conditions, and an
+    operand that is an Err is then raised with its own code.
+
+    What a program's `compare_` raises is raised here with its own code,
+    wherever `==` calls it: for the two operands, two whole sets with a
+    tolerance among them, and for two of their parts. The positions of a list
+    or a tuple and the fields of a struct are compared in order, and none
+    after the first that differs. A part that is an Err or a null is not
+    raised for what it is. It is compared, by the program's `compare_` where
+    its type has one, and that can fail.
 
 Ticks:
     - With values, the call is evaluated directly, with no timing of its
@@ -2975,9 +2980,11 @@ Returns:
 
 Raises:
     - `numeric.invalid_tolerance`: `abs` or `rel` is negative or non-finite.
-    - With a tolerance, `value.null` or the code of a failure, for an operand
-      that stands alone and is read, as for `eq_`.
-    - The code of a failure of a program's `compare_`, as for `eq_`.
+    - `value.null`: with a tolerance, a null operand that is read for what it
+      holds, under the conditions that `eq_` gives.
+
+    An Err that is so read, and what a program's `compare_` raises, are raised
+    with their own codes, as for `eq_`.
 
 Ticks:
     As for `eq_`: lifted where a graph gives it a connection, the result

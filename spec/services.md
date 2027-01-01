@@ -711,8 +711,13 @@ owner's.
      not. The size that they leave counts from zero where none gave the
      list, and again after one that names as removed a key, a field or a
      position that holds the list. One that removes the list's own
-     positions leaves its size. Where the list is now shorter than that
-     size, `removed` names the positions dropped from it, as for any
+     positions and gives no size leaves the size as it was; one that
+     gives a size leaves that size, also where it is the arrival of a
+     loss. Let a list of two positions have a value at position 1 alone.
+     Shortened to one position it stops being valid, and the arrival is
+     `delta<list<i64>>(removed: {1,}, size_modified: 1)`, which leaves
+     one position. Where the list is now shorter than the size left
+     before, `removed` names the positions dropped from it, as for any
      shrink (END-3). All this holds for a list at any depth of what is
      assigned. Where these rules call an arrival the delta of its tick,
      it is that delta with these sizes. A native adaptor's arrival has no
