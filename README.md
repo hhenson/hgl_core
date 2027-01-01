@@ -39,6 +39,7 @@ conformance.
 | `native/<target>/` | Target source only where a native implementation requires it |
 | `tests/conformance/` | Shared language and runtime packs, fixtures, and expected results |
 | `tests/core_conformance/` | Tests that core's own code conforms to core's contract; test code only |
+| `tests/hgraph/` | Target checks of byte-block layout and indexing, run by `core-conformance-cpp` |
 | `scripts/` | Core validation checks, baselines, and self-tests; not part of core |
 
 [The conformance package](tests/conformance/README.md) has a language pack for

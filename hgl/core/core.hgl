@@ -3964,7 +3964,7 @@ windows and dictionaries, alongside candidates a program declares for its
 own types. For each of core's types, the brackets and the written
 `getitem_(x, k)` bind core's candidate whatever a program declares
 (GEN-19d, condition 1), of an ordinary value, of a structural connection
-and of an atomic one. Elements of `str` and `bytes` are read-only.
+and of an atomic one. Elements of `str`, `bytes` and windows are read-only.
 An admitted assignment into a place, `x[k] = v`, calls `setitem_`.
 In a hook, a child of a type with children (the language's TIME-9)
 such as `parts[i]` is an endpoint and

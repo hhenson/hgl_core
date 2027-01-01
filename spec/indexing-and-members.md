@@ -90,10 +90,12 @@ export operator slice<S, R>{closed: ClosedEnds = .begin}(sequence: S, begin: i64
   tuple rejects with `tuple.index` (GEN-19d). Other out-of-range reads
   fail at runtime with `value.index_out_of_range`, including constant
   reads of a `str` or a `bytes`. Every index of an empty `str` or `bytes`
-  fails. Elements of `str` and `bytes` are read-only (GEN-20b).
+  fails. Elements of `str`, `bytes` and windows are read-only (GEN-20,
+  GEN-20b).
 
-  The `str` candidate walks the UTF-8 text from its start to find the
-  character. A negative index can require a walk of the whole text.
+  In the current hgraph implementation, the `str` candidate walks the
+  UTF-8 text from its start to find the character. A negative index can
+  require a walk of the whole text.
 - **IDX-4.** Dictionaries. Core's value candidate of `getitem_` for
   `dict<K, V>` is a strict point-in-time read (the language's ERR-6): a
   present key returns its `V`, including a held `null` when `V` is nullable,

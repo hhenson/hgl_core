@@ -72,9 +72,9 @@ needs = ["tool:tar", "sdk:hgraph-deps", "tool:g++-15"]
 # Bound Ninja in each tree (hgl-ai#2035).
 [[step]]
 name = "core-conformance-cpp"
-run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/core-conformance-cpp"
+run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/core-conformance-cpp && toolchain/with-sdk toolchain/bin/hgl test hgl tests/hgraph --target hgraph"
 platforms = ["linux"]
-paths = ["hgl/**", "native/**", "tests/core_conformance/**/*.hgl", "recipe.toml", "tests.toml"]
+paths = ["hgl/**", "native/**", "tests/core_conformance/**/*.hgl", "tests/hgraph/**/*.hgl", "recipe.toml", "tests.toml"]
 env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
 cargo_group = "core-conformance-cpp"
 parallel_safe = true

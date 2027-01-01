@@ -112,8 +112,10 @@ done
 platforms = ["linux", "macos"]
 paths = [
   "scripts/test_*.py",
+  "spec/**",
   "scripts/check_case_names.py",
   "scripts/check_spec_accepted.py",
+  "scripts/spec_accepted_fragments.json",
   "scripts/check_test_selection.py",
   "recipes/**",
 ]
@@ -296,6 +298,7 @@ gaps=$(sed -n 's/^HGL_UNSUPPORTED_CASES=//p' "$env_file" | head -n 1)
 [ -f "$gaps" ] || { echo "core-conformance-cpp: missing unsupported list at $gaps" >&2; exit 1; }
 export HGL_HGRAPH_SDK="$sdk"
 export PATH="$HGL_SDK_HGRAPH_DEPS/bin:$PATH"
+"$hgl" test hgl tests/hgraph --target hgraph
 out="$HGL_AI_BUILD_DIR/core-conformance-cpp.out"
 set +e
 "$hgl" test hgl tests/core_conformance --target hgraph >"$out" 2>&1
@@ -347,7 +350,7 @@ for name, detail in matched:
 PY
 '''
 platforms = ["linux"]
-paths = ["hgl/**", "native/**", "tests/core_conformance/**/*.hgl", "recipes/**"]
+paths = ["hgl/**", "native/**", "tests/core_conformance/**/*.hgl", "tests/hgraph/**/*.hgl", "recipes/**"]
 env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
 cargo_group = "core-conformance-cpp"
 parallel_safe = true
