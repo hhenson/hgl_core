@@ -135,8 +135,8 @@ native impl const fn mod_<const zero: ZeroPolicy>(lhs: duration, rhs: duration) 
 
 # OPS-2, OPS-12: `==` of two values of one type that has no `<=>`: a struct,
 # a list, a tuple or a dictionary with a part that lacks what OPS-14 asks of
-# it, an enum, a zoned type, a result or a nullable. A type that has `<=>`
-# takes core's default instead, which reads the outcome.
+# it, an enum, a `zoned_time`, a result or a nullable. Where `<=>` exists,
+# the default reads its outcome unless a more specific `eq_` applies.
 native impl const fn eq_<T>(lhs: T, rhs: T) -> bool
     requires !compare_(T, T)
 
