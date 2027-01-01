@@ -3524,14 +3524,17 @@ candidates for types it owns. A call with no matching candidate rejects.
 
 | From | To |
 | --- | --- |
-| `i64` | `f64`, `bool`, `str`, `bytes`, an enum |
+| `i64` | `f64`, `bool`, `str`, `bytes`, an enum. Proposed (OPS-19): `datetime` |
 | An enum | `i64`, `str` |
 | `f64` | `i64`, `bool`, `str` |
 | `bool` | `i64`, `f64`, `str` |
-| `str` | `i64`, `f64`, `bool`, `bytes` |
+| `str` | `i64`, `f64`, `bool`, `bytes`, `date`, `datetime`, `civil_datetime`, `duration` |
 | `bytes` | `str`, `i64` |
-| `date` | `datetime` |
-| `datetime` | `date` |
+| `date` | `datetime`, `str` |
+| `datetime` | `date`, `str` |
+| `civil_datetime` | `date`, `str` |
+| `zoned_datetime` | `date`, `civil_datetime` |
+| `time`, `duration` | `str` |
 | `tenor` | `str` |
 | `requestor_id`, `request_id` | `str` |
 | `Type` | `str` |
@@ -3551,6 +3554,8 @@ than 8 octets, or 8 unsigned octets holding more than an `i64` does; an
 `i64` converted to `bytes` with a `size` outside 1 to 8, a number too
 large for `size`, or one below zero without `signed`. Proposed (OPS-7):
 an integer that is no member's number fails its conversion to an enum.
+Proposed (OPS-19): an `i64` fails its conversion to a `datetime` outside
+the years 1 to 9999, or with a `unit` that is not above zero.
 
 `bytes` to `i64` reads raw octets, not decimal digits:
 `convert<i64>(convert<bytes>("42"), invalid: .fail)` is `13362`, not
@@ -3586,6 +3591,11 @@ Options:
       and never a connection. It has no default, so `convert<bytes>(258)`
       rejects with `operator.no_candidate`. Written
       `convert<bytes>{size: 4}(258)`.
+    - `unit`: proposed: a `duration` above zero, what an `i64` counts on
+      its way to a `datetime`. Configuration parameter (FN-18): written in
+      braces only and never a connection. It has no default, so
+      `convert<datetime>(count)` rejects with `operator.no_candidate`.
+      Written `convert<datetime>{unit: 1ms}(count)`.
     - `order`: a `ByteOrder`, which octet comes first for `i64` to
       `bytes` and `bytes` to `i64`: `.big` (most significant first) when
       none is given, or `.little` (least significant first).
@@ -3630,6 +3640,14 @@ Returns:
     | `bytes` to `i64` | The number its octets hold, 1 to 8 of them, the highest first unless `order: .little`, and in two's complement where `signed: true` |
     | `date` to `datetime` | The start of that date, in UTC |
     | `datetime` to `date` | The date of the instant, in UTC |
+    | `civil_datetime` or `zoned_datetime` to `date` | The date on its own clock |
+    | `zoned_datetime` to `civil_datetime` | The date and time on its own clock |
+    | `date`, `time`, `datetime`, `civil_datetime` or `duration` to `str` | Its text as `format` writes it: `2026-11-22`, `09:30:00`, `2026-11-22T09:30:00Z`, `2026-11-22T09:30:00`, `1h30m` |
+    | `str` to `date` | The date literal the text writes, without its `@`: `"2026-11-22"` |
+    | `str` to `datetime` | The instant of a date and time with an offset, `"2026-11-22T09:30Z"`, `"2026-11-22T09:30:00.25+01:00"`. Text with no offset names no instant and fails |
+    | `str` to `civil_datetime` | The date and time of text with no offset, `"2026-11-22T09:30"`. Text with an offset fails |
+    | `str` to `duration` | The duration literal the text writes, after one optional `-`: `"1h30m"`, `"-1.5s"` |
+    | `i64` to `datetime` | Proposed: the instant so many of `unit` after the start of 1970 in UTC. One outside the years 1 to 9999 fails |
     | `tenor` to `str` | Its text, in its largest units, a unit whose count is zero not written, and `-` before the units of a count below zero: `1Y6M`, `2W`, `0D`, `1M-1D` |
     | `requestor_id` or `request_id` to `str` | The implementation's text. Two ids of one type give equal text exactly when they are equal |
     | `Type` to `str` | Its canonical diagnostic spelling: `list<i64, 2>`, `dict<str, f64>`, `i64?`, a struct by its name with its arguments (`Timed<5m>`) (TYPE-18, FMT-5) |
@@ -3645,7 +3663,10 @@ Returns:
     A number's text is all of the text: nothing stands before or after
     it, a space among them. The text a number converts to converts back
     to that number, a NaN to a NaN. What `convert<bytes>` gives converts
-    back to the same number under the same `order` and `signed`.
+    back to the same number under the same `order` and `signed`. The text
+    of a date or a time is all of the text too, and what a `date`, a
+    `datetime`, a `civil_datetime` or a `duration` converts to converts
+    back to the same value.
 
 Raises:
     - `convert.invalid`: under `invalid: .fail`, or where a `result`'s
@@ -3656,7 +3677,8 @@ Ticks:
     - With only ordinary values, the call is evaluated directly.
     - In a lifted call, a connection given to `value`, `rounding` or
       `nan` is an input. `size`, `order` and `signed` are configuration
-      parameters fixed before the run and never connections. A tick of
+      parameters fixed before the run and never connections. Proposed
+      (OPS-19): so is `unit`. A tick of
       any input gives a result when the call is admitted, an equal
       result included. Under `.error` an Err is a tick of ordinary data,
       and a later success ticks in its turn.
@@ -3736,6 +3758,22 @@ Examples:
 
     assert convert<datetime>(@2026-03-01) == @2026-03-01T00:00:00Z
     assert convert<date>(@2026-03-01T23:59:59Z) == @2026-03-01
+    let london = @2026-09-03T00:30+01:00[Europe/London]
+    assert convert<date>(london) == @2026-09-03
+    assert convert<civil_datetime>(london) == @2026-09-03T00:30
+    assert convert<date>(@2026-09-03T09:30) == @2026-09-03
+
+    assert convert<str>(@2026-09-03) == "2026-09-03"
+    assert convert<str>(@09:30) == "09:30:00"
+    assert convert<str>(@2026-09-03T09:30+01:00) == "2026-09-03T08:30:00Z"
+    assert convert<str>(@2026-09-03T09:30) == "2026-09-03T09:30:00"
+    assert convert<str>(90m) == "1h30m"
+    assert convert<date>("2026-09-03", invalid: .fail) == @2026-09-03
+    assert is_err(convert<date>("2026-02-29"))
+    assert convert<datetime>("2026-09-03T09:30+01:00", invalid: .fail) == @2026-09-03T08:30Z
+    assert is_err(convert<datetime>("2026-09-03T09:30"))
+    assert convert<civil_datetime>("2026-09-03T09:30", invalid: .fail) == @2026-09-03T09:30
+    assert convert<duration>("1h30m", invalid: .fail) == 90m
     assert convert<str>(18M) == "1Y6M"
     assert convert<str>(1M - 1D) == "1M-1D"
 
@@ -3772,8 +3810,15 @@ Examples:
     assert raises("convert.invalid") { convert<Stream>(2, invalid: .fail) }
     ~~~
 
+    Proposed (OPS-19): an `i64` is a count of `unit` from 1970 in UTC.
+
+    ~~~hgl
+    assert convert<datetime>{unit: 1s, invalid: .fail}(1788427800) == @2026-09-03T09:30Z
+    assert is_err(convert<datetime>{unit: 1s}(1788427800000))
+    ~~~
+
 Rules:
-    OPS-4, OPS-6, OPS-7, OPS-8, OPS-17, NUM-10, TEN-9, CSVC-23, FMT-5, EXPR-5, EXPR-12, ERR-11,
+    OPS-4, OPS-6, OPS-7, OPS-8, OPS-17, OPS-19, NUM-10, TEN-9, CSVC-23, FMT-5, EXPR-5, EXPR-12, ERR-11,
     ERR-15, TYPE-3, TYPE-7, FN-6, FN-11, FN-12, FN-18, GEN-4, GEN-5
 */
 export operator convert<T, V, O>(value: V) -> O

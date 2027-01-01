@@ -98,6 +98,38 @@ test lifted_is_contiguous_ticks_with_input {
         [_, true, _, true, true]
 }
 
+fn add_wired(pulse: i64, const extra: i64) -> i64 {
+    when { return pulse + extra }
+}
+
+fn wired_by_layout(pulse: i64) -> i64 {
+    inject global_state
+    put(global_state, "head", convert<bytes>("a" * 600))
+    put(global_state, "tail", convert<bytes>("b" * 600))
+    let head: bytes = get(global_state, "head")
+    let tail: bytes = get(global_state, "tail")
+    let joined = contiguous(head + tail)
+    if joined.is_contiguous { add_wired(pulse, 100) } else { add_wired(pulse, 200) }
+}
+
+/**
+A graph that chooses a node by `is_contiguous` of a `contiguous` result is
+wired alike in every run.
+
+The join of the two values from the store can be in one block or in
+several. `contiguous` gives it in one, so wiring chooses the node that
+adds 100.
+
+Rules:
+    CRUN-4, CRUN-7, OPS-16, IDX-9, TYPE-24
+
+Status:
+    agreed
+*/
+test contiguous_fixes_a_layout_read_in_wiring {
+    assert eval wired_by_layout(pulse: [0, 1]) == [100, 101]
+}
+
 /**
 `+=` grows a `bytes` `var`, keeps a value taken before unchanged, and
 supports `data += data`.
