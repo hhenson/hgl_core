@@ -48,6 +48,18 @@ class Selection(unittest.TestCase):
         compare(p.sites, inventory)
         compare([case.name for case in p.outputs], [s.name for s in inventory if s.kind == "output"])
 
+    def test_hgraph_layout_module(self):
+        p = self.plan
+        path = Path("tests/hgraph/byte_index.hgl")
+        selected = p.select([("M", path, None)])
+        self.assertEqual(selected, {path})
+        self.assertIn(path, p.steps[CORE])
+        self.assertEqual([s.name for s in p.rows(selected)],
+                         ["hgraph_byte_index::hgraph_reads_across_a_verified_block_boundary"])
+        command = p.command(CORE, selected, "scratch")
+        self.assertEqual(command[command.index("--test-path") + 1], str(path))
+        self.assertEqual(p.command(CORE, p.steps[CORE], "scratch").count(str(path)), 1)
+
     def test_program_companions_and_mixed(self):
         p = self.plan
         program = Path("tests/conformance/language/accepted/programs/type_identity")

@@ -2,8 +2,8 @@
 # Linux runs the audits, conformance and native tests. Both platforms
 # run the script regressions selected below.
 #
-# Compiler pin: hgl-compiler main at 566d14e88009f1571db4944f7f7310a439af45ce
-# includes the GEN-45 order declaration. Its Core spec gitlink is the core pin below.
+# Compiler pin: hgl-compiler main at 1d291ace28329dd716db1cf7ffe2a4521b0b08b8
+# includes the private set lookup and insertion bindings (#5127 and #4950).
 #
 # The compiler step builds hgl with --release (hgl-ai#1723): the rejection
 # cases run about 7x faster than on a debug build, for a few seconds more to
@@ -32,7 +32,7 @@ sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
 [[git]]
 name = "compiler"
 repo = "hgl-compiler"
-rev = "566d14e88009f1571db4944f7f7310a439af45ce"
+rev = "1d291ace28329dd716db1cf7ffe2a4521b0b08b8"
 cargo = true
 
 [[git]]
@@ -287,6 +287,7 @@ gaps=$(sed -n 's/^HGL_UNSUPPORTED_CASES=//p' "$env_file" | head -n 1)
 [ -f "$gaps" ] || { echo "core-conformance-cpp: missing unsupported list at $gaps" >&2; exit 1; }
 export HGL_HGRAPH_SDK="$sdk"
 export PATH="$HGL_SDK_HGRAPH_DEPS/bin:$PATH"
+"$hgl" test hgl tests/hgraph --target hgraph
 out="$HGL_AI_BUILD_DIR/core-conformance-cpp.out"
 set +e
 "$hgl" test hgl tests/core_conformance --target hgraph >"$out" 2>&1
@@ -338,7 +339,7 @@ for name, detail in matched:
 PY
 '''
 platforms = ["linux"]
-paths = ["hgl/**", "native/**", "tests/core_conformance/**/*.hgl", "recipes/**"]
+paths = ["hgl/**", "native/**", "tests/core_conformance/**/*.hgl", "tests/hgraph/**/*.hgl", "recipes/**"]
 env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
 cargo_group = "core-conformance-cpp"
 parallel_safe = true

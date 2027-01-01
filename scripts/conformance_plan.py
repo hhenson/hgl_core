@@ -13,6 +13,7 @@ REJECT = "conformance-rejections"
 CPP = "conformance-cpp"
 CORE = "core-conformance-cpp"
 STEPS = (REJECT, CPP, CORE)
+HGRAPH = Path("tests/hgraph")
 
 
 class Site(NamedTuple):
@@ -129,6 +130,16 @@ class Plan:
                  "rejection" if c.suite == "language_rejected" else "executable", c.name, rejection_owner(c))
             for c in cases if c.suite != "runtime_realtime"
         ]
+        # Target layout tests are outside the portable conformance map.
+        for path in sorted((root / HGRAPH).rglob("*.hgl")):
+            relative = path.relative_to(root)
+            text = path.read_text(encoding="utf-8")
+            module = mapping.module_name(text, relative)
+            self.sources[relative] = (module, text)
+            for decl in mapping.declarations(text, mapping.blank_noncode(text)):
+                if decl.kind in {"test", "integration_test"}:
+                    self.sites.append(Site(relative, decl.line, "executable", f"{module}::{decl.name}"))
+
         file_owners = {c.path for c in cases if c.declaration.kind == "module"}
         self.example_names = {}
         overloads = Counter()
@@ -156,7 +167,7 @@ class Plan:
         runnable = {self.unit(s.path) for s in self.sites if s.kind != "rejection"}
         self.steps = {step: set() for step in STEPS}
         for path, (group, _) in self.sources.items():
-            if group == "core" or path.is_relative_to(streams.TEST_ROOT):
+            if group == "core" or path.is_relative_to(streams.TEST_ROOT) or path.is_relative_to(HGRAPH):
                 step = CORE
             elif self.unit(path) in runnable:
                 step = CPP
