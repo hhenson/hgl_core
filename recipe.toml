@@ -76,7 +76,7 @@ needs = ["tool:python3", "tool:git"]
 name = "script-tests"
 # Pick up new suites by default. The two exceptions have their own steps
 # (rule-heads and conformance-map). The run-output unit
-# tests use a fake compiler, so editing them need not build native code.
+# tests use a fake compiler and run only here.
 run = '''
 set -eu
 cd scripts
@@ -86,14 +86,26 @@ for suite in test_*.py; do
   esac
   python3 -B -m unittest -v "$suite"
 done
+cd ..
+# Replay the six changes through the last main revision in this checkout.
+# A newer main may already use syntax this checkout's mapper cannot read.
+for main in refs/remotes/origin/main refs/heads/main; do
+  if git rev-parse --verify --quiet "$main^{commit}" >/dev/null; then
+    base=$(git merge-base "$main" HEAD)
+    if ! git cat-file -e "$base:scripts/conformance_plan.py" 2>/dev/null; then
+      python3 -B scripts/plan_changes.py --history "$base"
+    fi
+    break
+  fi
+done
 '''
 platforms = ["linux", "macos"]
 paths = [
-  "scripts/test_*.py",
-  "hgl/core/core.hgl",
+  "scripts/**",
+  "hgl/**",
+  "tests/**",
+  "tests.toml",
   "spec/**",
-  "scripts/check_spec_accepted.py",
-  "scripts/spec_accepted_fragments.json",
   "recipe.toml",
 ]
 cargo_group = "script-tests"
@@ -102,7 +114,22 @@ memory_per_job_mib = 256
 memcap_gb = 2
 time = "10m"
 parser = "lines"
-needs = ["tool:python3"]
+needs = ["tool:python3", "tool:git"]
+
+# Only this step may narrow a test pack. All other builds omit its artifact.
+[[step]]
+name = "pull-request-selection"
+on = ["pull-request"]
+run = 'python3 -B scripts/plan_changes.py --pack "$HGL_AI_BUILD_DIR/selection.json"'
+platforms = ["linux", "macos"]
+cargo_group = "pull-request-selection"
+parallel_safe = true
+memory_per_job_mib = 256
+memcap_gb = 2
+time = "10m"
+parser = "lines"
+artifacts = ["$HGL_AI_BUILD_DIR/selection.json"]
+needs = ["tool:python3", "tool:git"]
 
 [[step]]
 name = "compiler"
@@ -161,85 +188,19 @@ exec "$@"' > "$t/with-sdk"
 # The tester starts only programs of the pack, so python3 needs a script in front of it.
 printf '%s\n' '#!/bin/sh
 exec python3 -B scripts/check_open_calls.py toolchain/bin/hgl' > "$t/core-bodies"
-printf '%s\n' '#!/bin/sh
-# Exit 2 of `hgl test` passes only where each case that did not run is in the compiler
-# list of unsupported cases, with that reason.
-set -eu
-gaps=toolchain/unsupported_cases.toml
-[ -f "$gaps" ] || { echo "core-conformance-cpp: missing unsupported list at $gaps" >&2; exit 1; }
-out="$HGL_AI_BUILD_DIR/core-conformance-cpp.out"
-set +e
-toolchain/bin/hgl test hgl tests/core_conformance --target hgraph >"$out" 2>&1
-rc=$?
-set -e
-cat "$out"
-python3 -B - "$rc" "$out" "$gaps" <<"PY"
-import re
-import sys
-import tomllib
-
-rc = int(sys.argv[1])
-out_path, gaps_path = sys.argv[2], sys.argv[3]
-text = open(out_path, encoding="utf-8", errors="replace").read().replace("\r\n", "\n")
-
-if rc == 0:
-    sys.exit(0)
-if rc != 2:
-    sys.exit(rc)
-
-with open(gaps_path, "rb") as f:
-    data = tomllib.load(f)
-expected = {}
-for reason, names in data.items():
-    if reason == "rejections":
-        continue
-    for name in names:
-        expected[name] = reason
-
-if not re.search(r"(?m)^executable cases: \d+ passed, 0 failed, \d+ not run$", text):
-    print("core-conformance-cpp: missing passing executable summary on exit 2", file=sys.stderr)
-    sys.exit(1)
-if re.search(r"(?m)^FAILED\s+", text):
-    print("core-conformance-cpp: test case failed", file=sys.stderr)
-    sys.exit(1)
-
-case_re = re.compile(r"(?m)^not run +executable +([^\n]+)\n    (.+)$")
-gap_re = re.compile(r"^.+\.hgl:\d+:\d+: the hgraph target does not write (.+) yet$")
-not_run = re.findall(r"(?m)^not run +", text)
-matched = case_re.findall(text)
-if len(matched) != len(not_run):
-    print("core-conformance-cpp: unrecognized not-run row", file=sys.stderr)
-    sys.exit(1)
-for name, detail in matched:
-    m = gap_re.match(detail)
-    if not m or expected.get(name) != m.group(1):
-        print(f"core-conformance-cpp: unexpected not-run case {name}: {detail}", file=sys.stderr)
-        sys.exit(1)
-PY' > "$t/core-conformance-cpp"
-chmod +x "$t/with-sdk" "$t/core-conformance-cpp" "$t/core-bodies"
+chmod +x "$t/with-sdk" "$t/core-bodies"
 tar -cf "$HGL_AI_BUILD_DIR/hgl.tar" hgl -C "$pack" \
-  toolchain/bin toolchain/unsupported_cases.toml toolchain/with-sdk toolchain/core-conformance-cpp \
+  toolchain/bin toolchain/unsupported_cases.toml toolchain/with-sdk \
   toolchain/core-bodies
 tar -cf "$HGL_AI_BUILD_DIR/sdk.tar" -C "$pack" toolchain/sdk
 # Check both archives before collection. The builder fails the step if a file
 # exceeds the remaining artifact budget (hgl-ai#3897).
 tar -tf "$HGL_AI_BUILD_DIR/hgl.tar" hgl toolchain/bin/hgl toolchain/unsupported_cases.toml \
-  toolchain/with-sdk toolchain/core-conformance-cpp toolchain/core-bodies >/dev/null
+  toolchain/with-sdk toolchain/core-bodies >/dev/null
 tar -tf "$HGL_AI_BUILD_DIR/sdk.tar" toolchain/sdk/hgl-sdk.txt >/dev/null
 rm -rf "$src" "$target" "$pack"
 '''
 platforms = ["linux", "macos"]
-paths = [
-  "hgl/**",
-  "native/**",
-  "tests/**/*.hgl",
-  "tests/core_conformance/run_output.json",
-  "scripts/check_conformance.py",
-  "scripts/check_run_output.py",
-  "scripts/check_open_calls.py",
-  "recipe.toml",
-  "tests.toml",
-]
 cargo_group = "compiler"
 parallel_safe = true
 memory_per_job_mib = 512
