@@ -62,7 +62,7 @@ language gives (SVC-3, SVC-7, SVC-47, SVC-20, SVC-16, SVC-44).
 | Instance | Of a channel: the channel, with its generic arguments, types and values alike (SVC-3b), at one path, with the adaptor bound to serve it. Each has its own pending arrivals, status and lifetime, and, where a native adaptor serves it, its own bound | SVC-3, SVC-11 |
 | Connector | The part of a native adaptor that the compiler supplies: its offers, its status setter and the part by which the adaptor ends itself, the queues they fill toward the graph, and the logic of their bounds. It works outside any cycle | CSVC-2, CSVC-9 |
 | Offer | Target code gives the connector a delta of a channel's output type, which for a scalar, and for an `atomic<V>` whose V is not nullable, is the value | CSVC-2, CSVC-9, CSVC-20 |
-| Arrival | What is held for a channel instance: a delta of its result type, and nothing else but the tokens of its offers (CSVC-9, item 9). It is what the instance's connector accepted of one offer, or of several that collapsed into one or, under `conflate`, merged into one; or the delta of a tick of what an HGL adaptor assigns, which merges under `conflate` | CSVC-1, CSVC-11, CSVC-12, CSVC-20, SVC-9 |
+| Arrival | A delta of a channel's result type. It may stand for several offers or ticks under `conflate`, or for several offers that collapsed into one. The tokens of its offers are held beside it and are no part of it (CSVC-9, item 9) | CSVC-1, CSVC-11, CSVC-12, CSVC-20, SVC-9 |
 | Pending composition | Under `conflate`, the internal record of the changes merged so far for one delivery. The take resolves it against the current result to give one arrival | CSVC-11 |
 | Pending | Of an arrival: held, and not yet taken or dropped | CSVC-2 |
 | Readable whole | Of a connection in a cycle: a read of it where a value of its type is required gives that value and does not fail (`value.unset_read`). A dictionary with an entry that lacks a required field is valid and not readable whole | The language's TIME-1, END-8 |
@@ -385,10 +385,9 @@ flowchart LR
   the arrivals of a channel that an HGL adaptor serves (CSVC-2).
 
   1. In simulation the same entry, arguments, configuration and
-     bindings give the same cycles and the same publications under
-     CRUN-4's conditions. No node reads the host clock or a storage
-     observation that can vary between runs (TYPE-24, TIME-13), or
-     depends on an order that is left open.
+     bindings give the same cycles and the same publications, under
+     the conditions that CRUN-4 gives for the host clock, storage
+     observations and open orders.
   2. A simulation starts no native adaptor: one bound in a run written
      `eval` fails admission (SVC-28).
 
