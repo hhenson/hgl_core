@@ -107,7 +107,7 @@ paths = [
   "spec/**",
   "scripts/check_spec_accepted.py",
   "scripts/spec_accepted_fragments.json",
-  "scripts/run_conformance.py",
+  "scripts/compiler_exceptions.py",
   "scripts/compiler_exceptions.json",
   "tests/conformance/language/rejected/**/*.hgl",
   "recipes/**",
@@ -213,13 +213,16 @@ env_file="$HGL_AI_BUILD_DIR/hgl-core-compiler.env"
 [ -f "$env_file" ] || { echo "conformance-rejections: $env_file missing" >&2; exit 1; }
 hgl=$(sed -n 's/^HGL_BIN=//p' "$env_file" | head -n 1)
 [ -x "$hgl" ] || { echo "conformance-rejections: missing hgl at $hgl" >&2; exit 1; }
-python3 -B scripts/run_conformance.py "$hgl" --rejections-only
+tree="$HGL_AI_BUILD_DIR/conformance-rejections"
+python3 -B scripts/compiler_exceptions.py "$tree"
+cd "$tree"
+"$hgl" test hgl tests/conformance --rejections-only
 '''
 platforms = ["linux"]
 paths = [
   "hgl/**",
   "tests/conformance/language/rejected/**/*.hgl",
-  "scripts/run_conformance.py",
+  "scripts/compiler_exceptions.py",
   "scripts/compiler_exceptions.json",
   "recipes/**",
 ]
@@ -263,7 +266,10 @@ sdk=$(sed -n 's/^HGL_HGRAPH_SDK=//p' "$env_file" | head -n 1)
 [ -f "$sdk/hgl-sdk.txt" ] || { echo "conformance-cpp: missing SDK at $sdk" >&2; exit 1; }
 export HGL_HGRAPH_SDK="$sdk"
 export PATH="$HGL_SDK_HGRAPH_DEPS/bin:$PATH"
-python3 -B scripts/run_conformance.py "$hgl" --target hgraph
+tree="$HGL_AI_BUILD_DIR/conformance-cpp"
+python3 -B scripts/compiler_exceptions.py "$tree"
+cd "$tree"
+"$hgl" test hgl tests/conformance --target hgraph
 '''
 platforms = ["linux"]
 paths = [
@@ -272,7 +278,7 @@ paths = [
   "tests/conformance/language/accepted/**/*.hgl",
   "tests/conformance/language/rejected/**/*.hgl",
   "tests/conformance/runtime/*.hgl",
-  "scripts/run_conformance.py",
+  "scripts/compiler_exceptions.py",
   "scripts/compiler_exceptions.json",
   "recipes/**",
 ]

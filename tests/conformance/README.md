@@ -219,11 +219,11 @@ hgl test hgl tests/conformance/runtime  --target NAME --test-path tests/conforma
 
 A case states the agreed code, also where the pinned compiler gives another.
 `scripts/compiler_exceptions.json` lists each such rejection with the code the
-pinned compiler gives and the issue that ends it. The release steps run both
-packs through `scripts/run_conformance.py HGL [OPTIONS]`, which puts the listed
-codes into a temporary copy. An entry that no longer holds fails its case: take
-it off the list. A plain `hgl test` reads no list and reports these cases as
-failed.
+pinned compiler gives and the issue that ends it. The release steps put the
+listed codes into a copy of `hgl/` and `tests/` and run the packs there, as
+`python3 -B scripts/compiler_exceptions.py DIR` writes it. An entry that no
+longer holds fails its case: take it off the list. A plain `hgl test` in the
+checkout reads no list and reports these cases as failed.
 
 ## Real-time tier
 

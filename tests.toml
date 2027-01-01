@@ -1,7 +1,7 @@
 # The release tests of the unit `repository` of hgl_core (file.tester.tests.v1), run whole
-# on a build's artifacts by hgl-ai v3. They are the steps of recipes/hgl_core.toml (v2,
-# active revision 808443) that run the built compiler, but for its rejection steps on
-# Linux; recipe.toml has the others.
+# on a build's artifacts by hgl-ai v3. recipe.toml builds the compiler.
+# Keep the launcher in scripts/ so packs built with the active recipe on main
+# can run the checkout's tests before a new recipe is activated.
 #
 # Each step runs in its own copy of the pack: tests/, scripts/ and the two tars of the
 # step `compiler`, which put hgl/ and toolchain/ beside them. A command is programs of the
@@ -23,21 +23,14 @@ time = "10m"
 parser = "lines"
 needs = ["tool:tar", "tool:python3"]
 
-# The one test on macOS: the built compiler checks hgl/ and all rejection cases of
-# tests/conformance. It needs no SDK and no C++ compiler. On Linux `conformance-cpp`
-# runs these cases.
+# All three partitions consume the same plan. Keep paths unrestricted so
+# deletions, moves and unknown inputs can widen to full coverage. Each native
+# partition also checks its own run_output.json entries in the kept binaries.
+# macOS has only this step, so it includes mixed programs' rejections too.
 [[step]]
 name = "conformance-rejections"
-run = "tar -xf artifacts/compiler/hgl.tar && toolchain/conformance --rejections-only"
-platforms = ["macos"]
-paths = [
-  "hgl/**",
-  "tests/conformance/language/rejected/**/*.hgl",
-  "scripts/run_conformance.py",
-  "scripts/compiler_exceptions.json",
-  "recipe.toml",
-  "tests.toml",
-]
+run = "tar -xf artifacts/compiler/hgl.tar && scripts/conformance.sh conformance-rejections"
+platforms = ["linux", "macos"]
 cargo_group = "conformance-rejections"
 parallel_safe = true
 # Four jobs peaked at 1.87 GiB and eight hit the 2 GiB cap (#986).
@@ -47,23 +40,12 @@ time = "40m"
 parser = "hgl-test"
 needs = ["tool:tar", "tool:python3"]
 
-# The three steps below compile C++ while they test, with the packed SDK and the tester's
+# The two steps below compile C++ while they test, with the packed SDK and the tester's
 # own hgraph-deps and g++-15.
 [[step]]
 name = "conformance-cpp"
-run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/conformance --target hgraph"
+run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk scripts/conformance.sh conformance-cpp"
 platforms = ["linux"]
-paths = [
-  "hgl/**",
-  "native/**",
-  "tests/conformance/language/accepted/**/*.hgl",
-  "tests/conformance/language/rejected/**/*.hgl",
-  "tests/conformance/runtime/*.hgl",
-  "scripts/run_conformance.py",
-  "scripts/compiler_exceptions.json",
-  "recipe.toml",
-  "tests.toml",
-]
 # Seven concurrent links exceeded the 16 GiB cap on the full pack.
 env = { CXX = "g++-15", CMAKE_BUILD_PARALLEL_LEVEL = "3", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
 cargo_group = "conformance-cpp"
@@ -74,12 +56,12 @@ time = "60m"
 parser = "hgl-test"
 needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
 
+# Include tests/hgraph modules in the same invocation as core tests.
 # Bound Ninja in each tree (hgl-ai#2035).
 [[step]]
 name = "core-conformance-cpp"
-run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/core-conformance-cpp && toolchain/with-sdk toolchain/bin/hgl test hgl tests/hgraph --target hgraph"
+run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk scripts/conformance.sh core-conformance-cpp"
 platforms = ["linux"]
-paths = ["hgl/**", "native/**", "tests/core_conformance/**/*.hgl", "tests/hgraph/**/*.hgl", "recipe.toml", "tests.toml"]
 env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
 cargo_group = "core-conformance-cpp"
 parallel_safe = true
@@ -90,24 +72,22 @@ time = "40m"
 parser = "hgl-test"
 needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
 
+# OPS-14 counts visits and writes in an instrumented copy of core.
+# The ordinary suite binaries omit those counters.
 [[step]]
-name = "core-run-output"
-run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk python3 -B scripts/test_check_run_output.py && toolchain/with-sdk python3 -B scripts/check_run_output.py --hgl toolchain/bin/hgl && toolchain/with-sdk python3 -B scripts/check_collection_work.py toolchain/bin/hgl"
+name = "core-collection-work"
+run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk python3 -B scripts/check_collection_work.py toolchain/bin/hgl"
 platforms = ["linux"]
 paths = [
   "hgl/**",
   "native/**",
   "tests/core_conformance/**/*.hgl",
-  "tests/core_conformance/run_output.json",
-  "tests/conformance/runtime/*.hgl",
-  "scripts/check_conformance.py",
-  "scripts/check_run_output.py",
-  "scripts/check_collection_work.py",
+  "scripts/**",
   "recipe.toml",
   "tests.toml",
 ]
 env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
-cargo_group = "core-run-output"
+cargo_group = "core-collection-work"
 parallel_safe = true
 memory_per_job_mib = 1280
 job_budget_mib = 15360

@@ -1,66 +1,115 @@
-#!/usr/bin/env python3
-"""Run tests/conformance with the codes that the pinned compiler is known to give.
+"""Run one partition of the plan and reuse its fresh module binaries for stream checks."""
 
-The cases state the agreed codes. compiler_exceptions.json lists the rejections for
-which the pinned compiler gives another. This runs `hgl test` on a temporary copy of
-the packs with those codes in place, so an entry that no longer holds fails its case.
-"""
-
+import argparse
 import json
+import os
 import re
-import shutil
+import resource
 import subprocess
 import sys
 import tempfile
+import time
+import tomllib
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-EXCEPTIONS = Path(__file__).resolve().parent / "compiler_exceptions.json"
+import check_run_output as streams
+import compiler_exceptions
+from conformance_plan import CORE, STEPS, Plan, compare
 
 
-def substitute(text, entry):
-    """Replace the one agreed annotation in the body of the entry's function."""
-    name = entry["function"]
-    bodies = list(re.finditer(rf"(?ms)^fn {re.escape(name)}\(.*?^\}}", text))
-    if len(bodies) != 1:
-        raise ValueError(f"{entry['file']}: {len(bodies)} functions `{name}`, expected one")
-    agreed = f"# expect-error({entry['agreed']})"
-    body = bodies[0]
-    if body[0].count(agreed) != 1:
-        raise ValueError(f"{entry['file']}: `{name}` does not hold `{agreed}` once")
-    changed = body[0].replace(agreed, f"# expect-error({entry['pinned']})")
-    return text[: body.start()] + changed + text[body.end() :]
+def check_gaps(text, gaps):
+    data = tomllib.loads(gaps.read_text(encoding="utf-8"))
+    expected = {name: reason for reason, names in data.items()
+                if reason != "rejections" for name in names}
+    summary = re.search(r"(?m)^executable cases: \d+ passed, 0 failed, (\d+) not run$", text)
+    rows = re.findall(r"(?m)^not run +executable +([^\n]+)\n    (.+)$", text)
+    if (not rows or not summary or int(summary[1]) != len(rows)
+            or len(rows) != len(re.findall(r"(?m)^not run +", text))):
+        raise ValueError("unexpected unsupported case summary")
+    for name, detail in rows:
+        match = re.fullmatch(r".+\.hgl:\d+:\d+: the hgraph target does not write (.+) yet", detail)
+        if not match or expected.get(name) != match[1]:
+            raise ValueError(f"unexpected not-run case {name}: {detail}")
 
 
-def apply(packs, entries):
-    for entry in entries:
-        path = packs / entry["file"]
-        text = path.read_bytes().decode("utf-8")
-        path.write_bytes(substitute(text, entry).encode("utf-8"))
+def check_report(sites, text):
+    rows = re.findall(
+        r"(?m)^(passed|FAILED|not run)[ \t]+(rejection|executable)[ \t]+([^\r\n]+)", text
+    )
+    if any(outcome == "FAILED" for outcome, _, _ in rows):
+        raise ValueError("failed case")
+    actual = [(kind, name.strip()) for _, kind, name in rows]
+    expected = []
+    for site in sites:
+        if site.kind == "output":
+            continue
+        kind = "executable" if site.kind == "example" else site.kind
+        identity = site.name
+        if site.owner is not None:
+            identity = f"{site.path}:{site.line} {site.owner}"
+        expected.append((kind, identity))
+    compare(expected, actual)
 
 
-def main(argv):
-    if not argv:
-        print("usage: run_conformance.py HGL [OPTIONS]", file=sys.stderr)
-        return 2
-    hgl, *options = argv
-    entries = json.loads(EXCEPTIONS.read_text(encoding="utf-8"))
-    with tempfile.TemporaryDirectory() as scratch:
-        packs = Path(scratch) / "conformance"
-        shutil.copytree(ROOT / "tests/conformance", packs)
-        try:
-            apply(packs, entries)
-        except (OSError, ValueError) as error:
-            print(f"run_conformance: {error}", file=sys.stderr)
-            return 1
-        for entry in entries:
-            print(
-                f"known exception: {entry['function']} gives ({entry['pinned']}), "
-                f"agreed ({entry['agreed']}): {entry['issue']}",
-                flush=True,
-            )
-        return subprocess.run([hgl, "test", "hgl", str(packs), *options]).returncode
+def run(args):
+    plan = Plan(Path("."))
+    selected = set(plan.sources)
+    if args.selection and args.selection.is_file():
+        paths = json.loads(args.selection.read_text(encoding="utf-8"))
+        selected = set(map(Path, paths))
+        if not plan.rows(selected) or selected - plan.sources.keys() or len(paths) != len(selected):
+            raise ValueError("empty or invalid pack selection")
+        if selected != plan.expand({plan.sources[p][0] for p in selected}):
+            raise ValueError("partial program in pack selection")
+    step = args.step
+    paths = plan.steps[step] & selected
+    mac = sys.platform == "darwin"
+    if mac:
+        # The Mac has no C++ step to pick up mixed programs.
+        paths = plan.expand({plan.sources[s.path][0] for s in plan.rows(selected)
+                             if s.kind == "rejection"})
+    sites = [s for s in plan.rows(paths) if not mac or s.kind == "rejection"]
+    if not sites:
+        if selected == plan.sources.keys():
+            raise ValueError(f"{step}: empty full selection")
+        print(f"{step}: no work in this partition")
+        return
+    with tempfile.TemporaryDirectory(dir=os.environ["HGL_AI_BUILD_DIR"]) as scratch:
+        keep = Path(scratch) / "kept"
+        command = plan.command(step, paths, keep)
+        command[0] = args.hgl
+        cwd = None
+        if any(e["file"] in command for e in compiler_exceptions.load()):
+            # The same relative paths and lines, with the codes the pin gives.
+            cwd = Path(scratch) / "tree"
+            compiler_exceptions.overlay(plan.root, cwd)
+            command[0] = str(Path(args.hgl).absolute())
+        print(f"{step}: {len(sites)} checks from {len(paths)} source files", flush=True)
+        done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              encoding="utf-8", errors="replace", cwd=cwd)
+        print(done.stdout, end="", flush=True)
+        if done.returncode == 2 and step == CORE:
+            check_gaps(done.stdout, args.gaps)
+        elif done.returncode:
+            raise SystemExit(done.returncode)
+        elif re.search(r"(?m)^not run +", done.stdout):
+            raise ValueError("unexpected not-run cases")
+        check_report(sites, done.stdout)
+        wanted = {s.name for s in sites if s.kind == "output"}
+        if wanted and streams.check(keep, [c for c in plan.outputs if c.name in wanted]):
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("step", choices=STEPS)
+    parser.add_argument("--selection", type=Path)
+    parser.add_argument("--hgl", default="toolchain/bin/hgl")
+    parser.add_argument("--gaps", type=Path, default=Path("toolchain/unsupported_cases.toml"))
+    start = time.monotonic()
+    try:
+        run(parser.parse_args())
+    finally:
+        usage = [resource.getrusage(who) for who in (resource.RUSAGE_CHILDREN, resource.RUSAGE_SELF)]
+        cpu = sum(u.ru_utime + u.ru_stime for u in usage)
+        print(f"conformance: {cpu:.2f} processor seconds, {time.monotonic()-start:.2f} wall seconds")

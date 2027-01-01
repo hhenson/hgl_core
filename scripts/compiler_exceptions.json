@@ -1,20 +1,20 @@
 [
   {
-    "file": "language/rejected/endpoint_hooks.hgl",
+    "file": "tests/conformance/language/rejected/endpoint_hooks.hgl",
     "function": "invalidate_value_input",
     "agreed": "name, \"binding.immutable\"",
     "pinned": "phase, \"endpoint.argument\"",
     "issue": "hgl_core#1007"
   },
   {
-    "file": "language/rejected/endpoint_hooks.hgl",
+    "file": "tests/conformance/language/rejected/endpoint_hooks.hgl",
     "function": "invalidate_ref_input",
     "agreed": "name, \"binding.immutable\"",
     "pinned": "phase, \"endpoint.argument\"",
     "issue": "hgl_core#1007"
   },
   {
-    "file": "language/rejected/invalidation.hgl",
+    "file": "tests/conformance/language/rejected/invalidation.hgl",
     "function": "void_input_field",
     "agreed": "name, \"binding.immutable\"",
     "pinned": "phase, \"endpoint.argument\"",
