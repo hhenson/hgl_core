@@ -166,6 +166,32 @@ test anonymous_function_and_publish_resultless_maps_are_accepted {
     }
 }
 
+fn map_record_at_const_position(const key: i64, price: i64) {
+    when { debug_print("{} {}", key, price) }
+}
+
+fn map_price_at_const_position(const key: i64, price: i64) -> i64 {
+    when { return price + key }
+}
+
+/**
+A map over a list of a fixed size gives the position where the graph is
+built, so the child may declare its `key` parameter `const`.
+
+Rules:
+    MAP-6, MAP-9, MAP-10, FN-1
+
+Status:
+    agreed
+*/
+test fixed_map_with_a_const_position_is_accepted {
+    fn with_a_result(prices: list<i64, 2>) -> list<i64, 2> => map(map_price_at_const_position, prices)
+
+    fn without_a_result(prices: list<i64, 2>) {
+        map(map_record_at_const_position, prices)
+    }
+}
+
 subscribe map_over_a_set_price(id: str) -> f64
 
 struct MapSetPair {

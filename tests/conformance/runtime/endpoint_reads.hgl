@@ -591,9 +591,11 @@ test a_runtime_tuple_child_takes_result_and_nullable_forms {
     assert eval observe_pair_forms(step: [0, 1], position: [0, _]) == [(false, false), (true, true)]
 }
 
+# The `let` that writes the type reads the child. Without the type, `return child`
+# would pass on what the child received in the cycle and read nothing (TIME-7).
 fn read_pair(pairs: list<tuple<i64, i64>, 2>, position: i64) -> tuple<i64, i64> {
     when {
-        let child = pairs[position]
+        let child: tuple<i64, i64> = pairs[position]
         return child
     }
 }

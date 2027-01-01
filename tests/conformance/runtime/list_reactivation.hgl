@@ -1,0 +1,74 @@
+module conformance.runtime part list_reactivation
+
+fn listen_for_list(enable: bool, xs: list<i64>) -> str {
+    inject alarm
+    start { schedule(alarm, 3us) }
+    when scheduled() { return "alarm" }
+    when modified(enable) && valid(enable) {
+        if enable { activate(xs) }
+        else { passivate(xs) }
+        return "control"
+    }
+    when valid([]) {
+        if valid(xs) { return "value" }
+        return "loss"
+    }
+}
+
+/**
+An active input becoming invalid takes precedence over an alarm. The first
+list gains a value while passive and loses it after activation. The second
+loses its value while passive and gains only vacant positions afterward.
+
+Rules:
+    TIME-3, TIME-9, TIME-11, END-4, END-5
+
+Status:
+    agreed
+*/
+test a_reactivated_list_can_lose_a_value_received_while_passive {
+    assert eval listen_for_list(
+        enable: [false, _, true, _],
+        xs: [_, [1], _, delta<list<i64>>(removed: {0,})],
+    ) == ["control", _, "control", "loss"]
+    assert eval listen_for_list(
+        enable: [false, _, true, _],
+        xs: [[1], delta<list<i64>>(removed: {0,}), _, delta<list<i64>>(size_modified: 2)],
+    ) == ["control", _, "control", "alarm"]
+}
+
+fn due_at_list_change(enable: bool, xs: list<i64>) -> str {
+    inject scheduler
+    start { schedule(scheduler, 3us) }
+    when modified(enable) && valid(enable) {
+        if enable { activate(xs) }
+        else { passivate(xs) }
+        return "control"
+    }
+    when valid([]) {
+        if scheduled() { return "both" }
+        return "input"
+    }
+    when scheduled() { return "timer" }
+}
+
+/**
+A scheduler wake remains due when an active input becomes invalid.
+The same loss while the input is passive leaves only the scheduler wake.
+
+Rules:
+    TIME-3, TIME-9, CAP-4, END-4, END-5
+
+Status:
+    agreed
+*/
+test a_due_scheduler_wake_coincides_with_a_list_loss {
+    assert eval due_at_list_change(
+        enable: [false, _, true, _],
+        xs: [_, [1], _, delta<list<i64>>(removed: {0,})],
+    ) == ["control", _, "control", "both"]
+    assert eval due_at_list_change(
+        enable: [false, _, _, _],
+        xs: [_, [1], _, delta<list<i64>>(removed: {0,})],
+    ) == ["control", _, _, "timer"]
+}
