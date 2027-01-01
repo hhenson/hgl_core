@@ -72,13 +72,14 @@ fn count_to_limit(const every: duration) -> i64 {
 
 fn limited_count(const limit: i64) -> i64 {
     inject global_state
-    put(global_state, "count limit", limit)
+    if !has(global_state, "count limit") { put(global_state, "count limit", limit) }
     return count_to_limit(every: 1s)
 }
 
 /**
 A graph puts a value in the store as it is built, before the source it wraps first runs.
-Each eval is a run with a store of its own, so the second reads its own limit.
+The graph leaves a limit that it finds. Each eval is a run with a store of its
+own, so the second finds none and counts to its own limit, not to 2.
 
 Rules:
     TIME-12, FN-9, RUN-4

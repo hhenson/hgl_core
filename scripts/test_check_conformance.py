@@ -774,6 +774,13 @@ class ConformanceCheckTest(unittest.TestCase):
         )
         self.assertEqual([item.name for item in found], ["scale"])
 
+    def test_a_string_spells_no_documentation(self):
+        comment = "/**\nRules:\n    AAA-1\n\nStatus:\n    agreed\n*/\n"
+        text = f'const SAMPLE: str = """\n{comment}"""\n{comment}test named {{ assert true }}\n'
+        clean = check_conformance.blank_noncode(text)
+        found = check_conformance.docs(text, clean, check_conformance.declarations(text, clean))
+        self.assertEqual([doc.declaration.name for doc in found], ["named"])
+
     def module_line_rejection(self, rules="AAA-1", annotation_gap=""):
         return (
             f"# The file is the case.\n#\n# Rules:\n#     {rules}\n#\n"

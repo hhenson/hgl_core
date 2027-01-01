@@ -209,6 +209,11 @@ The runtime pack's check includes the real-time tier's files. Its normal test
 command runs every `eval` case and none of the tier's integration tests
 (TST-17), so the normal check never waits on the host clock.
 
+The release tests keep the packs apart too: the steps
+`conformance-rejections` and `conformance-language-cpp` run the language pack
+and `conformance-runtime-cpp` the runtime pack, whose compiler input includes
+the real-time tier's files.
+
 To run one runtime case, pass only the runtime pack's root and add
 `--test conformance.runtime::a_diamond_settles_before_its_join_runs`.
 

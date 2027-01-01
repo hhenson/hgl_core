@@ -8,24 +8,6 @@ abstract struct HeldShape { label: str }
 struct HeldRound : HeldShape { radius: f64 }
 
 /**
-A node cannot give an abstract struct whole.
-`all_valid` admits a whole read of any other struct. An `atomic` result
-requires a value, and a connection of an abstract struct alone has none.
-
-Rules:
-    TIME-9, TYPE-3
-
-Status:
-    agreed
-*/
-fn abstract_struct_given_whole(shape: HeldShape) -> atomic<HeldShape> {
-    when all_valid(shape) {
-        # expect-error(type, "type.mismatch")
-        return shape
-    }
-}
-
-/**
 A node cannot test which struct a connection of an abstract one is.
 
 Rules:

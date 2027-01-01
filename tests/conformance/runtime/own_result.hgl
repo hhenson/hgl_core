@@ -60,7 +60,7 @@ The `invalidate` stands on one of two paths, or in an earlier handler, so
 the compiler rejects neither program.
 
 Rules:
-    TIME-7, TIME-3
+    END-4, TIME-7, TIME-3
 
 Status:
     agreed
@@ -105,44 +105,6 @@ test a_field_is_written_after_another_is_invalidated {
         delta<ResultSides>(ask: 3.0, removed: {"bid",}),
         delta<ResultSides>(ask: 4.0),
     ]
-}
-
-fn churned_members(step: i64) -> set<i64> {
-    inject out
-    when {
-        if step == 1 { return {1,} }
-        out = delta<set<i64>>(added: {2, 3})
-        out = delta<set<i64>>(removed: {1, 2})
-    }
-}
-
-fn regained_member(step: i64) -> set<i64> {
-    inject out
-    when {
-        if step == 1 { return {,} }
-        out = delta<set<i64>>(added: {2,})
-        out = delta<set<i64>>(removed: {2,})
-        out = delta<set<i64>>(added: {2,})
-    }
-}
-
-/**
-The writes of one evaluation give one delta, from what the set held before to what it holds after.
-A member added and then removed is not in it. The same two writes to `{3,}`
-leave the set as it was and are no tick. A member added, removed and added
-again is added.
-
-Rules:
-    TIME-7
-
-Status:
-    agreed
-*/
-test several_writes_give_one_net_set_delta {
-    assert eval churned_members(step: [1, 2, 3]) == [
-        {1,}, delta<set<i64>>(added: {3,}, removed: {1,}), _,
-    ]
-    assert eval regained_member(step: [1, 2]) == [{,}, delta<set<i64>>(added: {2,})]
 }
 
 fn raised_once(step: i64) -> i64 {

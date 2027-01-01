@@ -122,8 +122,12 @@ class Case:
     path: Path | None = None
 
 
-def blank_noncode(text, *, mark_string_ends=False):
-    """Blank comments and strings, optionally marking literal ends for span trimming."""
+def blank_noncode(text, *, mark_string_ends=False, keep_comments=False):
+    """Blank comments and strings, optionally marking literal ends for span trimming.
+
+    `keep_comments` keeps block comments, so that a search finds those the
+    source has and none that a string or a `#` comment spells.
+    """
     result = []
     index = 0
     state = "code"
@@ -132,7 +136,7 @@ def blank_noncode(text, *, mark_string_ends=False):
         pair = text[index : index + 2]
         if state == "code":
             if pair == "/*":
-                result.extend("  ")
+                result.extend(pair if keep_comments else "  ")
                 index += 2
                 state = "comment"
             elif char == "#":
@@ -152,11 +156,11 @@ def blank_noncode(text, *, mark_string_ends=False):
                 index += 1
         elif state == "comment":
             if pair == "*/":
-                result.extend("  ")
+                result.extend(pair if keep_comments else "  ")
                 index += 2
                 state = "code"
             else:
-                result.append("\n" if char == "\n" else " ")
+                result.append(char if keep_comments or char == "\n" else " ")
                 index += 1
         elif state == "line_comment":
             result.append("\n" if char == "\n" else " ")
@@ -349,7 +353,8 @@ def metadata(doc_text):
 
 def docs(text, clean, all_declarations):
     result = []
-    matches = [(match, False) for match in re.finditer(r"/\*\*(.*?)\*/", text, re.DOTALL)]
+    comments = blank_noncode(text, keep_comments=True)
+    matches = [(match, False) for match in re.finditer(r"/\*\*(.*?)\*/", comments, re.DOTALL)]
     matches += [
         (match, True)
         for match in re.finditer(

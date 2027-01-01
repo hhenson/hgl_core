@@ -10,10 +10,37 @@ import check_conformance as mapping
 import check_run_output as streams
 
 REJECT = "conformance-rejections"
-CPP = "conformance-cpp"
+# CONF-1: a run and a result for each pack.
+LANGUAGE = "conformance-language-cpp"
+RUNTIME = "conformance-runtime-cpp"
 CORE = "core-conformance-cpp"
-STEPS = (REJECT, CPP, CORE)
+STEPS = (REJECT, LANGUAGE, RUNTIME, CORE)
+RUNTIME_PACK = "conformance.runtime"
 HGRAPH = Path("tests/hgraph")
+
+# What code calls without its name: the symbols of EXPR-18 to EXPR-21, EXPR-33,
+# GEN-19 and GEN-20, and the nodes an eval or a run wires (CEVAL-1, CRUN-8). A
+# pattern may match more than the call, such as the `<` of a type: that only
+# selects more.
+IMPLICIT = [(re.compile(pattern), frozenset(names.split())) for pattern, names in (
+    (r"\+", "add_ iadd_"),
+    (r"-(?!>)", "sub_ neg_ isub_"),
+    (r"\*", "mul_ imul_"),
+    (r"/", "div_ floordiv_ idiv_ ifloordiv_"),
+    (r"%", "mod_ imod_"),
+    (r"==", "eq_"),
+    (r"!=", "ne_"),
+    (r"!(?!=)", "not_"),
+    (r"<", "lt_ le_ compare_"),
+    (r"(?<![-=])>", "gt_ ge_"),
+    (r"&&", "and_ all_"),
+    (r"\|\|", "or_ any_"),
+    (r"\bin\b", "in_"),
+    (r"\{", "make_set_ make_dict_"),
+    (r"\[", "getitem_ setitem_"),
+    (r"\.\s*[A-Za-z_]", "getattr_ setattr_"),
+    (r"\b(?:eval|run)\b", "replay record"),
+)]
 
 
 class Site(NamedTuple):
@@ -54,8 +81,11 @@ def definitions(body):
     return Counter((d.name, body[d.start:d.end]) for d in mapping.declarations(body, clean))
 
 
-def identifiers(text):
-    return set(re.findall(r"\w+", mapping.blank_noncode(text)))
+def uses(text):
+    """The names that code may call, written out or through a symbol."""
+    clean = mapping.blank_noncode(text)
+    names = set(re.findall(r"\w+", clean))
+    return names.union(*(called for pattern, called in IMPLICIT if pattern.search(clean)))
 
 
 def examples(path, text, overloads):
@@ -64,7 +94,9 @@ def examples(path, text, overloads):
         return
     module = mapping.module_name(text, path)
     declarations = mapping.declarations(text, mapping.blank_noncode(text))
-    for comment in re.finditer(r"/\*\*(.*?)\*/", text, re.S):
+    # A string can spell a comment that documents nothing.
+    comments = mapping.blank_noncode(text, keep_comments=True)
+    for comment in re.finditer(r"/\*\*(.*?)\*/", comments, re.S):
         indent = None
         number = 0
         qualified = None
@@ -92,10 +124,12 @@ def examples(path, text, overloads):
                     following = text[comment.end():].lstrip()
                     member = re.match(r"(\w+)\s*[:,=]", following)
                     if member:
-                        owner = next(d for d in reversed(declarations) if d.start < comment.start())
-                        name = f"{owner.name}.{member[1]}"
+                        owner = next((d for d in reversed(declarations) if d.start < comment.start()), None)
                     else:
-                        name = next(d.name for d in declarations if d.start >= comment.end())
+                        owner = next((d for d in declarations if d.start >= comment.end()), None)
+                    if owner is None:
+                        raise ValueError(f"{path}:{offset}: example documents no declaration")
+                    name = f"{owner.name}.{member[1]}" if member else owner.name
                     qualified = f"{module}::{name}"
                     overloads[qualified] += 1
                     if overloads[qualified] > 1:
@@ -120,8 +154,11 @@ class Plan:
         cases, errors = mapping.read_cases(root, sources=sources, module_suites=module_suites)
         if errors:
             raise ValueError("\n".join(errors))
-        self.sources = {p: data for p, data in sources.items()
-                        if not p.is_relative_to(mapping.SUITE_DIRECTORIES["runtime_realtime"])}
+        # The compiler checks the real-time tier's files with the runtime pack.
+        # Their integration tests stay opt-in (TST-17), so they are no sites.
+        realtime = mapping.SUITE_DIRECTORIES["runtime_realtime"]
+        self.sources = {p: (RUNTIME_PACK if p.is_relative_to(realtime) else group, text)
+                        for p, (group, text) in sources.items()}
         for path in sorted((root / "hgl").rglob("*.hgl")):
             self.sources[path.relative_to(root)] = ("core", path.read_text(encoding="utf-8"))
 
@@ -153,7 +190,7 @@ class Plan:
                 continue
             for site, body in examples(path, text, overloads):
                 self.sites.append(site)
-                self.example_names.setdefault(path, set()).update(identifiers(body))
+                self.example_names.setdefault(path, set()).update(uses(body))
 
         self.outputs = streams.load_expectations(root / streams.EXPECTATIONS)
         wanted = {case.name for case in self.outputs}
@@ -169,8 +206,10 @@ class Plan:
         for path, (group, _) in self.sources.items():
             if group == "core" or path.is_relative_to(streams.TEST_ROOT) or path.is_relative_to(HGRAPH):
                 step = CORE
+            elif group == RUNTIME_PACK:
+                step = RUNTIME
             elif self.unit(path) in runnable:
-                step = CPP
+                step = LANGUAGE
             else:
                 step = REJECT
             self.steps[step].add(path)
@@ -185,6 +224,17 @@ class Plan:
 
     def expand(self, groups):
         return {p for p, (group, _) in self.sources.items() if group in groups}
+
+    def reached(self, names):
+        """The core definitions changed, and those that call one through others."""
+        calls = [(name, uses(body)) for group, text in self.sources.values() if group == "core"
+                 for name, body in definitions(text)]
+        reached = set(names)
+        while True:
+            more = {name for name, called in calls if not reached.isdisjoint(called)} - reached
+            if not more:
+                return reached
+            reached |= more
 
     def select(self, changes):
         """A/M paths with old text for modified core and stream inputs. None means full."""
@@ -216,13 +266,13 @@ class Plan:
                     # Compare overloads as a multiset, including removed names.
                     # A reference anywhere in a companion selects its group.
                     before, after = definitions(old or ""), definitions(text)
-                    names = {"core"}
-                    names.update(name for name, _ in (before - after) + (after - before))
+                    names = self.reached(name for name, _ in (before - after) + (after - before))
+                    names.add("core")
                     for source, (candidate, body) in self.sources.items():
                         if candidate in groups:
                             continue
                         if (not names.isdisjoint(self.example_names.get(source, ()))
-                                or not names.isdisjoint(identifiers(body))):
+                                or not names.isdisjoint(uses(body))):
                             groups.add(candidate)
             else:
                 return set(self.sources)

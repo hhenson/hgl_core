@@ -180,8 +180,10 @@ Without the sink, an unused charge is wired out.
   two reject with `ref.read` (FN-16). In `start` any use of `out` rejects
   with `out.lifecycle`. Admitted reads of `out`, its parts, `valid(out)`
   and `all_valid(out)` see what the writes so far have made.
-  The evaluation's writes do not move `last_modified(out)` (END-6).
-  Conformance planned.
+  The evaluation's writes do not move `last_modified(out)` (END-6). The
+  [own-result rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/own_result.hgl)
+  check the three tick reads in a handler. Conformance planned for those in
+  `stop` and for a `ref` result.
 - **END-4.** Invalidation clears validity, modification, payload, and delta.
   The transition to invalid notifies active subscribers. A node awakened by
   it can observe the invalid input in `when valid([])`. An explicit
@@ -215,8 +217,9 @@ Without the sink, an unused charge is wired out.
   [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/invalidation.hgl)
   check a `return` and a whole write after the invalidation, and the
   [runtime cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/partial_invalidation.hgl)
-  a sibling's write and a `return` after an invalidation on some paths.
-  Conformance planned for a write in a later handler, a write whose
+  a sibling's write and a `return` after an invalidation on some paths. The
+  [own-result cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/own_result.hgl)
+  check a write in a later handler. Conformance planned for a write whose
   overlap a run-time key, index or delta decides, and a write by a
   call taking a `var` endpoint.
 - **END-5.** All writes of one evaluation accumulate into one final
