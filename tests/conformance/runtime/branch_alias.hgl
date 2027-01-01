@@ -1,0 +1,81 @@
+module conformance.runtime part branch_alias
+
+fn branch_pair(open: bool, second: bool, a: i64, b: i64) -> i64 {
+    if open {
+        endpoint_tick(pick_endpoint(second, configured_copy(a, 2), configured_copy(b, 2)))
+    }
+}
+
+fn branch_twice(open: bool, second: bool, x: i64) -> i64 =>
+    branch_pair(open, second, x, x)
+
+/**
+Passing one connection twice keeps its identity inside the child.
+Both calls in that child select one node. Switching between their
+outputs at 1us is silent.
+
+Rules:
+    FN-3, CTRL-2, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test a_branch_receiving_one_input_twice_shares_equal_calls {
+    assert eval branch_twice([true, _, _], [false, true, _], [7, _, 8]) == [7, _, 8]
+}
+
+/**
+Two inputs holding 7 can be distinct. Their later publications
+differ. Selecting the second output gives 7 again, then 8.
+
+Rules:
+    FN-3, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test a_branch_keeps_distinct_inputs_that_hold_the_same_value {
+    assert eval branch_pair([true, _, _], [false, true, _], [7, _, 9], [7, _, 8]) == [7, 7, 8]
+}
+
+fn tagged_branch(open: bool, second: bool, a: i64, b: i64, const d: i64) -> i64 {
+    if open {
+        endpoint_tick(pick_endpoint(second, configured_copy(a, 2), configured_copy(b, 6 // d)))
+    }
+}
+
+fn tagged_twice(open: bool, second: bool, x: i64, const d: i64) -> i64 =>
+    tagged_branch(open, second, x, x, d)
+
+/**
+A configuration computed on entry counts even when the node ignores it.
+With divisor 2 the second tag is 3. With divisor 3 both tags are 2.
+Only the first switch gives a new tick at 2us.
+
+Rules:
+    FN-3, CTRL-2, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test a_branch_compares_the_configuration_on_entry {
+    assert eval tagged_twice([false, true, _, _], [_, false, true, _], [7, _, _, 8], 2) ==
+        [_, 7, 7, 8]
+    assert eval tagged_twice([false, true, _, _], [_, false, true, _], [7, _, _, 8], 3) ==
+        [_, 7, _, 8]
+}
+
+/**
+A new child sees 8 on re-entry. The equal calls in this lifetime
+still share one endpoint. The switch at 3us is silent.
+
+Rules:
+    FN-3, CTRL-2, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test equal_calls_share_within_the_new_branch_lifetime {
+    assert eval tagged_twice([true, false, true, _, _], [false, _, false, true, _],
+                             [7, 8, _, _, 9], 3) == [7, _, 8, _, 9]
+}
