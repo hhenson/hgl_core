@@ -94,13 +94,11 @@ def examples(path, text, overloads):
         return
     module = mapping.module_name(text, path)
     declarations = mapping.declarations(text, mapping.blank_noncode(text))
-    # A string can spell a comment that documents nothing.
-    comments = mapping.blank_noncode(text, keep_comments=True)
-    for comment in re.finditer(r"/\*\*(.*?)\*/", comments, re.S):
+    for start, end, comment in mapping.doc_comments(text):
         indent = None
         number = 0
         qualified = None
-        lines = iter(enumerate(comment[1].splitlines(), mapping.line_at(text, comment.start())))
+        lines = iter(enumerate(comment.splitlines(), mapping.line_at(text, start)))
         for offset, line in lines:
             if not line.strip():
                 continue
@@ -121,12 +119,12 @@ def examples(path, text, overloads):
                     continue
                 if qualified is None:
                     # Members use the enclosing type and their own name.
-                    following = text[comment.end():].lstrip()
+                    following = text[end:].lstrip()
                     member = re.match(r"(\w+)\s*[:,=]", following)
                     if member:
-                        owner = next((d for d in reversed(declarations) if d.start < comment.start()), None)
+                        owner = next((d for d in reversed(declarations) if d.start < start), None)
                     else:
-                        owner = next((d for d in declarations if d.start >= comment.end()), None)
+                        owner = next((d for d in declarations if d.start >= end), None)
                     if owner is None:
                         raise ValueError(f"{path}:{offset}: example documents no declaration")
                     name = f"{owner.name}.{member[1]}" if member else owner.name

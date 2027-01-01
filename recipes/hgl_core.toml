@@ -246,31 +246,41 @@ time = "20m"
 parser = "hgl-test"
 needs = ["step:compiler"]
 
+# CONF-1: a run and a result for each pack.
 [[step]]
-name = "conformance-cpp"
-run = '''
-set -eu
-env_file="$HGL_AI_BUILD_DIR/hgl-core-compiler.env"
-[ -f "$env_file" ] || { echo "conformance-cpp: $env_file missing" >&2; exit 1; }
-hgl=$(sed -n 's/^HGL_BIN=//p' "$env_file" | head -n 1)
-sdk=$(sed -n 's/^HGL_HGRAPH_SDK=//p' "$env_file" | head -n 1)
-[ -x "$hgl" ] || { echo "conformance-cpp: missing hgl at $hgl" >&2; exit 1; }
-[ -f "$sdk/hgl-sdk.txt" ] || { echo "conformance-cpp: missing SDK at $sdk" >&2; exit 1; }
-export HGL_HGRAPH_SDK="$sdk"
-export PATH="$HGL_SDK_HGRAPH_DEPS/bin:$PATH"
-"$hgl" test hgl tests/conformance --target hgraph
-'''
+name = "conformance-language-cpp"
+run = "sh scripts/conformance_pack.sh language"
 platforms = ["linux"]
 paths = [
   "hgl/**",
   "native/**",
   "tests/conformance/language/accepted/**/*.hgl",
   "tests/conformance/language/rejected/**/*.hgl",
-  "tests/conformance/runtime/*.hgl",
   "recipes/**",
+  "scripts/conformance_pack.sh",
 ]
 env = { CXX = "g++-15", CMAKE_BUILD_PARALLEL_LEVEL = "8", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
-cargo_group = "conformance-cpp"
+cargo_group = "conformance-language-cpp"
+parallel_safe = true
+memory_per_job_mib = 1280
+memcap_gb = 16
+time = "60m"
+parser = "hgl-test"
+needs = ["step:compiler", "sdk:hgraph-deps", "tool:g++-15"]
+
+[[step]]
+name = "conformance-runtime-cpp"
+run = "sh scripts/conformance_pack.sh runtime"
+platforms = ["linux"]
+paths = [
+  "hgl/**",
+  "native/**",
+  "tests/conformance/runtime/**/*.hgl",
+  "recipes/**",
+  "scripts/conformance_pack.sh",
+]
+env = { CXX = "g++-15", CMAKE_BUILD_PARALLEL_LEVEL = "8", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
+cargo_group = "conformance-runtime-cpp"
 parallel_safe = true
 memory_per_job_mib = 1280
 memcap_gb = 16

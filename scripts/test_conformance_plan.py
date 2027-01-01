@@ -127,19 +127,30 @@ integration_test opt_in { assert true }
                                     "var joined = lhs\n    extend(joined, rhs)")
         self.assertIn(Path("tests/core_conformance/collection_arithmetic.hgl"), selected)
 
-    def test_every_implicit_call_is_known(self):
-        called = set().union(*(names for _, names in IMPLICIT))
-        core = [(name, body) for group, text in self.plan.sources.values() if group == "core"
-                for name, body in definitions(text)]
-        self.assertEqual({name for name, _ in core if name.endswith("_")} - called, set())
-        # A declaration that core neither exports nor calls is the compiler's to call.
-        exported = {name for name, body in core if body.split()[0] == "export"
-                    or body.startswith("@") and " export " in f" {' '.join(body.split())} "}
-        internal = {name for name, _ in core} - exported
-        uncalled = {name for name in internal
-                    if not any(name in uses(body) for other, body in core if other != name)}
-        self.assertEqual({name for name in uncalled if not name.endswith("_")} - called, set())
-        self.assertEqual(uses("a - b") & {"sub_", "neg_", "gt_"}, {"sub_", "neg_"})
+    def test_implicit_calls_follow_the_language(self):
+        # EXPR-18 to EXPR-21, EXPR-33, GEN-19 and GEN-20; CEVAL-1 and CRUN-8 for a run.
+        calls = {
+            "a + b": "add_", "a - b": "sub_", "a * b": "mul_", "a / b": "div_",
+            "a // b": "floordiv_", "a % b": "mod_", "-a": "neg_",
+            "a == b": "eq_", "a != b": "ne_", "a < b": "lt_", "a <= b": "le_",
+            "a > b": "gt_", "a >= b": "ge_", "a <=> b": "compare_", "a in b": "in_",
+            "a && b": "and_", "a || b": "or_", "!a": "not_",
+            "a && b && c": "all_", "a || b || c": "any_",
+            "{a, b}": "make_set_", "{a: b}": "make_dict_",
+            "a += b": "iadd_", "a -= b": "isub_", "a *= b": "imul_", "a /= b": "idiv_",
+            "a //= b": "ifloordiv_", "a %= b": "imod_",
+            "a[b]": "getitem_", "a.b": "getattr_", "a[b] = c": "setitem_", "a.b = c": "setattr_",
+            "eval a()": "replay record", "run a()": "record",
+        }
+        for code, names in calls.items():
+            self.assertLessEqual(set(names.split()), uses(code), code)
+        known = {name for names in calls.values() for name in names.split()}
+        self.assertLessEqual(set().union(*(names for _, names in IMPLICIT)), known)
+        # A core operator named as these are is one of them, and a run's nodes exist.
+        core = {name for group, text in self.plan.sources.values() if group == "core"
+                for name, _ in definitions(text)}
+        self.assertLessEqual({name for name in core if name.endswith("_")}, known)
+        self.assertLessEqual({"replay", "record"}, core)
         self.assertFalse(uses('fn f() -> str => "a[0] + b"') & {"sub_", "gt_", "getitem_", "add_"})
 
     def test_packs_have_separate_runs(self):
@@ -175,6 +186,10 @@ integration_test opt_in { assert true }
             head = f"module sample.text\n{example}const value: i64 = 1\n"
             (root / path).write_text(head + f'const SAMPLE: str = """\n{example}"""\n')
             self.assertEqual([s.name for s in Plan(root).rows({path})], ["sample.text::value#example-1"])
+            # Nor does a block comment, and an empty one opens no documentation (LEX-21).
+            (root / path).write_text(f"module sample.text\n/* {example}/**/\n{example}const value: i64 = 1\n")
+            self.assertEqual([(s.line, s.name) for s in Plan(root).rows({path})],
+                             [(11, "sample.text::value#example-1")])
             (root / path).write_text(head + example)
             with self.assertRaisesRegex(ValueError, r"case\.hgl:11: example documents no declaration"):
                 Plan(root)

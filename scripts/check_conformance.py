@@ -123,25 +123,30 @@ class Case:
     path: Path | None = None
 
 
-def blank_noncode(text, *, mark_string_ends=False, keep_comments=False):
+def blank_noncode(text, *, mark_string_ends=False, comments=None):
     """Blank comments and strings, optionally marking literal ends for span trimming.
 
-    `keep_comments` keeps block comments, so that a search finds those the
-    source has and none that a string or a `#` comment spells.
+    `comments` is a list that takes each comment of the source: its kind
+    (`doc`, `block` or `line`), its start and its end. A comment that a string
+    or another comment spells is none of them.
     """
+    comments = [] if comments is None else comments
     result = []
     index = 0
+    opened = 0
     state = "code"
     while index < len(text):
         char = text[index]
         pair = text[index : index + 2]
         if state == "code":
             if pair == "/*":
-                result.extend(pair if keep_comments else "  ")
+                result.extend("  ")
+                opened = index
                 index += 2
                 state = "comment"
             elif char == "#":
                 result.append(" ")
+                opened = index
                 index += 1
                 state = "line_comment"
             elif text.startswith('"""', index):
@@ -157,17 +162,21 @@ def blank_noncode(text, *, mark_string_ends=False, keep_comments=False):
                 index += 1
         elif state == "comment":
             if pair == "*/":
-                result.extend(pair if keep_comments else "  ")
+                result.extend("  ")
                 index += 2
                 state = "code"
+                # `/**/` is an empty block comment (LEX-21).
+                doc = text.startswith("/**", opened) and index - opened > 4
+                comments.append(("doc" if doc else "block", opened, index))
             else:
-                result.append(char if keep_comments or char == "\n" else " ")
+                result.append("\n" if char == "\n" else " ")
                 index += 1
         elif state == "line_comment":
             result.append("\n" if char == "\n" else " ")
-            index += 1
             if char == "\n":
+                comments.append(("line", opened, index))
                 state = "code"
+            index += 1
         elif state == "text_block":
             if char == "\\" and index + 1 < len(text):
                 result.append(" ")
@@ -196,7 +205,39 @@ def blank_noncode(text, *, mark_string_ends=False, keep_comments=False):
                     if mark_string_ends:
                         result[-1] = "0"
                     state = "code"
+    if state == "line_comment":
+        comments.append(("line", opened, index))
     return "".join(result)
+
+
+def doc_comments(text):
+    """The start, end and content of each documentation comment."""
+    comments = []
+    blank_noncode(text, comments=comments)
+    return [(start, end, text[start + 3 : end - 2])
+            for kind, start, end in comments if kind == "doc"]
+
+
+def line_comments(text):
+    """The start, end and content of each run of lines that hold only a `#` comment.
+
+    An `expect-error` annotation is in no run.
+    """
+    comments = []
+    blank_noncode(text, comments=comments)
+    runs = []
+    for kind, start, end in comments:
+        line = text.rfind("\n", 0, start) + 1
+        if (kind != "line" or text[line:start].strip(" \t")
+                or text.startswith("# expect-error(", start)):
+            continue
+        end = min(end + 1, len(text))
+        content = re.sub(r"^# ?", "", text[start:end].rstrip("\r\n"))
+        if runs and runs[-1][1] == line:
+            runs[-1] = (runs[-1][0], end, f"{runs[-1][2]}\n{content}")
+        else:
+            runs.append((line, end, content))
+    return runs
 
 
 def line_at(text, offset):
@@ -354,22 +395,9 @@ def metadata(doc_text):
 
 def docs(text, clean, all_declarations):
     result = []
-    comments = blank_noncode(text, keep_comments=True)
-    matches = [(match, False) for match in re.finditer(r"/\*\*(.*?)\*/", comments, re.DOTALL)]
-    matches += [
-        (match, True)
-        for match in re.finditer(
-            r"(?m)^(?:[ \t]*#(?! expect-error\()[^\n]*(?:\n|$))+", text
-        )
-    ]
-    for match, line_comment in sorted(matches, key=lambda item: item[0].start()):
-        if line_comment:
-            content = "\n".join(
-                re.sub(r"^[ \t]*# ?", "", line)
-                for line in match.group().splitlines()
-            )
-        else:
-            content = match.group(1)
+    found = [(*comment, False) for comment in doc_comments(text)]
+    found += [(*comment, True) for comment in line_comments(text)]
+    for start, end, content, line_comment in sorted(found):
         rules, status, error = metadata(content)
         if line_comment and not rules and status is None and error is None:
             continue
@@ -377,15 +405,15 @@ def docs(text, clean, all_declarations):
             (
                 item
                 for item in all_declarations
-                if item.start >= match.end()
-                and attachment(clean, match.end(), item.start)
+                if item.start >= end
+                and attachment(clean, end, item.start)
             ),
             None,
         )
         result.append(
             Doc(
-                match.start(),
-                match.end(),
+                start,
+                end,
                 declaration,
                 rules,
                 status,
