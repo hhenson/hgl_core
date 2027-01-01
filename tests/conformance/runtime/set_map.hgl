@@ -1,0 +1,109 @@
+module conformance.runtime part set_map
+
+# MAP-2, MAP-5, MAP-7, MAP-8: a set that is split has a child for each member.
+
+fn marked(id: str) -> str => id + "!"
+
+fn marks(wanted: set<str>) -> dict<str, str> => map(marked, wanted)
+
+/**
+A child starts as its member enters a split set, and stops as it leaves.
+
+A member that stays gives no tick, and one that returns has a new child.
+
+Rules:
+    MAP-2, MAP-5, MAP-7
+
+Status:
+    agreed
+*/
+test a_split_set_has_a_child_for_each_member {
+    assert eval marks(wanted: [{"a",}, {"a", "b"}, {"b",}, _, {"a", "b"}]) == [
+        {"a": "a!"},
+        delta<dict<str, str>>(updated: {"b": "b!"}),
+        delta<dict<str, str>>(removed: {"a",}),
+        _,
+        delta<dict<str, str>>(updated: {"a": "a!"}),
+    ]
+}
+
+fn sized(id: str, size: i64) -> str => format("{} {}", id, size)
+
+fn sizes(wanted: set<str>, held: dict<str, i64>) -> dict<str, str> => map(sized, wanted, held)
+
+/**
+Beside a dictionary a split set takes part in the join.
+
+Rules:
+    MAP-2, MAP-5
+
+Status:
+    agreed
+*/
+test a_split_set_joins_a_dictionary {
+    assert eval sizes(wanted: [{"a", "b"}, _, {"b",}], held: [{"b": 2, "c": 3}, {"b": 4}]) == [
+        {"b": "b 2"}, {"b": "b 4"}, _,
+    ]
+}
+
+fn entered(key: str, id: str, size: i64) -> str {
+    when valid(key) {
+        return if valid(id) { format("{} is in", key) } else { format("{} is not in", key) }
+    }
+}
+
+fn all_entered(wanted: set<str>, held: dict<str, i64>) -> dict<str, str> =>
+    map{join: .outer}(entered, wanted, held)
+
+/**
+A child whose key the set lacks sees that input as not valid until the member
+enters, while its `key` has the key.
+
+Rules:
+    MAP-2, MAP-8, MAP-9
+
+Status:
+    agreed
+*/
+test a_key_that_a_split_set_lacks_is_not_valid {
+    assert eval all_entered(wanted: [{"a",}, {"a", "b"}], held: [{"b": 2}]) == [
+        {"a": "a is in", "b": "b is not in"},
+        delta<dict<str, str>>(updated: {"b": "b is in"}),
+    ]
+}
+
+# A failed check reads a key that the store lacks.
+fn check_leaving(key: str, id: str) -> str {
+    inject global_state
+    when { return id + "!" }
+    stop {
+        if valid(key) {
+            if valid(id) || key != "a" {
+                let bad: i64 = get(global_state, "member still present or another key")
+            }
+        } else { let bad: i64 = get(global_state, "no key") }
+    }
+}
+
+fn checked_members(wanted: set<str>) -> dict<str, str> => map(check_leaving, wanted)
+
+/**
+In `stop` after its member has left, a child sees that input as not valid,
+while its `key` keeps the key. Two calls make the same check fail, so a
+skipped check cannot pass: one keeps the member until shutdown, and in the
+other a member with another key leaves.
+
+Rules:
+    MAP-2, MAP-7, MAP-9, TIME-5, CRUN-6
+
+Status:
+    agreed
+*/
+test a_member_that_left_is_not_valid_in_stop {
+    assert eval checked_members(wanted: [{"a",}, delta<set<str>>(removed: {"a",})]) ==
+        [{"a": "a!"}, delta<dict<str, str>>(removed: {"a",})]
+    assert raises("value.missing_key") { eval checked_members(wanted: [{"a",}]) }
+    assert raises("value.missing_key") {
+        eval checked_members(wanted: [{"b",}, delta<set<str>>(removed: {"b",})])
+    }
+}
