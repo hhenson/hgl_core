@@ -1,0 +1,97 @@
+module conformance.runtime part element_reads
+
+fn last_character(text: str) -> str => text[-1]
+fn last_octet(data: bytes) -> i64 => data[-1]
+fn character_at(text: str, i: i64) -> str => text[i]
+fn octet_at(data: bytes, i: i64) -> i64 => data[i]
+
+/**
+A constant position lifts with the container. A connected position
+also ticks the result, even when it selects the same element.
+
+Rules:
+    IDX-3, IDX-6, EXPR-7, FN-6
+
+Status:
+    agreed
+*/
+test text_and_octet_reads_tick_with_either_input {
+    assert eval last_character(text: ["ab", _, "cb"]) == ["b", _, "b"]
+    assert eval character_at(text: ["ab", "cb", _, _], i: [-1, _, 1, 0]) ==
+        ["b", "b", "b", "c"]
+
+    let ab = convert<bytes>("ab")
+    let cb = convert<bytes>("cb")
+    assert eval last_octet(data: [ab, _, cb]) == [98, _, 98]
+    assert eval octet_at(data: [ab, cb, _, _], i: [-1, _, 1, 0]) ==
+        [98, 98, 98, 99]
+}
+
+fn read_or_error(value: str, failure: error) -> str? {
+    when valid([]) {
+        if valid(failure) { return failure.code }
+        if valid(value) { return value }
+    }
+}
+
+fn watch_last_character(text: str) -> str? {
+    let boundary = capture(last_character, text)
+    return read_or_error(boundary.value, boundary.error)
+}
+
+fn watch_character_at(text: str, i: i64) -> str? {
+    let boundary = capture(character_at, text, i)
+    return read_or_error(boundary.value, boundary.error)
+}
+
+fn watch_last_octet(data: bytes) -> str? {
+    let boundary = capture(last_octet, data)
+    return read_or_error(convert<str>(boundary.value), boundary.error)
+}
+
+fn watch_octet_at(data: bytes, i: i64) -> str? {
+    let boundary = capture(octet_at, data, i)
+    return read_or_error(convert<str>(boundary.value), boundary.error)
+}
+
+/**
+The first cycle publishes the element. The next publishes the error
+when the container shrinks or the position moves outside.
+
+Rules:
+    IDX-3, IDX-6, EXPR-7, ERR-7
+
+Status:
+    agreed
+*/
+test text_and_octet_reads_fail_in_the_out_of_range_cycle {
+    assert eval watch_last_character(text: ["a", ""]) == ["a", "value.index_out_of_range"]
+    assert eval watch_character_at(text: ["a"], i: [0, 1]) == ["a", "value.index_out_of_range"]
+    let data = convert<bytes>("a")
+    assert eval watch_last_octet(data: [data, convert<bytes>("")]) ==
+        ["97", "value.index_out_of_range"]
+    assert eval watch_octet_at(data: [data], i: [0, -2]) == ["97", "value.index_out_of_range"]
+}
+
+const fn read_across_join(left: bytes, right: bytes) -> tuple<i64, i64, i64, i64> {
+    let joined = left + right
+    let flat = contiguous(joined)
+    let cut = len(left)
+    return (joined[cut - 1], joined[cut], flat[cut - 1], flat[cut])
+}
+
+/**
+The octets on either side of a large join agree with a contiguous copy
+wherever the target splits the blocks.
+
+Rules:
+    IDX-3, TYPE-24
+
+Status:
+    agreed
+*/
+test octets_across_a_join_match_the_flat_value {
+    let left = convert<bytes>("a" * 600)
+    let right = convert<bytes>("b" * 600)
+    assert eval read_across_join(left: [left], right: [right]) == [(97, 98, 97, 98)]
+}

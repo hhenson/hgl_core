@@ -3960,21 +3960,25 @@ export operator any_(values: ...bool) -> bool
 /**
 Read an element or entry by index or key: `x[k]` is `getitem_(x, k)`.
 
-Core's read contract covers lists, ordinary tuples, and dictionaries,
-alongside candidates a program declares for its own types. Of a list, a
-dictionary or an ordinary tuple, the brackets and the written
+Core's read contract covers lists, ordinary tuples, `str`, `bytes`,
+windows and dictionaries, alongside candidates a program declares for its
+own types. For each of core's types, the brackets and the written
 `getitem_(x, k)` bind core's candidate whatever a program declares
 (GEN-19d, condition 1), of an ordinary value, of a structural connection
-and of an atomic one. An assignment into a place, `x[k] = v`, calls
-`setitem_` rather than `getitem_`. In a hook, a child of a type with
-children (the language's TIME-9) such as `parts[i]` is an endpoint and
+and of an atomic one. Elements of `str`, `bytes` and windows are read-only.
+An admitted assignment into a place, `x[k] = v`, calls `setitem_`.
+In a hook, a child of a type with children (the language's TIME-9)
+such as `parts[i]` is an endpoint and
 makes no call (GEN-19c). `get` provides fallback and `result` dictionary
 reads.
 
 | Container | Key | Result |
 | --- | --- | --- |
 | `list<V>` or `list<V, N>` | `i64` | Element at `k`, counting from the end when below zero |
-| `tuple<...Ts>` | Constant `i64` | Element at position `k` |
+| `tuple<...Ts>` | Constant `i64` | Element at position `k`, counting from the end when below zero |
+| `str` | `i64` | One Unicode scalar value as a `str`, counting from the end when below zero |
+| `bytes` | `i64` | The octet as an `i64` from 0 to 255, counting from the end when below zero |
+| `rolling_window<V, ...>` | `i64` | As of the list of the values it holds, oldest first |
 | `dict<K, V>` | `K` | Stored `V` for `k`, raising `value.missing_key` when absent |
 | User type with `getitem_` | Candidate's key type | What the selected candidate returns |
 
@@ -3992,8 +3996,8 @@ Returns:
     `null` is returned when `V` is nullable.
 
 Raises:
-    - `value.index_out_of_range`: an index outside a list, at or past its
-      size or before `-n`.
+    - `value.index_out_of_range`: an index outside a list, a `str`, a
+      `bytes` or a window, at or past its size `n` or below `-n`.
     - `value.missing_key`: an absent key in an ordinary or atomic
       dictionary read.
 
@@ -4009,8 +4013,10 @@ Ticks:
       `list<V>`. Changing the index from `0` to `-2` on a list of two
       keeps the same position and gives no tick of its own. Keeping
       `-1` as the list grows selects the new last position.
-    - An atomic projection lifts the value candidate and ticks when an
-      input ticks and is admitted.
+    - An atomic projection, including an element of a `str`, a `bytes`
+      or a window, lifts the value candidate. Each admitted tick of the
+      container or index gives a tick, even for an equal element.
+      An out-of-range read fails the node in that cycle.
 
 Validity:
     - A structural child connection is not valid where the key is not
@@ -4036,6 +4042,22 @@ Examples:
     }
 
     impl const fn getitem_(container: FlagBox, key: bool) -> bool => key
+
+    fn letter(word: str, i: i64) -> str => word[i]
+    fn kept(price: f64) -> rolling_window<f64, 3, 2> {
+        when { return price }
+    }
+    fn newest(price: f64) -> f64 => kept(price)[-1]
+
+    let row = [1, 2]
+    let book: dict<str, i64> = {"a": 1}
+    assert row[-1] == 2
+    assert (1, "a")[-1] == "a"
+    assert "n\u{e9}"[-1] == "\u{e9}"
+    assert convert<bytes>("PING")[0] == 80
+    assert book["a"] == 1
+    assert eval letter(word: ["ab", "cb", _], i: [-1, _, 0]) == ["b", "b", "c"]
+    assert eval newest(price: [1.0, 2.0, 2.0]) == [_, 2.0, 2.0]
 
     let box = FlagBox(flag: true)
     assert getitem_(box, true)
