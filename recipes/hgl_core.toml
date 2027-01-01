@@ -3,8 +3,8 @@
 # run the script regressions selected below.
 #
 # Compiler pin: hgl-compiler main at 188d5c70394040c95bae3c584620a95e1ae28ee3
-# passes an input on without a whole read (hgl-compiler#5341) and has
-# HGraph 0.9.46.
+# builds a program's own enum `Action` (hgl-compiler#5341), passes an input on
+# without a whole read (the rule of hgl-compiler#2417) and has HGraph 0.9.46.
 #
 # The compiler step builds hgl with --release (hgl-ai#1723): the rejection
 # cases run about 7x faster than on a debug build, for a few seconds more to
