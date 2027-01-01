@@ -62,7 +62,7 @@ Examples:
     ~~~
 
 Rules:
-    LIST-1, LIST-3, FN-6, FN-15
+    LIST-1, LIST-3, IDX-3, IDX-7, FN-6, FN-15
 */
 export native const fn append<V>(var values: list<V>, item: V)
 
@@ -119,6 +119,6 @@ Examples:
     ~~~
 
 Rules:
-    LIST-2, LIST-3, FN-6, FN-15
+    LIST-2, LIST-3, IDX-3, IDX-7, FN-6, FN-15
 */
 export native const fn extend<V>(var values: list<V>, items: list<V>)

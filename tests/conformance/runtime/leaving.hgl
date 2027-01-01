@@ -2,9 +2,10 @@ module conformance.runtime part leaving
 
 # Give the same collection twice so the child can compare its own
 # entry with a lookup in the whole collection. `runs` is the number of
-# visits `stop` expects.
+# visits `stop` expects. Once its checks pass, `stop` stores the cycle in
+# microseconds, so a later cycle can see that the child has stopped.
 fn check_key(price: i64, book: dict<i64, i64>, runs: i64) -> i64 {
-    inject global_state
+    inject clock, global_state
     state visits: i64 = 0
     when valid([]) {
         visits += 1
@@ -16,11 +17,12 @@ fn check_key(price: i64, book: dict<i64, i64>, runs: i64) -> i64 {
                 let bad: i64 = get(global_state, "key still present or wrong visits")
             }
         } else { let bad: i64 = get(global_state, "missing count") }
+        put(global_state, "stopped", (clock.evaluation_time - earliest_start) // 1us)
     }
 }
 
 fn check_slot(price: i64, line: list<i64>, runs: i64) -> i64 {
-    inject global_state
+    inject clock, global_state
     state visits: i64 = 0
     when valid([]) {
         visits += 1
@@ -32,20 +34,37 @@ fn check_slot(price: i64, line: list<i64>, runs: i64) -> i64 {
                 let bad: i64 = get(global_state, "position still present or wrong visits")
             }
         } else { let bad: i64 = get(global_state, "missing count") }
+        put(global_state, "stopped", (clock.evaluation_time - earliest_start) // 1us)
     }
 }
 
 fn ledger(book: dict<i64, i64>, runs: i64) -> dict<i64, i64> => map(check_key, book, book, runs)
 fn counter(line: list<i64>, runs: i64) -> list<i64> => map(check_slot, line, line, runs)
 
+# Pass on a child's count. At the probe, give the cycle that `stop` stored.
+# The read fails where no child has stopped by then.
+fn with_close(count: i64, probe: bool) -> i64 {
+    inject global_state
+    when modified(probe) && valid([]) {
+        let stopped: i64 = get(global_state, "stopped")
+        return stopped
+    }
+    when modified(count) && valid([]) { return count }
+}
+
+fn close_key(book: dict<i64, i64>, runs: i64, probe: bool) -> i64 =>
+    with_close(ledger(book, runs)[1], probe)
+fn close_slot(line: list<i64>, runs: i64, probe: bool) -> i64 =>
+    with_close(counter(line, runs)[0], probe)
+
 /**
 Removal takes away the price through both paths, and the child stops
-after one visit. Expecting two visits must fail at the removal, so an
-engine that skips `stop` there cannot pass. Keeping the key until
-shutdown makes the same check fail.
+after one visit. At 2us a probe finds that `stop` ran at 1us, so an
+engine that skips it or leaves it for shutdown cannot pass. Expecting
+two visits fails, and so does keeping the key until shutdown.
 
 Rules:
-    MAP-2, MAP-5, MAP-7, MAP-8, TIME-5, CRUN-6
+    MAP-2, MAP-5, MAP-7, MAP-8, TIME-5, CRUN-6, CAP-6
 
 Status:
     agreed
@@ -53,6 +72,8 @@ Status:
 test a_departing_key_has_no_price {
     assert eval ledger(book: [{1: 7}, delta<dict<i64, i64>>(removed: {1,})], runs: [1]) ==
         [{1: 1}, delta<dict<i64, i64>>(removed: {1,})]
+    assert eval close_key(book: [{1: 7}, delta<dict<i64, i64>>(removed: {1,})], runs: [1],
+        probe: [_, _, true]) == [1, _, 1]
     assert raises("value.missing_key") {
         eval ledger(book: [{1: 7}, delta<dict<i64, i64>>(removed: {1,})], runs: [2])
     }
@@ -61,11 +82,11 @@ test a_departing_key_has_no_price {
 
 /**
 Shrinking the list retires its last child. The child runs once and
-finds its position gone when it closes. Expecting two visits must fail
-as the list shrinks.
+finds its position gone when it closes. At 2us a probe finds that
+`stop` ran at 1us. Expecting two visits fails.
 
 Rules:
-    MAP-2, MAP-6, MAP-7, MAP-8, TIME-5, CRUN-6
+    MAP-2, MAP-6, MAP-7, MAP-8, TIME-5, CRUN-6, CAP-6
 
 Status:
     agreed
@@ -73,6 +94,7 @@ Status:
 test a_departing_position_has_no_price {
     assert eval counter(line: [[7], []], runs: [1]) ==
         [[1], delta<list<i64>>(removed: {0,}, size_modified: 0)]
+    assert eval close_slot(line: [[7], []], runs: [1], probe: [_, _, true]) == [1, _, 1]
     assert raises("value.missing_key") { eval counter(line: [[7], []], runs: [2]) }
     assert raises("value.missing_key") { eval counter(line: [[7]], runs: [1]) }
 }
