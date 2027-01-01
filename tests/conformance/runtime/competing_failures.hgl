@@ -1,0 +1,53 @@
+module conformance.runtime part competing_failures
+
+fn competing_quotient(value: i64) -> i64 {
+    when { return 12 // value }
+}
+
+const fn refuse_zero(value: i64) -> result<i64, error> {
+    if value == 0 { return err(error(message: "zero", code: "convert.invalid")) }
+    return ok(value)
+}
+
+fn competing_refusal(value: i64) -> i64 {
+    when { return refuse_zero(value) }
+}
+
+fn competing_relay(value: i64) -> i64 {
+    when { return value }
+}
+
+fn quotient_ranks_lower(value: i64) -> tuple<i64, i64> =>
+    (competing_refusal(competing_relay(value)), competing_quotient(value))
+
+fn refusal_ranks_lower(value: i64) -> tuple<i64, i64> =>
+    (competing_quotient(competing_relay(value)), competing_refusal(value))
+
+fn competing_code(failure: error) -> str? {
+    when { return failure.code }
+}
+
+fn captured_quotient_first(value: i64) -> str? =>
+    competing_code(capture(quotient_ranks_lower, value).error)
+
+fn captured_refusal_first(value: i64) -> str? =>
+    competing_code(capture(refusal_ranks_lower, value).error)
+
+/**
+Of two nodes that fail in one cycle, the one of the lower rank fails first,
+and its failure ends the run or reaches the capture. In each graph the node
+behind the relay ranks higher, and is written first. A test sees the error
+and not the file and line that the report of a run gives.
+
+Rules:
+    ERR-17, TIME-2, ERR-7
+
+Status:
+    agreed
+*/
+test the_failure_of_the_lower_rank_is_reported {
+    assert raises("numeric.division_by_zero") { eval quotient_ranks_lower(value: [3, 0]) }
+    assert raises("convert.invalid") { eval refusal_ranks_lower(value: [3, 0]) }
+    assert eval captured_quotient_first(value: [3, 0]) == [_, "numeric.division_by_zero"]
+    assert eval captured_refusal_first(value: [3, 0]) == [_, "convert.invalid"]
+}
