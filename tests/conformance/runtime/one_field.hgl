@@ -29,9 +29,9 @@ fn changed_context(a: error, b: error) -> str {
 }
 
 /**
-A single node fails twice. Replay both errors at the same time.
-Only the original evaluation time differs. Reusing one error keeps
-all three context fields.
+Two separate captures fail at 0us and 1us. Record their errors at
+1us and 2us, then replay them together. Both the original node and
+evaluation time differ. Reusing one error keeps all three fields.
 
 Rules:
     ERR-4, ERR-7, ERR-8, TST-16, CEVAL-1, CEVAL-2
@@ -39,10 +39,10 @@ Rules:
 Status:
     agreed
 */
-test replay_keeps_two_failure_times_of_one_node {
-    let pair = eval first_error([1, 1])
+test replay_keeps_two_nodes_and_two_failure_times {
+    let pair = eval two_errors([_, false, true], [1], [_, 1])
     assert eval changed_context([event_at(pair, 0)], [event_at(pair, 0)]) == ["same"]
-    assert eval changed_context([event_at(pair, 0)], [event_at(pair, 1)]) == ["time"]
+    assert eval changed_context([event_at(pair, 0)], [event_at(pair, 1)]) == ["both"]
 }
 
 /**

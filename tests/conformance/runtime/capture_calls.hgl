@@ -24,19 +24,33 @@ fn same_visits(x: i64) -> i64 {
     return visit_event(seen.value, seen.error)
 }
 
+fn select_visit(second: bool, x: i64, const tag: i64) -> i64 {
+    let a = visit_input(x)
+    let b = visit_input(x, tag)
+    return endpoint_tick(pick_endpoint(second, a, b))
+}
+
+fn captured_visits(second: bool, x: i64, const tag: i64) -> i64 {
+    let seen = capture(select_visit, second, x, tag)
+    return visit_event(seen.value, seen.error)
+}
+
 /**
 Equal calls share one reader within each captured lifetime. The failure
 ends the first lifetime. The next input starts a fresh reader, so both
-uses see 108 on its first visit.
+uses see 108 on its first visit. Switching readers while x is quiet
+repeats 108 only when the second tag differs from the default.
 
 Rules:
-    FN-3, FN-9, ERR-5, ERR-7, ERR-8
+    FN-3, FN-9, ERR-5, ERR-7, ERR-8, TIME-10, END-10
 
 Status:
     agreed
 */
 test a_captured_sum_shares_a_fresh_reader_after_failure {
     assert eval same_visits([7, -1, 8]) == [214, -1, 216]
+    assert eval captured_visits([false, _, _, true], [7, -1, 8, _], 2) == [107, -1, 108, _]
+    assert eval captured_visits([false, _, _, true], [7, -1, 8, _], 3) == [107, -1, 108, 108]
 }
 
 fn visit_origin(x: i64) -> str {
