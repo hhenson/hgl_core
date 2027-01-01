@@ -368,6 +368,36 @@ test keyed_map_propagates_a_child_failure {
     assert raises("numeric.division_by_zero") { eval keyed_map_divisions(items: [{"a": 0}]) }
 }
 
+const fn refuse_member(value: i64) -> result<i64, error> {
+    if value == 1 { return err(error(message: "first")) }
+    return err(error(message: "second"))
+}
+
+fn failing_member(value: i64) -> i64 {
+    when { return refuse_member(value) }
+}
+
+fn is_a_member_failure(failure: error) -> bool {
+    when { return failure.message == "first" || failure.message == "second" }
+}
+
+fn captured_members(values: dict<str, i64>) -> bool =>
+    is_a_member_failure(capture(map, failing_member, values).error)
+
+/**
+Two members of one `map` fail in one cycle. Either may be the failure that the
+capture gives, and it gives one.
+
+Rules:
+    MAP-12, ERR-17, ERR-7
+
+Status:
+    agreed
+*/
+test one_of_two_failing_members_is_captured {
+    assert eval captured_members(values: [{"a": 1, "b": 2}]) == [true]
+}
+
 fn keyed_add_offset(items: dict<str, i64>, offset: i64) -> dict<str, i64> =>
     map(add_<i64, i64, i64>, items, offset)
 
@@ -1442,10 +1472,15 @@ test fixed_tree_reduction_passes_over_a_result_its_callback_invalidates {
     ) == [_, 0]
 }
 
+# Gives the right pair whole. `return right` would pass on only what it received
+# in the cycle (TIME-7), and a part of it can have arrived earlier.
 fn agreed_pair(left: tuple<i64, i64>, right: tuple<i64, i64>) -> tuple<i64, i64> {
     inject out
     when all_valid(left) && all_valid(right) {
-        if left[0] == right[0] { return right }
+        if left[0] == right[0] {
+            let right_pair: tuple<i64, i64> = right
+            return right_pair
+        }
         invalidate(out)
     }
 }

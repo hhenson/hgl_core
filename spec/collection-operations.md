@@ -76,7 +76,7 @@ impl const fn add_<T>(lhs: list<T>, rhs: T) -> list<T>
 # COLL-8, two sets, and one with a member more. The left operand binds T, so
 # `marks + {,}` is read as its type. The third is the second for a member that
 # is a set: it is more specific than the first at `lhs`, and the first than it
-# at `rhs`, so `groups + []` and `groups + {,}` are ambiguous.
+# at `rhs`, so `groups + {,}` is ambiguous.
 impl const fn add_<T>(lhs: set<T>, rhs: set<T>) -> set<T>
 impl const fn add_<T>(lhs: set<T>, rhs: T) -> set<T>
 impl const fn add_<T, E>(lhs: set<set<T>>, rhs: E) -> set<set<T>> requires E == set<T>
@@ -191,7 +191,7 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
   collection whole. An argument that is a struct, a tuple, a fixed list
   or a window is supplied only where it is all valid (FN-11), so a pair
   given by name as one `tuple<K, V>` connection, `make_dict_(entry)`,
-  holds the call back while it is valid and not all valid. The pair of
+  holds the call back while it is valid and not all valid. The pair of a
   lifted dictionary literal is supplied where `name` and `bid` would
   each be as arguments of their own (EXPR-33). A set is published as
   its change from the set the node holds (TIME-7), so an evaluation
@@ -209,14 +209,15 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
   (`operator.no_candidate`). Neither has a dictionary with one key-value pair.
   Where the right operand fits both as a collection and as an entry, and
   nothing ranks one first, the call is ambiguous (`operator.ambiguous`), as
-  ASG-4 says of `+=`: `rows + []` for a `list<list<i64>>`. For a
-  `set<list<i64>>`, `s + []` has a list and a set reading: the list is taken,
-  so it is the member, and is warned of (`operator.sequence_reading`, the
-  language's GEN-5). Proposed: a literal on the right is read as the left's
-  type, `prices + [2]` for a `list<f64>`. Where the left operand is a list
-  that grows and its entries are themselves lists, the literal is read as the
-  type asked of the sum, and with none asked it has the type it has alone: for
-  a `list<list<f64>>`, `let more = grid + [[2]]` rejects
+  ASG-4 says of `+=`: `rows + []` for a `list<list<i64>>`, and `groups + {,}`
+  for a `set<set<i64>>`. Brackets are always a list (the language's EXPR-9).
+  So `s + []` for a `set<list<i64>>` adds an empty list as a member, and
+  `marks + [2]` for a `set<i64>` and `groups + []` have no candidate
+  (`operator.no_candidate`). Proposed: a literal on the right is read as the
+  left's type, `prices + [2]` for a `list<f64>`. Where the left operand is a
+  list that grows and its entries are themselves lists, the literal is read as
+  the type asked of the sum, and with none asked it has the type it has alone:
+  for a `list<list<f64>>`, `let more = grid + [[2]]` rejects
   (`operator.no_candidate`) and `grid + [[2.0]]` does not. Proposed: a
   `list<T, N>` and a `list<T, M>` give a `list<T, N + M>`, a `list<T, N>` and
   an entry a `list<T, N + 1>`, and a list of a fixed size with one that grows
@@ -233,8 +234,8 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
   key. Two lists have no `-` (`operator.no_candidate`): [`map`](mapping.md)
   applies `sub_` to their entries. Proposed: a set less a member, `marks - 2`,
   is the set without it, and a member the set has not leaves it as it was.
-  Proposed: `groups - []` for a `set<set<i64>>` is ambiguous
-  (`operator.ambiguous`), as `groups + []` is.
+  Proposed: `groups - {,}` for a `set<set<i64>>` is ambiguous
+  (`operator.ambiguous`), as `groups + {,}` is.
 - **COLL-10.** The candidates of COLL-8 and COLL-9 are value candidates alone.
   In a graph a call given a connection is lifted, and each evaluation admitted
   (the language's FN-11) publishes as COLL-7 says of `make_set_` and
@@ -340,7 +341,7 @@ test a_row_for_each_rule {
     var days = weekend
     remove(days, "sat")
     assert days == sun
-    assert weekend == ["sat", "sun"]
+    assert weekend == {"sat", "sun"}
 
     # SET-3
     assert still_open(weekend, sun) == sat
@@ -376,9 +377,9 @@ the wrong key. In `d2`, `("a", 1)` is the key itself, so the same pair
 selects the key candidate alone (COLL-6).
 
 `has({1, 2, 3}, n)` asks a set, and `has({"a": 1}, name)` asks a
-dictionary (EXPR-9). A bracketed sequence can have several readings. If
-both the list and set readings fit `len([1, 2, 3])`, it selects the list and
-warns (`operator.sequence_reading`; GEN-5, R2).
+dictionary. Brackets are always a list (EXPR-9): `len([1, 2, 3])` counts a
+list's entries, and `has([1, 2, 3], n)` has no candidate
+(`operator.no_candidate`, COLL-3).
 The `in` examples wait for
 [hgl-compiler#1339](https://github.com/hhenson/hgl-compiler/issues/1339).
 

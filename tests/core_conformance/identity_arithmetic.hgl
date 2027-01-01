@@ -153,7 +153,7 @@ test identity_arithmetic_takes_an_integer_literal_as_a_price {
 # of these types yet (hgl-compiler#449).
 fn list_plus_literal(prices: list<f64>) -> list<f64> => prices +{invalid: .identity} [1]
 fn dictionary_plus_literal(prices: dict<str, f64>) -> dict<str, f64> =>
-    prices +{invalid: .identity} ["a": 1]
+    prices +{invalid: .identity} {"a": 1}
 
 # An `atomic` of a tuple is added and subtracted whole, with core's operators of
 # the tuple (OPS-9, OPS-15). These are checked and not run too: the hgraph target
@@ -372,7 +372,7 @@ test identity_arithmetic_of_other_whole_values {
     # A new member on either operand extends the union.
     assert eval set_sum(lhs: [{1, 2}, _, {1, 2, 4}], rhs: [_, {1, 2, 3}, _]) ==
         [{1, 2}, delta<set<i64>>(added: {3,}), delta<set<i64>>(added: {4,})]
-    assert eval dictionary_sum(lhs: [["a": 1], _], rhs: [_, ["a": 2]]) == [["a": 1], ["a": 2]]
+    assert eval dictionary_sum(lhs: [{"a": 1}, _], rhs: [_, {"a": 2}]) == [{"a": 1}, {"a": 2}]
     assert eval nullable_sum(lhs: [IdentityPair(x: 1, y: 2), _], rhs: [_, null]) ==
         [IdentityPair(x: 1, y: 2), IdentityPair(x: 1, y: 2)]
     assert eval result_sum(
@@ -386,9 +386,8 @@ enum AtomicPrice { bid, ask }
 impl const fn neg_(value: set<AtomicPrice>) -> set<AtomicPrice> => value
 
 /**
-A bracketed literal beside a set is read as that set's type, so the two
-operands have one type. The literal is always valid: it is the result alone
-while the set has no value.
+The singleton set `{1,}` and `members` both have type `set<i64>`.
+The literal is always valid: it is the result alone while the set has no value.
 
 Rules:
     OPS-9, EXPR-9, TADD-1, TST-1
@@ -396,12 +395,12 @@ Rules:
 Status:
     agreed
 */
-test identity_arithmetic_reads_a_literal_as_a_set {
-    fn set_plus_literal(members: set<i64>) -> set<i64> => members +{invalid: .identity} [1]
-    fn literal_plus_set(members: set<i64>) -> set<i64> => [1] +{invalid: .identity} members
+test identity_arithmetic_with_a_singleton_set {
+    fn set_plus_literal(members: set<i64>) -> set<i64> => members +{invalid: .identity} {1,}
+    fn literal_plus_set(members: set<i64>) -> set<i64> => {1,} +{invalid: .identity} members
 
     fn set_less_literal(members: set<AtomicPrice>) -> set<AtomicPrice> =>
-        members -{invalid: .identity} [AtomicPrice.bid]
+        members -{invalid: .identity} {AtomicPrice.bid,}
 
     let change = delta<set<i64>>(added: {2,})
     assert eval set_plus_literal(members: [_, {2,}]) == [{1,}, change]
@@ -631,8 +630,8 @@ test identity_arithmetic_of_atomic_collections {
     assert eval atomic_list_difference(
         lhs: [_, [AtomicPrice.bid]], rhs: [[AtomicPrice.bid], _],
     ) == [[AtomicPrice.ask], [AtomicPrice.bid]]
-    assert eval atomic_dictionary_sum(lhs: [["a": "x"], _], rhs: [_, ["b": "y"]]) ==
-        [["a": "x"], ["a": "x", "b": "y"]]
+    assert eval atomic_dictionary_sum(lhs: [{"a": "x"}, _], rhs: [_, {"b": "y"}]) ==
+        [{"a": "x"}, {"a": "x", "b": "y"}]
 }
 
 fn atomic_list_plus_literal(prices: atomic<list<f64>>) -> atomic<list<f64>> =>
@@ -820,9 +819,9 @@ test identity_arithmetic_combines_an_operand_that_becomes_empty {
         rhs: [[AtomicPrice.ask], _],
     ) == [[AtomicPrice.bid], []]
     assert eval book_total(
-        lhs: [[BookSide.bid: 9.0], _],
-        rhs: [[BookSide.ask: 7.0], delta<dict<BookSide, f64>>(removed: {BookSide.ask,})],
-    ) == [[BookSide.ask: 7.0], []]
+        lhs: [{BookSide.bid: 9.0}, _],
+        rhs: [{BookSide.ask: 7.0}, delta<dict<BookSide, f64>>(removed: {BookSide.ask,})],
+    ) == [{BookSide.ask: 7.0}, {:}]
 }
 
 /**
