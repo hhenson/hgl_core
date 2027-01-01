@@ -160,7 +160,7 @@ impl const fn neg_(value: list<f64>) -> list<f64> => value
 fn list_plus_literal(prices: list<f64>) -> list<f64> => prices +{invalid: .identity} [1]
 fn list_less_literal(prices: list<f64>) -> list<f64> => prices -{invalid: .identity} [1]
 fn dictionary_plus_literal(prices: dict<str, f64>) -> dict<str, f64> =>
-    prices +{invalid: .identity} ["a": 1]
+    prices +{invalid: .identity} {"a": 1}
 
 # An `atomic` of a tuple is added and subtracted whole, with core's operators of
 # the tuple (OPS-9, OPS-15). These are checked and not run too: the hgraph target
@@ -368,7 +368,7 @@ test identity_arithmetic_of_other_whole_values {
     # is no tick of a set (END-5).
     assert eval set_sum(lhs: [{1, 2}, _, {1, 2, 4}], rhs: [_, {1, 2, 3}, _]) ==
         [{1, 2}, delta<set<i64>>(added: {3,}), _]
-    assert eval dictionary_sum(lhs: [["a": 1], _], rhs: [_, ["a": 2]]) == [["a": 1], ["a": 2]]
+    assert eval dictionary_sum(lhs: [{"a": 1}, _], rhs: [_, {"a": 2}]) == [{"a": 1}, {"a": 2}]
     assert eval nullable_sum(lhs: [IdentityPair(x: 1, y: 2), _], rhs: [_, null]) ==
         [IdentityPair(x: 1, y: 2), IdentityPair(x: 1, y: 2)]
     assert eval result_sum(
@@ -378,9 +378,8 @@ test identity_arithmetic_of_other_whole_values {
 }
 
 /**
-A bracketed literal beside a set is read as that set's type, so the two
-operands have one type. The literal is always valid: it is the result alone
-while the set has no value.
+The singleton set `{1,}` and `members` both have type `set<i64>`.
+The literal is always valid: it is the result alone while the set has no value.
 
 The `+` is the one that `identity_arithmetic_of_other_whole_values` declares,
 which gives its right operand. The `-` here gives its left one.
@@ -391,13 +390,13 @@ Rules:
 Status:
     agreed
 */
-test identity_arithmetic_reads_a_literal_as_a_set {
+test identity_arithmetic_with_a_singleton_set {
     impl const fn sub_(lhs: set<i64>, rhs: set<i64>) -> set<i64> => lhs
     impl const fn neg_(value: set<i64>) -> set<i64> => value
 
-    fn set_plus_literal(members: set<i64>) -> set<i64> => members +{invalid: .identity} [1]
-    fn set_less_literal(members: set<i64>) -> set<i64> => members -{invalid: .identity} [1]
-    fn literal_plus_set(members: set<i64>) -> set<i64> => [1] +{invalid: .identity} members
+    fn set_plus_literal(members: set<i64>) -> set<i64> => members +{invalid: .identity} {1,}
+    fn set_less_literal(members: set<i64>) -> set<i64> => members -{invalid: .identity} {1,}
+    fn literal_plus_set(members: set<i64>) -> set<i64> => {1,} +{invalid: .identity} members
 
     let change = delta<set<i64>>(added: {2,}, removed: {1,})
     assert eval set_plus_literal(members: [_, {2,}]) == [{1,}, _]
@@ -610,8 +609,8 @@ test identity_arithmetic_of_atomic_collections {
     assert eval atomic_list_sum(lhs: [["a"], _], rhs: [_, ["b"]]) == [["a"], ["a", "b"]]
     assert eval atomic_list_sum(lhs: [_, ["a"]], rhs: [["b"], _]) == [["b"], ["a", "b"]]
     assert eval atomic_list_difference(lhs: [_, [1.0]], rhs: [[2.0], _]) == [[2.0], [1.0]]
-    assert eval atomic_dictionary_sum(lhs: [["a": "x"], _], rhs: [_, ["b": "y"]]) ==
-        [["a": "x"], ["a": "x", "b": "y"]]
+    assert eval atomic_dictionary_sum(lhs: [{"a": "x"}, _], rhs: [_, {"b": "y"}]) ==
+        [{"a": "x"}, {"a": "x", "b": "y"}]
 }
 
 fn atomic_list_plus_literal(prices: atomic<list<f64>>) -> atomic<list<f64>> =>
@@ -801,8 +800,8 @@ test identity_arithmetic_combines_an_operand_that_becomes_empty {
         lhs: [[7.0], delta<list<f64>>(size_modified: 0)],
         rhs: [[9.0, 8.0], _]) == [[7.0], []]
     assert eval book_total(
-        lhs: [["b": 9.0], _],
-        rhs: [["a": 7.0], delta<dict<str, f64>>(removed: {"a",})]) == [["a": 7.0], []]
+        lhs: [{"b": 9.0}, _],
+        rhs: [{"a": 7.0}, delta<dict<str, f64>>(removed: {"a",})]) == [{"a": 7.0}, {:}]
 }
 
 /**

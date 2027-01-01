@@ -230,7 +230,7 @@ Without the sink, an unused charge is wired out.
   The entry's delta includes what it lost. For example, let key 1
   hold `Pair(a: 9, b: 9)`, a struct with two `i64` fields. Removing
   key 1 and then setting it with `delta<Pair>(a: 1)` gives the update
-  `1: delta<Pair>(a: 1, removed: ["b"])`. Conformance planned.
+  `1: delta<Pair>(a: 1, removed: {"b",})`. Conformance planned.
 
   Where the writes leave nothing to publish and change no validity,
   the endpoint stays unmodified, keeps its `last_modified` (END-6)
