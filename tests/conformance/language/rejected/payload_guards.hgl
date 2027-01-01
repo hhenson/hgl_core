@@ -1,0 +1,217 @@
+module conformance.language.rejected part payload_guards
+
+# TIME-4, TIME-5: a payload read that the header does not admit needs a guard
+# on every path to it.
+
+/**
+`when valid([])` requires no input, so a read in its body needs a guard.
+
+Rules:
+    TIME-3, TIME-4
+
+Status:
+    agreed
+*/
+fn read_under_no_requirement(value: i64) -> i64 {
+    when valid([]) {
+        # expect-error(phase, "payload.unguarded")
+        return value + 1
+    }
+}
+
+/**
+`valid(a)` in a header requires `a` alone, and the read of `b` is unguarded.
+
+Rules:
+    TIME-3, TIME-4
+
+Status:
+    agreed
+*/
+fn read_of_the_unnamed_input(a: f64, b: f64) -> f64 {
+    when valid(a) {
+        # expect-error(phase, "payload.unguarded")
+        return a + b
+    }
+}
+
+/**
+`valid(args[0])` in a header requires that entry of the pack and no other.
+
+Rules:
+    TIME-3, TIME-4
+
+Status:
+    agreed
+*/
+fn read_of_the_unnamed_entry(args: ...f64) -> f64 {
+    when valid(args[0]) {
+        # expect-error(phase, "payload.unguarded")
+        return args[1]
+    }
+}
+
+/**
+`modified(a, b)` holds where either input has published, so it guards neither.
+
+Rules:
+    TIME-4
+
+Status:
+    agreed
+*/
+fn read_under_either_modified(a: f64, b: f64) -> f64 {
+    when modified(a, b) && valid([]) {
+        # expect-error(phase, "payload.unguarded")
+        return a
+    }
+}
+
+/**
+`valid(out)` guards a read of `out` and of no input.
+`valid([])` beside it requires nothing of `a`.
+
+Rules:
+    TIME-3, TIME-4
+
+Status:
+    agreed
+*/
+fn read_beside_a_valid_result(a: f64) -> f64 {
+    inject out
+    when valid(out) && valid([]) {
+        # expect-error(phase, "payload.unguarded")
+        return out + a
+    }
+}
+
+/**
+A bool that holds the answer of `valid` is no guard.
+
+Rules:
+    TIME-4
+
+Status:
+    agreed
+*/
+fn read_under_a_saved_test(value: i64) -> i64 {
+    when valid([]) {
+        let present = valid(value)
+        # expect-error(phase, "payload.unguarded")
+        if present { return value }
+    }
+}
+
+/**
+One path to the read with no guard leaves it unguarded.
+Where `retail` is false nothing was tested.
+
+Rules:
+    TIME-4
+
+Status:
+    agreed
+*/
+fn guard_on_one_path(quote: f64, retail: bool) -> f64 {
+    when valid(retail) {
+        if retail {
+            if !valid(quote) { return 0.0 }
+        }
+        # expect-error(phase, "payload.unguarded")
+        return quote
+    }
+}
+
+/**
+A guard of one child does not guard another.
+The path where `strict` is true has proved `parts[0]` alone.
+
+Rules:
+    TIME-4, TIME-1
+
+Status:
+    agreed
+*/
+fn guard_of_another_child(parts: list<f64, 2>, strict: bool) -> f64 {
+    when valid(strict) {
+        if strict {
+            if !valid(parts[0]) { return 0.0 }
+        } else {
+            if !valid(parts[1]) { return -1.0 }
+        }
+        # expect-error(phase, "payload.unguarded")
+        return parts[1]
+    }
+}
+
+/**
+A guard in the body of a loop guards nothing after the loop.
+`tries` may be empty, and the body then tests nothing.
+
+Rules:
+    TIME-4
+
+Status:
+    agreed
+*/
+fn guard_inside_a_loop(quote: f64, tries: list<i64>) -> f64 {
+    when valid(tries) {
+        for attempt in tries {
+            if !valid(quote) { return 0.0 }
+        }
+        # expect-error(phase, "payload.unguarded")
+        return quote
+    }
+}
+
+/**
+A read of an input in `stop` needs a guard, since no header stands over it.
+
+Rules:
+    TIME-5, TIME-4
+
+Status:
+    agreed
+*/
+fn unguarded_read_in_stop(value: i64) -> i64 {
+    state last: i64 = 0
+    when { return value }
+    stop {
+        # expect-error(phase, "payload.unguarded")
+        last = value
+    }
+}
+
+/**
+`start` reads no input: it runs before any has a value.
+
+Rules:
+    TIME-5
+
+Status:
+    agreed
+*/
+fn input_read_in_start(value: i64) -> i64 {
+    state last: i64 = 0
+    start {
+        # expect-error(phase, "input.lifecycle")
+        last = value
+    }
+    when { return value }
+}
+
+/**
+`valid` of an expression names no input.
+
+Rules:
+    TIME-9, TIME-3
+
+Status:
+    agreed
+*/
+fn validity_of_an_expression(value: i64) -> bool {
+    when {
+        # expect-error(phase, "endpoint.argument")
+        return valid(value + 1)
+    }
+}

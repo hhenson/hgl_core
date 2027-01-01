@@ -1,0 +1,231 @@
+module conformance.runtime part own_result
+
+# TIME-7, TIME-9: what one evaluation may do to its own result, and what it
+# reads of it.
+
+fn relay_or_clear(command: i64) -> i64 {
+    inject out
+    when valid([]) {
+        if valid(command) { return command }
+        invalidate(out)
+    }
+}
+
+fn relay_then_clear(command: i64) -> i64 {
+    inject out
+    when modified(command) { return command }
+    when valid([]) { invalidate(out) }
+}
+
+fn relayed_presence(command: i64) -> bool => watch(relay_or_clear(produce(command)))
+
+fn cleared_presence(command: i64) -> bool => watch(relay_then_clear(produce(command)))
+
+/**
+A node passes on a loss of its input by invalidating its result.
+Zero makes `produce` invalidate what it gives. The first relay tests
+validity in one handler. In the second the loss satisfies no `modified`, so
+the second handler runs.
+
+Rules:
+    TIME-3, TIME-4, TIME-7
+
+Status:
+    agreed
+*/
+test a_relay_passes_on_the_loss_of_its_input {
+    assert eval relayed_presence(command: [7, 0, _, 7]) == [true, false, _, true]
+    assert eval cleared_presence(command: [7, 0, _, 7]) == [true, false, _, true]
+}
+
+fn write_or_fail(step: i64, clear: bool) -> i64 {
+    inject out
+    when {
+        if clear { invalidate(out) }
+        out = step
+    }
+}
+
+fn clear_then_later_handler(step: i64) -> i64 {
+    inject out
+    when {
+        if step == 2 { invalidate(out) }
+    }
+    when { return step }
+}
+
+/**
+A write after an `invalidate` of the same evaluation fails as the program runs.
+The `invalidate` stands on one of two paths, or in an earlier handler, so
+the compiler rejects neither program.
+
+Rules:
+    TIME-7, TIME-3
+
+Status:
+    agreed
+*/
+test a_write_after_an_invalidate_on_one_path_fails {
+    assert eval write_or_fail(step: [1, 2], clear: [false, _]) == [1, 2]
+    assert raises("value.write_after_invalidate") { eval write_or_fail(step: [1], clear: [true]) }
+    assert eval clear_then_later_handler(step: [1, 3]) == [1, 3]
+    assert raises("value.write_after_invalidate") { eval clear_then_later_handler(step: [1, 2]) }
+}
+
+fn clear_and_write_keys(cleared: str, written: str) -> dict<str, i64> {
+    inject out
+    when {
+        invalidate(out[cleared])
+        out[written] = 1
+    }
+}
+
+/**
+An `invalidate` of one entry forbids a write of that entry and of no other.
+The keys are inputs, so whether the two places meet is known as the program runs.
+
+Rules:
+    TIME-7
+
+Status:
+    agreed
+*/
+test an_invalidated_entry_takes_no_write_in_its_evaluation {
+    assert eval clear_and_write_keys(cleared: ["a", "b"], written: ["b", "a"]) == [
+        {"b": 1},
+        delta<dict<str, i64>>(updated: {"a": 1}, removed: {"b",}),
+    ]
+    assert raises("value.write_after_invalidate") {
+        eval clear_and_write_keys(cleared: ["a"], written: ["a"])
+    }
+}
+
+struct ResultSides {
+    bid: f64
+    ask: f64
+}
+
+fn clear_bid_and_set_ask(step: i64) -> ResultSides {
+    inject out
+    when {
+        if step == 1 { return ResultSides(bid: 1.0, ask: 2.0) }
+        invalidate(out.bid)
+        if step == 2 { out.ask = 3.0 }
+        if step == 3 { out = delta<ResultSides>(ask: 4.0, removed: {"bid",}) }
+    }
+}
+
+/**
+After an `invalidate` of one field the evaluation writes another.
+The assignment of the ask, and a delta that sets the ask and names the bid
+as removed, give the bid no value. The bid was valid before the first of
+them alone, so only its delta has the removal.
+
+Rules:
+    TIME-7, TYPE-16
+
+Status:
+    agreed
+*/
+test a_field_is_written_after_another_is_invalidated {
+    assert eval clear_bid_and_set_ask(step: [1, 2, 3]) == [
+        ResultSides(bid: 1.0, ask: 2.0),
+        delta<ResultSides>(ask: 3.0, removed: {"bid",}),
+        delta<ResultSides>(ask: 4.0),
+    ]
+}
+
+fn churned_members(step: i64) -> set<i64> {
+    inject out
+    when {
+        if step == 1 { return {1,} }
+        out = delta<set<i64>>(added: {2, 3})
+        out = delta<set<i64>>(removed: {1, 2})
+    }
+}
+
+fn regained_member(step: i64) -> set<i64> {
+    inject out
+    when {
+        if step == 1 { return {,} }
+        out = delta<set<i64>>(added: {2,})
+        out = delta<set<i64>>(removed: {2,})
+        out = delta<set<i64>>(added: {2,})
+    }
+}
+
+/**
+The writes of one evaluation give one delta, from what the set held before to what it holds after.
+A member added and then removed is not in it. The same two writes to `{3,}`
+leave the set as it was and are no tick. A member added, removed and added
+again is added.
+
+Rules:
+    TIME-7
+
+Status:
+    agreed
+*/
+test several_writes_give_one_net_set_delta {
+    assert eval churned_members(step: [1, 2, 3]) == [
+        {1,}, delta<set<i64>>(added: {3,}, removed: {1,}), _,
+    ]
+    assert eval regained_member(step: [1, 2]) == [{,}, delta<set<i64>>(added: {2,})]
+}
+
+fn raised_once(step: i64) -> i64 {
+    inject out
+    when {
+        out = step
+        if valid(out) { out = out + 1 }
+    }
+}
+
+fn write_keeps_last_time(step: i64) -> bool {
+    inject out
+    when {
+        let before = last_modified(out)
+        out = true
+        return last_modified(out) == before
+    }
+}
+
+/**
+A node reads what its writes have made of its result, and not its own tick.
+`out` after a write holds the value written, and the evaluation publishes
+once. The write does not move `last_modified(out)`.
+
+Rules:
+    TIME-7, TIME-9
+
+Status:
+    agreed
+*/
+test a_node_reads_its_writes_and_not_its_tick {
+    assert eval raised_once(step: [1, 2]) == [2, 3]
+    assert eval write_keeps_last_time(step: [1, 2]) == [true, true]
+}
+
+fn no_side_set(step: i64) -> ResultSides {
+    when { return delta<ResultSides>() }
+}
+
+fn sides_presence(sides: ResultSides) -> bool {
+    when valid([]) { return valid(sides) }
+}
+
+fn no_side_presence(step: i64) -> bool => sides_presence(no_side_set(step))
+
+/**
+A delta that sets no field of a struct leaves it not valid and wakes no reader.
+
+Rules:
+    TIME-7, TIME-9
+
+Status:
+    agreed
+*/
+test an_empty_struct_delta_makes_nothing_valid {
+    assert eval no_side_set(step: [1, 2]) == []
+    assert eval no_side_presence(step: [1, 2]) == []
+}

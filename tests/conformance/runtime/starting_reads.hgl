@@ -1,0 +1,91 @@
+module conformance.runtime part starting_reads
+
+# TIME-10: a selection has a designation from the cycle its graph starts in.
+fn told_of_price(ref price: f64) -> bool {
+    when modified(price) { return valid(price) }
+}
+
+fn told_of_entry(book: dict<str, f64>, key: str) -> bool => told_of_price(book[key])
+
+fn read_price(price: f64) -> f64 {
+    when { return price }
+}
+
+fn read_entry(book: dict<str, f64>, key: str) -> f64 => read_price(book[key])
+
+/**
+A selection designates nothing from the start, and its first child from the cycle that selects it.
+The empty designation is a reference, so the `ref` reader is woken at the
+start and sees a valid one. The book alone selects no child and is quiet.
+Where both inputs publish at the start, there is no empty designation first.
+
+Rules:
+    TIME-10, FN-16
+
+Status:
+    agreed
+*/
+test a_selection_starts_with_the_empty_designation {
+    assert eval told_of_entry(book: [_, {"a": 7.0}, _], key: [_, _, "a"]) == [true, _, true]
+    assert eval read_entry(book: [_, {"a": 7.0}, _], key: [_, _, "a"]) == [_, _, 7.0]
+    assert eval told_of_entry(book: [{"a": 7.0}], key: ["a"]) == [true]
+    assert eval read_entry(book: [{"a": 7.0}], key: ["a"]) == [7.0]
+}
+
+fn poll_count(const every: duration) -> i64 {
+    inject alarm, global_state
+    start {
+        put(global_state, "poll count", 0)
+        schedule(alarm, every)
+    }
+    when scheduled() {
+        schedule(alarm, every)
+        let count = get<i64>(global_state, "poll count") + 1
+        put(global_state, "poll count", count)
+        return count
+    }
+}
+
+/**
+An alarm wakes a node that has no temporal input, and the store keeps its count.
+`start` puts the count, which each wake reads, raises and puts again.
+
+Rules:
+    TIME-8, TIME-11, TIME-12
+
+Status:
+    agreed
+*/
+test an_alarm_polls_with_a_count_in_the_store {
+    assert eval{length: 25us} poll_count(every: 10us) == [10us: 1, 20us: 2]
+}
+
+fn count_to_limit(const every: duration) -> i64 {
+    inject global_state
+    cache count: i64 = 0
+    while count < get<i64>(global_state, "count limit") {
+        count += 1
+        yield every: count
+    }
+}
+
+fn limited_count(const limit: i64) -> i64 {
+    inject global_state
+    put(global_state, "count limit", limit)
+    return count_to_limit(every: 1s)
+}
+
+/**
+A graph puts a value in the store as it is built, before the source it wraps first runs.
+Each eval is a run with a store of its own, so the second reads its own limit.
+
+Rules:
+    TIME-12, FN-9, RUN-4
+
+Status:
+    agreed
+*/
+test a_graph_sets_the_store_for_the_source_it_wraps {
+    assert eval limited_count(limit: 2) == [1s: 1, 2s: 2]
+    assert eval limited_count(limit: 3) == [1s: 1, 2s: 2, 3s: 3]
+}

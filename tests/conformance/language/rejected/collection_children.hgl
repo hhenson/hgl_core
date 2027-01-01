@@ -44,7 +44,9 @@ fn bid_without_admission(quote: BookQuote) -> i64 {
 /**
 A struct is read whole only where it is all valid.
 The default admission, `valid(quote)`, is true once any field is valid
-and admits no whole read; `all_valid(quote)` would.
+and admits no whole read; `all_valid(quote)` would. The `atomic` result
+takes the quote whole. A `BookQuote` result would pass it on (TIME-7),
+which reads nothing whole.
 
 Rules:
     TIME-1, TIME-4, TIME-9
@@ -52,9 +54,70 @@ Rules:
 Status:
     agreed
 */
-fn quote_without_admission(quote: BookQuote) -> BookQuote {
+fn quote_without_admission(quote: BookQuote) -> atomic<BookQuote> {
     when {
         # expect-error(phase, "payload.unguarded")
         return quote
+    }
+}
+
+struct NotedOrder {
+    price: f64
+    note: str?
+}
+
+const fn order_label(order: NotedOrder) -> str {
+    let note = order.note
+    if note == null { return "plain" }
+    return note
+}
+
+/**
+A struct given whole to a value function is read whole there.
+The default admission does not admit the read; `all_valid(order)` would,
+and would not ask the optional note.
+
+Rules:
+    TIME-1, TIME-4, TIME-9
+
+Status:
+    agreed
+*/
+fn label_without_admission(order: NotedOrder) -> str {
+    when {
+        # expect-error(phase, "payload.unguarded")
+        return order_label(order)
+    }
+}
+
+/**
+`all_valid` takes a type with children or a window, and a scalar is neither.
+
+Rules:
+    TIME-9
+
+Status:
+    agreed
+*/
+fn all_valid_of_a_scalar(price: f64) -> f64 {
+    # expect-error(phase, "endpoint.argument")
+    when all_valid(price) { return price }
+}
+
+/**
+`all_valid` of a list does not admit the whole read of an optional struct in it.
+It does not ask an optional child. `all_valid(rows[0])` would admit the read.
+
+Rules:
+    TIME-1, TIME-4, TIME-9
+
+Status:
+    agreed
+*/
+fn optional_row_without_its_own_admission(rows: list<BookQuote?, 2>) -> bool {
+    when all_valid(rows) {
+        # expect-error(phase, "payload.unguarded")
+        var held: BookQuote? = rows[0]
+        return held == null
     }
 }

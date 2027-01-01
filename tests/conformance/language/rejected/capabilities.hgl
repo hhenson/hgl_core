@@ -1,0 +1,113 @@
+module conformance.language.rejected part capabilities
+
+# TIME-8, TIME-12: where a capability stands, and what a graph gives the store.
+
+const fn stamped_value(clock: Clock, value: f64) -> tuple<datetime, f64> =>
+    (clock.evaluation_time, value)
+
+const fn boxed_value<T>(value: T) -> list<T> => [value]
+
+/**
+A capability is no entry of a tuple.
+
+Rules:
+    TIME-8
+
+Status:
+    agreed
+*/
+fn clock_in_a_tuple(value: f64) -> f64 {
+    inject clock
+    when {
+        # expect-error(injectable, "capability.as_value")
+        let pair = (clock, value)
+        return value
+    }
+}
+
+/**
+A parameter written as a generic parameter takes no capability.
+
+Rules:
+    TIME-8
+
+Status:
+    agreed
+*/
+fn clock_to_a_generic_parameter(value: f64) -> f64 {
+    inject clock
+    when {
+        # expect-error(injectable, "capability.as_value")
+        let box = boxed_value(clock)
+        return value
+    }
+}
+
+/**
+A `Logger` is no `Clock`.
+
+Rules:
+    TIME-8
+
+Status:
+    agreed
+*/
+fn logger_given_for_a_clock(value: f64) -> tuple<datetime, f64> {
+    inject logger
+    when {
+        # expect-error(type, "type.mismatch")
+        return stamped_value(logger, value)
+    }
+}
+
+/**
+A node injects `alarm` or `scheduler`, not both.
+
+Rules:
+    TIME-8
+
+Status:
+    agreed
+*/
+fn alarm_beside_a_scheduler(value: f64) -> f64 {
+    # expect-error(injectable, "inject.alarm_and_scheduler")
+    inject alarm, scheduler
+    when { return value }
+}
+
+/**
+A graph puts no connection in the store: the `put` is evaluated as the graph is built.
+
+Rules:
+    TIME-12, FN-9, FN-3
+
+Status:
+    agreed
+*/
+fn connection_put_while_building(value: i64) -> i64 {
+    inject global_state
+    # expect-error(phase, "connection.as_constant")
+    put(global_state, "capability limit", value)
+    return value
+}
+
+fn pick_price(flag: bool, ref low: f64, ref high: f64) -> ref f64 {
+    when modified(flag) {
+        if flag { return high }
+        return low
+    }
+}
+
+/**
+A `ref` parameter takes a connection of its own type: a `str` is no `f64`.
+
+Rules:
+    FN-16, TIME-10
+
+Status:
+    agreed
+*/
+fn text_given_to_a_price_reference(flag: bool, ask: f64) -> f64 {
+    # expect-error(type, "type.mismatch")
+    return pick_price(flag, "a", ask)
+}
