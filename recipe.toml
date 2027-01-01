@@ -9,7 +9,6 @@ repo = "hgl_core"
 unit = "repository"
 env = { HGL_HGRAPH_REPO = "hgraph", HGL_HGRAPH_TAG_FILE = "compiler:HGRAPH_TAG", HGL_HGRAPH_SCRIPTS_TREE = "432c5891b90e65b982bd96f1fb886c93da79f0f0", CARGO_TERM_COLOR = "never" }
 
-# hgl-compiler main includes #2429. Wiring evaluates every temporal branch.
 # Only fetched when provisioning a missing SDK.
 [[source]]
 name = "date"
@@ -120,6 +119,12 @@ git_local() {
   GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c protocol.allow=never -c protocol.file.allow=always "$@"
 }
 PIN=$(git_local --git-dir="$HGL_AI_GIT_COMPILER" rev-parse HEAD)
+core_pin=$(git_local --git-dir="$HGL_AI_GIT_CORE" rev-parse HEAD)
+core_link=$(git_local --git-dir="$HGL_AI_GIT_COMPILER" rev-parse "$PIN:spec/hgl_core")
+if [ "$core_pin" != "$core_link" ]; then
+  echo "Compiler $PIN requires core $core_link, recipe pins $core_pin" >&2
+  exit 1
+fi
 src="$HGL_AI_BUILD_DIR/hgl-compiler-src"
 target="$HGL_AI_BUILD_DIR/hgl-compiler-target"
 pack="$HGL_AI_BUILD_DIR/pack"

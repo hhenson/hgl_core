@@ -2,8 +2,9 @@
 # Linux runs the audits, conformance and native tests. Both platforms
 # run the script regressions selected below.
 #
-# Compiler pin: hgl-compiler main at 566d14e88009f1571db4944f7f7310a439af45ce
-# includes the GEN-45 order declaration. Its Core spec gitlink is the core pin below.
+# Compiler pin: hgl-compiler main at 1e7f676aeee72af4feb903ff108109652408b182
+# includes private set lookup and insertion (#5127 and #4950) and the
+# recursive order check for GEN-47 (#5162).
 #
 # The compiler step builds hgl with --release (hgl-ai#1723): the rejection
 # cases run about 7x faster than on a debug build, for a few seconds more to
@@ -32,7 +33,7 @@ sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
 [[git]]
 name = "compiler"
 repo = "hgl-compiler"
-rev = "566d14e88009f1571db4944f7f7310a439af45ce"
+rev = "1e7f676aeee72af4feb903ff108109652408b182"
 cargo = true
 
 [[git]]
@@ -124,6 +125,12 @@ git_local() {
   GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c protocol.allow=never -c protocol.file.allow=always "$@"
 }
 PIN=$(git_local --git-dir="$HGL_AI_GIT_COMPILER" rev-parse HEAD)
+core_pin=$(git_local --git-dir="$HGL_AI_GIT_CORE" rev-parse HEAD)
+core_link=$(git_local --git-dir="$HGL_AI_GIT_COMPILER" rev-parse "$PIN:spec/hgl_core")
+if [ "$core_pin" != "$core_link" ]; then
+  echo "Compiler $PIN requires core $core_link, recipe pins $core_pin" >&2
+  exit 1
+fi
 # macOS Seatbelt gives each step its own HOME and removes it when the step
 # ends, so there the later steps can only read hgl from the build directory.
 if [ "${HGL_AI_BUILD_COLD:-0}" = 1 ] || [ "$(uname -s)" = Darwin ]; then
