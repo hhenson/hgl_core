@@ -242,10 +242,12 @@ is due 3us into the run (CAP-4, CAP-5).
   }() -> BufferPool
   ```
 
-  `make_buffer_pool` constructs a new `BufferPool` for each run, whatever
-  options it is given, and is the only function that gives a `BufferPool`
-  (TIME-13). `buffer_size`, `low_water_mark`, and `high_water_mark` are
-  configuration parameters (the language's FN-18): they are given by name in
+  Each call of `make_buffer_pool` makes a new `BufferPool` for each run,
+  whatever options it is given. This includes a call that supplies an
+  adaptor option in a `bind`. The function is the only one that gives a
+  `BufferPool` (TIME-13). `buffer_size`, `low_water_mark`, and
+  `high_water_mark` are configuration parameters (the language's FN-18):
+  they are given by name in
   braces only, never positionally (`argument.unexpected`) or by name in
   parentheses (`argument.unknown`), with defaults `8_192`, `2_097_152`, and
   `4_194_304`. Any option may be omitted, and braces may be omitted when all

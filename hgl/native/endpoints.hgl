@@ -398,6 +398,19 @@ language's CTRL-2). It is the delta from holding nothing to the value held:
 the whole value where that can be read, otherwise the valid children, with
 nothing removed.
 
+When a branch, reference, key or index moves the reader to a valid
+endpoint, the delta takes the reader from what it held before the cycle
+to what it holds now. At a first selection or designation, or after an
+empty designation or an invalid result, it gets the initial delta above.
+At every depth, `removed` names only what the reader held and lost.
+For a field lost in a dictionary entry that stays, read `removed` in
+the entry's delta in `updated`.
+
+A child that publishes whole gives its value, even an equal one.
+Otherwise a valid child with a delta has an update if it becomes valid
+or its delta names a change. An already valid child set with the same
+members has no update. A sampled window has none either.
+
 Whenever a reader samples a valid window of either kind, the window
 counts as modified and has no delta. A value arriving in that cycle
 is in the sample once, even if it is the first value. A reader already
@@ -511,7 +524,7 @@ Examples:
     ~~~
 
 Rules:
-    END-2, END-3, END-9, END-10, TYPE-11, TYPE-16, ERR-14, ERR-15, TIME-1, TIME-4, TIME-5, TIME-9, TIME-10, FN-16, CTRL-2
+    END-2, END-3, END-9, END-10, TYPE-11, TYPE-16, TYPE-16c, ERR-14, ERR-15, TIME-1, TIME-4, TIME-5, TIME-9, TIME-10, FN-16, CTRL-2, CTRL-13
 */
 export native const fn delta_value<T>(input: endpoint<T>) -> delta<T>
 
