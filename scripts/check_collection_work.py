@@ -26,8 +26,10 @@ TOTAL = TICKS * (TICKS + 1) // 2
 # `marked` and `still_marked` are in earlier cores, for a baseline.
 SUBTRACTION = ("sub_", "members_without", "without_member", "marked", "still_marked")
 KEY_WRITE = re.compile(r"(held\[member\] =|rest\[member\] =|_set_insert\()")
-# Each tick probes the left once. Against a singleton, count one right and
-# at most two left. For equal sets count both and look up each left member.
+# Each tick probes the left once. Against a singleton on either side, visit at
+# most one member of it and two of the growing set. For equal sets count both
+# and look up each left member, after the counts that stopped at a limit: two
+# visits a side at limit 1 (sizes 2 to 64), nine at limit 8 (sizes 9 to 64).
 # A singleton less a growing set visits and keeps its one member. A growing
 # set less its latest member visits all and writes the others and that member.
 BUDGETS = {
@@ -35,7 +37,8 @@ BUDGETS = {
     "growing_dictionary": (TICKS, 0),
     "growing_set": (TICKS, 0),
     "unequal_sets": (4 * TICKS, 0),
-    "equal_sets": (TICKS + 3 * TOTAL, 0),
+    "singleton_below_growing_set": (4 * TICKS, 0),
+    "equal_sets": (TICKS + 3 * TOTAL + 63 * 4 + 56 * 18, 0),
     "subtract_growing_set": (TICKS, TICKS),
     "subtract_latest_member": (TOTAL, TOTAL),
 }

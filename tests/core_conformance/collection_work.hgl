@@ -54,6 +54,18 @@ test growing_set {
     }
 }
 
+# The keys of the growing set never include the singleton's.
+const fn ordered_with_singleton(singleton_left: bool) -> bool {
+    let one: set<i64> = {99,}
+    var entries: dict<i64, i64> = {-1: 1}
+    for i in 0..<64 {
+        entries[i] = i
+        let holds = if singleton_left { one < keys(entries) } else { keys(entries) > one }
+        if !holds { return false }
+    }
+    return true
+}
+
 /**
 A growing set stays above a singleton even when their keys are disjoint.
 
@@ -64,11 +76,20 @@ Status:
     agreed
 */
 test unequal_sets {
-    var entries: dict<i64, i64> = {-1: 1}
-    for i in 0..<64 {
-        entries[i] = i
-        assert keys(entries) > {99,}
-    }
+    assert ordered_with_singleton(false)
+}
+
+/**
+A singleton stays below a growing set even when their keys are disjoint.
+
+Rules:
+    OPS-14
+
+Status:
+    agreed
+*/
+test singleton_below_growing_set {
+    assert ordered_with_singleton(true)
 }
 
 /**

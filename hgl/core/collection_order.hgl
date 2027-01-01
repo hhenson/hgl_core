@@ -72,11 +72,19 @@ const fn is_equivalent(outcome: CmpResult) -> bool =>
     cmp_outcome_number(outcome) == cmp_outcome_number(CmpResult.equivalent)
 
 # A private count keeps a program's `len` out of comparisons (CORE-11).
-# A limit of zero probes for one item, and -1 counts the whole collection.
+# A limit stops a count one past it, so a limit of zero probes for one item.
+# The limit grows until one side is within it, so the smaller side bounds the
+# visits to both. The factor 8 keeps the counts repeated for equal sizes few.
 const fn order_of_sizes<C>(lhs: C, rhs: C) -> CmpResult
     requires entry_count(C, i64) -> i64 {
     if entry_count(lhs, 0) == 0 { return order_of_counts(0, entry_count(rhs, 0)) }
-    let right = entry_count(rhs, -1)
+    var limit = 1
+    var right = entry_count(rhs, limit)
+    while above_zero(right - limit) {
+        if !above_zero(entry_count(lhs, limit) - limit) { return .less }
+        limit = limit * 8
+        right = entry_count(rhs, limit)
+    }
     if right == 0 { return .greater }
     return order_of_counts(entry_count(lhs, right), right)
 }
