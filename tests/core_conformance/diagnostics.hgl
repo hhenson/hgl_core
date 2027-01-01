@@ -188,6 +188,44 @@ test debug_print_trigger_writes_when_the_trigger_ticks {
     assert eval diagnostic_on_beat(price: [1, 2, 3, _], beat: [_, true, _, true]) == [1, 2, 3, _]
 }
 
+fn diagnostic_held(elapsed: duration, beat: bool, note: str?) -> duration {
+    debug_print{trigger: beat}("{:%H:%M} {note}", elapsed, note: note)
+    return elapsed
+}
+
+/**
+A trigger writes a held duration under its specifier and a held null. The
+process writes `01:30 null` in the second cycle.
+
+Rules:
+    DBG-8, DBG-9, FMT-4, FMT-8
+
+Status:
+    agreed
+*/
+test debug_print_trigger_writes_held_duration_and_null {
+    assert eval diagnostic_held(elapsed: [90m, _], beat: [_, true], note: [null, _]) == [90m, _]
+}
+
+fn diagnostic_elapsed(elapsed: duration, note: str?) -> duration {
+    debug_print("{*:%H:%M} {note}", elapsed, note: note)
+    return elapsed
+}
+
+/**
+Without a trigger a duration and a nullable write a line as either ticks. The
+process writes `*01:30 <not valid>` and then `01:30 null`.
+
+Rules:
+    DBG-2, DBG-5, DBG-6, DBG-9, FMT-4
+
+Status:
+    agreed
+*/
+test debug_print_writes_duration_and_null_inputs {
+    assert eval diagnostic_elapsed(elapsed: [90m, _], note: [_, null]) == [90m, _]
+}
+
 fn diagnostic_beat(beat: bool) -> bool {
     debug_print{trigger: beat}("beat")
     return beat
@@ -345,25 +383,6 @@ test debug_print_trigger_writes_invalid_marker_then_held_value {
         price: [_, 7, _],
         beat: [true, _, false],
     ) == ["ungated <not valid>", _, "ungated 7"]
-}
-
-fn diagnostic_nullable(n: i64, x: i64?) -> i64 {
-    debug_print("{} {x}", n, x: x)
-    return n
-}
-
-/**
-A nullable input that has not published is not valid, and is told from a
-published null. The process writes `1 <not valid>`, `1 null` and `2 3`.
-
-Rules:
-    DBG-2, DBG-5, DBG-9, FMT-5, FMT-7
-
-Status:
-    agreed
-*/
-test debug_print_tells_an_invalid_nullable_from_null {
-    assert eval diagnostic_nullable(n: [1, _, 2], x: [_, null, 3]) == [1, _, 2]
 }
 
 fn diagnostic_duration(n: i64, d: duration) -> i64 {

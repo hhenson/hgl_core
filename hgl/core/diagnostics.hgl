@@ -50,12 +50,12 @@ export operator debug_print<...As, ...Ks>(
 Write a line whenever an argument ticks, in a graph.
 
 Each text `format` gives is written with a newline and flushed, as it
-ticks. The arguments are inputs of the types `format` takes in a graph:
-`i64`, `f64`, `bool`, `str`, `duration` or their nullable forms, at
-least one. A published null is valid and writes `null`. The options are
-`format`'s (FMT-8), except that `require_valid` is false unless given,
-so that a line shows what has no value yet (`<not valid>`). Giving a
-`trigger` selects the trigger candidate in its place.
+ticks. The arguments are inputs of type `i64`, `f64`, `bool`, `str`,
+`duration` or their nullable forms, at least one. A published null is
+valid and writes `null`. The options are `format`'s (FMT-8), except that
+`require_valid` is false unless given, so that a line shows what has
+no value yet (`<not valid>`). Giving a `trigger` selects the trigger
+candidate in its place.
 
 Type Args:
     As: The types of the positional arguments.
@@ -104,9 +104,9 @@ impl fn debug_print<...As, ...Ks>{
 Write a line whenever the trigger ticks, in a graph.
 
 A tick of an argument alone writes none, and the arguments are written as
-they stand. They are of the types the candidate without a trigger takes.
-A call with no arguments writes a line at each tick of the trigger, and
-none when the graph starts (DBG-8).
+they stand. They have the types that the candidate without a trigger
+takes. A call with no arguments writes a line at each tick of the
+trigger, and none when the graph starts (DBG-8).
 
 Type Args:
     As: The types of the positional arguments.

@@ -71,6 +71,14 @@
     "stdout": ["at *2", "at 3"],
     "stderr": []
   },
+  "core_conformance::debug_print_trigger_writes_held_duration_and_null": {
+    "stdout": ["01:30 null"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_writes_duration_and_null_inputs": {
+    "stdout": ["*01:30 <not valid>", "01:30 null"],
+    "stderr": []
+  },
   "core_conformance::debug_print_trigger_without_arguments_writes_at_each_tick": {
     "stdout": ["beat", "beat"],
     "stderr": []
@@ -89,10 +97,6 @@
   },
   "core_conformance::debug_print_trigger_writes_invalid_marker_then_held_value": {
     "stdout": ["ungated <not valid>", "ungated 7"],
-    "stderr": []
-  },
-  "core_conformance::debug_print_tells_an_invalid_nullable_from_null": {
-    "stdout": ["1 <not valid>", "1 null", "2 3"],
     "stderr": []
   },
   "core_conformance::debug_print_writes_a_line_before_a_duration_is_valid": {
