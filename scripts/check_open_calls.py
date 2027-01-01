@@ -12,6 +12,10 @@ def main(hgl: str) -> int:
         [hgl, "check", "--open-calls", "--quiet", "hgl"], stdout=subprocess.PIPE
     )
     if check.returncode:
+        # Show why: the captured report, then the diagnostics that --quiet may hide.
+        print(f"hgl check --open-calls failed with exit {check.returncode}", file=sys.stderr)
+        print(check.stdout.decode("utf-8", "replace"), file=sys.stderr, flush=True)
+        subprocess.run([hgl, "check", "hgl"], stdout=sys.stderr)
         return check.returncode
     report = json.loads(check.stdout)
     if report != {"version": 1, "calls": []}:
