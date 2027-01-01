@@ -327,10 +327,8 @@ test a_set_literal_takes_the_type_of_the_left {
     let all: set<i64> = {1, 2, 3}
     let mine: set<i64> = {1,}
     assert marks + {,} == marks
-    assert marks + [] == marks
     assert marks + {2, 3} == all
     assert marks - {,} == marks
-    assert marks - [] == marks
     assert marks - {2, 3} == mine
 
     let pairs: set<tuple<i64, i64?>> = {(1, 2),}
@@ -359,13 +357,10 @@ test a_set_is_added_to_a_set_of_sets {
 }
 
 /**
-Empty brackets added to a set of lists are the list, and so its member.
-
-A set reading also fits, and the compiler warns of it
-(`operator.sequence_reading`).
+Empty brackets added to a set of lists are a list, and so a member.
 
 Rules:
-    COLL-8, GEN-5
+    COLL-8, EXPR-9
 
 Status:
     agreed
@@ -579,6 +574,126 @@ test a_sum_under_identity_gives_the_valid_operand {
     assert eval lists_identity(left: [_, [1]], right: [[5], _]) == [[5], [1, 5]]
     assert eval books_identity(left: [{"ask": 1, "bid": 2}, _], right: [_, {"bid": 10}]) ==
         [first, both]
+}
+
+# Passes `value` on, and loses its value when `gone` ticks. Each handler names the
+# one input it needs: with no `valid`, it would wait for both (TIME-3).
+fn withdrawable<T>(value: T, gone: bool) -> T {
+    inject out
+    when modified(value) && valid(value) { return value }
+    when modified(gone) && valid(gone) { invalidate(out) }
+}
+
+fn sets_withdrawn_sum(
+    left: set<i64>, left_gone: bool, right: set<i64>, right_gone: bool) -> set<i64> =>
+    withdrawable(left, left_gone) +{invalid: .identity} withdrawable(right, right_gone)
+
+fn books_withdrawn_sum(
+    left: dict<str, i64>, left_gone: bool,
+    right: dict<str, i64>, right_gone: bool) -> dict<str, i64> =>
+    withdrawable(left, left_gone) +{invalid: .identity} withdrawable(right, right_gone)
+
+fn lists_withdrawn_sum(
+    left: list<i64>, left_gone: bool, right: list<i64>, right_gone: bool) -> list<i64> =>
+    withdrawable(left, left_gone) +{invalid: .identity} withdrawable(right, right_gone)
+
+/**
+Under `.identity` a sum of two collections becomes the whole of one operand
+when the other loses its value, also where the one that stays did not tick.
+
+In the last case the set that stays ticks in the same cycle. The sum is all its
+members, and not only the one that it received.
+
+Rules:
+    COLL-10, OPS-9, END-4, TADD-3, TIME-7
+
+Status:
+    agreed
+*/
+test a_sum_under_identity_becomes_the_operand_that_stays {
+    assert eval sets_withdrawn_sum(
+        left: [{1,}, _], left_gone: [], right: [{2,}, _], right_gone: [_, true]) ==
+        [{1, 2}, {1,}]
+    assert eval sets_withdrawn_sum(
+        left: [{1,}, _], left_gone: [_, true], right: [{2,}, _], right_gone: []) ==
+        [{1, 2}, {2,}]
+    assert eval books_withdrawn_sum(
+        left: [{"ask": 1, "bid": 2}, _], left_gone: [],
+        right: [{"bid": 10, "last": 5}, _], right_gone: [_, true]) ==
+        [{"ask": 1, "bid": 10, "last": 5}, {"ask": 1, "bid": 2}]
+    assert eval books_withdrawn_sum(
+        left: [{"ask": 1, "bid": 2}, _], left_gone: [_, true],
+        right: [{"bid": 10, "last": 5}, _], right_gone: []) ==
+        [{"ask": 1, "bid": 10, "last": 5}, {"bid": 10, "last": 5}]
+    assert eval lists_withdrawn_sum(
+        left: [[1, 2], _], left_gone: [], right: [[3], _], right_gone: [_, true]) ==
+        [[1, 2, 3], [1, 2]]
+    assert eval lists_withdrawn_sum(
+        left: [[1, 2], _], left_gone: [_, true], right: [[3], _], right_gone: []) ==
+        [[1, 2, 3], [3]]
+    assert eval sets_withdrawn_sum(
+        left: [{1,}, delta<set<i64>>(added: {3,})], left_gone: [],
+        right: [{2,}, _], right_gone: [_, true]) ==
+        [{1, 2}, {1, 3}]
+}
+
+/**
+Under `.identity` a difference of two collections becomes the whole left
+operand when the right loses its value, and the negated right one when the left
+does, also where the one that stays did not tick.
+
+Core negates no collection and takes no list from a list, so the test declares
+these. Its `neg_` gives a set and a dictionary as they are and negates each entry
+of a list. Its `-` of two lists gives the left and then the negated right.
+
+Rules:
+    COLL-10, OPS-9, END-4, TADD-3, TIME-7, TST-1
+
+Status:
+    agreed
+*/
+test a_difference_under_identity_becomes_the_operand_that_stays {
+    impl const fn neg_(value: set<i64>) -> set<i64> => value
+    impl const fn neg_(value: dict<str, i64>) -> dict<str, i64> => value
+    impl const fn neg_(value: list<i64>) -> list<i64> => [for entry in value: -entry]
+    impl const fn sub_(lhs: list<i64>, rhs: list<i64>) -> list<i64> {
+        let negated: list<i64> = [for entry in rhs: -entry]
+        return lhs + negated
+    }
+
+    fn sets_withdrawn_difference(
+        left: set<i64>, left_gone: bool, right: set<i64>, right_gone: bool) -> set<i64> =>
+        withdrawable(left, left_gone) -{invalid: .identity} withdrawable(right, right_gone)
+
+    fn books_withdrawn_difference(
+        left: dict<str, i64>, left_gone: bool,
+        right: dict<str, i64>, right_gone: bool) -> dict<str, i64> =>
+        withdrawable(left, left_gone) -{invalid: .identity} withdrawable(right, right_gone)
+
+    fn lists_withdrawn_difference(
+        left: list<i64>, left_gone: bool, right: list<i64>, right_gone: bool) -> list<i64> =>
+        withdrawable(left, left_gone) -{invalid: .identity} withdrawable(right, right_gone)
+
+    assert eval sets_withdrawn_difference(
+        left: [{1, 2}, _], left_gone: [], right: [{2, 3}, _], right_gone: [_, true]) ==
+        [{1,}, {1, 2}]
+    assert eval sets_withdrawn_difference(
+        left: [{1, 2}, _], left_gone: [_, true], right: [{2, 3}, _], right_gone: []) ==
+        [{1,}, {2, 3}]
+    assert eval books_withdrawn_difference(
+        left: [{"ask": 1, "bid": 2}, _], left_gone: [],
+        right: [{"bid": 10}, _], right_gone: [_, true]) ==
+        [{"ask": 1}, {"ask": 1, "bid": 2}]
+    assert eval books_withdrawn_difference(
+        left: [{"ask": 1, "bid": 2}, _], left_gone: [_, true],
+        right: [{"bid": 10}, _], right_gone: []) ==
+        [{"ask": 1}, {"bid": 10}]
+    assert eval lists_withdrawn_difference(
+        left: [[1, 2], _], left_gone: [], right: [[3], _], right_gone: [_, true]) ==
+        [[1, 2, -3], [1, 2]]
+    assert eval lists_withdrawn_difference(
+        left: [[1, 2], _], left_gone: [_, true], right: [[3], _], right_gone: []) ==
+        [[1, 2, -3], [-3]]
 }
 
 fn rows_joined(rows: list<list<i64>>, zero: list<i64>) -> list<i64> => reduce(add_, rows, zero)

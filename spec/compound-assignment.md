@@ -105,16 +105,17 @@ impl const fn ifloordiv_<const zero: ZeroPolicy>(var lhs: result<i64, error>, rh
   value taken from it before is as it was. Proposed: a fixed-size list,
   `list<T, N>`, is no target of either. Where the right operand's type
   fits both candidates and nothing ranks one first, the empty literal
-  given to a list of lists,
-  `rows += []` for a `list<list<i64>>`, or to a set of sets, the
-  statement is ambiguous (`operator.ambiguous`), and `append(rows, [])` or
+  given to a list of lists, `rows += []` for a `list<list<i64>>`, or to
+  a set of sets, `groups += {,}` for a `set<set<i64>>`, the statement is
+  ambiguous (`operator.ambiguous`), and `append(rows, [])` or
   `extend(rows, [])` says which. Proposed: the entry candidate gives
   such a literal its type from the place's, as the reference
   declarations note. Core's two candidates are declared so
-  that neither is the more specific for such an operand. Where the two
-  give an inline literal a list and a set reading, `s += []` for a
-  `set<list<i64>>`, the list reading is taken and warned of, as for any
-  call (`operator.sequence_reading`, the language's GEN-5).
+  that neither is the more specific for such an operand. Brackets are
+  always a list (the language's EXPR-9). So `s += []` for a
+  `set<list<i64>>` appends an empty list, and `marks += [1]` for a
+  `set<i64>` and `groups += []` have no candidate
+  (`operator.no_candidate`).
 - **ASG-5.** For a place in `out`, core's candidate takes a `var`
   `endpoint<T>`, an output, under the operator's name for the parameter.
   It reads what the place holds after the evaluation's earlier writes,

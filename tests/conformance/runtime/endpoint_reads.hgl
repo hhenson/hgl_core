@@ -158,8 +158,13 @@ fn publish_tuple_book(step: i64) -> dict<str, tuple<i64, i64>> {
 }
 
 # The probe triggers a read even if the wholly unset entry publishes no value.
+# The `let` that writes the type reads the book whole. `return book` would pass on
+# what the book received in the cycle and read nothing (TIME-7).
 fn read_tuple_book(probe: i64, book: dict<str, tuple<i64, i64>>) -> dict<str, tuple<i64, i64>> {
-    when modified(probe) && valid(book) { return book }
+    when modified(probe) && valid(book) {
+        let whole: dict<str, tuple<i64, i64>> = book
+        return whole
+    }
 }
 
 fn tuple_book_value(step: i64) -> dict<str, tuple<i64, i64>> =>
