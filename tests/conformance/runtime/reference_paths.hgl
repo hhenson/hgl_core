@@ -130,3 +130,57 @@ test an_empty_assignment_is_visible_in_its_handler {
         spare:  [99, _],
     ) == [_, 7]
 }
+
+fn pick_offer(take: i64, a: i64, b: i64) -> ref i64 {
+    inject out
+    when modified(take) && valid(take) {
+        if take == 1 { return a }
+        out = b
+    }
+}
+
+fn prices_after_pick(take: i64, a: i64, b: i64, price: i64) -> i64 =>
+    visible_price(pick_offer(take, offer(a, price), offer(b, price)))
+
+fn changes_after_pick(take: i64, a: i64, b: i64, price: i64) -> i64 =>
+    count_offers(pick_offer(take, offer(a, price), offer(b, price)))
+
+/**
+Both sellers first name the same price. Choosing the second keeps that
+designation. The buyer sees 8 when the first seller withdraws, misses 9
+when the second withdraws and samples 9 when the second returns.
+
+Rules:
+    FN-16, TIME-7, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test a_quiet_choice_follows_the_second_seller {
+    assert eval prices_after_pick(take: [1, 2],
+        a: [1, _, 2, 1], b: [1, _, _, 2, 1], price: [7, _, 8, 9]) ==
+        [7, _, 8, _, 9]
+    assert eval changes_after_pick(take: [1, 2],
+        a: [1, _, 2, 1], b: [1, _, _, 2, 1], price: [7, _, 8, 9]) ==
+        [1, _, _, 2, 3]
+}
+
+/**
+Both sellers start without a designation. Choosing the second while both
+are empty is quiet. The first seller's return gives the buyer no price.
+The second supplies 8 a cycle later.
+
+Rules:
+    FN-16, TIME-7, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test a_quiet_choice_between_two_empty_offers {
+    assert eval prices_after_pick(take: [1, 2],
+        a: [0, _, 1], b: [0, _, _, 1], price: [7, _, _, 8]) ==
+        [_, _, _, 8]
+    assert eval changes_after_pick(take: [1, 2],
+        a: [0, _, 1], b: [0, _, _, 1], price: [7, _, _, 8]) ==
+        [1, _, _, 2]
+}
