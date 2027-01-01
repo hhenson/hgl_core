@@ -171,3 +171,49 @@ test optional_signals_accept_ticks {
     assert eval optional_parameter(value: [7], trigger: [true]) == [true]
     assert eval defaulted_parameter(value: [7], trigger: [true]) == [true]
 }
+
+/**
+In an eval, `null` written for an optional signal leaves it out, as giving no
+argument does. Only the value wakes the reader, and the signal never ticks. The
+value first arrives in the second cycle, and the first cycle is silent.
+
+Rules:
+    TST-5, UNIT-8
+
+Status:
+    agreed
+*/
+test a_null_leaves_out_an_optional_signal_in_an_eval {
+    assert eval optional_parameter(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval optional_parameter(value: [_, 7, _, 8], trigger: null) == [_, false, _, false]
+    assert eval defaulted_parameter(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval defaulted_parameter(value: [_, 7, _, 8], trigger: null) == [_, false, _, false]
+}
+
+fn optional_left_out(value: i64) -> bool => optional_parameter(value)
+fn optional_null(value: i64) -> bool => optional_parameter(value, null)
+fn optional_named_null(value: i64) -> bool => optional_parameter(value, trigger: null)
+fn defaulted_left_out(value: i64) -> bool => defaulted_parameter(value)
+fn defaulted_null(value: i64) -> bool => defaulted_parameter(value, null)
+fn defaulted_named_null(value: i64) -> bool => defaulted_parameter(value, trigger: null)
+
+/**
+In a graph, `null` written for an optional signal is the argument left out,
+given by position or by name. The value first arrives in the second cycle, and
+the silent first cycle shows that the `null` is no constant that ticks at the
+start.
+
+Rules:
+    UNIT-8, TYPE-14
+
+Status:
+    agreed
+*/
+test a_null_leaves_out_an_optional_signal_in_a_graph {
+    assert eval optional_left_out(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval optional_null(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval optional_named_null(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval defaulted_left_out(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval defaulted_null(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval defaulted_named_null(value: [_, 7, _, 8]) == [_, false, _, false]
+}
