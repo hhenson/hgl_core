@@ -1,16 +1,9 @@
 module conformance.runtime part window_choices
 
-fn count_window_changes(tick: signal) -> i64 {
-    state n: i64 = 0
-    when modified(tick) {
-        n += 1
-        return n
-    }
-}
-
+# `count_signals` is in the part signal_choices.
 fn hear_window(side: bool, a: rolling_window<i64, 2>, b: rolling_window<i64, 2>) -> i64 {
     let selected = if side { a } else { b }
-    return count_window_changes(selected)
+    return count_signals(selected)
 }
 
 /**
