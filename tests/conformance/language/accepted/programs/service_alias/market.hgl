@@ -1,0 +1,4 @@
+module conformance.service_alias.market
+
+export channel wire(send: i64) -> i64
+export feed ticks() -> i64

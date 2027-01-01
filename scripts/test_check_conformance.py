@@ -1002,6 +1002,33 @@ class ConformanceCheckTest(unittest.TestCase):
         document = self.generated_map()
         self.assertEqual(document["suite_counts"]["language_rejected"], 3)
 
+    def test_service_declarations_own_their_rejections(self):
+        self.write(
+            "language/rejected/services.hgl",
+            "conformance.language.rejected",
+            "feed limit() -> i64\n"
+            '# expect-error(type, "key.unstable")\n'
+            + documented("subscribe prices(key: f64) -> i64")
+            + documented(
+                "adaptor desk{amount: i64} serves limit {\n"
+                '    # expect-error(phase, "node.in_composition")\n'
+                "    state last: i64 = 0\n"
+                "    limit = amount\n"
+                "}"
+            )
+            + documented(
+                "native adaptor socket{host: str} serves\n"
+                '    # expect-error(name, "name.unknown")\n'
+                "    missing_wire<i64>"
+            ),
+        )
+        cases, errors = check_conformance.read_cases(self.root)
+        self.assertEqual(errors, [])
+        self.assertEqual(
+            [c.declaration.name for c in cases if c.suite == "language_rejected"],
+            ["prices", "desk", "socket"],
+        )
+
     def test_constant_rejection_comment_metadata(self):
         self.write(
             "language/rejected/constant.hgl",
