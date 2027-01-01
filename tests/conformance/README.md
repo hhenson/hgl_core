@@ -114,7 +114,7 @@ and leave the probe out of its subscriptions.
 | Notifications and admission | [Input activity](runtime/input_activity.hgl) and [handler order](runtime/handler_order.hgl) |
 | Fan-in and logical time | [Graph cycles](runtime/graph_cycles.hgl) |
 | Node lifetime and shared state | [Run lifecycle](runtime/run_lifecycle.hgl), [run-wide store](runtime/run_store.hgl) and [store access in wiring and at child start](runtime/selected_child_store.hgl) |
-| Lifted values, fields and collection updates | [Lifted inputs](runtime/lifted_inputs.hgl) and [collection ticks](runtime/collection_ticks.hgl) |
+| Lifted values, fields and collection updates | [Lifted inputs](runtime/lifted_inputs.hgl), [collection ticks](runtime/collection_ticks.hgl) and [children of a nullable struct](runtime/nullable_children.hgl) |
 | Window readiness, a value leaving a window of a duration, what arrived and what left, and a window recorded and replayed | [Window ticks](runtime/window_ticks.hgl) |
 | Branch selection and failure propagation | [Conditional graphs](runtime/conditional_graphs.hgl) and [captured failures](runtime/captured_failures.hgl) |
 | Unused results and sinks | [Graph membership](runtime/unused_nodes.hgl) and [process stream checks](../core_conformance/README.md) |

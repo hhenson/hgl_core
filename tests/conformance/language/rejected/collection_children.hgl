@@ -60,3 +60,37 @@ fn whole_quote_without_admission(quote: BookQuote) -> BookQuote {
         return whole
     }
 }
+
+/**
+`all_valid` of a list does not ask an optional child, so it does not admit
+that child's whole read. `all_valid(rows[0])` would.
+
+Rules:
+    TIME-1, TIME-9
+
+Status:
+    agreed
+*/
+fn optional_row_without_admission(rows: list<BookQuote?, 2>) -> bool {
+    when all_valid(rows) {
+        # expect-error(phase, "payload.unguarded")
+        var held: BookQuote? = rows[0]
+        return held == null
+    }
+}
+
+/**
+A set has no child, and the nullable of one has none either.
+
+Rules:
+    TIME-9, END-7
+
+Status:
+    agreed
+*/
+fn all_valid_of_a_nullable_set(items: set<str>?) -> bool {
+    when modified(items) {
+        # expect-error(phase, "endpoint.argument")
+        return all_valid(items)
+    }
+}

@@ -307,12 +307,18 @@ test not_null_keeps_the_vacant_tail {
     ]) == [_, false, true, false, false, true]
 }
 
+fn filter_nullable_list(values: list<i64>?) -> bool => filter_complete(not_null(values))
+
 /**
 The nullable filter starts with the current size on each return to validity.
-The hgraph target cannot yet write nullable lists (hgl-compiler#2587).
 
-Examples:
-    ~~~hgl no-run
+Rules:
+    FILT-3, FILT-5, TIME-7, CTRL-2, TYPE-16
+
+Status:
+    agreed
+*/
+test not_null_of_a_nullable_list_keeps_the_vacant_tail {
     assert eval filter_nullable_list(values: [
         delta<list<i64>?>(value: delta<list<i64>>(size_modified: 2)),
         delta<list<i64>?>(value: delta<list<i64>>(updated: {0: 7})),
@@ -321,8 +327,112 @@ Examples:
         delta<list<i64>?>(value: delta<list<i64>>(updated: {0: 9})),
         delta<list<i64>?>(value: delta<list<i64>>(updated: {1: 10})),
     ]) == [_, false, true, false, false, true]
-    ~~~
+}
 
-Agreed (FILT-3, FILT-5, TIME-7, CTRL-2, TYPE-16e).
+struct FilterOffer {
+    bid: i64
+    ask: i64
+}
+
+fn filter_offer(offer: FilterOffer?) -> FilterOffer => not_null(offer)
+
+/**
+A struct comes through one field at a time. The first change after a null
+replaces all that was held, so the ask is gone with it.
+
+Rules:
+    FILT-2, FILT-5
+
+Status:
+    agreed
 */
-fn filter_nullable_list(values: list<i64>?) -> bool => filter_complete(not_null(values))
+test not_null_passes_on_the_fields_of_a_struct {
+    assert eval filter_offer(offer: [
+        delta<FilterOffer>(bid: 7),
+        delta<FilterOffer>(ask: 9),
+    ]) == [
+        delta<FilterOffer>(bid: 7),
+        delta<FilterOffer>(ask: 9),
+    ]
+    assert eval filter_offer(offer: [
+        FilterOffer(bid: 7, ask: 9),
+        null,
+        delta<FilterOffer>(bid: 8),
+    ]) == [
+        FilterOffer(bid: 7, ask: 9),
+        _,
+        delta<FilterOffer>(bid: 8, removed: {"ask",}),
+    ]
+}
+
+fn filter_optional_set(items: set<i64>?) -> set<i64> => not_null(items)
+
+/**
+A set equal to the one held before a null is no tick.
+
+Rules:
+    FILT-2, FILT-5
+
+Status:
+    agreed
+*/
+test not_null_of_an_equal_set_after_a_null_is_no_tick {
+    assert eval filter_optional_set(items: [{7,}, null, {7,}, null, {7, 8}]) ==
+        [{7,}, _, _, _, {7, 8}]
+}
+
+fn filter_optional_book(book: dict<str, i64>?) -> dict<str, i64> => not_null(book)
+
+fn filter_optional_list(values: list<i64>?) -> list<i64> => not_null(values)
+
+/**
+A dictionary or a list given after a null replaces the one held: the key and
+the position that it does not have are gone.
+
+Rules:
+    FILT-2, FILT-5
+
+Status:
+    agreed
+*/
+test not_null_of_a_collection_after_a_null_replaces_it {
+    assert eval filter_optional_book(book: [{"a": 1, "b": 2}, null, {"a": 1}]) ==
+        [{"a": 1, "b": 2}, _, {"a": 1}]
+    assert eval filter_optional_list(values: [[1, 2], null, [3]]) == [[1, 2], _, [3]]
+}
+
+fn filter_whole_offer(offer: atomic<FilterOffer?>) -> atomic<FilterOffer> => not_null(offer)
+
+/**
+An `atomic<T?>` is written whole, an equal value after a null again.
+
+Rules:
+    FILT-2, FILT-6
+
+Status:
+    agreed
+*/
+test not_null_of_an_atomic_publishes_an_equal_value_again {
+    assert eval filter_whole_offer(offer: [
+        FilterOffer(bid: 7, ask: 9), null, FilterOffer(bid: 7, ask: 9),
+    ]) == [FilterOffer(bid: 7, ask: 9), _, FilterOffer(bid: 7, ask: 9)]
+}
+
+fn filter_inferred(x: i64) -> bool {
+    let kept = not_null(filter_quote(x))
+    return is_ok(kept)
+}
+
+/**
+Where no type is expected, a result given to `not_null` stays a result and
+keeps its errors.
+
+Rules:
+    FILT-6, GEN-2
+
+Status:
+    agreed
+*/
+test not_null_of_a_result_with_no_type_expected_keeps_it {
+    assert eval filter_inferred(x: [5, -1, 7]) == [true, false, true]
+}
