@@ -12,8 +12,8 @@ from pathlib import Path
 import check_run_output as streams
 import plan_changes
 import run_conformance
-from conformance_plan import (CORE, CPP, REJECT, SIGNS, STEPS, Plan, Site, compare, definitions,
-                              references)
+from conformance_plan import (CORE, CPP, REJECT, STEPS, Plan, Site, compare, definitions, references,
+                              sign_calls)
 from run_conformance import check_gaps, check_report
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -117,50 +117,79 @@ integration_test opt_in { assert true }
             with self.subTest(source):
                 self.assertIn(Path(test), p.select([("M", source, text.replace(old, new, 1))]))
 
+    SIGN_FORMS = {
+        "a + b": {"add_"}, "a - b": {"sub_"}, "a * b": {"mul_"}, "a / b": {"div_"},
+        "a // b": {"floordiv_"}, "a % b": {"mod_"}, "(-a)": {"neg_"},
+        "a == b": {"eq_"}, "a != b": {"ne_"}, "a < b": {"lt_"}, "a <= b": {"le_"},
+        "a > b": {"gt_"}, "a >= b": {"ge_"}, "a <=> b": {"compare_"}, "a in b": {"in_"},
+        "a && b": {"and_", "all_"}, "a || b": {"or_", "any_"}, "!a": {"not_"},
+        "a += b": {"iadd_", "add_"}, "a -= b": {"isub_", "sub_"}, "a *= b": {"imul_", "mul_"},
+        "a /= b": {"idiv_", "div_"}, "a //= b": {"ifloordiv_", "floordiv_"}, "a %= b": {"imod_", "mod_"},
+        "x[k]": {"getitem_"}, "x.name": {"getattr_"},
+        "x[k] = v": {"getitem_", "setitem_"}, "x.name = v": {"getattr_", "setattr_"},
+        "x[k] += v": {"getitem_", "setitem_", "iadd_", "add_"},
+        "x.name -= v": {"getattr_", "setattr_", "isub_", "sub_"},
+        "f({a, b})": {"make_set_"}, "f({a,})": {"make_set_"}, "f({(a, 1), (b, 2)})": {"make_set_"},
+        "f({a: b})": {"make_dict_"},
+    }
+
+    def test_sign_forms(self):
+        for code, names in self.SIGN_FORMS.items():
+            with self.subTest(code):
+                self.assertEqual(sign_calls(code), names)
+        for code, names in {
+            "a /{zero: .nan} b": {"div_"}, "a +={mode: .fast} b": {"iadd_", "add_"},
+            "a == {abs: b} c": {"eq_"}, "a == ({b: c})": {"eq_", "make_dict_"},
+            "a<b": {"lt_"}, "1<2": {"lt_"}, "return -a": {"sub_", "neg_"}, '"ab"[i]': {"getitem_"},
+            "a\n    .name": {"getattr_"}, "a \\\n  + b": {"add_"},
+            "fn f<T>(x: T) -> T requires T in {i64, str} => x + x": {"add_"},
+            "fn f<T>(x: T) -> T requires T in struct {\n    return x + x\n}": {"add_"},
+            "fn f<T>(x: T) -> T\n    requires g(T) -> T &&\n        T != i64\n{\n    return x * x\n}": {"mul_"},
+            "fn f<...A>(a: ...A) requires each k in arg_keys(A) { A[k] == i64 } { return a % 2 }": {"mod_"},
+            "native fn f<T>(x: T) requires T == i64\nfn g(x: i64) -> i64 => x / 2": {"div_"},
+        }.items():
+            with self.subTest(code):
+                self.assertEqual(sign_calls(code), names)
+
+    def test_syntax_calls_nothing(self):
+        for code in ("fn f<T, const N: i64>(x: list<list<T>, N>) -> set<T> {\n    return x\n}",
+                     "struct Pair<T> {\n    left: T\n    right: T\n}", "enum Side { bid, ask }",
+                     "module a.b", "use a.b::{c, d}", "for a, b in c { f(a, b) }", "g{zero: 1}(a)",
+                     "if k in arg_keys(As) { f(k) }", "for i in 0..<n { f(i) }", "[a, b]",
+                     "f({:}, {,})", "f({0,}, {0: a})",
+                     "fn f(a: i64) -> i64\n{\n    let b: i64 = a\n    return b\n}", "if a { let b: i64 = c }",
+                     "fn f<T, ...Ts{1:*}>(x: T) -> T requires T == list<i64, 0> && g(T) -> T => x",
+                     "fn f<T>(x: T) -> T requires T != i64 && !(T in {str, bool}) => x",
+                     'label("a + b") # c - d'):
+            with self.subTest(code):
+                self.assertEqual(sign_calls(code), set())
+        self.assertEqual(references('label("a + b") # c - d'), {"label"})
+
     def test_every_core_sign_is_known(self):
-        known = {"in_"}.union(*SIGNS.values())
+        known = set().union(*self.SIGN_FORMS.values())
         declared = {name for group, text in self.plan.sources.values() if group == "core"
                     for name, body in definitions(text)
                     if body.startswith("export operator") and name.endswith("_")}
         self.assertIn("getitem_", declared)
         self.assertEqual(declared - known, set())
 
-    def test_references(self):
-        for code, name in [("x[k]", "getitem_"), ("a + b", "add_"), ("a - b", "sub_"), ("-a", "neg_"),
-                           ("a <=> b", "compare_"), ("a < b", "lt_"), ("a in b", "in_"),
-                           ("a && b && c", "all_"), ("x.name", "getattr_")]:
-            self.assertIn(name, references(code))
-        self.assertEqual(references('label("a + b") # c - d'), {"label"})
+    def test_constructors_reach_only_their_users(self):
+        # Every core function has braces. Few write a collection of connections.
+        users = self.plan.core_users({"make_set_"})
+        self.assertNotIn("without_member", users)
+        self.assertNotIn("add_", users)
 
     def test_private_helper_selects_only_its_users(self):
-        with tempfile.TemporaryDirectory() as scratch:
-            root = Path(scratch)
-            self.add_stream_case(root)
-            core = root / "hgl/core/label.hgl"
-            core.parent.mkdir(parents=True)
-            text = """module core part labels
+        text = """module core part labels
 const fn inner() -> i64 => 2
 const fn middle() -> i64 => inner()
 export const fn outer() -> i64 => middle()
 export const fn other() -> i64 => 3
 """
-            core.write_text(text)
-            base = root / "tests/conformance/language/accepted/programs"
-            for name in ("outer", "other"):
-                folder = base / name
-                folder.mkdir(parents=True)
-                (folder / "case.hgl").write_text(f"""module sample.{name}_case
-/**
-Examples:
-    ~~~hgl
-    assert {name}() == 2
-    ~~~
-*/
-const value: i64 = 1
-""")
-            selected = Plan(root).select([("M", "hgl/core/label.hgl", text.replace("=> 2", "=> 1"))])
-            self.assertIn((base / "outer/case.hgl").relative_to(root), selected)
-            self.assertNotIn((base / "other/case.hgl").relative_to(root), selected)
+        selected, cases = self.select_label_programs(
+            text, text.replace("=> 2", "=> 1"), {"outer": "outer()", "other": "other()"})
+        self.assertIn(cases["outer"], selected)
+        self.assertNotIn(cases["other"], selected)
 
     def test_historical_modules(self):
         source = 'MODULE_SUITES = {"retired": "core_conformance"}\nraise AssertionError'
@@ -180,22 +209,19 @@ const value: i64 = 1
 test watch { assert label() == "b" }
 """)
 
-    def test_literal_edit_and_code_references(self):
-        for quote in ('"', '"""'):
-            old = f'const fn label() -> str => {quote}a{quote}'
-            self.assertNotEqual(definitions(old), definitions(old.replace("a"+quote, "b"+quote)))
+    def select_label_programs(self, old, new, calls):
+        """Select for an edit of a core part, among one program for each call in an example."""
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
             core = root / "hgl/core/label.hgl"
             core.parent.mkdir(parents=True)
-            old = 'module core part labels\nconst fn label() -> str => "a"\n'
-            core.write_text(old.replace('"a"', '"b"'))
+            core.write_text(new)
             self.add_stream_case(root)
-            base = root / "tests/conformance/language/accepted/programs"
-            for group, call in [("example", "label()"), ("prose", '"core label"')]:
-                folder = base / group
-                folder.mkdir(parents=True)
-                (folder / "case.hgl").write_text(f"""module sample.{group}
+            cases = {}
+            for name, call in calls.items():
+                cases[name] = Path("tests/conformance/language/accepted/programs", name, "case.hgl")
+                (root / cases[name]).parent.mkdir(parents=True)
+                (root / cases[name]).write_text(f"""module sample.{name}_case
 /**
 Mention core and label in prose.
 Examples:
@@ -208,11 +234,18 @@ Examples:
 */
 const value: i64 = 1
 """)
-            p = Plan(root)
-            selected = p.select([("M", "hgl/core/label.hgl", old)])
-            self.assertIn(streams.TEST_ROOT / "watch.hgl", selected)
-            self.assertIn((base / "example/case.hgl").relative_to(root), selected)
-            self.assertNotIn((base / "prose/case.hgl").relative_to(root), selected)
+            return Plan(root).select([("M", "hgl/core/label.hgl", old)]), cases
+
+    def test_literal_edit_and_code_references(self):
+        for quote in ('"', '"""'):
+            old = f'const fn label() -> str => {quote}a{quote}'
+            self.assertNotEqual(definitions(old), definitions(old.replace("a"+quote, "b"+quote)))
+        old = 'module core part labels\nconst fn label() -> str => "a"\n'
+        selected, cases = self.select_label_programs(
+            old, old.replace('"a"', '"b"'), {"example": "label()", "prose": '"core label"'})
+        self.assertIn(streams.TEST_ROOT / "watch.hgl", selected)
+        self.assertIn(cases["example"], selected)
+        self.assertNotIn(cases["prose"], selected)
 
     def test_module_owner_absorbs_examples(self):
         with tempfile.TemporaryDirectory() as scratch:

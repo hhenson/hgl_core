@@ -1,5 +1,38 @@
 module conformance.language.rejected part numeric_comparison_options
 
+struct WholeMetres {
+    metres: f64
+}
+
+impl const fn compare_(lhs: WholeMetres, rhs: WholeMetres) -> CmpResult =>
+    (lhs.metres // 1.0) <=> (rhs.metres // 1.0)
+
+impl const fn compare_(
+    lhs: result<WholeMetres, error>, rhs: result<WholeMetres, error>) -> CmpResult {
+    if is_ok(lhs) && is_ok(rhs) { return lhs.value <=> rhs.value }
+    return .unordered
+}
+
+struct Parcel {
+    id: i64
+    weight: f64
+    note: str?
+}
+
+impl const fn compare_(lhs: list<Parcel>, rhs: list<Parcel>) -> CmpResult => len(lhs) <=> len(rhs)
+
+impl const fn compare_(lhs: tuple<Parcel, f64>, rhs: tuple<Parcel, f64>) -> CmpResult =>
+    lhs[0].id <=> rhs[0].id
+
+struct Stamp {
+    id: i64
+    price: f64
+    note: str?
+}
+
+# A null fails the read. `== null` here would call this candidate again.
+impl const fn compare_(lhs: Stamp?, rhs: Stamp?) -> CmpResult => lhs.id <=> rhs.id
+
 /**
 In temporal composition a comparison's tolerance is fixed when the graph is
 built. A parameter of a graph is a connection, so it cannot be the infix
@@ -30,4 +63,137 @@ Status:
 fn a_named_tolerance_from_a_connection(left: f64, right: f64, tolerance: f64) -> bool {
     # expect-error(phase, "connection.as_constant")
     return ne_{rel: tolerance}(left, right)
+}
+
+/**
+A tolerance is for numbers and for values that hold others. Two `str` that stand
+alone take none.
+
+Rules:
+    OPS-18
+
+Status:
+    agreed
+*/
+const fn a_text_alone_takes_no_tolerance(left: str, right: str) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return left =={abs: 0.25} right
+}
+
+/**
+A type whose `==` is a program's `compare_` takes no tolerance, though its field
+is a number.
+
+Rules:
+    OPS-18, OPS-12, GEN-43
+
+Status:
+    agreed
+*/
+const fn an_own_comparison_takes_no_tolerance(left: WholeMetres, right: WholeMetres) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return left !={rel: 0.25} right
+}
+
+/**
+In temporal composition the tolerance of two lists is fixed when the graph is
+built, as that of two numbers is: a connection cannot be its `abs`.
+
+Rules:
+    OPS-18, NUM-11, EXPR-14
+
+Status:
+    agreed
+*/
+fn a_list_tolerance_from_a_connection(
+    left: list<f64>, right: list<f64>, tolerance: f64) -> bool {
+    # expect-error(phase, "connection.as_constant")
+    return left =={abs: tolerance} right
+}
+
+/**
+Two results whose `==` is a program's `compare_` take no tolerance. Nor do the
+values they hold, which the operands could else be read as.
+
+Rules:
+    OPS-18, OPS-12, GEN-43, ERR-15
+
+Status:
+    agreed
+*/
+const fn a_result_with_its_own_comparison_takes_no_tolerance(
+    left: result<WholeMetres, error>,
+    right: result<WholeMetres, error>,
+) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return left =={abs: 0.25} right
+}
+
+/**
+Two values of a `T?` whose `==` is a program's `compare_` take no tolerance.
+
+Rules:
+    OPS-18, OPS-12, GEN-43
+
+Status:
+    agreed
+*/
+const fn a_nullable_with_its_own_comparison_takes_no_tolerance(
+    left: Stamp?,
+    right: Stamp?,
+) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return left =={abs: 0.25} right
+}
+
+/**
+Two lists whose `==` is a program's `compare_` take no tolerance.
+
+Rules:
+    OPS-18, OPS-12, GEN-43
+
+Status:
+    agreed
+*/
+const fn a_list_with_its_own_comparison_takes_no_tolerance(
+    left: list<Parcel>,
+    right: list<Parcel>,
+) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return left =={abs: 0.25} right
+}
+
+/**
+Two lists of different sizes whose `==` is a program's `compare_` take no
+tolerance.
+
+Rules:
+    OPS-18, OPS-12, GEN-43
+
+Status:
+    agreed
+*/
+const fn lists_of_two_sizes_with_their_own_comparison_take_no_tolerance(
+    left: list<Parcel, 2>,
+    right: list<Parcel>,
+) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return left =={abs: 0.25} right
+}
+
+/**
+Two tuples whose `==` is a program's `compare_` take no tolerance.
+
+Rules:
+    OPS-18, OPS-12, GEN-43
+
+Status:
+    agreed
+*/
+const fn a_tuple_with_its_own_comparison_takes_no_tolerance(
+    left: tuple<Parcel, f64>,
+    right: tuple<Parcel, f64>,
+) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return left =={abs: 0.25} right
 }

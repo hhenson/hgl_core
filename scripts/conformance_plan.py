@@ -14,15 +14,24 @@ CPP = "conformance-cpp"
 CORE = "core-conformance-cpp"
 STEPS = (REJECT, CPP, CORE)
 HGRAPH = Path("tests/hgraph")
-# EXPR-18 to EXPR-21 and EXPR-33: a sign calls its identity without naming it.
-# Signs match as plain text, so `list<T>` counts as `<`: that only selects more.
-SIGNS = {
-    "+": ("add_", "iadd_"), "-": ("sub_", "isub_", "neg_"), "*": ("mul_", "imul_"),
-    "/": ("div_", "idiv_"), "//": ("floordiv_", "ifloordiv_"), "%": ("mod_", "imod_"),
+# EXPR-18 to EXPR-20: an operator token calls its identity without naming it.
+# A default compound assignment is the plain operator. `-`, `in`, `[`, `.` and
+# `{` need context, which `sign_calls` reads.
+OPERATORS = {
+    "+": ("add_",), "*": ("mul_",), "/": ("div_",), "//": ("floordiv_",), "%": ("mod_",),
+    "+=": ("iadd_", "add_"), "-=": ("isub_", "sub_"), "*=": ("imul_", "mul_"),
+    "/=": ("idiv_", "div_"), "//=": ("ifloordiv_", "floordiv_"), "%=": ("imod_", "mod_"),
     "==": ("eq_",), "!=": ("ne_",), "<": ("lt_",), "<=": ("le_",), ">": ("gt_",), ">=": ("ge_",),
     "<=>": ("compare_",), "&&": ("and_", "all_"), "||": ("or_", "any_"), "!": ("not_",),
-    "[": ("getitem_", "setitem_"), ".": ("getattr_", "setattr_"), "{": ("make_set_", "make_dict_"),
 }
+# Longest first. `..<` is a range and no comparison.
+OPERATOR = re.compile(r"\.\.<|" + "|".join(map(re.escape, sorted(OPERATORS, key=len, reverse=True))))
+# LEX-27: the `<` of generics touches its name, and a comparison stands apart.
+GENERICS = re.compile(r"(?<=\w)<(?!=)(?:[^<>{}&|]|\{[\d:*\s]*\})*>(?!\w)")
+# What stands before a `:` in a block, and never in a dictionary's key.
+STATEMENT = re.compile(r"\n|^(?:let|var|const|state|cache)\b")
+ASSIGN = r"\s*(?://|[-+*/%])?=(?!=)"
+MEMBER = r"[\w)\]}?](?:\s*\n\s*)?\.\s*[A-Za-z_]\w*"
 
 
 class Site(NamedTuple):
@@ -63,16 +72,105 @@ def definitions(body):
     return Counter((d.name, body[d.start:d.end]) for d in mapping.declarations(body, clean))
 
 
-def references(text):
-    """The names that code uses, with the identities its signs call."""
-    code = mapping.blank_noncode(text)
-    names = set(re.findall(r"\w+", code))
-    if "in" in names:
+def without_requirements(code):
+    """Blank each `requires` clause: its signs are constraints and call nothing (GEN-3).
+    `sign_calls` has written `=>` as `⇒` and taken the generics out."""
+    result, kept = [], 0
+    for clause in re.finditer(r"\brequires\b", code):
+        if clause.start() < kept:
+            continue
+        depth, quantified, before, end = 0, False, "requires", len(code)
+        for token in re.compile(r"\n|\w+|&&|\|\||\S").finditer(code, clause.end()):
+            sign = token[0]
+            if depth == 0:
+                if sign == "\n":
+                    if (before in ("requires", "&&", "||", "!")
+                            or code[token.end():].lstrip().startswith(("&&", "||", "⇒", "{"))):
+                        continue
+                    end = token.start()
+                    break
+                # A brace is the clause's own after `in` or a quantifier, and else the body.
+                if sign in ("⇒", ",", ")", "]", "}") or sign == "{" and before != "in" and not quantified:
+                    end = token.start()
+                    break
+                if re.match(r"(?:each|any)\s+\w+\s+in\b", code[token.start():]):
+                    quantified = True
+                elif sign == "{":
+                    quantified = False
+            if sign in "([{":
+                depth += 1
+            elif sign in ")]}":
+                depth -= 1
+            if sign != "\n":
+                before = sign
+        result += [code[kept:clause.start()], " "]
+        kept = end
+    return "".join(result) + code[kept:]
+
+
+def collection_calls(code):
+    """EXPR-9, EXPR-33: the literals among the braces. Blocks and configuration are none."""
+    for brace in re.finditer(r"\{", code):
+        before = code[:brace.start()]
+        sign = re.search(r"(?:[=⇒(\[,{+*/%<>&|!-]|(?<!:):|\b(?:return|in|eval))\s*$", before)
+        if not sign and before.rpartition("\n")[2].strip():
+            continue
+        body = code[brace.end():mapping.matching_brace(code, brace.start()) - 1]
+        # An operator's named entries are its configuration (EXPR-10).
+        if re.search(r"(?:[-+*/%<>&|!]|[-+*/%=!<>]=)\s*$", before) and re.match(r"\s*\w+\s*:", body):
+            continue
+        inner = None
+        while inner != body:
+            inner, body = body, re.sub(r"\([^()]*\)|\[[^\[\]]*\]|\{[^{}]*\}",
+                                       lambda part: "x" if re.search("[A-Za-z_]", part[0]) else "0", body)
+        # Only an entry of a set or a key of a dictionary that is a connection
+        # makes a call, and a connection has a name.
+        keys = [entry.partition(":")[0].strip() for entry in body.split(",")]
+        if ":" not in body:
+            if "," in body and re.search(r"[A-Za-z_]", body):
+                yield "make_set_"
+        elif any(re.search(r"[A-Za-z_]", key) and not STATEMENT.search(key) for key in keys):
+            yield "make_dict_"
+
+
+def sign_calls(text, *, connections=True):
+    """The identities that the signs of code may call. Where only a type would
+    tell, as for `Side.buy` and `quote.bid`, the sign counts as a call."""
+    code = mapping.LINE_CONTINUATION.sub(" ", mapping.blank_noncode(text, mark_string_ends=True))
+    code = re.sub(r"(?<!<)=>", "⇒", code).replace("->", "→")
+    code = re.sub(r"(?m)^[ \t]*(?:export[ \t]+)?(?:module|use)\b.*", "", code)
+    plain = None
+    while plain != code:
+        plain, code = code, GENERICS.sub("", code)
+    code = without_requirements(code)
+    names = {name for sign in OPERATOR.finditer(code) for name in OPERATORS.get(sign[0], ())}
+    for minus in re.finditer(r"-(?!=)", code):
+        before = code[:minus.start()]
+        operand = re.search(r"[\w)\]}?]\s*$", before)
+        if operand:
+            names.add("sub_")
+        # `return -x` has a word before its unary minus.
+        if not operand or before[-1].isspace() and not code[minus.end():minus.end() + 1].isspace():
+            names.add("neg_")
+    # The `in` of a loop, and that before `arg_keys`, are no membership (EXPR-21).
+    if re.search(r"\bin\b(?!\s+arg_keys\b)", re.sub(r"\bfor\s+[\w\s,()]+?\s+in\b", " ", code)):
         names.add("in_")
-    for sign, identities in SIGNS.items():
-        if sign in code:
-            names.update(identities)
+    if re.search(r"[\w)\]}?]\[", code):
+        names.add("getitem_")
+        if re.search(r"\]" + ASSIGN, code):
+            names.add("setitem_")
+    if re.search(MEMBER, code):
+        names.add("getattr_")
+        if re.search(MEMBER + ASSIGN, code):
+            names.add("setattr_")
+    if connections:
+        names.update(collection_calls(code))
     return names
+
+
+def references(text, *, connections=True):
+    """The names that code uses, with the identities its signs call."""
+    return set(re.findall(r"\w+", mapping.blank_noncode(text))) | sign_calls(text, connections=connections)
 
 
 def examples(path, text, overloads):
@@ -206,7 +304,9 @@ class Plan:
     def core_users(self, names):
         """Add each core declaration that uses one of the names, directly or through others."""
         names = set(names)
-        uses = [(name, references(body)) for group, text in self.sources.values() if group == "core"
+        # Value code holds no connection, so its literals call no constructor (EXPR-33).
+        uses = [(name, references(body, connections=not re.match(r"(?:\w+\s+)*const\s+fn\b", body)))
+                for group, text in self.sources.values() if group == "core"
                 for name, body in definitions(text)]
         while found := {name for name, used in uses if name not in names and not names.isdisjoint(used)}:
             names |= found
