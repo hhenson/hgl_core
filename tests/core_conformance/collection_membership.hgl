@@ -124,7 +124,8 @@ test in_of_a_nullable_list_follows_a_declared_comparison {
 
 /**
 Which of the two list candidates a call selects, read from an operator whose
-candidates have the parameter types of those of `in_`. An `i64?` and a list
+candidates have the parameter types of those of `in_`, and the same condition
+on a T that takes null. An `i64?` and a list
 whose entries take no null select the one for a `list<T>`. An `i64` or a bare
 literal with a `list<i64?>` selects the one for a `list<T?>`, and so does an
 empty list written in the call, which both take.
@@ -138,7 +139,10 @@ Status:
 test in_of_a_list_selects_by_the_entry_type {
     operator selected<T, C>(entry: T, values: C) -> str
     impl const fn selected<T>(entry: T, values: list<T>) -> str => "list<T>"
-    impl const fn selected<T>(entry: T, values: list<T?>) -> str => "list<T?>"
+    impl const fn selected<T>(entry: T, values: list<T?>) -> str
+        requires !takes_null(T) -> T => "list<T?>"
+    operator takes_null<T>(value: T) -> T
+    impl const fn takes_null<T>(value: T?) -> T? => value
 
     let n: i64 = 2
     let held: i64? = 2

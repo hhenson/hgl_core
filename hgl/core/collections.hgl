@@ -251,9 +251,10 @@ impl const fn in_<T>(entry: T, values: list<T>) -> bool
 
 # COLL-6, a list whose entries take null. `entry` is a T, so a lifted call waits
 # for it. It is compared as a `T?`: `==` given a T first would read each item as
-# a T, and a null item would fail the read (ERR-12).
+# a T, and a null item would fail the read (ERR-12). An `i64?` keeps the candidate
+# above: its `T?` is itself, so this one would take it too, and be selected (GEN-12).
 impl const fn in_<T>(entry: T, values: list<T?>) -> bool
-    requires eq_(T?, T?) -> bool {
+    requires !nullable_operand(T) -> T && eq_(T?, T?) -> bool {
     let sought: T? = entry
     for item in values {
         if item == sought { return true }

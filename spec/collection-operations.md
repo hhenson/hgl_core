@@ -53,7 +53,7 @@ export operator in_<T, C>(entry: T, values: C) -> bool
 impl const fn in_<T>(entry: T, values: list<T>) -> bool    # a list<T, N> too
     requires eq_(T, T) -> bool
 impl const fn in_<T>(entry: T, values: list<T?>) -> bool   # a list<T?, N> too
-    requires eq_(T?, T?) -> bool
+    requires !nullable_operand(T) -> T && eq_(T?, T?) -> bool
 impl const fn in_<T>(entry: T, values: set<T>) -> bool
 impl const fn in_<K, V>(entry: K, values: dict<K, V>) -> bool
 impl const fn in_<K, V>(entry: tuple<K, V>, values: dict<K, V>) -> bool
@@ -118,8 +118,9 @@ impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
 ```
 
 `list_entry` is a private operator of core, with a candidate for a list
-alone. The bodies of `add_` and `sub_` call private functions of core or
-native functions, and no operator a program can declare a candidate of
+alone, and `nullable_operand` one that holds for a type that takes null. The
+bodies of `add_` and `sub_` call private functions of core or native
+functions, and no operator a program can declare a candidate of
 ([foundation](foundation.md), CORE-11): a program's own `difference` or
 `remove` changes no `-`. The candidates of `in_` that compare with `==`
 require `eq_`, and so follow a `compare_` that a program declares (OPS-12;
