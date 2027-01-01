@@ -73,10 +73,11 @@ fn radius_of_choice(pick: bool, round: RoundSilhouette, square: SquareSilhouette
 
 /**
 A node's result is of the struct it declares, and a choice between two structs
-is of neither. A cast of either fails as the graph is built.
+is of neither. A cast of either fails as the graph is built: a run of zero
+length has no tick, and fails too.
 
 Rules:
-    TIME-9, EXPR-34
+    TIME-9, EXPR-34, CRUN-1, CRUN-2
 
 Status:
     agreed
@@ -84,8 +85,8 @@ Status:
 test a_cast_fails_where_the_struct_is_left_open {
     let round = RoundSilhouette(name: "a", radius: 2.0)
     let square = SquareSilhouette(name: "b", side: 3.0)
-    assert raises("struct.unknown") { eval radius_after_node(round: [round]) }
+    assert raises("struct.unknown") { eval{length: 0us} radius_after_node(round: [round]) }
     assert raises("struct.unknown") {
-        eval radius_of_choice(pick: [true], round: [round], square: [square])
+        eval{length: 0us} radius_of_choice(pick: [true], round: [round], square: [square])
     }
 }

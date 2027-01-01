@@ -556,9 +556,11 @@ Without the sink, an unused charge is wired out.
   [runtime cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/partial_invalidation.hgl)
   invalidate a field, and the
   [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/invalidation.hgl)
-  check the last three rejections. The code of the first waits for the `var`
-  mark (hgl_core#1007): until the compiler takes it,
-  `invalidate(price)` gives `endpoint.argument`.
+  and the
+  [hook cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/endpoint_hooks.hgl)
+  check the four rejections. The pinned compiler does not take the `var`
+  mark yet (hgl_core#1007) and gives `endpoint.argument` for an input.
+  `scripts/compiler_exceptions.json` records that, apart from the cases.
 
 ## Publication and silence
 
