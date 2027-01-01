@@ -62,13 +62,13 @@ Status:
 test typed_wired { assert eval bid_by_typed(v: [1, 2]) == [1, 2] }
 
 /**
-A function that admits every type reads the struct's field in the struct's
-instance, as a value and in a graph, where the ask never has a value. In the
-instance for an enum, which has no member of its own, it selects the program's
-candidate.
+A function that admits a struct and an enum reads the struct's field in the
+struct's instance, as a value and in a graph, where the ask never has a value.
+In the instance for the enum, which has no member of its own, it selects the
+program's candidate.
 
 Rules:
-    GEN-5, GEN-7, GEN-19, GEN-21, TST-1
+    GEN-3, GEN-5, GEN-7, GEN-19, GEN-21, TST-1
 
 Status:
     agreed
@@ -78,8 +78,10 @@ test open_reads {
 
     impl const fn getattr_(value: MemberSide, const name: str) -> i64 => 100
 
-    const fn open_bid<S>(value: S) -> i64 => getattr_(value, "bid")
-    fn open_bid_graph<S>(value: S) -> i64 => getattr_(value, "bid")
+    const fn open_bid<S>(value: S) -> i64 requires S in {MemberQuote, MemberSide} =>
+        getattr_(value, "bid")
+    fn open_bid_graph<S>(value: S) -> i64 requires S in {MemberQuote, MemberSide} =>
+        getattr_(value, "bid")
     fn bid_by_open(v: i64) -> i64 => open_bid_graph(bid_alone(v))
 
     assert open_bid(MemberQuote(bid: 1, ask: 3)) == 1
