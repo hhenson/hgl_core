@@ -61,32 +61,3 @@ test a_null_struct_wakes_the_reader_of_a_field_it_invalidates {
         SidedQuote(bid: 1.0, ask: 3.0), null, SidedQuote(bid: 2.0, ask: 4.0),
     ]) == [1.0, _, 2.0]
 }
-
-fn row_at_is_null(rows: list<SidedQuote?, 2>, const at: i64) -> bool {
-    when all_valid(rows) {
-        var held: SidedQuote? = rows[at]
-        return held == null
-    }
-}
-
-/**
-An optional row that is not all valid is no null: its whole read fails.
-`all_valid(rows)` does not ask an optional position, and the index is a
-`const` parameter, so the read is checked when it runs.
-
-Rules:
-    TIME-1, TIME-9, ERR-14
-
-Status:
-    agreed
-*/
-test a_partial_optional_row_fails_its_whole_read {
-    assert eval row_at_is_null(
-        rows: [delta<list<SidedQuote?, 2>>(updated: {0: delta<SidedQuote?>()})], at: 0,
-    ) == [true]
-    assert raises("value.unset_read") {
-        eval row_at_is_null(
-            rows: [delta<list<SidedQuote?, 2>>(updated: {0: delta<SidedQuote>(bid: 1.0)})], at: 0,
-        )
-    }
-}

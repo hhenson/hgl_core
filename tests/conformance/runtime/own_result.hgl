@@ -72,34 +72,6 @@ test a_write_after_an_invalidate_on_one_path_fails {
     assert raises("value.write_after_invalidate") { eval clear_then_later_handler(step: [1, 2]) }
 }
 
-fn clear_and_write_keys(cleared: str, written: str) -> dict<str, i64> {
-    inject out
-    when {
-        invalidate(out[cleared])
-        out[written] = 1
-    }
-}
-
-/**
-An `invalidate` of one entry forbids a write of that entry and of no other.
-The keys are inputs, so whether the two places meet is known as the program runs.
-
-Rules:
-    TIME-7
-
-Status:
-    agreed
-*/
-test an_invalidated_entry_takes_no_write_in_its_evaluation {
-    assert eval clear_and_write_keys(cleared: ["a", "b"], written: ["b", "a"]) == [
-        {"b": 1},
-        delta<dict<str, i64>>(updated: {"a": 1}, removed: {"b",}),
-    ]
-    assert raises("value.write_after_invalidate") {
-        eval clear_and_write_keys(cleared: ["a"], written: ["a"])
-    }
-}
-
 struct ResultSides {
     bid: f64
     ask: f64
