@@ -76,40 +76,326 @@ struct Timed : Leg {
     at: zoned_datetime
 }
 
+struct UnorderedCode {
+    value: i64
+}
+
+impl const fn compare_{ordered: false}(lhs: UnorderedCode, rhs: UnorderedCode) -> CmpResult =>
+    if lhs.value == rhs.value { .equivalent } else { .unordered }
+
+struct OrderTree<T> {
+    children: atomic<list<OrderTree<T>>> = []
+    value: T
+}
+
+# GEN-45: only the value decides the outcome. Ordering still asks for both fields.
+impl const fn compare_<T>{
+    ordered: requires lt_(list<OrderTree<T>>, list<OrderTree<T>>) -> bool && lt_(T, T) -> bool
+}(lhs: OrderTree<T>, rhs: OrderTree<T>) -> CmpResult
+    requires compare_(T, T) -> CmpResult => lhs.value <=> rhs.value
+
+const fn needs_order<T>(lhs: T, rhs: T) -> bool requires lt_(T, T) -> bool => lhs < rhs
+
 /**
-Core's `compare_` for two values typed as one abstract struct is not one for
-two values typed as a concrete struct that inherits from it. A concrete
-struct with a field that has no `compare_`, a `zoned_datetime`, has no
-order, so `<` rejects with `operator.no_candidate`.
+An unordered comparison leaves the requirement on `lt_` unmet.
 
 Rules:
-    OPS-14, OPS-12, GEN-3
+    OPS-12, GEN-16, GEN-44, GEN-45
 
 Status:
-    agreed
+    proposed
+*/
+const fn unordered_fails_order_requirement(lhs: UnorderedCode, rhs: UnorderedCode) -> bool {
+    # expect-error(constraint, "requires.unmet")
+    return needs_order(lhs, rhs)
+}
+
+/**
+The parent's order cannot supply an order for the zoned field.
+`<` rejects with `operator.unordered`.
+
+Rules:
+    OPS-14, GEN-3, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
 */
 const fn concrete_struct_with_an_unordered_field_has_no_order(lhs: Timed, rhs: Timed) -> bool {
-    # expect-error(operator, "operator.no_candidate")
+    # expect-error(operator, "operator.unordered")
     return lhs < rhs
 }
 
 /**
-Core's `compare_` for two lists asks for one of the element type. A
-`zoned_datetime` has none, so `<` of two lists of them rejects with
-`operator.no_candidate`.
+A list needs an order on its zoned elements.
+`<` rejects with `operator.unordered`.
 
 Rules:
-    OPS-14, GEN-16
+    OPS-14, OPS-2, GEN-44, GEN-45, GEN-46
 
 Status:
-    agreed
+    proposed
 */
 const fn list_of_unordered_elements_has_no_order(
     lhs: list<zoned_datetime>,
     rhs: list<zoned_datetime>,
 ) -> bool {
-    # expect-error(operator, "operator.no_candidate")
+    # expect-error(operator, "operator.unordered")
     return lhs < rhs
+}
+
+/**
+The recursive list cannot supply the missing order of the value.
+`<` rejects with `operator.unordered`.
+
+Rules:
+    OPS-14, GEN-47, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn recursive_tree_has_no_order(lhs: OrderTree<UnorderedCode>, rhs: OrderTree<UnorderedCode>) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs < rhs
+}
+
+/**
+The declared comparison rules out ordering even though the field has an order.
+`<` rejects with `operator.unordered`.
+
+Rules:
+    OPS-12, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn unranked_rejects_lt(lhs: UnorderedCode, rhs: UnorderedCode) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs < rhs
+}
+
+/**
+The declared comparison rules out ordering even though the field has an order.
+`<=` rejects with `operator.unordered`.
+
+Rules:
+    OPS-12, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn unranked_rejects_le(lhs: UnorderedCode, rhs: UnorderedCode) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs <= rhs
+}
+
+/**
+The declared comparison rules out ordering even though the field has an order.
+`>` rejects with `operator.unordered`.
+
+Rules:
+    OPS-12, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn unranked_rejects_gt(lhs: UnorderedCode, rhs: UnorderedCode) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs > rhs
+}
+
+/**
+The declared comparison rules out ordering even though the field has an order.
+`>=` rejects with `operator.unordered`.
+
+Rules:
+    OPS-12, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn unranked_rejects_ge(lhs: UnorderedCode, rhs: UnorderedCode) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs >= rhs
+}
+
+/**
+The element type has no order.
+`<` rejects with `operator.unordered`.
+
+Rules:
+    OPS-14, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn unranked_list_rejects_lt(lhs: list<UnorderedCode>, rhs: list<UnorderedCode>) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs < rhs
+}
+
+/**
+The element type has no order.
+`<=` rejects with `operator.unordered`.
+
+Rules:
+    OPS-14, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn unranked_list_rejects_le(lhs: list<UnorderedCode>, rhs: list<UnorderedCode>) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs <= rhs
+}
+
+/**
+The element type has no order.
+`>` rejects with `operator.unordered`.
+
+Rules:
+    OPS-14, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn unranked_list_rejects_gt(lhs: list<UnorderedCode>, rhs: list<UnorderedCode>) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs > rhs
+}
+
+/**
+The element type has no order.
+`>=` rejects with `operator.unordered`.
+
+Rules:
+    OPS-14, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn unranked_list_rejects_ge(lhs: list<UnorderedCode>, rhs: list<UnorderedCode>) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs >= rhs
+}
+
+/**
+The second position has no order.
+`<` rejects with `operator.unordered`.
+
+Rules:
+    OPS-14, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn unranked_tuple_rejects_lt(lhs: tuple<i64, UnorderedCode>, rhs: tuple<i64, UnorderedCode>) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs < rhs
+}
+
+/**
+The second position has no order.
+`<=` rejects with `operator.unordered`.
+
+Rules:
+    OPS-14, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn unranked_tuple_rejects_le(lhs: tuple<i64, UnorderedCode>, rhs: tuple<i64, UnorderedCode>) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs <= rhs
+}
+
+/**
+The second position has no order.
+`>` rejects with `operator.unordered`.
+
+Rules:
+    OPS-14, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn unranked_tuple_rejects_gt(lhs: tuple<i64, UnorderedCode>, rhs: tuple<i64, UnorderedCode>) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs > rhs
+}
+
+/**
+The second position has no order.
+`>=` rejects with `operator.unordered`.
+
+Rules:
+    OPS-14, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn unranked_tuple_rejects_ge(lhs: tuple<i64, UnorderedCode>, rhs: tuple<i64, UnorderedCode>) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs >= rhs
+}
+
+/**
+Zoned datetimes compare by instant and zone without an order.
+`<` rejects with `operator.unordered`.
+
+Rules:
+    OPS-2, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn zoned_datetime_rejects_lt(lhs: zoned_datetime, rhs: zoned_datetime) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs < rhs
+}
+
+/**
+Zoned datetimes compare by instant and zone without an order.
+`<=` rejects with `operator.unordered`.
+
+Rules:
+    OPS-2, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn zoned_datetime_rejects_le(lhs: zoned_datetime, rhs: zoned_datetime) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs <= rhs
+}
+
+/**
+Zoned datetimes compare by instant and zone without an order.
+`>` rejects with `operator.unordered`.
+
+Rules:
+    OPS-2, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn zoned_datetime_rejects_gt(lhs: zoned_datetime, rhs: zoned_datetime) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs > rhs
+}
+
+/**
+Zoned datetimes compare by instant and zone without an order.
+`>=` rejects with `operator.unordered`.
+
+Rules:
+    OPS-2, GEN-44, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn zoned_datetime_rejects_ge(lhs: zoned_datetime, rhs: zoned_datetime) -> bool {
+    # expect-error(operator, "operator.unordered")
+    return lhs >= rhs
 }
 
 /**
@@ -145,13 +431,6 @@ const fn lists_of_two_element_types_have_no_equality(lhs: list<i64>, rhs: list<s
     # expect-error(operator, "operator.no_candidate")
     return lhs == rhs
 }
-
-struct UnorderedCode {
-    value: i64
-}
-
-impl const fn compare_{ordered: false}(lhs: UnorderedCode, rhs: UnorderedCode) -> CmpResult =>
-    if lhs.value == rhs.value { .equivalent } else { .unordered }
 
 struct HoldsUnorderedCode {
     rank: i64
