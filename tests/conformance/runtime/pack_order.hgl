@@ -1,0 +1,127 @@
+module conformance.runtime part pack_order
+
+fn pack_code<...Ks>{trigger: signal, const tag: list<f64> = [0.0]}(
+    x: i64, items: ...{Ks}
+) -> i64 {
+    when modified(trigger) {
+        var n = x
+        for k in arg_keys(Ks) {
+            if k == "bid" { n = n * 10 + 1 } else { n = n * 10 + 2 }
+        }
+        return n
+    }
+}
+
+fn reordered_keys(second: bool, beat: bool, x: i64) -> i64 {
+    let a = pack_code{trigger: beat}(x, bid: x, ask: x)
+    let b = pack_code{trigger: beat}(x, ask: x, bid: x)
+    return endpoint_tick(pick_endpoint(second, a, b))
+}
+
+/**
+The two arguments take the same connection. The node can read the
+keys in order. With 7 held, bid then ask gives 712 and ask then bid
+gives 721. The switch reads the second result.
+
+Rules:
+    FN-3, FN-8, GEN-17, TIME-10
+
+Status:
+    agreed
+*/
+test the_order_of_a_named_pack_reaches_the_node {
+    assert eval reordered_keys([false, true, _], [true, _, true], [7, _, 8]) == [712, 721, 821]
+}
+
+fn send_keys<...Ks>(beat: signal, x: i64, pairs: ...{Ks}) -> i64 =>
+    pack_code{tag: [0.0], trigger: beat}(x, ...pairs)
+
+fn same_keys(second: bool, beat: bool, x: i64) -> i64 {
+    let a = pack_code{trigger: beat}(x, bid: x, ask: x)
+    let b = send_keys(beat, x, bid: x, ask: x)
+    return endpoint_tick(pick_endpoint(second, a, b))
+}
+
+/**
+Spreading the pack preserves its entries. The explicit tag matches
+the default. The two calls reach one node.
+
+Rules:
+    FN-3, FN-18, FN-19, UNIT-8, END-10
+
+Status:
+    agreed
+*/
+test forwarding_a_named_pack_keeps_the_endpoint {
+    assert eval same_keys([false, true, _], [true, _, true], [7, _, 8]) == [712, _, 812]
+}
+
+fn pack_wakes(second: bool, first: bool, later: bool, x: i64) -> i64 {
+    let a = pack_code{trigger: first}(x, bid: x, ask: x)
+    let b = pack_code{trigger: later}(x, bid: x, ask: x)
+    return endpoint_tick(pick_endpoint(second, a, b))
+}
+
+/**
+The triggers agree at first. At 1us the new result gives 712 again.
+Only the first node runs at 2us. The second runs at 3us with 9.
+
+Rules:
+    FN-3, FN-18, TYPE-12, TIME-10
+
+Status:
+    agreed
+*/
+test a_signal_in_the_braces_counts_as_an_input {
+    assert eval pack_wakes([false, true, _, _], [true, _, true, _], [true, _, _, true],
+                           [7, _, 8, 9]) == [712, 712, _, 912]
+}
+
+fn other_ask(second: bool, beat: bool, x: i64, y: i64) -> i64 {
+    let a = pack_code{trigger: beat}(x, bid: x, ask: x)
+    let b = pack_code{trigger: beat}(x, bid: x, ask: y)
+    return endpoint_tick(pick_endpoint(second, a, b))
+}
+
+/**
+The node reads the keys alone from the pack. The connection under
+ask still distinguishes the calls while x and y both hold 7.
+
+Rules:
+    FN-3, FN-8, GEN-17, END-10
+
+Status:
+    agreed
+*/
+test the_last_entry_of_a_named_pack_keeps_its_input {
+    assert eval other_ask([false, true, _], [true, _, true], [7, _, 8], [7, _, 9]) ==
+        [712, 712, 812]
+}
+
+fn pass_quote<...Ps, ...As>{const price: i64}(
+    f: fn(...{Ps}) -> i64, args: ...{As for f}
+) -> i64 requires each k in arg_keys(As) { As[k] == Ps[k] } => f(...args)
+
+fn price_code(price: i64, size: i64) -> i64 =>
+    pack_code{trigger: price}(size, bid: price, ask: size)
+
+fn same_quote(second: bool, x: i64, y: i64) -> i64 {
+    let a = price_code(x, y)
+    let b = pass_quote{price: 3}(price_code, size: y, price: x)
+    return endpoint_tick(pick_endpoint(second, a, b))
+}
+
+/**
+The price in braces belongs to the graph and is unused. The pack
+gives price_code its two fixed parameters by name. Each path composes
+the same node with the same entries, bid followed by ask.
+
+Rules:
+    FN-3, FN-8, FN-18, FN-19, END-10
+
+Status:
+    agreed
+*/
+test a_pack_for_a_function_binds_the_functions_fixed_parameters {
+    assert eval same_quote([false, true, _], [7, _, 8], [1, _, 2]) == [112, _, 212]
+}

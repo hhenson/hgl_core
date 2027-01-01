@@ -214,10 +214,11 @@ fn radius_through_node(drum: Drum) -> f64 => drum_radius(cargo_by_node(drum))
 
 /**
 What a node gives as an abstract struct has no other struct.
-The cast leaves the answer open, so building the graph fails.
+The cast leaves the answer open, so building the graph fails. A run of zero
+length has no tick, and fails too.
 
 Rules:
-    TIME-9, EXPR-34
+    TIME-9, EXPR-34, CRUN-1, CRUN-2
 
 Status:
     agreed
@@ -225,6 +226,9 @@ Status:
 test a_node_result_loses_the_struct_it_was_given {
     assert raises("struct.unknown") {
         eval radius_through_node(drum: [Drum(label: "a", radius: 2.0)])
+    }
+    assert raises("struct.unknown") {
+        eval{length: 0us} radius_through_node(drum: [Drum(label: "a", radius: 2.0)])
     }
 }
 
@@ -237,10 +241,10 @@ fn radius_of_drum_or_crate(side: bool, drum: Drum, crate: Crate) -> f64 =>
 /**
 A connection selected while the program runs has the struct that all its choices share.
 Two drums share theirs. A drum and a crate share none, so building the
-graph fails.
+graph fails, also for a run of zero length, which has no tick.
 
 Rules:
-    TIME-9, CTRL-2
+    TIME-9, CTRL-2, EXPR-34, CRUN-1, CRUN-2
 
 Status:
     agreed
@@ -252,6 +256,11 @@ test a_selected_connection_has_the_struct_its_choices_share {
     ) == [2.0, 5.0]
     assert raises("struct.unknown") {
         eval radius_of_drum_or_crate(side: [true], drum: [drum], crate: [Crate(label: "b", side: 3.0)])
+    }
+    assert raises("struct.unknown") {
+        eval{length: 0us} radius_of_drum_or_crate(
+            side: [true], drum: [drum], crate: [Crate(label: "b", side: 3.0)],
+        )
     }
 }
 

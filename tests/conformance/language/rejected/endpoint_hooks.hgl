@@ -35,33 +35,37 @@ fn passivate_in_stop(input: i64) {
     }
 }
 
-# END-4: only the node's own out may be cleared. END-11 gives both cases the
-# code name/binding.immutable, once `invalidate` takes a `var`. The pinned
-# compiler gives phase/endpoint.argument (hgl_core#1007).
-
-# expect-error(phase, "endpoint.argument")
 /**
-A node cannot invalidate an ordinary input.
+A node cannot invalidate an ordinary input, which is read-only.
 
 Rules:
-    END-4
+    END-4, END-11, FN-15
 
 Status:
     agreed
 */
-fn invalidate_value_input(input: i64) { when { invalidate(input) } }
+fn invalidate_value_input(input: i64) {
+    when {
+        # expect-error(name, "binding.immutable")
+        invalidate(input)
+    }
+}
 
-# expect-error(phase, "endpoint.argument")
 /**
-A node cannot invalidate a referenced input.
+A node cannot invalidate a referenced input, which is read-only.
 
 Rules:
-    END-4
+    END-4, END-11, FN-15, FN-16
 
 Status:
     agreed
 */
-fn invalidate_ref_input(ref input: i64) { when { invalidate(input) } }
+fn invalidate_ref_input(ref input: i64) {
+    when {
+        # expect-error(name, "binding.immutable")
+        invalidate(input)
+    }
+}
 
 # END-3, TIME-4: delta_value is a read, not metadata of an invalid endpoint.
 

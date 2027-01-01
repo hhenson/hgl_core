@@ -14,7 +14,7 @@ source is `hgl/`.
 | `tolerance_in_values` | Module of its own (`core_conformance.tolerance_in_values`), with structs of its own: `==` and `!=` with `abs` or `rel` of lists, tuples, sets, dictionaries, structs, `T?` and `result`, nested, with a part that has its own `compare_`, a tolerance that is refused, and lifted |
 | `absolute_value` | `abs` of the three types, their least values, signed zero, NaN and infinity, beside the option `abs`, lifted, and for a program's type |
 | `square_root` | `sqrt` of numbers, rounding, special values, repeated ticks and a program's candidate |
-| `numeric_constants` | Folded numeric constants against required constants and node evaluation, including special values and failures. Mixed arithmetic rounding above 2^53 is a `no-run` example (hgl-compiler#5131). |
+| `numeric_constants` | Folded numeric constants against required constants and node evaluation, including special values and failures. Mixed arithmetic above 2^53 rounds the result alone. |
 | `read_identities` | Exported `getitem_` and `getattr_` identities with test-local value, temporal, lifted, failure, and growing-list cases |
 | `duration_remainder` | Remainder of two durations, signs, identity, least duration and `zero` policies |
 | `scalar_ordering` | Unsigned octet order, text code points, Boolean order, signed durations and OPS-12 comparison defaults |
@@ -37,7 +37,7 @@ source is `hgl/`.
 | `reduction_members` | Composite tree zeros with and without positions. The compiler checks the graph fixtures for partial members and growing-list gaps. It neither checks nor runs their `no-run` traces (hgl-compiler#1605 and #2587). |
 | `value_reduction` | `reduce` in value code: each collection and form, no member with and without `zero`, the laws given, sets united, and a combiner that fails |
 | `dense_traces` | Empty frames, leading and trailing silence, and recording through the last publication |
-| `recorded_ticks` | Absolute recording times for published nullable deltas and replay at the start. The earlier key is a `no-run` example until the compiler accepts `trace.before_start` (hgl-compiler#5075). |
+| `recorded_ticks` | Absolute recording times for published nullable deltas, replay at the start, and the failure of `eval` for a key before it. |
 | `record_eval` | Empty recordings and retention of earlier recorded deltas |
 | `conversions` | Rounding, scalar text and number conversions, enum names and numbers, and conversion failures |
 | `number_bytes` | Conversions between `i64` and `bytes` for sizes 1 to 8, byte orders, signedness, multi-piece `bytes`, lifted calls, `ByteOrder` conversions and failure messages |
