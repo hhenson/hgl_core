@@ -3,8 +3,9 @@
 Status: OPS-12, OPS-13, OPS-14, OPS-16 and OPS-17 are agreed, and OPS-15 and OPS-18 but
 for their sentences that begin "Proposed:". `hgl/` does not declare the conversions that
 OPS-18's second example table lists yet (hgl_core#1046). `hgl/` declares OPS-15's candidates for
-tuples, and none for structs yet (hgl_core#753). It declares OPS-12's
-default candidates, OPS-14's collection and struct comparisons and
+tuples, and none for structs yet (hgl_core#753). It declares no
+`convert<str>` for a struct yet (OPS-4, OPS-6, hgl-compiler#751). It declares
+OPS-12's default candidates, OPS-14's collection and struct comparisons and
 OPS-2's comparison of zoned datetimes. The pinned compiler rejects the
 default comparison of a struct holding a list of itself (hgl_core#993).
 The language's GEN-43 to GEN-47 came with commit dd17fe1c1702 of hgl_spec.
@@ -593,7 +594,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `rounding` | `f64` to `i64` | `.truncate`, toward zero; `.floor`, toward negative infinity; `.ceiling`, toward positive infinity; `.half_even`, to the nearest, a tie to the even integer; `.half_up`, to the nearest, a tie away from zero; `.half_down`, to the nearest, a tie toward zero | `.truncate` |
 | `nan` | `f64` to `i64` | An `i64?`: the value a NaN converts to. Null leaves a NaN to `invalid` | null |
 | `size` | `i64` to `bytes` | An `i64` from 1 to 8, configuration parameter (in braces only) | None: `convert<bytes>(258)` rejects with `operator.no_candidate` |
-| `unit` | `i64` to `datetime` | Proposed: a `duration` above zero, configuration parameter (in braces only) | None: `convert<datetime>(count)` rejects with `operator.no_candidate` |
+| `unit` | Proposed: `i64` to `datetime` | Proposed: a `duration` above zero, configuration parameter (in braces only) | Proposed: none, and `convert<datetime>(count)` rejects with `operator.no_candidate` |
 | `order` | `i64` to `bytes`, `bytes` to `i64` | `ByteOrder`, configuration parameter (in braces only): `.big`, most significant octet first; `.little`, least significant octet first | `.big` |
 | `signed` | `i64` to `bytes`, `bytes` to `i64` | A `bool`, configuration parameter (in braces only): two's complement where true | `false` |
 | `invalid` | Every conversion that can fail (OPS-7) | `.error`: the conversion returns `result<T, error>`, and a failure is an Err carrying error code `convert.invalid`. `.fail`: it returns T, and a failure is an escaping HGL error with that code | `.error` |

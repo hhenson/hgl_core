@@ -3644,8 +3644,9 @@ Raises:
 Ticks:
     - With only ordinary values, the call is evaluated directly.
     - In a lifted call, a connection given to `value`, `rounding` or
-      `nan` is an input. `size`, `unit`, `order` and `signed` are configuration
-      parameters fixed before the run and never connections. A tick of
+      `nan` is an input. `size`, `order` and `signed` are configuration
+      parameters fixed before the run and never connections. Proposed
+      (OPS-18): so is `unit`. A tick of
       any input gives a result when the call is admitted, an equal
       result included. Under `.error` an Err is a tick of ordinary data,
       and a later success ticks in its turn.
@@ -4059,8 +4060,9 @@ Ticks:
       connection through the temporal candidate, or lifts the value
       candidate where the type declares none. Core's structural
       candidate selects the child connection without creating a node for
-      an in-bounds constant `list<V, N>`, non-negative constant
-      `list<V>`, or tuple index, and follows the selected child for a
+      an in-bounds constant `list<V, N>` or tuple index, one below zero
+      such as `pair[-1]` included, or a non-negative constant `list<V>`
+      index, and follows the selected child for a
       connection index or key, or a negative constant index on a growing
       `list<V>`. Changing the index from `0` to `-2` on a list of two
       keeps the same position and gives no tick of its own. Keeping
