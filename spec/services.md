@@ -7,6 +7,8 @@ CSVC-1 to CSVC-9 state decisions of the owner-reviewed
 and name its items, and the note's item SVC-n is the language's rule
 SVC-n. The other agreed rules state the owner's decisions of
 2026-12-13 and of 2026-12-20 (hgl_core#566), which the note lists.
+CSVC-9, item 9, is not in the note: it was agreed on hgl_core#826 and
+hgl_core#828, for hgl_std#88.
 No rule has the ID CSVC-28, CSVC-37 or CSVC-41. CSVC-9 gives the shape
 of a native adaptor for C++ alone (hgl_core#564).
 
@@ -60,7 +62,7 @@ language gives (SVC-3, SVC-7, SVC-47, SVC-20, SVC-16, SVC-44).
 | Instance | Of a channel: the channel, with its generic arguments, types and values alike (SVC-3b), at one path, with the adaptor bound to serve it. Each has its own pending arrivals, status and lifetime, and, where a native adaptor serves it, its own bound | SVC-3, SVC-11 |
 | Connector | The part of a native adaptor that the compiler supplies: its offers, its status setter and the part by which the adaptor ends itself, the queues they fill toward the graph, and the logic of their bounds. It works outside any cycle | CSVC-2, CSVC-9 |
 | Offer | Target code gives the connector a delta of a channel's output type, which for a scalar, and for an `atomic<V>` whose V is not nullable, is the value | CSVC-2, CSVC-9, CSVC-20 |
-| Arrival | A delta of a channel's result type. It may stand for several offers or ticks under `conflate`, or for several offers that collapsed into one | CSVC-1, CSVC-11, CSVC-12, CSVC-20, SVC-9 |
+| Arrival | A delta of a channel's result type. It may stand for several offers or ticks under `conflate`, or for several offers that collapsed into one. The tokens of its offers are held beside it and are no part of it (CSVC-9, item 9) | CSVC-1, CSVC-11, CSVC-12, CSVC-20, SVC-9 |
 | Pending composition | Under `conflate`, the internal record of the changes merged so far for one delivery. The take resolves it against the current result to give one arrival | CSVC-11 |
 | Pending | Of an arrival: held, and not yet taken or dropped | CSVC-2 |
 | Readable whole | Of a connection in a cycle: a read of it where a value of its type is required gives that value and does not fail (`value.unset_read`). A dictionary with an entry that lacks a required field is valid and not readable whole | The language's TIME-1, END-8 |
@@ -383,8 +385,9 @@ flowchart LR
   the arrivals of a channel that an HGL adaptor serves (CSVC-2).
 
   1. In simulation the same entry, arguments, configuration and
-     bindings give the same cycles and the same publications, where no
-     node reads the host clock (CRUN-4).
+     bindings give the same cycles and the same publications, under
+     the conditions that CRUN-4 gives for the host clock, storage
+     observations and open orders.
   2. A simulation starts no native adaptor: one bound in a run written
      `eval` fails admission (SVC-28).
 
@@ -457,15 +460,28 @@ flowchart LR
      An arrival that stands for several offers holds the token of each
      (CSVC-20, item 5). Under `conflate` the one pending holds one
      token, the last that came with an offer merged into it. The one
-     before is given up as the next comes, since nothing bounds how many
-     do (CSVC-11). So under `conflate` a token given up does not say
-     that the program has had the offer. A token is no part of the
-     delta. Offers collapse as they would without one, no form gives it
-     to HGL, and none is recorded. Giving one up runs code of the
-     implementation's, on any thread, and also after its `stop` or after
-     the `start` of a reset. That code may neither block nor fail. It
-     may make a setting and an offer that returns at once (item 3), and
-     no offer that waits.
+     before is given up as the next merges in, since nothing bounds how
+     many do (CSVC-11). Where that is an offer held beside a cycle's
+     candidate, the two merge as the cycle ends (CSVC-11, item 4), and
+     the token before goes when it has ended. So under `conflate` a
+     token given up does not say that the program has had the offer.
+
+     The tokens that the end of one cycle gives up go one after
+     another, in the order in which their offers were accepted,
+     whichever instances of the run accepted them. An offer that waited
+     is accepted when it is let in. The tokens that the end of the run
+     gives up go in that order too, those of a cycle that failed among
+     them.
+
+     A token is no part of the delta. Where CSVC-20 says that an
+     arrival or an offer is a delta and nothing else, it speaks of what
+     crosses the channel, and a token does not cross it. It counts
+     against no bound. Offers collapse as they would without one, no
+     form gives it to HGL, and none is recorded. Giving one up runs code
+     of the implementation's, on any thread, and also after its `stop`
+     or after the `start` of a reset. That code may neither block nor
+     fail. It may make a setting and an offer that returns at once (item
+     3), and no offer that waits.
 
   Illustration, the note's C++ shape, here for
   `channel fix_channel(send: Msg) -> atomic<Msg>` and
@@ -1694,17 +1710,20 @@ of `i64`. A is `delta<dict<str, i64>>(updated: {"a": 1})`, offered
 with the token t1. B is `delta<dict<str, i64>>(updated: {"b": 2})`,
 and C is `delta<dict<str, i64>>(updated: {"a": 3})`. In each row
 nothing is pending before, and the offers are made in the order
-written, before a cycle begins.
+written, before a cycle begins where the row does not say otherwise.
 
 | The call | What happens | Given up |
 | --- | --- | --- |
 | `wire(x)` | A is offered, and a cycle takes it | t1, when that cycle has ended, and not at the take |
 | `wire(x)` | A is offered, and the cycle that takes it fails | t1, when that cycle has ended |
 | `wire(x)`, in a branch that is not selected | A is offered, and cycles run that do not take it | Nothing, until a cycle that takes A has ended or the run ends |
-| `wire(x)` | A, then B with t2: B collapses into A's arrival (CSVC-20, item 5) | t1 and t2, when the cycle that takes the one arrival has ended |
+| `wire(x)` | A, then B with t2: B collapses into A's arrival (CSVC-20, item 5) | t1, then t2, when the cycle that takes the one arrival has ended |
 | `wire(x)` | A, then C with t2: two arrivals, as both name `"a"` | t1, when the cycle that takes A has ended, and t2, when the one that takes C has |
 | `wire(x)` | A, then C with t2, then B with t3 by the kind that returns at once: the queue is full, and B is refused (CSVC-2, item 3) | t3, by the time the offer of B returns. t1 and t2 as in the row above |
+| `wire(x)`, for each of two instances | A to the first, A with t2 to the second, then B with t3 to the first, where it collapses into A's arrival. One cycle takes both arrivals | t1, then t2, then t3, when that cycle has ended |
+| `wire(x)`, for each of two instances | The same offers, and the run ends before a cycle takes either arrival | t1, then t2, then t3, with the arrivals, which are dropped |
 | `conflate(wire(x))` | A, then B with t2: B merges into the one pending (CSVC-11) | t1, as B comes, while `"a"` is still pending. t2, when the cycle that takes the one arrival has ended |
+| `conflate(wire(x))`, in a branch that is not selected | A, and then B with t2 in a cycle whose candidate is A: B is held beside it, and the two merge as the cycle ends (CSVC-11, item 4) | t1, when that cycle has ended, while `"a"` is still pending. t2, when a cycle that takes the one arrival has ended |
 | `conflate(wire(x))` | A, then B with no token | t1, when the cycle that takes the one arrival has ended |
 | None names the instance | A is offered: it is accepted, and its value is dropped (CSVC-39) | t1, by the time the offer returns |
 | `wire(x)` | A is offered after `stop` is called: the offer does nothing (CSVC-31) | t1, by the time the offer returns |
@@ -1837,7 +1856,7 @@ leave 3 at T + 5us, and `keys` would lose it at T + 6us.
 Expected observations (CSVC-29, END-9). Two clients hold key 1
 from 0us. In each case 4 and 5 arrive at 1us and 2us.
 
-- The adaptor assigns `[1: w, 2: other]` with connections `w` and
+- The adaptor assigns `{1: w, 2: other}` with connections `w` and
   `other` of `rolling_window<i64, 3>`. At 0us `other` is valid and
   `w` has never published. Both keys are present (the language's
   EXPR-9). Both clients already follow `w` and get deltas 4 and 5.
