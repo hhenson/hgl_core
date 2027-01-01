@@ -4656,12 +4656,21 @@ impl fn sum_of_present<T, E>(lhs: result<T, E>, rhs: result<T, E>) -> result<T, 
     requires sum_unless_null(result<T, E>, result<T, E>) -> result<T, E> =>
     sum_of_valid(lhs, rhs)
 
+# An operand that is valid alone is the whole result (OPS-9), also where it did
+# not tick. `return lhs` would pass on what it received in the cycle (TIME-7), so
+# a `let` that writes the type reads it whole first.
 fn sum_of_valid<T>(lhs: T, rhs: T) -> T
     requires sum_unless_null(T, T) -> T {
     inject out
     when valid(lhs, rhs) { return sum_unless_null(lhs, rhs) }
-    when valid(lhs) { return lhs }
-    when valid(rhs) { return rhs }
+    when valid(lhs) {
+        let left: T = lhs
+        return left
+    }
+    when valid(rhs) {
+        let right: T = rhs
+        return right
+    }
     when valid([]) { invalidate(out) }
 }
 
@@ -4759,11 +4768,15 @@ impl fn difference_of_present<T, E>(lhs: result<T, E>, rhs: result<T, E>) -> res
         && negation_unless_null(result<T, E>) -> result<T, E> =>
     difference_of_valid(lhs, rhs)
 
+# The left alone is read whole first, as in `sum_of_valid`.
 fn difference_of_valid<T>(lhs: T, rhs: T) -> T
     requires difference_unless_null(T, T) -> T && negation_unless_null(T) -> T {
     inject out
     when valid(lhs, rhs) { return difference_unless_null(lhs, rhs) }
-    when valid(lhs) { return lhs }
+    when valid(lhs) {
+        let left: T = lhs
+        return left
+    }
     when valid(rhs) { return negation_unless_null(rhs) }
     when valid([]) { invalidate(out) }
 }
