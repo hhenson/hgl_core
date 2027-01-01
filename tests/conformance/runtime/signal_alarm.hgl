@@ -1,0 +1,29 @@
+module conformance.runtime part signal_alarm
+
+fn signal_or_alarm(tick: signal) -> str {
+    inject alarm
+    start { schedule(alarm, 1us) }
+    when scheduled() { return "alarm" }
+    when valid([]) {
+        if modified(tick) { return "tick" }
+        return "loss"
+    }
+}
+
+fn listen_to_reading(command: i64) -> str => signal_or_alarm(offer_until_zero(command))
+
+/**
+A signal sees the loss of its input without a tick. That loss takes
+precedence over a simultaneous alarm. A repeated clear is quiet.
+
+Rules:
+    TIME-3, TIME-11, TYPE-12, END-4
+
+Status:
+    agreed
+*/
+test a_clear_through_a_signal_beats_the_alarm {
+    assert eval listen_to_reading([7, 0, 0, 7]) == ["tick", "loss", _, "tick"]
+    assert eval listen_to_reading([7, _, 0, 7]) == ["tick", "alarm", "loss", "tick"]
+    assert eval listen_to_reading([_, 0, 7]) == [_, "alarm", "tick"]
+}
