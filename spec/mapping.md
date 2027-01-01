@@ -478,6 +478,12 @@ of `T?`.
   (the language's SVC-42) takes it from the key set, split beside the
   dictionary: `map(of, keys(book), book)`, with
   `of(pair: atomic<Pair>, size: i64)`.
+
+  Where a temporal candidate is selected over dictionaries, sets or growing
+  lists, an `f` that declares that parameter `const` rejects
+  (`connection.as_constant`). Over lists of a fixed size the position is
+  known where the graph is built, so `const key: i64` takes it. MAP-11 says
+  which calls take a value candidate, whose key is a value.
 - **MAP-10.** An operator that starts a child graph for each key and
   returns the children's results has one entry for each live child.
   The key enters `keys(result)` when the child starts and leaves when
@@ -530,7 +536,10 @@ of `T?`.
   a value (MAP-9). A parameter of a value function is no `atomic` (the
   language's FN-1), so a set is split for a K alone. A split argument that
   lacks the key or the position gives
-  null to a parameter of `T?`. Proposed: at any other parameter the read of
+  null to a parameter of `T?`, also where that parameter has a default: the
+  default stands for an argument that the call leaves out. In a graph it
+  stands for an invalid input too (MAP-8, the language's FN-11).
+  Proposed: at any other parameter the read of
   that entry fails, and the call with it, with the code of a strict read:
   `value.missing_key` for a key, and `value.index_out_of_range` for a position.
   Proposed: no `join`, and no `keys` of a map by key, rejects a call because an

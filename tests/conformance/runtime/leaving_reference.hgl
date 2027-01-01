@@ -1,0 +1,115 @@
+module conformance.runtime part leaving_reference
+
+fn closing_book(which: bool, ref a: dict<i64, i64>, ref b: dict<i64, i64>) -> ref dict<i64, i64> {
+    when modified(which) {
+        if which { return b }
+        return a
+    }
+}
+
+# Read the same split input as a price and as a reference.
+fn check_quote(key: i64, price: i64, ref path: i64, want: i64, switched: bool) -> i64 {
+    inject clock, global_state
+    state visits: i64 = 0
+    when valid([]) {
+        visits += 1
+        return visits
+    }
+    stop {
+        if is_active(price) || is_active(path) {
+            let bad: i64 = get(global_state, "active at stop")
+        }
+        if valid(want) && valid(switched) && valid(price) && valid(path) {
+            let move: i64? = delta_value(price)
+            if price != want || move != want || !modified(price) || last_modified(price) != clock.evaluation_time {
+                let bad: i64 = get(global_state, "wrong price or sample")
+            }
+            let mark = if switched { clock.evaluation_time } else { earliest_start + 1us }
+            if modified(path) != switched || last_modified(path) != mark {
+                let bad: i64 = get(global_state, "wrong designation")
+            }
+        } else { let bad: i64 = get(global_state, "missing quote") }
+    }
+}
+
+fn paired_quote(key: i64, p: i64, want: i64, switched: bool) -> i64 =>
+    check_quote(key, p, p, want, switched)
+fn departing_quote(live: set<i64>, flag: bool, a: dict<i64, i64>, b: dict<i64, i64>, want: i64, switched: bool) -> i64 =>
+    map{keys: live}(paired_quote, closing_book(flag, a, b), want, switched)[1]
+
+/**
+The child samples 7 at entry. At removal the first book publishes 12,
+but the second book is selected. The child stops with 9 and no second
+visit. A check for 12 must fail.
+
+Rules:
+    MAP-2, MAP-7, TIME-5, TIME-10, END-3, END-10
+
+Status:
+    agreed
+*/
+test a_departing_child_reads_the_new_book {
+    assert eval departing_quote(live: [_, {1,}, delta<set<i64>>(removed: {1,})], flag: [false, _, true],
+        a: [{1: 7}, _, {1: 12}], b: [{1: 9}], want: [_, 9], switched: [_, true]) == [_, 1]
+    assert raises("value.missing_key") {
+        eval departing_quote(live: [_, {1,}, delta<set<i64>>(removed: {1,})], flag: [false, _, true],
+            a: [{1: 7}, _, {1: 12}], b: [{1: 9}], want: [_, 12], switched: [_, true])
+    }
+}
+
+/**
+Both prices are 7. Only the second book has key 2. Switching to it
+changes the designation and samples 7, even on departure.
+
+Rules:
+    MAP-7, TIME-5, TIME-10, END-2, END-6, END-10
+
+Status:
+    agreed
+*/
+test a_departing_child_samples_an_equal_quote {
+    assert eval departing_quote(live: [_, {1,}, delta<set<i64>>(removed: {1,})], flag: [false, _, true],
+        a: [{1: 7}], b: [{1: 7, 2: 3}], want: [_, 7], switched: [_, true]) == [_, 1]
+    assert eval departing_quote(live: [_, {1,}], flag: [false, _, true],
+        a: [{1: 7}], b: [{1: 7, 2: 3}], want: [_, 7], switched: [_, true]) == [_, 1, 2]
+}
+
+/**
+A repeat at the same endpoint ticks only the price. The reference
+keeps the time at which the child received it.
+
+Rules:
+    MAP-7, TIME-5, TIME-10, END-2, END-6, END-10
+
+Status:
+    agreed
+*/
+test a_departing_child_keeps_the_same_quote {
+    assert eval departing_quote(live: [_, {1,}, delta<set<i64>>(removed: {1,})], flag: [false, _, false],
+        a: [{1: 7}, _, {1: 7}], b: [{1: 9}], want: [_, 7], switched: [_, false]) == [_, 1]
+}
+
+# Each reader takes one price and the other side's reference.
+fn crossed_quotes(key: i64, x: i64, y: i64, want: i64) -> i64 =>
+    check_quote(key, x, y, want, false) + check_quote(key, y, x, want, true)
+
+fn meet_at_close(live: set<i64>, flag: bool, a: dict<i64, i64>, b: dict<i64, i64>, want: i64) -> i64 =>
+    map{keys: live}(crossed_quotes, closing_book(flag, a, b), b, want)[1]
+
+/**
+The first price switches from A to B as B repeats 9. Both prices
+tick at 2us. Only the reference to the first price changes.
+Each reader takes its reference from the other side.
+
+Rules:
+    MAP-2, MAP-7, TIME-5, TIME-10, END-2, END-6, END-10
+
+Status:
+    agreed
+*/
+test two_prices_meet_when_the_key_leaves {
+    assert eval meet_at_close(live: [_, {1,}, delta<set<i64>>(removed: {1,})], flag: [false, _, true],
+        a: [{1: 7}, _, {1: 12}], b: [{1: 9}, _, {1: 9}], want: [_, 9]) == [_, 2]
+    assert eval meet_at_close(live: [_, {1,}], flag: [false, _, true],
+        a: [{1: 7}, _, {1: 12}], b: [{1: 9}, _, {1: 9}], want: [_, 9]) == [_, 2, 4]
+}

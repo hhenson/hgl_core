@@ -32,6 +32,10 @@ Returns:
 Raises:
     - `value.missing_key`: `values` is an entry of a dictionary,
       `counts[key]`, for a key the dictionary has not.
+    - `value.index_out_of_range`: locating `values` indexes a list outside
+      its range, such as `rows[3]` of a list of two.
+    - `value.null`: locating `values` goes through a nullable place that
+      holds `null`.
 
 Examples:
     ~~~hgl
@@ -88,6 +92,10 @@ Returns:
 Raises:
     - `value.missing_key`: `values` is an entry of a dictionary,
       `counts[key]`, for a key the dictionary has not.
+    - `value.index_out_of_range`: locating `values` indexes a list outside
+      its range, such as `rows[3]` of a list of two.
+    - `value.null`: locating `values` goes through a nullable place that
+      holds `null`.
 
 Examples:
     ~~~hgl
