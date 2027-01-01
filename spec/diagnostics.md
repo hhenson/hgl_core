@@ -73,12 +73,9 @@ impl const fn debug_print<...As, ...Ks>(
   `Marked` is written as `format` writes it (FMT-9).
 - **DBG-4.** In a graph a call takes options. `sample` writes one line in
   every that many: `{sample: 10}` the tenth, the twentieth, and so on; it
-  is 1 or more. A constant `sample` below 1 rejects the call at compile
-  time with `numeric.out_of_range` (FN-20). When known only at run time,
-  a `sample` below 1 fails the node as it starts with the same code
-  (FMT-8) and writes no line. `print_delta` says whether a collection
-  that ticked is written as what changed in the cycle, which is the
-  default, or whole.
+  is 1 or more. One below 1 fails as `format`'s does (FMT-8), and no line
+  is written. `print_delta` says whether a collection that ticked is
+  written as what changed in the cycle, which is the default, or whole.
   The cycle's evaluation time and the time of day of the machine are no
   options: the format string asks for them, `{engine_time}` and
   `{wall_time}` (FMT-9). For a line at start (DBG-2), `{engine_time}` is

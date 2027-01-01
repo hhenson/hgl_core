@@ -347,8 +347,8 @@ test debug_print_trigger_writes_invalid_marker_then_held_value {
     ) == ["ungated <not valid>", _, "ungated 7"]
 }
 
-fn diagnostic_sample_zero(value: i64, const n: i64) -> i64 {
-    debug_print{sample: n}("value {}", value)
+fn diagnostic_sample_zero(value: i64) -> i64 {
+    debug_print{sample: 0}("value {}", value)
     return value
 }
 
@@ -366,10 +366,10 @@ Status:
     agreed
 */
 test debug_print_sample_below_one_fails_at_start {
-    fn line(value: i64, const n: i64) -> str => format{sample: n}("value {}", value)
+    fn line(value: i64) -> str => format{sample: 0}("value {}", value)
 
-    assert raises("numeric.out_of_range") { eval diagnostic_sample_zero(value: [1, 2], n: 0) }
-    assert raises("numeric.out_of_range") { eval line(value: [1, 2], n: 0) }
+    assert raises("numeric.out_of_range") { eval diagnostic_sample_zero(value: [1, 2]) }
+    assert raises("numeric.out_of_range") { eval line(value: [1, 2]) }
 }
 
 const fn diagnostic_factor(divisor: i64) -> i64 {

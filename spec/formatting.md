@@ -181,10 +181,9 @@ impl fn format<...As, ...Ks>{
   value is written as FMT-7 writes none. `print_delta` says whether a
   collection that ticked is written as its delta (FMT-5), which is the
   default, or whole. `sample` gives one text in every that many;
-  it is 1 or more. A constant `sample` below 1 rejects the call at compile
-  time with `numeric.out_of_range` (FN-20). When known only at run time,
-  a `sample` below 1 fails the node as it starts with the same code and
-  gives no text. With a `trigger`, a connection taken as a signal, the
+  it is 1 or more. A `sample` below 1 fails the call's node as it starts,
+  an HGL error with code `numeric.out_of_range`, and no text is given. With
+  a `trigger`, a connection taken as a signal, the
   text ticks in each cycle in which the trigger ticks and in no other,
   with the arguments as they stand, and with no arguments at each tick of
   the trigger and not when the graph starts. The HGL graph candidate controls

@@ -1,5 +1,12 @@
 module core part graph_formatting
 
+const fn _at_least_one(count: i64) -> result<i64, error> {
+    if cmp_outcome_number(compare_(count, 1.0)) == cmp_outcome_number(CmpResult.less) {
+        return err(error(message: "sample is below 1", code: "numeric.out_of_range"))
+    }
+    return ok(count)
+}
+
 # The public candidates of `format` and `debug_print` constrain the payload
 # types. These helpers only borrow the endpoints for `_format`.
 # The graph candidate of `format` as a function. A function has no
@@ -14,6 +21,7 @@ fn _format_on_inputs<...As, ...Ks>{
 {
     inject clock
     state given: i64 = 0
+    start { let admitted: i64 = _at_least_one(sample) }
     when valid([]) {
         # modified([]) is true when no input published in this cycle.
         if !modified([]) && (!require_valid || valid()) {
@@ -37,6 +45,7 @@ fn _format_on_trigger<...As, ...Ks>{
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str {
     inject clock
     state given: i64 = 0
+    start { let admitted: i64 = _at_least_one(sample) }
     when modified(trigger) && valid([]) {
         if !require_valid || valid() {
             given = given + 1
@@ -81,8 +90,8 @@ Returns:
     The formatted string for the current evaluation.
 
 Raises:
-    - `numeric.out_of_range`: A constant `sample` below 1 rejects at compile
-      time. A run-time sample below 1 fails the node at start.
+    - `numeric.out_of_range`: `sample` is below 1, failing the node as it
+      starts.
 
 Ticks:
     A publication on any input can produce a string. A quiet cycle emits
@@ -117,7 +126,6 @@ impl fn format<...As, ...Ks>{
     requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
           && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
           && (any k in arg_keys(As) { k == k } || any k in arg_keys(Ks) { k == k })
-    expect above_zero(sample) raises "numeric.out_of_range"
 {
     return _format_on_inputs{
         require_valid: require_valid,
@@ -152,8 +160,7 @@ Returns:
     The formatted string.
 
 Raises:
-    - `numeric.out_of_range`: A constant `sample` below 1 rejects at compile
-      time. A run-time sample below 1 fails the node at start.
+    - `numeric.out_of_range`: A sample below 1 fails the node at start.
 
 Ticks:
     Once at graph start if `sample` is 1.
@@ -175,13 +182,12 @@ impl fn format<...As, ...Ks>{
     const not_valid: str = "<not valid>",
     const ticked: str = "*",
     const sample: i64 = 1,
-}(const fmt_str: str, args: ...As{0}, kwargs: ...{Ks}{0}) -> str
-    expect above_zero(sample) raises "numeric.out_of_range"
-{
+}(const fmt_str: str, args: ...As{0}, kwargs: ...{Ks}{0}) -> str {
     inject clock
     inject scheduler
     start {
-        if sample == 1 { schedule(scheduler, 0s) }
+        let count: i64 = _at_least_one(sample)
+        if count == 1 { schedule(scheduler, 0s) }
     }
     when scheduled() { return _format(fmt_str, clock) }
 }
@@ -224,8 +230,8 @@ Returns:
     The formatted string for the trigger's tick.
 
 Raises:
-    - `numeric.out_of_range`: A constant `sample` below 1 rejects at compile
-      time. A run-time sample below 1 fails the node at start.
+    - `numeric.out_of_range`: `sample` is below 1, failing the node as it
+      starts.
 
 Ticks:
     Each tick of the trigger can produce a string; nothing else does.
@@ -257,7 +263,6 @@ impl fn format<...As, ...Ks>{
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str
     requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
           && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
-    expect above_zero(sample) raises "numeric.out_of_range"
 {
     return _format_on_trigger{
         trigger: trigger,
