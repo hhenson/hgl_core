@@ -223,14 +223,12 @@ give one pending wake. Without a tag, `un_schedule` cancels only the
 earliest untagged wake, if any.
 
 In a run in real time `on_wall_clock: true` times the wake on the
-wall clock, `clock.now`. The request is then measured from the later of
-the evaluation time and `clock.now`: a `duration` asks for a wake that
-long after it, and a `datetime` is a time on the wall clock. A wake of
-the option that is already due, at or before that time, is not dropped:
-it comes in the next cycle, at the later of that time and the evaluation
-time plus `smallest_step`, and in `start` at that time. In simulation the
-option changes nothing: the wake is timed on evaluation time, as one
-asked for without it.
+wall clock, `clock.now`. The drops and warnings above still apply. A
+positive duration counts from the later of the evaluation time and
+`clock.now`. A `datetime` names a wall-clock instant. A target after the
+evaluation time that the wall clock reaches by cycle end wakes the node
+in the next cycle, at the later of the wall time then and the evaluation
+time plus `smallest_step`. In simulation the option changes nothing.
 
 Examples:
     A zero duration in `start` wakes the first evaluation, before the
@@ -837,11 +835,9 @@ export native const fn make_buffer_pool{
 native const fn log(logger: Logger, level: LogLevel, message: str)
 
 # CAP-4: a wake on the scheduler, under a tag or without one, on the
-# engine's clock or, in real time with `on_wall_clock`, the wall clock: a
-# wake of the option already due comes in the next cycle; in simulation
-# the option changes nothing. A duration must be more than zero, but
-# in `start`, where zero asks for a wake at the start; a datetime before
-# the evaluation time is dropped.
+# engine's clock or, in real time with `on_wall_clock`, the wall clock.
+# On either clock only `start` admits zero or the evaluation time itself.
+# Earlier datetimes are dropped. CAP-4 covers later targets already due.
 native impl const fn schedule(
     capability: Scheduler,
     at: duration,
