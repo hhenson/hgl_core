@@ -391,16 +391,6 @@ Status:
     agreed
 */
 test delta_nullable_constructor_text {
-    assert convert<str>(delta<i64?>()) == "delta<i64?>()"
-    assert convert<str>(delta<i64?>(value: 7)) == "delta<i64?>(value: 7)"
-    assert convert<str>(delta<str?>(value: "a")) == "delta<str?>(value: \"a\")"
-    assert delta_required_text(string_change("a")) == "delta<str?>(value: \"a\")"
-    assert nullable_change_text(delta<i64?>(value: 7)) == "delta<i64?>(value: 7)"
-    assert convert<str>(delta<atomic<list<i64>?>>()) == "delta<atomic<list<i64>?>>()"
-    assert convert<str>(delta<atomic<list<i64>?>>(value: [1, 2])) ==
-        "delta<atomic<list<i64>?>>(value: [1, 2])"
-    assert atomic_change_text([1, 2]) == "delta<atomic<list<i64>?>>(value: [1, 2])"
-
     const fn nullable_text(n: i64) -> str {
         if n == 0 { return convert<str>(delta<i64?>()) }
         return convert<str>(delta<i64?>(value: n))
@@ -411,6 +401,16 @@ test delta_nullable_constructor_text {
         return atomic_change_text([1, n])
     }
     const fn quoted(value: str) -> str => delta_required_text(string_change(value))
+
+    assert convert<str>(delta<i64?>()) == "delta<i64?>()"
+    assert convert<str>(delta<i64?>(value: 7)) == "delta<i64?>(value: 7)"
+    assert convert<str>(delta<str?>(value: "a")) == "delta<str?>(value: \"a\")"
+    assert delta_required_text(string_change("a")) == "delta<str?>(value: \"a\")"
+    assert nullable_change_text(delta<i64?>(value: 7)) == "delta<i64?>(value: 7)"
+    assert convert<str>(delta<atomic<list<i64>?>>()) == "delta<atomic<list<i64>?>>()"
+    assert convert<str>(delta<atomic<list<i64>?>>(value: [1, 2])) ==
+        "delta<atomic<list<i64>?>>(value: [1, 2])"
+    assert atomic_change_text([1, 2]) == "delta<atomic<list<i64>?>>(value: [1, 2])"
 
     assert eval nullable_text(n: [0, 7]) == ["delta<i64?>()", "delta<i64?>(value: 7)"]
     assert eval formatted(n: [7]) == ["delta<i64?>(value: 7)"]
@@ -440,6 +440,12 @@ Status:
     agreed
 */
 test delta_nullable_tuple_text {
+    const fn dictionary_text(key: str) -> str {
+        if key == "" { return convert<str>(delta<dict<str, tuple<list<i64>?, str>>>()) }
+        return convert<str>(delta<dict<str, tuple<list<i64>?, str>>>(removed: {key,}))
+    }
+    const fn position_text(n: i64) -> str => tuple_change_text((delta<i64?>(value: n), null))
+
     assert nested_change_text(0) ==
         "delta<list<tuple<i64?, str>>>(updated: {0: delta<tuple<i64?, str>>(updated: (delta<i64?>(), null))})"
     assert nested_change_text(3) ==
@@ -448,12 +454,6 @@ test delta_nullable_tuple_text {
         "delta<dict<str, tuple<list<i64>?, str>>>()"
     assert tuple_change_text((delta<i64?>(), null)) == "(delta<i64?>(), null)"
     assert tuple_change_text((null, null)) == "(null, null)"
-
-    const fn dictionary_text(key: str) -> str {
-        if key == "" { return convert<str>(delta<dict<str, tuple<list<i64>?, str>>>()) }
-        return convert<str>(delta<dict<str, tuple<list<i64>?, str>>>(removed: {key,}))
-    }
-    const fn position_text(n: i64) -> str => tuple_change_text((delta<i64?>(value: n), null))
 
     assert eval nested_change_text(n: [0, 3]) == [
         "delta<list<tuple<i64?, str>>>(updated: {0: delta<tuple<i64?, str>>(updated: (delta<i64?>(), null))})",
