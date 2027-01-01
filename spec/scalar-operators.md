@@ -11,7 +11,7 @@ what the order of a list and of a tuple rests on (hgl_core#967). Of OPS-18 it
 declares no candidate for two values typed as one abstract struct, for an `any`,
 or for what holds either, and rejects them (`operator.no_candidate`). It takes a
 list, a tuple, a dictionary, a `T?` and a `result` part by part also where a
-program declares a `compare_` for that type. The language's
+program declares a `compare_` for that type (hgl_core#1009). The language's
 GEN-43 to GEN-47 came with commit dd17fe1c1702 of hgl_spec. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the
