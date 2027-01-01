@@ -1,7 +1,9 @@
 module core_conformance.remove_does_nothing
 
+enum CalendarSlot { ordinary, holiday }
+
 /**
-A program's `remove` of a `set<date>` and of a `dict<date, i64>` that takes
+A program's `remove` of a `set<CalendarSlot>` and of a `dict<CalendarSlot, i64>` that takes
 nothing out does not change `-` or `-=` of those two: core subtracts there
 without `remove`, in value code and lifted. The candidates are declared inside
 this test in its own module so TST-1 isolates them from the rest of
@@ -16,29 +18,30 @@ Status:
     proposed
 */
 test remove_does_nothing_does_not_affect_differences {
-    impl const fn remove(var values: set<date>, key: date) { }
-    impl const fn remove(var values: dict<date, i64>, key: date) { }
+    impl const fn remove(var values: set<CalendarSlot>, key: CalendarSlot) { }
+    impl const fn remove(var values: dict<CalendarSlot, i64>, key: CalendarSlot) { }
 
-    fn days_less(days: set<date>, closed: set<date>) -> set<date> => days - closed
+    fn days_less(days: set<CalendarSlot>, closed: set<CalendarSlot>) -> set<CalendarSlot> =>
+        days - closed
 
-    let days: set<date> = {@2026-12-24, @2026-12-25}
-    let closed: set<date> = {@2026-12-25,}
-    let open: set<date> = {@2026-12-24,}
+    let days: set<CalendarSlot> = {CalendarSlot.ordinary, CalendarSlot.holiday}
+    let closed: set<CalendarSlot> = {CalendarSlot.holiday,}
+    let open: set<CalendarSlot> = {CalendarSlot.ordinary,}
     var untouched = days
-    remove(untouched, @2026-12-25)
+    remove(untouched, CalendarSlot.holiday)
     assert untouched == days
     assert days - closed == open
-    assert days - @2026-12-25 == open
+    assert days - CalendarSlot.holiday == open
     var rest = days
     rest -= closed
     assert rest == open
     assert eval days_less(days: [days], closed: [closed]) == [open]
 
-    let counts: dict<date, i64> = {@2026-12-24: 1, @2026-12-25: 2}
-    let dropped: dict<date, i64> = {@2026-12-25: 7}
-    let kept: dict<date, i64> = {@2026-12-24: 1}
+    let counts: dict<CalendarSlot, i64> = {CalendarSlot.ordinary: 1, CalendarSlot.holiday: 2}
+    let dropped: dict<CalendarSlot, i64> = {CalendarSlot.holiday: 7}
+    let kept: dict<CalendarSlot, i64> = {CalendarSlot.ordinary: 1}
     var all_counts = counts
-    remove(all_counts, @2026-12-25)
+    remove(all_counts, CalendarSlot.holiday)
     assert all_counts == counts
     assert counts - dropped == kept
 }
