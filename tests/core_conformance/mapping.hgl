@@ -1448,8 +1448,8 @@ fn agreed_pair(left: tuple<i64, i64>, right: tuple<i64, i64>) -> tuple<i64, i64>
     inject out
     when all_valid(left) && all_valid(right) {
         if left[0] == right[0] {
-            let whole: tuple<i64, i64> = right
-            return whole
+            let right_pair: tuple<i64, i64> = right
+            return right_pair
         }
         invalidate(out)
     }

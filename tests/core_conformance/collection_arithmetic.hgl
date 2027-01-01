@@ -641,19 +641,6 @@ test a_sum_under_identity_becomes_the_operand_that_stays {
         [{1, 2}, {1, 3}]
 }
 
-fn sets_withdrawn_difference(
-    left: set<i64>, left_gone: bool, right: set<i64>, right_gone: bool) -> set<i64> =>
-    withdrawable(left, left_gone) -{invalid: .identity} withdrawable(right, right_gone)
-
-fn books_withdrawn_difference(
-    left: dict<str, i64>, left_gone: bool,
-    right: dict<str, i64>, right_gone: bool) -> dict<str, i64> =>
-    withdrawable(left, left_gone) -{invalid: .identity} withdrawable(right, right_gone)
-
-fn lists_withdrawn_difference(
-    left: list<i64>, left_gone: bool, right: list<i64>, right_gone: bool) -> list<i64> =>
-    withdrawable(left, left_gone) -{invalid: .identity} withdrawable(right, right_gone)
-
 /**
 Under `.identity` a difference of two collections becomes the whole left
 operand when the right loses its value, and the negated right one when the left
@@ -677,6 +664,19 @@ test a_difference_under_identity_becomes_the_operand_that_stays {
         let negated: list<i64> = [for entry in rhs: -entry]
         return lhs + negated
     }
+
+    fn sets_withdrawn_difference(
+        left: set<i64>, left_gone: bool, right: set<i64>, right_gone: bool) -> set<i64> =>
+        withdrawable(left, left_gone) -{invalid: .identity} withdrawable(right, right_gone)
+
+    fn books_withdrawn_difference(
+        left: dict<str, i64>, left_gone: bool,
+        right: dict<str, i64>, right_gone: bool) -> dict<str, i64> =>
+        withdrawable(left, left_gone) -{invalid: .identity} withdrawable(right, right_gone)
+
+    fn lists_withdrawn_difference(
+        left: list<i64>, left_gone: bool, right: list<i64>, right_gone: bool) -> list<i64> =>
+        withdrawable(left, left_gone) -{invalid: .identity} withdrawable(right, right_gone)
 
     assert eval sets_withdrawn_difference(
         left: [{1, 2}, _], left_gone: [], right: [{2, 3}, _], right_gone: [_, true]) ==
