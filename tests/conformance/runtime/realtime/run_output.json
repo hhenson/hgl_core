@@ -1,5 +1,5 @@
 {
-  "conformance.runtime.realtime::one_bind_gives_each_run_its_own_pool": {
+  "conformance.runtime.realtime::two_runs_under_one_bind_report_non_negative_counts": {
     "stdout": [],
     "stderr": []
   },

@@ -400,3 +400,46 @@ test replay_shares_only_identical_error_records {
     assert eval select_error(second: [false, true], a: saved, b: [error(message: "same")]) ==
         [true, false]
 }
+
+fn tagged_source(const factors: dict<i64, f64>) -> i64 {
+    yield @2026-01-05T09:30:00Z: 7
+    yield @2026-01-05T09:30:00.000002Z: 8
+}
+
+fn choose_source(second: bool, const other: dict<i64, f64>) -> i64 =>
+    endpoint_tick(pick_endpoint(second, tagged_source({1: 0.5, 2: 0.0}), tagged_source(other)))
+
+/**
+Equal calls of a source give one stream. A dictionary with the same
+values under the same keys gives the same configuration in either
+order. The selector moves between the two publications.
+
+Rules:
+    FN-3, FN-9, SOURCE-1, SOURCE-3, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test dictionary_order_keeps_one_source {
+    let opening = @2026-01-05T09:30:00Z
+    assert eval{start: opening} choose_source([false, true, _], {1: 0.5, 2: 0.0}) == [7, _, 8]
+    assert eval{start: opening} choose_source([false, true, _], {2: 0.0, 1: 0.5}) == [7, _, 8]
+}
+
+/**
+A change to the sign of zero, the assignment of values to keys or
+one key gives two streams. The new designation ticks even though
+both sources ignore the dictionary and still hold 7.
+
+Rules:
+    FN-3, FN-9, NUM-2, SOURCE-1, SOURCE-3, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test a_dictionary_difference_distinguishes_sources {
+    let opening = @2026-01-05T09:30:00Z
+    assert eval{start: opening} choose_source([false, true, _], {1: 0.5, 2: -0.0}) == [7, 7, 8]
+    assert eval{start: opening} choose_source([false, true, _], {1: 0.0, 2: 0.5}) == [7, 7, 8]
+    assert eval{start: opening} choose_source([false, true, _], {1: 0.5, 3: 0.0}) == [7, 7, 8]
+}

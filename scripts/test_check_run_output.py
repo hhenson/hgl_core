@@ -243,6 +243,25 @@ class RunOutputTest(unittest.TestCase):
                 test = case.name.split("::", 1)[1]
                 self.assertRegex(sources, rf"(?m)^test {test} \{{")
 
+    def test_dropped_wake_line_allows_a_specialized_node_name(self):
+        # A build with more modules can add a suffix such as [test_candidates_25_] to the name.
+        name = "conformance.runtime::a_wall_clock_wake_at_evaluation_time_is_warned_of"
+        cases = check_run_output.load_expectations(REPO_ROOT / check_run_output.EXPECTATIONS)
+        groups = next(case.stdout for case in cases if case.name == name)
+        node = "conformance.runtime::wall_clock_wake_now"
+        time = "1970-01-01T00:00:00.000001Z"
+        dropped = "[warning] Dropped wake requested by {} for {} at or before the evaluation time"
+        for text, holds in (
+            (dropped.format(node, time), True),
+            (dropped.format(node + "[test_candidates_25_]", time), True),
+            (dropped.format("conformance.runtime::other", time), False),
+            (dropped.format(node, "1970-01-01T00:00:00.000002Z"), False),
+            (f"[warning] Late wake requested by {node} for {time}", False),
+        ):
+            with self.subTest(text=text):
+                line = f"[2027-01-02 01:38:30.329] [hgraph] {text}\n".encode()
+                self.assertEqual(check_run_output.expected_bytes(groups, line) == line, holds)
+
     def test_real_time_expectations_name_every_case_of_the_tier(self):
         cases = check_run_output.load_expectations(
             REPO_ROOT / check_run_output.REALTIME_EXPECTATIONS

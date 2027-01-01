@@ -1,6 +1,6 @@
 {
   "conformance.runtime::a_wall_clock_wake_at_evaluation_time_is_warned_of": {
-    "stdout": [{"holds": ["[warning] Dropped wake requested by conformance.runtime::wall_clock_wake_now for 1970-01-01T00:00:00.000001Z"]}],
+    "stdout": [{"holds": ["[warning] Dropped wake requested by conformance.runtime::wall_clock_wake_now", " for 1970-01-01T00:00:00.000001Z at or before the evaluation time"]}],
     "stderr": []
   },
   "conformance.runtime::unused_charge_is_wired_out": {
@@ -73,6 +73,14 @@
   },
   "core_conformance::debug_print_trigger_writes_when_the_trigger_ticks": {
     "stdout": ["at *2", "at 3"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_trigger_writes_held_duration_and_null": {
+    "stdout": ["01:30 null"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_writes_duration_and_null_inputs": {
+    "stdout": ["*01:30 <not valid>", "01:30 null"],
     "stderr": []
   },
   "core_conformance::debug_print_trigger_without_arguments_writes_at_each_tick": {

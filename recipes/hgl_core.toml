@@ -2,9 +2,9 @@
 # Linux runs the audits, conformance and native tests. Both platforms
 # run the script regressions selected below.
 #
-# Compiler pin: hgl-compiler main at 1e7f676aeee72af4feb903ff108109652408b182
-# includes private set lookup and insertion (#5127 and #4950) and the
-# recursive order check for GEN-47 (#5162).
+# Compiler pin: hgl-compiler main at 188d5c70394040c95bae3c584620a95e1ae28ee3
+# builds a program's own enum `Action` (hgl-compiler#5341), passes an input on
+# without a whole read (the rule of hgl-compiler#2417) and has HGraph 0.9.46.
 #
 # The compiler step builds hgl with --release (hgl-ai#1723): the rejection
 # cases run about 7x faster than on a debug build, for a few seconds more to
@@ -33,7 +33,7 @@ sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
 [[git]]
 name = "compiler"
 repo = "hgl-compiler"
-rev = "1e7f676aeee72af4feb903ff108109652408b182"
+rev = "188d5c70394040c95bae3c584620a95e1ae28ee3"
 cargo = true
 
 [[git]]
