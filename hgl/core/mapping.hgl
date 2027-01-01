@@ -574,7 +574,7 @@ Examples:
     ~~~
 
 Rules:
-    RED-1, RED-2, RED-3, RED-4, RED-5, RED-6, RED-7, RED-8
+    RED-1, RED-2, RED-3, RED-4, RED-5, RED-6, RED-7, RED-8, RED-9
 */
 export operator reduce<L, R, C,
     const associative: bool = associative(f),
