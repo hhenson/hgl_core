@@ -4,10 +4,12 @@ Status: OPS-12, OPS-13, OPS-14, OPS-16 and OPS-17 are agreed, and OPS-15 but for
 sentences that begin "Proposed:". `hgl/` declares OPS-15's candidates for
 tuples, and none for structs yet (hgl_core#753). It declares OPS-12's
 default candidates and OPS-14's candidates for lists, tuples, sets,
-dictionaries and two values typed as one abstract struct; it does not yet
-declare the one for two values of one concrete struct (hgl_core#957), the
-`compare_` of two zoned datetimes (OPS-2), whose `==` it declares directly, or
-what the order of a list and of a tuple rests on (hgl_core#967). The language's
+dictionaries, concrete structs and values typed as one abstract struct.
+The pinned compiler rejects comparison of a recursive struct holding a list
+of itself (hgl_core#993).
+It declares `==` directly for two zoned datetimes (OPS-2). Their
+`compare_` and the order requirements for lists and tuples await
+hgl_core#967. The language's
 GEN-43 to GEN-47 came with commit dd17fe1c1702 of hgl_spec. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the
@@ -717,9 +719,8 @@ that NaN. A `Tagged<i64>` is no `Tagged<f64>`, so the two are `unordered`
 Executable conformance is planned.
 
 Accepted illustration of the order of values that hold others (OPS-14),
-a fragment with `Point` as above. Lists, tuples, sets and dictionaries are
-covered by `core_conformance`'s part `collection_order`; the line of `Point`
-waits on the candidate for a concrete struct:
+a fragment with `Point` as above. See the `collection_order` and
+`struct_order` parts of `core_conformance`:
 
 ```hgl
 test collection_order {
