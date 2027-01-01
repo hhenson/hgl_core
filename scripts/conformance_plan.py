@@ -26,8 +26,8 @@ OPERATORS = {
 }
 # Longest first. `..<` is a range and no comparison.
 OPERATOR = re.compile(r"\.\.<|" + "|".join(map(re.escape, sorted(OPERATORS, key=len, reverse=True))))
-# LEX-27: the `<` of generics touches its name, and a comparison stands apart.
-GENERICS = re.compile(r"(?<=\w)<(?!=)([^<>{}&|]*)>(?!\w)")
+# The tokens that `open_generics` reads. `>=` is one token and closes nothing (GEN-14c).
+BRACKET = re.compile(r"\.\.<|<=>|<=|>=|[][(){}<>]")
 # The `{1:*}` of `...Ts{1:*}`, whose `*` is no operator.
 CARDINALITY = re.compile(r"(?<=[\w>])\{\s*(?:\d+|\d+\s*:\s*\w+|\w+\s*:\s*\*)\s*\}")
 # What stands before a `:` in a block, and never in a dictionary's key: the word
@@ -78,6 +78,25 @@ def definitions(body):
     # declaration scanner must ignore braces and keywords inside strings.
     clean = mapping.blank_noncode(body, mark_string_ends=True)
     return Counter((d.name, body[d.start:d.end]) for d in mapping.declarations(body, clean))
+
+
+def open_generics(code):
+    """Write the brackets of generics as parentheses. What is left of `<` and `>` compares.
+    A generic's `<` touches its name (LEX-27). At its own level the next `>` closes it
+    (GEN-14c), so a `>` inside parentheses compares."""
+    signs, stack = list(code), []
+    for token in BRACKET.finditer(code):
+        sign, at = token[0], token.start()
+        if sign in ("(", "[", "{") or sign == "<" and re.match(r"\w", code[at - 1:at]):
+            stack.append((sign, at))
+        elif sign in (")", "]", "}"):
+            while stack and stack.pop()[0] == "<":
+                pass  # A `<` that nothing closed compares, as in `(a<b)`.
+        elif sign == ">" and stack and stack[-1][0] == "<":
+            apart = re.search(r"\S[ \t]+$", code[:at]) and code[at + 1:at + 2].isspace()
+            if not apart and not re.match(r"\w", code[at + 1:]):
+                signs[stack.pop()[1]], signs[at] = "(", ")"
+    return "".join(signs)
 
 
 def without_requirements(code):
@@ -171,11 +190,8 @@ def sign_calls(text, *, connections=True):
     code = mapping.LINE_CONTINUATION.sub(" ", mapping.blank_noncode(text, mark_string_ends=True))
     code = re.sub(r"(?<!<)=>", "⇒", code).replace("->", "→")
     code = re.sub(r"(?m)^[ \t]*(?:export[ \t]+)?(?:module|use)\b.*", "", code)
-    code = CARDINALITY.sub("", code)
-    plain = None
-    while plain != code:  # Generic arguments may be expressions, as in `f<N + 1>()` (GEN-13).
-        plain, code = code, GENERICS.sub(r"(\1)", code)
-    code = without_requirements(code)
+    # Generic arguments may be expressions, as in `f<N + 1>()` (GEN-13).
+    code = without_requirements(open_generics(CARDINALITY.sub("", code)))
     names = {name for sign in OPERATOR.finditer(code) for name in OPERATORS.get(sign[0], ())}
     for minus in re.finditer(r"-(?!=)", code):
         before = code[:minus.start()]
