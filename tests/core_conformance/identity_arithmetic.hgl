@@ -64,6 +64,24 @@ test identity_arithmetic_publications {
 }
 
 /**
+Subtracting the minimum i64 from itself gives zero. Only a missing
+left operand requires negating the right operand, which overflows.
+
+Rules:
+    TADD-3, OPS-9, NUM-2
+
+Status:
+    agreed
+*/
+test identity_subtraction_at_i64_minimum {
+    let low: i64 = -9223372036854775808
+    assert eval wired_identity_difference(left: [low], right: [low]) == [0]
+    assert raises("numeric.out_of_range") {
+        eval wired_identity_difference(left: [null], right: [low])
+    }
+}
+
+/**
 With `invalid: .identity`, the result is invalid while both operands are
 invalid, and is valid again when either is.
 

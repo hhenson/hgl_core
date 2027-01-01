@@ -48,8 +48,11 @@ examples write traces as the language's TST-5 to TST-9 say.
 - **CEVAL-2.** Each temporal input of type T has a replay list, a
   `list<tuple<datetime, delta<T>>>` of its present publications. Each tuple
   holds the absolute evaluation time and the publication's delta. Times
-  strictly increase within a list and are not before the run's start. Eval
-  derives all times from the run's start, and reads a dense trace's
+  strictly increase within a list and are not before the run's start.
+  An absolute input time before the start fails when `eval` executes,
+  even for a literal key and start (TST-7). The proposed execution code
+  is `trace.before_start`.
+  Eval derives all times from the run's start, and reads a dense trace's
   positions and placeholders as the language's TST-6 does (its steps are
   CRUN-3's). A placeholder adds no replay entry, so no scheduled event and
   no run bound (CRUN-2). An empty replay schedules no work. A `signal` input has no delta for a tuple to hold (the

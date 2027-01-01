@@ -13,14 +13,14 @@ source is `hgl/`.
 | `bytes_in_blocks` | `contiguous`, `is_contiguous`, `+=` of a `bytes` on `var` and `state`, and equality, ordering, dictionary keys and set members for multi-piece `bytes` |
 | `absolute_value` | `abs` of the three types, their least values, signed zero, NaN and infinity, beside the option `abs`, lifted, and for a program's type |
 | `square_root` | `sqrt` of numbers, rounding, special values, repeated ticks and a program's candidate |
-| `numeric_constants` | Folded numeric constants against required constants and node evaluation, including special values and failures |
+| `numeric_constants` | Folded numeric constants against required constants and node evaluation, including special values and failures. Mixed arithmetic rounding above 2^53 is a `no-run` example (hgl-compiler#5131). |
 | `read_identities` | Exported `getitem_` and `getattr_` identities with test-local value, temporal, lifted, failure, and growing-list cases |
 | `duration_remainder` | Remainder of two durations, signs, identity, least duration and `zero` policies |
 | `scalar_ordering` | Unsigned octet order, text code points, Boolean order, signed durations and OPS-12 comparison defaults |
 | `parent_order` | Two values typed as one abstract struct: field order, different structs and generic arguments, nested parents, a program's candidate for the parent, OPS-12's defaults over the outcome, and a concrete struct's structural `==` |
 | `collection_work` | Growing collections over 64 steps. `scripts/check_collection_work.py` counts visits and marking writes in a temporary copy of core. |
 | `collection_order` | `<=>` and the comparisons OPS-12 derives from it for lists of any size, tuples, sets and dictionaries: written operands, NaN, parts with an order of their own, dictionary values that count by `==`, parts with no order, and lifted |
-| `identity_arithmetic` | Addition and subtraction under the identity policy, null operands, `atomic` operands, ordinary lifting and generic candidates |
+| `identity_arithmetic` | Addition and subtraction under the identity policy, overflow when negating the minimum `i64`, null operands, `atomic` operands, ordinary lifting and generic candidates |
 | `lists` | Append, extend, independence of an earlier list value, and an index outside a list |
 | `slices` | `slice` of a `str`, a `bytes`, a list and a program's type: against Python's slices, ends and steps at the limits of an `i64`, a step of 0, each `closed`, joined `bytes`, and what the lifted call waits for and publishes |
 | `collection_operations` | `len` of lists, fixed lists, sets, dictionaries, `str` and `bytes`, `has` of dictionaries and sets, `remove` on places and node `state`, and lifted `has` and `len` |
@@ -34,7 +34,7 @@ source is `hgl/`.
 | `reduction_members` | Composite tree zeros with and without positions. The compiler checks the graph fixtures for partial members and growing-list gaps. It neither checks nor runs their `no-run` traces (hgl-compiler#1605 and #2587). |
 | `value_reduction` | `reduce` in value code: each collection and form, no member with and without `zero`, the laws given, and a combiner that fails |
 | `dense_traces` | Empty frames, leading and trailing silence, and recording through the last publication |
-| `recorded_ticks` | Absolute recording times for published nullable deltas |
+| `recorded_ticks` | Absolute recording times for published nullable deltas and replay at the start. The earlier key is a `no-run` example until the compiler accepts `trace.before_start` (hgl-compiler#5075). |
 | `record_eval` | Empty recordings and retention of earlier recorded deltas |
 | `conversions` | Rounding, scalar text and number conversions, enum names and numbers, and conversion failures |
 | `number_bytes` | Conversions between `i64` and `bytes` for sizes 1 to 8, byte orders, signedness, multi-piece `bytes`, lifted calls, `ByteOrder` conversions and failure messages |

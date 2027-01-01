@@ -226,9 +226,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   `+` of the part's type, or one that the program declares for that type. A
   struct `Flagged` with a `bool` field has neither for that field, so the call
   rejects (`operator.no_candidate`), even where `Flagged` declares a plain `+`.
-  The program declares a `+` for `bool`, or a `+` for `Flagged` that takes the
-  option, or uses `atomic<Flagged>`. With the second, a struct that has a field
-  of type `Flagged` is added too, and needs no plain `+` of `Flagged`.
+  The program can declare a `+` for `Flagged` that takes the option, or use
+  `atomic<Flagged>`. With a configured `+` for `Flagged`, a struct with a
+  `Flagged` field can also be added without a plain `+` for `Flagged`.
 
   The same holds for `-`. Core's asks the plain `-` and the unary `-` of the
   part's type.
@@ -922,6 +922,6 @@ Deliberate source rejections under OPS-15 (`operator.no_candidate`):
   (`conformance.language.rejected::tuple_quotient_of_integers`).
 - `count - count`, since two `str` have no `-`
   (`conformance.language.rejected::tuple_difference_with_text`).
-- `flags + flags` for a `tuple<i64, bool?>`, in a program that declares `+` for
-  `bool?` alone. With `+` declared for `bool` it is accepted
+- `lamps + lamps` for a `tuple<i64, Lamp?>`, in a program that declares `Lamp`
+  and supplies `+` for `Lamp?` alone. A `+` for `Lamp` satisfies the requirement
   (`conformance.language.rejected::tuple_sum_with_an_operator_of_the_nullable`).
