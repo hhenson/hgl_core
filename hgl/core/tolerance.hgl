@@ -20,16 +20,16 @@ impl const fn ne_<T>{rel: f64}(lhs: T, rhs: T) -> bool
 # Two lists of one element type, whatever the size of each (TYPE-10). The
 # candidates above let a literal take its type from the other operand.
 impl const fn eq_<L, R>{abs: f64, rel: f64 = 0.0}(lhs: L, rhs: R) -> bool
-    requires L != R && two_lists(L, R) -> bool && parts_within(f64, f64, L, R) -> bool =>
+    requires L != R && lists_by_item(L, R) -> bool && parts_within(f64, f64, L, R) -> bool =>
     values_within(abs, rel, lhs, rhs)
 impl const fn eq_<L, R>{rel: f64}(lhs: L, rhs: R) -> bool
-    requires L != R && two_lists(L, R) -> bool && parts_within(f64, f64, L, R) -> bool =>
+    requires L != R && lists_by_item(L, R) -> bool && parts_within(f64, f64, L, R) -> bool =>
     values_within(0.0, rel, lhs, rhs)
 impl const fn ne_<L, R>{abs: f64, rel: f64 = 0.0}(lhs: L, rhs: R) -> bool
-    requires L != R && two_lists(L, R) -> bool && parts_within(f64, f64, L, R) -> bool =>
+    requires L != R && lists_by_item(L, R) -> bool && parts_within(f64, f64, L, R) -> bool =>
     !values_within(abs, rel, lhs, rhs)
 impl const fn ne_<L, R>{rel: f64}(lhs: L, rhs: R) -> bool
-    requires L != R && two_lists(L, R) -> bool && parts_within(f64, f64, L, R) -> bool =>
+    requires L != R && lists_by_item(L, R) -> bool && parts_within(f64, f64, L, R) -> bool =>
     !values_within(0.0, rel, lhs, rhs)
 
 # Two numbers are compared first, so that a tolerance NUM-4 refuses fails also
@@ -129,35 +129,58 @@ impl const fn part_within<T>(abs: f64, rel: f64, lhs: T, rhs: T) -> bool
     requires !has_parts(T) -> T && eq_(T, T) -> bool =>
     lhs == rhs
 
-# Named only in the requirements above: the types whose values hold others. One
-# that `parts_within` does not take is rejected, and never compared exactly: a
-# value typed as an abstract struct, an `any`, a struct whose `compare_` may be
-# core's, and what holds one. Each candidate gives its operand's type, which
-# leaves out a type only widened to a `T?` or an `any` (GEN-16c).
+# Named only in the requirements above: a type whose values hold others and are
+# compared by them. One that `parts_within` does not take is rejected, and never
+# compared exactly: a value typed as an abstract struct, an `any`, and a struct
+# whose `compare_` may be core's. A type whose `compare_` is surely the program's
+# is none: one that has it where core's own does not take it. Of any other no
+# requirement says whose is selected (hgl_core#1009, hgl_core#1010).
 operator has_parts<T>(value: T) -> T
 
-impl const fn has_parts<T>(value: list<T>) -> list<T> => value
-impl const fn has_parts<T, N>(value: list<T, N>) -> list<T, N> => value
-impl const fn has_parts<...Ts>(value: tuple<...Ts>) -> tuple<...Ts> => value
-impl const fn has_parts<T>(value: set<T>) -> set<T> => value
-impl const fn has_parts<K, V>(value: dict<K, V>) -> dict<K, V> => value
-impl const fn has_parts<T>(value: T?) -> T? => value
-impl const fn has_parts<T, E>(value: result<T, E>) -> result<T, E> => value
-impl const fn has_parts<S>(value: S) -> S
-    requires S in struct && !compared_by_program(S) -> S => value
-impl const fn has_parts<S>(value: S) -> S
+impl const fn has_parts<T>(value: T) -> T
+    requires holds_others(T) -> T && (!compare_(T, T) || core_compares(T) -> T) => value
+
+# Each candidate of the two below gives its operand's type, which leaves out a
+# type only widened to a `T?` or an `any` (GEN-16c).
+operator holds_others<T>(value: T) -> T
+
+impl const fn holds_others<T>(value: list<T>) -> list<T> => value
+impl const fn holds_others<T, N>(value: list<T, N>) -> list<T, N> => value
+impl const fn holds_others<...Ts>(value: tuple<...Ts>) -> tuple<...Ts> => value
+impl const fn holds_others<T>(value: set<T>) -> set<T> => value
+impl const fn holds_others<K, V>(value: dict<K, V>) -> dict<K, V> => value
+impl const fn holds_others<T>(value: T?) -> T? => value
+impl const fn holds_others<T, E>(value: result<T, E>) -> result<T, E> => value
+impl const fn holds_others<S>(value: S) -> S
+    requires S in struct => value
+impl const fn holds_others<S>(value: S) -> S
     requires S in abstract struct => value
-impl const fn has_parts(value: any) -> any => value
+impl const fn holds_others(value: any) -> any => value
 
-# Named only in the requirement above: a struct whose `compare_` is surely the
-# program's, since core's own asks one of every field (OPS-14).
-operator compared_by_program<S>(value: S) -> S
+# The types above for which core declares a `compare_`, each with what that one
+# requires (OPS-14). Core has none for a `T?`, a `result` or an `any`.
+operator core_compares<T>(value: T) -> T
 
-impl const fn compared_by_program<S>(value: S) -> S
-    requires S in struct && compare_(S, S) -> CmpResult
-        && !each T in field_types(S) { compare_(T, T) -> CmpResult } => value
+impl const fn core_compares<T>(value: list<T>) -> list<T>
+    requires compare_(T, T) -> CmpResult => value
+impl const fn core_compares<T, N>(value: list<T, N>) -> list<T, N>
+    requires compare_(T, T) -> CmpResult => value
+impl const fn core_compares<...Ts>(value: tuple<...Ts>) -> tuple<...Ts>
+    requires each T in types(Ts) { compare_(T, T) -> CmpResult } => value
+impl const fn core_compares<T>(value: set<T>) -> set<T> => value
+impl const fn core_compares<K, V>(value: dict<K, V>) -> dict<K, V>
+    requires eq_(V, V) -> bool => value
+impl const fn core_compares<S>(value: S) -> S
+    requires S in struct && each T in field_types(S) { compare_(T, T) -> CmpResult } => value
+impl const fn core_compares<S>(value: S) -> S
+    requires S in abstract struct => value
 
-# Named only in the requirements above.
+# `has_parts` for two lists of different sizes.
+operator lists_by_item<L, R>(lhs: L, rhs: R) -> bool
+
+impl const fn lists_by_item<L, R>(lhs: L, rhs: R) -> bool
+    requires two_lists(L, R) -> bool && (!compare_(L, R) || core_compares(L) -> L) => true
+
 operator two_lists<L, R>(lhs: L, rhs: R) -> bool
 
 impl const fn two_lists<T>(lhs: list<T>, rhs: list<T>) -> bool => true

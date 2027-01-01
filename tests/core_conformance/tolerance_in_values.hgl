@@ -21,6 +21,34 @@ struct Rounded {
 impl const fn compare_(lhs: Rounded, rhs: Rounded) -> CmpResult =>
     (lhs.value // 1.0) <=> (rhs.value // 1.0)
 
+# It has no `compare_`. A `result`, a list and a pair of it each have one, which
+# goes by `id` or by the length.
+struct Lot {
+    id: i64
+    size: f64
+    note: str?
+}
+
+impl const fn compare_(lhs: result<Lot, error>, rhs: result<Lot, error>) -> CmpResult {
+    if is_ok(lhs) && is_ok(rhs) { return lhs.value.id <=> rhs.value.id }
+    return .unordered
+}
+
+impl const fn compare_(lhs: list<Lot>, rhs: list<Lot>) -> CmpResult => len(lhs) <=> len(rhs)
+
+impl const fn compare_(lhs: tuple<Lot, f64>, rhs: tuple<Lot, f64>) -> CmpResult =>
+    lhs[0].id <=> rhs[0].id
+
+# A `T?` of its own, and not of `Lot`: a `Lot` would be widened to it.
+struct Badge {
+    id: i64
+    weight: f64
+    note: str?
+}
+
+# A null fails the read. `== null` here would call this candidate again.
+impl const fn compare_(lhs: Badge?, rhs: Badge?) -> CmpResult => lhs.id <=> rhs.id
+
 fn lists_within(lhs: list<f64>, rhs: list<f64>) -> bool => lhs =={abs: 0.25} rhs
 
 fn lists_apart(lhs: list<f64>, rhs: list<f64>) -> bool => lhs !={abs: 0.25} rhs
@@ -298,6 +326,44 @@ test a_part_with_its_own_comparison_is_given_no_tolerance {
     assert [low] =={abs: 0.125} [same]
     assert [under] !={abs: 0.5} [over]
     assert (low, 1.0) =={abs: 0.125} (same, 1.125)
+}
+
+/**
+A `result`, a `T?`, a list and a tuple that a program declares a `compare_` for
+each compare by that as a part, and are given no tolerance.
+
+Two of one `id` are equal though their sizes are far apart, and two of one size
+differ by their `id` under a tolerance that both numbers are within.
+
+Rules:
+    OPS-18, OPS-12, GEN-43
+
+Status:
+    agreed
+*/
+test a_wrapper_or_collection_with_its_own_comparison_is_given_no_tolerance {
+    let lot = Lot(id: 1, size: 1.0, note: null)
+    let resized = Lot(id: 1, size: 9.0, note: null)
+    let other = Lot(id: 2, size: 1.0, note: null)
+
+    let seen: result<Lot, error> = ok(lot)
+    let moved: result<Lot, error> = ok(resized)
+    let another: result<Lot, error> = ok(other)
+    assert [seen] =={abs: 0.25} [moved] && [seen] !={abs: 5.0} [another]
+
+    let lots: list<Lot> = [lot]
+    let others: list<Lot> = [other]
+    let more: list<Lot> = [lot, lot]
+    assert (lots, 1.0) =={abs: 0.25} (others, 1.125)
+    assert (lots, 1.0) !={abs: 5.0} (more, 1.0)
+
+    assert [(lot, 1.0)] =={abs: 0.25} [(resized, 9.0)]
+    assert [(lot, 1.0)] !={abs: 5.0} [(other, 1.0)]
+
+    let badge: Badge? = Badge(id: 1, weight: 1.0, note: null)
+    let heavier: Badge? = Badge(id: 1, weight: 9.0, note: null)
+    let stranger: Badge? = Badge(id: 2, weight: 1.0, note: null)
+    assert [badge] =={abs: 0.25} [heavier] && [badge] !={abs: 5.0} [stranger]
 }
 
 /**

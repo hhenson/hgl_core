@@ -2776,12 +2776,21 @@ Two lists, tuples, sets, dictionaries, concrete structs, `T?` or
 `result` values take a tolerance too, and give it to each pair of numbers
 in the same place, at any depth. All else stays exact: lengths, keys, the
 members of a set, nulls, which side of a `result` is held, and every part
-that is no number. A part whose type has a `compare_` of the program's
-compares by that, without the tolerance. Two values of such a type take
-none, and neither does a text or a date that stands alone
-(`operator.no_candidate`). Core has no candidate yet for two concrete
-structs whose every field has a `compare_`, for two values typed as one
-abstract struct, for an `any`, or for what holds one of these.
+that is no number. Neither does a text or a date that stands alone take a
+tolerance (`operator.no_candidate`).
+
+Two values of a type whose `compare_` is the program's take none either, and
+as a part compare by that. Core sees this where it declares no `compare_`
+itself: for a `T?` or a `result`, and for a list, a tuple or a concrete
+struct with a part that has no `compare_`. Of any other list, tuple or
+dictionary it passes over the program's `compare_` and compares part by part.
+It does not reject two sets that stand alone, and compares them, as it does
+a set that is a part, by their `==`, the program's included.
+
+Rejected for now, alone and as an element, a position, a field, a
+dictionary's value or what a `T?` or a `result` holds: a concrete struct
+whose every field has a `compare_`, a value typed as an abstract struct, and
+an `any`. As a member of a set or a key they are compared by identity.
 
 Type Args:
     L: The left operand's type.

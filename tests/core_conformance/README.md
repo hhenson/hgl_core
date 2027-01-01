@@ -37,7 +37,7 @@ source is `hgl/`.
 | `mapping` | Fixed-size and keyed mapping, callback arguments and lifetimes, fixed-size reduction and growing ordered folds |
 | `value_mapping` | `map` in value code: each collection, whole arguments, the key or position, each join, given `keys`, null members, a function that fails, and the graph form beside it |
 | `reduction_members` | Composite tree zeros with and without positions. The compiler checks the graph fixtures for partial members and growing-list gaps. It neither checks nor runs their `no-run` traces (hgl-compiler#1605 and #2587). |
-| `value_reduction` | `reduce` in value code: each collection and form, no member with and without `zero`, the laws given, and a combiner that fails |
+| `value_reduction` | `reduce` in value code: each collection and form, no member with and without `zero`, the laws given, sets united, and a combiner that fails |
 | `dense_traces` | Empty frames, leading and trailing silence, and recording through the last publication |
 | `recorded_ticks` | Absolute recording times for published nullable deltas and replay at the start. The earlier key is a `no-run` example until the compiler accepts `trace.before_start` (hgl-compiler#5075). |
 | `record_eval` | Empty recordings and retention of earlier recorded deltas |
@@ -62,6 +62,7 @@ source is `hgl/`.
 | `format_value_candidate_delta_text` | Isolated module (`core_conformance.format_value_candidate_delta_text`) checking delta text under test-scoped value candidates of `format` for one `str` and one `i64` |
 | `dictionary_get_always_present` | Isolated module (`core_conformance.dictionary_get_always_present`) checking a dictionary's read with a fallback with a test-scoped two-argument `get(dict<str, i64>, str)` giving 99 for every key |
 | `keys_always_empty` | Isolated module (`core_conformance.keys_always_empty`) checking `make_set_`, by name and lifted, with a test-scoped `keys(dict<i64, bool>)` giving the empty set |
+| `remove_does_nothing` | Isolated module (`core_conformance.remove_does_nothing`) checking `-` of sets and dictionaries, and lifted `-` of sets, with test-scoped `remove` candidates that take nothing out |
 | `set_has_always_absent` | Isolated module (`core_conformance.set_has_always_absent`) checking `in_` of a set, by name and lifted, with a test-scoped `has(set<date>, date)` returning false |
 | `store_put_does_nothing` | Isolated module (`core_conformance.store_put_does_nothing`) checking an eval's recording with a module-level `put` of a recording of its own enum that writes nothing |
 | `logging_names` | Isolated module (`core_conformance.logging_names`) checking that a module can declare its own `log` beside `log_message` |

@@ -10,11 +10,15 @@ of itself (hgl_core#993).
 It declares `==` directly for two zoned datetimes (OPS-2). Their
 `compare_` and the order requirements for lists and tuples await
 hgl_core#967. Of OPS-18 it takes two values of one concrete struct only where a
-field has no `compare_`, a `T?` among them (hgl_core#1010). It has no candidate
+field has no `compare_`, a `T?` among them (hgl_core#1010), and has no candidate
 for two values typed as one abstract struct or for an `any` (hgl_core#1009). It
-rejects all of these, and what holds one (`operator.no_candidate`). It takes a
-list, a tuple, a dictionary, a `T?` and a `result` part by part also where a
-program declares a `compare_` for that type (hgl_core#1009). The language's
+rejects these (`operator.no_candidate`), and a value that holds one as an
+element, a position, a field, a dictionary's value or the payload of a `T?` or a
+`result`; a set's member and a dictionary's key may be one. It sees a program's
+`compare_` for a collection only where core has none for it: for a list or a
+tuple with a part that has no `compare_`. Any other list or tuple, and a
+dictionary, it takes part by part, and two sets that stand alone it compares by
+their `==` where OPS-18 rejects them (hgl_core#1009). The language's
 GEN-43 to GEN-47 came with commit dd17fe1c1702 of hgl_spec. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the
@@ -970,7 +974,11 @@ test parts_within_a_tolerance {
 
 Deliberate source rejections under OPS-18 (`operator.no_candidate`):
 
-- `name =={abs: 0.1} name` for a `str`
+- `left =={abs: 0.25} right` for a `str`
   (`conformance.language.rejected::a_text_alone_takes_no_tolerance`).
-- `a =={abs: 0.1} b` for two values of a struct with a `compare_` of its own
+- `a !={rel: 0.25} b` for two values of a struct with a `compare_` of its own
   (`conformance.language.rejected::an_own_comparison_takes_no_tolerance`).
+- `a =={abs: 0.25} b` for two values of a `result` or of a `T?` type that a
+  program declares a `compare_` for
+  (`conformance.language.rejected::a_result_with_its_own_comparison_takes_no_tolerance`,
+  `conformance.language.rejected::a_nullable_with_its_own_comparison_takes_no_tolerance`).
