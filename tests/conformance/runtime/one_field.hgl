@@ -1,0 +1,80 @@
+module conformance.runtime part one_field
+
+const fn event_at(items: list<tuple<datetime, error>>, i: i64) -> error => items[i][1]
+
+fn take_in_turn(second: bool, a: error, b: error) -> error {
+    when modified(second) && valid(a, b) {
+        if second { return b }
+        return a
+    }
+}
+
+fn two_errors(second: bool, x: i64, y: i64) -> error =>
+    take_in_turn(second, first_error(x), first_error(y))
+
+fn changed_context(a: error, b: error) -> str {
+    when {
+        if a != b { return "unequal" }
+        let left = a.context
+        let right = b.context
+        if left == null || right == null { return "missing" }
+        if left.phase != right.phase { return "phase" }
+        if left.node != right.node {
+            if left.evaluation_time != right.evaluation_time { return "both" }
+            return "node"
+        }
+        if left.evaluation_time != right.evaluation_time { return "time" }
+        return "same"
+    }
+}
+
+/**
+Two separate captures fail at 0us and 1us. Record their errors at
+1us and 2us, then replay them together. Both the original node and
+evaluation time differ. Reusing one error keeps all three fields.
+
+Rules:
+    ERR-4, ERR-7, ERR-8, TST-16, CEVAL-1, CEVAL-2
+
+Status:
+    agreed
+*/
+test replay_keeps_two_nodes_and_two_failure_times {
+    let pair = eval two_errors([_, false, true], [1], [_, 1])
+    assert eval changed_context([event_at(pair, 0)], [event_at(pair, 0)]) == ["same"]
+    assert eval changed_context([event_at(pair, 0)], [event_at(pair, 1)]) == ["both"]
+}
+
+/**
+Two calls of one declaration take different inputs and fail at the
+same time. Record their errors in separate cycles and replay both
+together. Only the original node differs.
+
+Rules:
+    ERR-4, ERR-7, ERR-8, TST-16, CEVAL-1, CEVAL-2
+
+Status:
+    agreed
+*/
+test replay_keeps_two_nodes_failing_at_one_time {
+    let pair = eval two_errors([false, true], [1, _], [2, _])
+    assert eval changed_context([event_at(pair, 0)], [event_at(pair, 1)]) == ["node"]
+}
+
+/**
+One capture fails at 0us and 1us. Its second failure comes from a new
+part (ERR-8). Replay both errors together and compare only their
+original times. No rule says whether the two name the same node. Where
+they do, the time alone keeps the two replays apart.
+
+Rules:
+    FN-3, ERR-4, ERR-7, ERR-8, TST-16, CEVAL-1, CEVAL-2
+
+Status:
+    agreed
+*/
+test replay_keeps_two_failure_times_of_one_capture {
+    let pair = eval first_error([1, 1])
+    assert eval error_origins([event_at(pair, 0)], [event_at(pair, 0)]) == ["both"]
+    assert eval error_origins([event_at(pair, 0)], [event_at(pair, 1)]) == ["different times"]
+}

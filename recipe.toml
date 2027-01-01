@@ -18,8 +18,9 @@ sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
 [[git]]
 name = "compiler"
 repo = "hgl-compiler"
-# hgl-compiler#5162 admits a positive repeat through order requirements (GEN-47).
-rev = "1e7f676aeee72af4feb903ff108109652408b182"
+# It builds a program's own enum `Action` (hgl-compiler#5341), passes an input on
+# without a whole read (the rule of hgl-compiler#2417) and has HGraph 0.9.46.
+rev = "188d5c70394040c95bae3c584620a95e1ae28ee3"
 cargo = true
 
 [[git]]
@@ -187,7 +188,7 @@ export PATH="$HGL_SDK_HGRAPH_DEPS/bin:$PATH"
 exec "$@"' > "$t/with-sdk"
 # The tester starts only programs of the pack, so python3 needs a script in front of it.
 printf '%s\n' '#!/bin/sh
-exec python3 -B scripts/check_open_calls.py toolchain/bin/hgl' > "$t/core-bodies"
+exec python3 -B scripts/check_open_calls.py toolchain/bin/hgl 2>&1' > "$t/core-bodies"
 chmod +x "$t/with-sdk" "$t/core-bodies"
 tar -cf "$HGL_AI_BUILD_DIR/hgl.tar" hgl -C "$pack" \
   toolchain/bin toolchain/unsupported_cases.toml toolchain/with-sdk \
