@@ -1442,10 +1442,15 @@ test fixed_tree_reduction_passes_over_a_result_its_callback_invalidates {
     ) == [_, 0]
 }
 
+# Gives the right pair whole. `return right` would pass on only what it received
+# in the cycle (TIME-7), and a part of it can have arrived earlier.
 fn agreed_pair(left: tuple<i64, i64>, right: tuple<i64, i64>) -> tuple<i64, i64> {
     inject out
     when all_valid(left) && all_valid(right) {
-        if left[0] == right[0] { return right }
+        if left[0] == right[0] {
+            let right_pair: tuple<i64, i64> = right
+            return right_pair
+        }
         invalidate(out)
     }
 }
