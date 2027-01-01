@@ -5,6 +5,7 @@ import json
 import os
 import re
 import resource
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,7 @@ import tomllib
 from pathlib import Path
 
 import check_run_output as streams
+import compiler_exceptions
 from conformance_plan import CORE, STEPS, Plan, compare
 
 
@@ -77,9 +79,17 @@ def run(args):
         keep = Path(scratch) / "kept"
         command = plan.command(step, paths, keep)
         command[0] = args.hgl
+        cwd = None
+        if any(e["file"] in command for e in compiler_exceptions.load()):
+            # The same relative paths and lines, with the codes the pin gives.
+            cwd = Path(scratch) / "tree"
+            compiler_exceptions.overlay(plan.root, cwd)
+            # A bare name is looked up on PATH. A path is relative to the checkout.
+            if found := shutil.which(args.hgl):
+                command[0] = str(Path(found).absolute())
         print(f"{step}: {len(sites)} checks from {len(paths)} source files", flush=True)
         done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              encoding="utf-8", errors="replace")
+                              encoding="utf-8", errors="replace", cwd=cwd)
         print(done.stdout, end="", flush=True)
         if done.returncode == 2 and step == CORE:
             check_gaps(done.stdout, args.gaps)
