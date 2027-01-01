@@ -1,0 +1,334 @@
+module core_conformance.tolerance_in_values
+
+struct Reading {
+    place: str
+    level: f64
+    count: i64
+    spare: f64?
+}
+
+struct Station {
+    name: str
+    readings: list<Reading>
+}
+
+# Two are equal where their whole parts are, whatever a tolerance says.
+struct Rounded {
+    value: f64
+}
+
+impl const fn compare_(lhs: Rounded, rhs: Rounded) -> CmpResult =>
+    (lhs.value // 1.0) <=> (rhs.value // 1.0)
+
+fn lists_within(lhs: list<f64>, rhs: list<f64>) -> bool => lhs =={abs: 0.25} rhs
+
+fn lists_apart(lhs: list<f64>, rhs: list<f64>) -> bool => lhs !={abs: 0.25} rhs
+
+const fn lists_close(lhs: list<f64>, rhs: list<f64>, tolerance: f64) -> bool =>
+    lhs =={abs: tolerance} rhs
+
+const fn lists_relatively_close(lhs: list<f64>, rhs: list<f64>, tolerance: f64) -> bool =>
+    lhs =={rel: tolerance} rhs
+
+/**
+Two lists are equal under a tolerance where each pair of numbers in one position
+is within it, and differ where one pair is not.
+
+With neither option the same lists compare exactly.
+
+Rules:
+    OPS-18, NUM-4
+
+Status:
+    agreed
+*/
+test lists_take_a_tolerance_for_each_position {
+    assert [0.333, 0.667] =={abs: 0.01} [0.33, 0.67]
+    assert !([0.333, 0.667] !={abs: 0.01} [0.33, 0.67])
+    assert [0.333, 0.667] != [0.33, 0.67]
+    assert [1.0, 2.0] !={abs: 0.25} [1.125, 2.5]
+    assert !([1.0, 2.0] =={abs: 0.25} [1.125, 2.5])
+    assert [10, 20] =={abs: 1.0} [11, 19]
+    assert [10, 20] !={abs: 1.0} [11, 18]
+}
+
+/**
+Both options and both spellings reach each pair, and either option can be given
+alone.
+
+Of 8.0 and 10.0 the gap is 2.0, a fifth of the larger.
+
+Rules:
+    OPS-18, NUM-4, NUM-11
+
+Status:
+    agreed
+*/
+test either_option_reaches_the_parts {
+    assert [8.0, 1.0] =={rel: 0.25} [10.0, 1.0]
+    assert [8.0, 1.0] !={rel: 0.125} [10.0, 1.0]
+    assert [8.0, 1.0] =={abs: 0.5, rel: 0.25} [10.0, 1.5]
+    assert [8.0, 1.0] !={abs: 0.5, rel: 0.125} [10.0, 1.5]
+    assert eq_{abs: 2.0}([8.0], [10.0]) && !ne_{abs: 2.0}([8.0], [10.0])
+    assert eq_{rel: 0.25}([8.0], [10.0]) && ne_{rel: 0.125}([8.0], [10.0])
+}
+
+/**
+A length is exact under any tolerance. Two lists of one element type compare
+whatever the size of each, fixed or not.
+
+Rules:
+    OPS-18, TYPE-10
+
+Status:
+    agreed
+*/
+test a_length_has_no_tolerance {
+    let fixed: list<f64, 2> = [1.0, 2.0]
+    let longer: list<f64, 3> = [1.0, 2.0, 3.0]
+    let growing: list<f64> = [1.125, 2.125]
+    let none: list<f64> = []
+    assert fixed =={abs: 0.25} growing && growing =={abs: 0.25} fixed
+    assert fixed !={abs: 0.25} longer && longer !={rel: 1.0} fixed
+    assert growing !={abs: 100.0} none
+    assert none =={abs: 0.25} none
+}
+
+/**
+A NaN is within no tolerance of anything, and an infinity only of itself, inside
+a value as alone.
+
+Rules:
+    OPS-18, NUM-5
+
+Status:
+    agreed
+*/
+test special_numbers_keep_their_rule_inside {
+    let nan: f64 = 0.0 /{zero: .nan} 0.0
+    let high: f64 = 1.0 / 0.0
+    assert [nan] !={abs: 1.0} [nan]
+    assert [high] =={abs: 1.0} [high] && [high] !={abs: 1.0} [-high]
+    assert (nan, 1.0) !={rel: 1.0} (nan, 1.0)
+}
+
+/**
+Two tuples take the tolerance for each number, and compare every other part
+exactly.
+
+Rules:
+    OPS-18
+
+Status:
+    agreed
+*/
+test tuples_take_a_tolerance {
+    assert ("a", 1.0, 10) =={abs: 0.25} ("a", 1.125, 10)
+    assert ("a", 1.0, 10) !={abs: 0.25} ("b", 1.0, 10)
+    assert ("a", 1.0, 10) !={abs: 0.25} ("a", 1.0, 11)
+    assert (@2026-09-03, 1.0) =={abs: 0.25} (@2026-09-03, 1.125)
+    assert (@2026-09-03, 1.0) !={abs: 100.0} (@2026-09-04, 1.0)
+    let none: tuple<> = ()
+    assert none =={abs: 0.25} none
+}
+
+/**
+The values of two dictionaries take the tolerance. Their keys do not: a key that
+is a near number is another key.
+
+Rules:
+    OPS-18, COLL-11
+
+Status:
+    agreed
+*/
+test dictionary_values_take_a_tolerance_and_keys_do_not {
+    let left: dict<str, f64> = {"a": 1.0, "b": 2.0}
+    let near: dict<str, f64> = {"b": 2.125, "a": 1.125}
+    let keyed: dict<str, f64> = {"a": 1.0, "c": 2.0}
+    let fewer: dict<str, f64> = {"a": 1.0}
+    assert left =={abs: 0.25} near && left != near
+    assert left !={abs: 0.0625} near
+    assert left !={abs: 0.25} keyed && left !={abs: 0.25} fewer
+    let numbered: dict<i64, f64> = {1: 1.0}
+    let moved: dict<i64, f64> = {2: 1.0}
+    assert numbered !={abs: 5.0} moved
+}
+
+/**
+A set takes the options and compares exactly: a near number is another member.
+
+Rules:
+    OPS-18, COLL-11
+
+Status:
+    agreed
+*/
+test a_member_of_a_set_has_no_tolerance {
+    let low: set<i64> = {1, 2}
+    let again: set<i64> = {2, 1}
+    let high: set<i64> = {1, 3}
+    assert low =={abs: 5.0} again
+    assert low !={abs: 5.0} high
+}
+
+/**
+Two structs take the tolerance for each field that is a number, an optional one
+included, and compare every other field exactly.
+
+Rules:
+    OPS-18, TYPE-3
+
+Status:
+    agreed
+*/
+test structs_take_a_tolerance {
+    let seen = Reading(place: "a", level: 1.0, count: 3, spare: 2.0)
+    let near = Reading(place: "a", level: 1.125, count: 3, spare: 2.125)
+    let elsewhere = Reading(place: "b", level: 1.0, count: 3, spare: 2.0)
+    let unspared = Reading(place: "a", level: 1.0, count: 3, spare: null)
+    assert seen =={abs: 0.25} near && seen != near
+    assert seen !={abs: 0.0625} near
+    assert seen !={abs: 0.25} elsewhere
+    assert seen !={abs: 100.0} unspared && unspared =={abs: 0.25} unspared
+}
+
+/**
+A null is equal to a null and within no tolerance of a number.
+
+Rules:
+    OPS-18, TYPE-14
+
+Status:
+    agreed
+*/
+test a_null_is_near_no_number {
+    let level: f64? = 1.0
+    let near: f64? = 1.125
+    let missing: f64? = null
+    assert level =={abs: 0.25} near && level !={abs: 0.0625} near
+    assert level !={abs: 100.0} missing && missing !={abs: 100.0} level
+    assert missing =={abs: 0.25} missing
+    let gaps: list<f64?> = [1.0, null]
+    let near_gaps: list<f64?> = [1.125, null]
+    let filled: list<f64?> = [1.0, 0.0]
+    assert gaps =={abs: 0.25} near_gaps
+    assert gaps !={abs: 0.25} filled
+}
+
+/**
+Two results of one side compare what they hold, with the tolerance for a number.
+A success and a failure differ, and so do two different errors.
+
+Rules:
+    OPS-18, ERR-15
+
+Status:
+    agreed
+*/
+test results_take_a_tolerance {
+    let level: result<f64, error> = ok(1.0)
+    let near: result<f64, error> = ok(1.125)
+    let failed: result<f64, error> = err(error(message: "no reading"))
+    let other: result<f64, error> = err(error(message: "no power"))
+    assert level =={abs: 0.25} near && level !={abs: 0.0625} near
+    assert level !={abs: 100.0} failed && failed !={abs: 100.0} level
+    assert failed =={abs: 0.25} failed && failed !={abs: 0.25} other
+}
+
+/**
+One pair of tolerances reaches the numbers at every depth.
+
+Rules:
+    OPS-18
+
+Status:
+    agreed
+*/
+test a_tolerance_reaches_every_depth {
+    assert [[1.0], [2.0, 3.0]] =={abs: 0.25} [[1.125], [2.125, 3.125]]
+    assert [[1.0], [2.0, 3.0]] !={abs: 0.25} [[1.125], [2.125]]
+    let left: dict<str, list<f64>> = {"a": [1.0, 2.0]}
+    let near: dict<str, list<f64>> = {"a": [1.125, 2.125]}
+    assert left =={abs: 0.25} near && left !={abs: 0.0625} near
+    let seen = Reading(place: "a", level: 1.0, count: 3, spare: null)
+    let moved = Reading(place: "a", level: 1.125, count: 3, spare: null)
+    let first = Station(name: "north", readings: [seen, seen])
+    let second = Station(name: "north", readings: [seen, moved])
+    assert first =={abs: 0.25} second && first !={abs: 0.0625} second
+}
+
+/**
+A value with no number inside takes the options and compares exactly.
+
+Rules:
+    OPS-18
+
+Status:
+    agreed
+*/
+test a_value_with_no_number_compares_exactly {
+    assert ["a", "b"] =={abs: 0.25} ["a", "b"]
+    assert ["a", "b"] !={abs: 0.25} ["a", "c"]
+    let word: str? = "a"
+    let other: str? = "b"
+    assert word =={rel: 0.25} word && word !={rel: 0.25} other
+}
+
+/**
+A part whose type has a `compare_` of its own compares by that, and is given no
+tolerance.
+
+1.25 and 1.75 have one whole part, so two `Rounded` of them are equal under a
+tolerance that the numbers exceed. 1.875 and 2.0 do not, and differ under one
+that the numbers are within.
+
+Rules:
+    OPS-18, OPS-12, GEN-43
+
+Status:
+    agreed
+*/
+test a_part_with_its_own_comparison_is_given_no_tolerance {
+    let low = Rounded(value: 1.25)
+    let same = Rounded(value: 1.75)
+    let under = Rounded(value: 1.875)
+    let over = Rounded(value: 2.0)
+    assert [low] =={abs: 0.125} [same]
+    assert [under] !={abs: 0.5} [over]
+    assert (low, 1.0) =={abs: 0.125} (same, 1.125)
+}
+
+/**
+A tolerance that is negative or not finite fails where no pair of numbers is
+compared: for two empty lists, for two of different lengths and for two of text.
+
+Rules:
+    OPS-18, NUM-4
+
+Status:
+    agreed
+*/
+test a_refused_tolerance_fails_with_no_number_to_compare {
+    let nan: f64 = 0.0 /{zero: .nan} 0.0
+    assert raises("numeric.invalid_tolerance") { lists_close([], [], -0.25) }
+    assert raises("numeric.invalid_tolerance") { lists_close([1.0], [], nan) }
+    assert raises("numeric.invalid_tolerance") { lists_relatively_close([], [], -0.25) }
+    assert raises("numeric.invalid_tolerance") { ["a"] =={abs: -0.25} ["a"] }
+}
+
+/**
+Where a graph gives the comparison connections it is lifted, and compares in
+each cycle in which one of them ticks.
+
+Rules:
+    OPS-18, NUM-11, FN-6
+
+Status:
+    agreed
+*/
+test a_tolerance_in_a_graph_is_lifted {
+    assert eval lists_within(lhs: [[1.0], _, [1.0, 2.0]], rhs: [[1.125], [1.5], _])
+        == [true, false, false]
+    assert eval lists_apart(lhs: [[1.0], _], rhs: [[1.125], [1.5]]) == [false, true]
+}

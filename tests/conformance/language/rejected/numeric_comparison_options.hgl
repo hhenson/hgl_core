@@ -1,5 +1,12 @@
 module conformance.language.rejected part numeric_comparison_options
 
+struct WholeMetres {
+    metres: f64
+}
+
+impl const fn compare_(lhs: WholeMetres, rhs: WholeMetres) -> CmpResult =>
+    (lhs.metres // 1.0) <=> (rhs.metres // 1.0)
+
 /**
 In temporal composition a comparison's tolerance is fixed when the graph is
 built. A parameter of a graph is a connection, so it cannot be the infix
@@ -30,4 +37,50 @@ Status:
 fn a_named_tolerance_from_a_connection(left: f64, right: f64, tolerance: f64) -> bool {
     # expect-error(phase, "connection.as_constant")
     return ne_{rel: tolerance}(left, right)
+}
+
+/**
+A tolerance is for numbers and for values that hold others. Two `str` that stand
+alone take none.
+
+Rules:
+    OPS-18
+
+Status:
+    agreed
+*/
+const fn a_text_alone_takes_no_tolerance(left: str, right: str) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return left =={abs: 0.25} right
+}
+
+/**
+A type whose `==` is a program's `compare_` takes no tolerance, though its field
+is a number.
+
+Rules:
+    OPS-18, OPS-12, GEN-43
+
+Status:
+    agreed
+*/
+const fn an_own_comparison_takes_no_tolerance(left: WholeMetres, right: WholeMetres) -> bool {
+    # expect-error(operator, "operator.no_candidate")
+    return left !={rel: 0.25} right
+}
+
+/**
+In temporal composition the tolerance of two lists is fixed when the graph is
+built, as that of two numbers is: a connection cannot be its `abs`.
+
+Rules:
+    OPS-18, NUM-11, EXPR-14
+
+Status:
+    agreed
+*/
+fn a_list_tolerance_from_a_connection(
+    left: list<f64>, right: list<f64>, tolerance: f64) -> bool {
+    # expect-error(phase, "connection.as_constant")
+    return left =={abs: tolerance} right
 }

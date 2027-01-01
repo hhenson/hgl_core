@@ -2772,6 +2772,16 @@ infinity and signed-zero cases above hold first. Closeness is not
 transitive: it grants no order, no dictionary-key identity and no
 permission to an optimizer.
 
+Two lists, tuples, sets, dictionaries, concrete structs, `T?` or
+`result` values take a tolerance too, and give it to each pair of numbers
+in the same place, at any depth. All else stays exact: lengths, keys, the
+members of a set, nulls, which side of a `result` is held, and every part
+that is no number. A part whose type has a `compare_` of the program's
+compares by that, without the tolerance. Two values of such a type take
+none, and neither does a text or a date that stands alone
+(`operator.no_candidate`). Core has no candidate yet for two values typed
+as one abstract struct, for an `any`, or for what holds either.
+
 Type Args:
     L: The left operand's type.
     R: The right operand's type.
@@ -2782,11 +2792,12 @@ Args:
 
 Options:
     - `abs`: an `f64`, the absolute tolerance of a comparison of two
-      numbers. 0.0 when none is given. Written `a =={abs: 0.01} b`, or
+      numbers, or of each pair of numbers in two values that hold them.
+      0.0 when none is given. Written `a =={abs: 0.01} b`, or
       `eq_{abs: 0.01}(a, b)`.
     - `rel`: an `f64`, the tolerance relative to the larger size of the
-      two numbers. 0.0 when none is given. Written `a =={rel: 1e-9} b`,
-      or `eq_{rel: 1e-9}(a, b)`.
+      two numbers, for the same operands. 0.0 when none is given. Written
+      `a =={rel: 1e-9} b`, or `eq_{rel: 1e-9}(a, b)`.
     - `utc`: a `bool` for two `zoned_datetime` values: true compares
       their instants alone. False when none is given. Written
       `a =={utc: true} b`, or `eq_(a, b, utc: true)`.
@@ -2838,6 +2849,8 @@ Examples:
     assert nan != nan
     assert 1.0 != 1.005 && 1.0 =={abs: 0.01} 1.005
     assert eq_{rel: 0.01}(1.0, 1.005)
+    assert [0.333, 0.667] =={abs: 0.01} [0.33, 0.67]
+    assert [0.333, 0.667] !={abs: 0.01} [0.33]
 
     assert "bid" == "bid" && true == true && 60s == 1m
     assert @2026-09-03T09:30Z == @2026-09-03T09:30Z
@@ -2891,7 +2904,8 @@ Examples:
 
 Rules:
     OPS-1, OPS-2, OPS-12, NUM-2, NUM-4, NUM-5, NUM-7, NUM-8, NUM-11, EXPR-10,
-    EXPR-14, TYPE-2, TYPE-3, TYPE-17, ERR-15, FN-6, FN-11, FN-12, OPS-14
+    EXPR-14, TYPE-2, TYPE-3, TYPE-17, ERR-15, FN-6, FN-11, FN-12, OPS-14,
+    OPS-18
 */
 export operator eq_<L, R>(lhs: L, rhs: R) -> bool
 
@@ -2919,7 +2933,8 @@ Args:
     rhs: The right operand.
 
 Options:
-    - `abs`, `rel`: the tolerances of two numbers, as for `eq_`. Written
+    - `abs`, `rel`: the tolerances of two numbers, or of the numbers in two
+      values that hold them, as for `eq_`. Written
       `a !={abs: 0.01} b`, or `ne_{abs: 0.01}(a, b)`.
     - `utc`: for two `zoned_datetime` values, as for `eq_`. Written
       `a !={utc: true} b`, or `ne_(a, b, utc: true)`.
@@ -2953,6 +2968,7 @@ Examples:
     let nan: f64 = 0.0 /{zero: .nan} 0.0
     assert nan != nan
     assert 1.0 != 1.005 && !(1.0 !={abs: 0.01} 1.005)
+    assert [1.0, 2.0] !={abs: 0.01} [1.005, 2.5]
     let london = @2026-09-03T09:30+01:00[Europe/London]
     let utc = @2026-09-03T08:30+00:00[UTC]
     assert london != utc && !(london !={utc: true} utc)
@@ -2970,7 +2986,8 @@ Examples:
     ~~~
 
 Rules:
-    OPS-2, OPS-12, OPS-14, NUM-4, NUM-5, NUM-6, NUM-11, EXPR-14, TYPE-2, FN-6, FN-11
+    OPS-2, OPS-12, OPS-14, OPS-18, NUM-4, NUM-5, NUM-6, NUM-11, EXPR-14,
+    TYPE-2, FN-6, FN-11
 */
 export operator ne_<L, R>(lhs: L, rhs: R) -> bool
 
