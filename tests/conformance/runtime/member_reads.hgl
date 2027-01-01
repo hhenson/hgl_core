@@ -1,9 +1,8 @@
 module conformance.runtime part member_reads
 
-# `open_reads` declares a candidate of `getattr_` that takes every type. It is
-# one for each test of this module (TST-1), and no read of a struct's field
-# takes it, however the call is written. Outside a test it would be a candidate
-# in the other packs too.
+# `open_reads` declares an enum and a candidate of `getattr_` for it. Both are
+# the test's own (TST-1), and no read of a struct's field takes the candidate,
+# however the call is written.
 
 struct MemberQuote {
     bid: i64
@@ -77,7 +76,7 @@ Status:
 test open_reads {
     enum MemberSide { buy, sell }
 
-    impl const fn getattr_<C>(value: C, const name: str) -> i64 => 100
+    impl const fn getattr_(value: MemberSide, const name: str) -> i64 => 100
 
     const fn open_bid<S>(value: S) -> i64 => getattr_(value, "bid")
     fn open_bid_graph<S>(value: S) -> i64 => getattr_(value, "bid")

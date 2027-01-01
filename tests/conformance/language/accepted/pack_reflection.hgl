@@ -125,7 +125,9 @@ test membership_guards_lookup_of_a_defaulted_argument {
     assert 10 * survey(cabin, "A") + survey(cabin, "B", doors: 5) == 49
 }
 
-impl const fn in_(entry: str, values: str) -> bool => false
+struct Swatch { name: str }
+
+impl const fn in_(entry: str, values: Swatch) -> bool => entry != values.name
 const fn paint(red: str, blue: str = "sea", gold: str = "sun") -> str => red
 
 const fn bands<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, xs: ...{As for f}) -> str {
@@ -137,14 +139,14 @@ const fn bands<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, xs: ...{As for f}) ->
 }
 
 const fn flag() -> str {
-    if in_("gold", "gold") { return "x" }
+    if in_("gold", Swatch(name: "gold")) { return "x" }
     return bands(paint, "brick", gold: "sand")
 }
 
 /**
 Pack membership has comparison precedence and bypasses `in_`. The explicit
-call selects this module's candidate for two texts and returns false. In the
-unrolled loop, `red` fails the other comparison, `blue` is absent from the
+call selects this module's candidate for its own `Swatch`, which gives false
+for the name that the swatch has. In the unrolled loop, `red` fails the other comparison, `blue` is absent from the
 supplied pack and `gold` passes both conditions.
 
 Rules:

@@ -28,10 +28,19 @@ fn changed_context(a: error, b: error) -> str {
     }
 }
 
+# An error with no context gives no tick.
+fn failure_time(failure: error) -> datetime {
+    when {
+        let context = failure.context
+        if context != null { return context.evaluation_time }
+    }
+}
+
 /**
 Two separate captures fail at 0us and 1us. Record their errors at
 1us and 2us, then replay them together. Both the original node and
-evaluation time differ. Reusing one error keeps all three fields.
+evaluation time differ. Reusing one error keeps all three fields. Each
+replayed time is that of the first run, which starts at `opening`.
 
 Rules:
     ERR-4, ERR-7, ERR-8, TST-16, CEVAL-1, CEVAL-2
@@ -40,9 +49,12 @@ Status:
     agreed
 */
 test replay_keeps_two_nodes_and_two_failure_times {
-    let pair = eval two_errors([_, false, true], [1], [_, 1])
+    let opening = @2026-01-05T09:30:00Z
+    let pair = eval{start: opening} two_errors([_, false, true], [1], [_, 1])
     assert eval changed_context([event_at(pair, 0)], [event_at(pair, 0)]) == ["same"]
     assert eval changed_context([event_at(pair, 0)], [event_at(pair, 1)]) == ["both"]
+    assert eval failure_time([event_at(pair, 0)]) == [opening]
+    assert eval failure_time([event_at(pair, 1)]) == [opening + 1us]
 }
 
 /**
@@ -65,7 +77,8 @@ test replay_keeps_two_nodes_failing_at_one_time {
 One capture fails at 0us and 1us. Its second failure comes from a new
 part (ERR-8). Replay both errors together and compare only their
 original times. No rule says whether the two name the same node. Where
-they do, the time alone keeps the two replays apart.
+they do, the time alone keeps the two replays apart. Each replayed time
+is that of the first run, which starts at `opening`.
 
 Rules:
     FN-3, ERR-4, ERR-7, ERR-8, TST-16, CEVAL-1, CEVAL-2
@@ -74,7 +87,10 @@ Status:
     agreed
 */
 test replay_keeps_two_failure_times_of_one_capture {
-    let pair = eval first_error([1, 1])
+    let opening = @2026-01-05T09:30:00Z
+    let pair = eval{start: opening} first_error([1, 1])
     assert eval error_origins([event_at(pair, 0)], [event_at(pair, 0)]) == ["both"]
     assert eval error_origins([event_at(pair, 0)], [event_at(pair, 1)]) == ["different times"]
+    assert eval failure_time([event_at(pair, 0)]) == [opening]
+    assert eval failure_time([event_at(pair, 1)]) == [opening + 1us]
 }

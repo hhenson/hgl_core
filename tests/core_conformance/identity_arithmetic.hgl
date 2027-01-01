@@ -701,11 +701,18 @@ struct IdentityPrices {
     prices: list<f64>
 }
 
-impl const fn add_(lhs: IdentityPrices, rhs: IdentityPrices) -> IdentityPrices => rhs
+# Core does not add a struct field by field under `.identity` yet
+# (hgl_core#747) and asks this candidate. It adds the one field as OPS-9 does,
+# so the expected trace is the rule's with either.
+impl const fn add_(lhs: IdentityPrices, rhs: IdentityPrices) -> IdentityPrices =>
+    IdentityPrices(prices: lhs.prices + rhs.prices)
+
+const fn first_and_last(prices: list<f64>) -> f64 =>
+    10.0 * prices[0] + prices[len(prices) - 1]
 
 fn prices_sum(lhs: IdentityPrices, rhs: IdentityPrices) -> f64 {
     let combined = identity_sum(lhs, rhs)
-    return combined.prices[0]
+    return first_and_last(combined.prices)
 }
 
 fn list_prices_sum(lhs: list<f64>, rhs: list<f64>) -> f64 {
@@ -717,11 +724,12 @@ fn list_prices_sum(lhs: list<f64>, rhs: list<f64>) -> f64 {
 A gap in a growing list of `f64` reads as NaN, so identity addition takes the
 list, and a struct that holds it, as an operand with a value.
 
-The operand with a gap goes first in the list sum. In the struct sum the
-program-defined candidate returns that operand.
+The operand with a gap goes first in the list sum. In the struct sum it goes
+last: `[1.0]` is joined with 5.0, a gap and 3.0. Ten times the first entry and
+the last one give 13.0.
 
 Rules:
-    OPS-9, TIME-1
+    OPS-9, COLL-8, TIME-1
 
 Status:
     agreed
@@ -733,7 +741,7 @@ test identity_arithmetic_reads_a_gap_in_a_list_of_floats {
     assert eval prices_sum(
         lhs: [IdentityPrices(prices: [1.0]), _],
         rhs: [_, delta<IdentityPrices>(prices: delta<list<f64>>(updated: {0: 5.0, 2: 3.0}))]) ==
-        [1.0, 5.0]
+        [11.0, 13.0]
 }
 
 /**

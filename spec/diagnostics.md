@@ -1,7 +1,7 @@
 # Diagnostics
 
-Status: DBG-1 through DBG-9 are agreed, but for DBG-9's sentence that
-begins "Proposed:". The operator and its value, input,
+Status: DBG-1 through DBG-9 are agreed, but for DBG-9's sentences that
+begin "Proposed:". The operator and its value, input,
 trigger and start candidates are declared in `hgl/core/diagnostics.hgl`.
 The graph declaration below describes the three temporal candidates
 together. Core does not declare the option `print_delta` (DBG-4) yet.
@@ -112,8 +112,8 @@ impl const fn debug_print<...As, ...Ks>(
   `sample` itself as the graph starts, and formats, writes and flushes the
   line there, with no text that ticks and even if no cycle runs.
   Proposed: the graph and trigger candidates share core's temporal
-  formatting functions. The value candidate uses core's formatter even
-  where a program supplies `format` for a type it declares (CORE-11).
+  formatting functions. Proposed: the value candidate uses core's formatter
+  even where a program supplies `format` for a type it declares (CORE-11).
 
 ## Examples
 
