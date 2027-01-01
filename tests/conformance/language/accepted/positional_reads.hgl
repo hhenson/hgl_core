@@ -1,0 +1,83 @@
+module conformance.language.accepted part positional_reads
+
+const fn last_of_pair(pair: tuple<i64, str>) -> str => pair[-1]
+
+const fn relabelled_pair(pair: tuple<i64, str>) -> tuple<i64, str> {
+    var next = pair
+    next[-2] += 1
+    next[-1] = "c"
+    return next
+}
+
+/**
+A constant index below zero counts from the end of a tuple, read and assigned.
+
+Rules:
+    EXPR-7, EXPR-3
+
+Status:
+    agreed
+*/
+test a_negative_tuple_index_counts_from_the_end {
+    assert (10, "b")[-1] == "b"
+    assert last_of_pair((10, "b")) == "b"
+    assert relabelled_pair((10, "b")) == (11, "c")
+}
+
+const fn rest_of_row(row: tuple<i64, str, bool>) -> tuple<str, bool> => row[1:]
+
+const fn reversed_row(row: tuple<i64, str, bool>) -> tuple<bool, str, i64> => row[::-1]
+
+/**
+A tuple's slice with constant ends is the tuple of the positions taken, in
+the order of the walk. An end outside the row adds nothing. The written call
+alone gives `closed`.
+
+Rules:
+    EXPR-35, GEN-19
+
+Status:
+    agreed
+*/
+test a_tuple_slice_has_the_types_of_its_positions {
+    assert (1, "a", true)[1:] == ("a", true)
+    assert rest_of_row((1, "a", true)) == ("a", true)
+    assert reversed_row((1, "a", true)) == (true, "a", 1)
+    assert (1, "a", true)[-2:9] == ("a", true)
+    assert (1, "a", true)[3:] == ()
+    assert slice{closed: .both}((1, "a", true), 0, 1) == (1, "a")
+}
+
+const fn last_entry(entries: ...i64) -> i64 => entries[-1]
+
+const fn digits_of(entries: ...i64) -> i64 {
+    var number = 0
+    for entry in entries { number = number * 10 + entry }
+    return number
+}
+
+const fn digits_after_first(entries: ...i64) -> i64 => digits_of(...entries[1:])
+
+const fn digits_reversed(entries: ...i64) -> i64 {
+    let turned = entries[::-1]
+    return digits_of(...turned)
+}
+
+/**
+A constant index below zero counts from the end of a positional pack. A
+slice of one is a pack, bound with `let` or given to a call, and empty where
+the call gave no entry to take.
+
+Rules:
+    FN-19, EXPR-7, EXPR-35, GEN-17
+
+Status:
+    agreed
+*/
+test a_positional_pack_is_read_from_its_end_and_sliced {
+    assert last_entry(4, 5, 6) == 6
+    assert digits_after_first(1, 2, 3) == 23
+    assert digits_after_first(1) == 0
+    assert digits_after_first() == 0
+    assert digits_reversed(1, 2, 3) == 321
+}

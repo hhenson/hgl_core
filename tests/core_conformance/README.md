@@ -17,9 +17,10 @@ source is `hgl/`.
 | `read_identities` | Exported `getitem_` and `getattr_` identities with test-local value, temporal, lifted, failure, and growing-list cases |
 | `duration_remainder` | Remainder of two durations, signs, identity, least duration and `zero` policies |
 | `scalar_ordering` | Unsigned octet order, text code points, Boolean order, signed durations and OPS-12 comparison defaults |
-| `parent_order` | Two values typed as one abstract struct: field order, different structs and generic arguments, nested parents, a program's candidate for the parent, OPS-12's defaults over the outcome, and a concrete struct's structural `==` |
+| `parent_order` | Field order, different structs and generic arguments, nested parents, a program's comparison for the parent, OPS-12's defaults for abstract structs, and equality by fieldwise comparison for concrete structs |
 | `collection_work` | Growing collections over 64 steps. `scripts/check_collection_work.py` counts visits and marking writes in a temporary copy of core. |
-| `collection_order` | `<=>` and the comparisons OPS-12 derives from it for lists of any size, tuples, sets and dictionaries: written operands, NaN, parts with an order of their own, dictionary values that count by `==`, parts with no order, and lifted |
+| `struct_order` | Inherited fields, generic and empty structs, list and unordered fields, and program-defined comparisons in collections |
+| `collection_order` | `<=>` and the comparisons OPS-12 derives from it for lists of any size, tuples, concrete structs, sets and dictionaries: written operands, NaN, parts with an order of their own, dictionary values that count by `==`, parts with no order, and lifted |
 | `cmp_result_ordering` | Isolated module (`core_conformance.cmp_result_ordering`) checking OPS-12 defaults with a test-scoped user order on `CmpResult` |
 | `cmp_result_name_conversion` | Isolated module (`core_conformance.cmp_result_name_conversion`) checking OPS-12 defaults with a test-scoped string-based `convert(CmpResult) -> i64` |
 | `cmp_result_constant_conversion` | Isolated module (`core_conformance.cmp_result_constant_conversion`) checking OPS-12 defaults with a test-scoped constant `convert(CmpResult) -> i64` |
@@ -34,6 +35,7 @@ source is `hgl/`.
 | `tuple_arithmetic` | Module of its own (`core_conformance.tuple_arithmetic`), with test-scoped operators for its own structs: `+`, `-`, `*`, `/`, `//`, `%` and unary `-` of a tuple part by part, one value for every part, nested tuples, collection and null parts, a program's own candidates, compound forms, and lifted |
 | `join` | Separator configuration in the list and positional-pack forms |
 | `mapping` | Fixed-size and keyed mapping, callback arguments and lifetimes, fixed-size reduction and growing ordered folds |
+| `member_effects` | The lines that the members of a `map` and the steps of an ordered `reduce` print, in `run_output.json` |
 | `value_mapping` | `map` in value code: each collection, whole arguments, the key or position, each join, given `keys`, keys by part, null members, a function that fails, and the graph form beside it |
 | `reduction_members` | Composite tree zeros with and without positions. The compiler checks the graph fixtures for partial members and growing-list gaps. It neither checks nor runs their `no-run` traces (hgl-compiler#1605 and #2587). |
 | `value_reduction` | `reduce` in value code: each collection and form, no member with and without `zero`, the laws given, sets united, and a combiner that fails |
@@ -67,7 +69,7 @@ source is `hgl/`.
 | `logging_names` | Isolated module (`core_conformance.logging_names`) checking that a module can declare its own `log` beside `log_message` |
 | `window_conversion` | A window made of a stream by `convert`: each place it is given, ticks and durations, equal values and nulls, whole structs, tuples and collections, a list with a gap, an optional field, and a branch's and a child's start |
 | `value_filters` | `ok_value`, `err_value` and `not_null`: what each drops, a value kept through a drop, a withdrawn input, a null inside a success, errors of another type and vacant list positions. The nullable list trace is a `no-run` example (hgl-compiler#2587). |
-| `zoned_datetimes` | A duration added to a zoned datetime, equality by instant and zone or as UTC, both ends of the instant range, an elapsed hour across London's repeated hour, and a skipped local time |
+| `zoned_datetimes` | A duration added to a zoned datetime, equality and comparison by instant and zone or as UTC, both ends of the instant range, an elapsed hour across London's repeated hour, and a skipped local time |
 
 Run `hgl test hgl tests/core_conformance --target hgraph --test-path tests/core_conformance`
 from the core checkout with that target installed; omitting `--test-path` also

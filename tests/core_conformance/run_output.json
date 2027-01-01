@@ -166,5 +166,13 @@
   "core_conformance::a_lifted_sink_uses_the_callers_pattern": {
     "stdout": ["06 Jan [7]", "06 Jan [7]"],
     "stderr": []
+  },
+  "core_conformance::members_of_a_map_print_whole_lines": {
+    "stdout": [["1", "2"]],
+    "stderr": []
+  },
+  "core_conformance::ordered_steps_print_in_order": {
+    "stdout": ["1", "2", "3"],
+    "stderr": []
   }
 }
