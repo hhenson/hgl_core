@@ -2,7 +2,8 @@ module core part collection_order
 
 # OPS-14: `<=>` of lists, tuples, concrete structs, sets and dictionaries.
 # Comparison through an abstract struct is native. Each body calls core
-# functions and the operator its `requires` states (CORE-11).
+# functions and the operator its `requires` states (CORE-11). A list, a tuple
+# and a struct have an order where each part has one (the language's GEN-45).
 
 # A `list<T, N>` too (TYPE-10): length decides first, a fixed one included.
 impl const fn compare_<T>{ordered: requires lt_(T, T) -> bool}(lhs: list<T>, rhs: list<T>) -> CmpResult
@@ -72,20 +73,20 @@ const fn is_equivalent(outcome: CmpResult) -> bool =>
     cmp_outcome_number(outcome) == cmp_outcome_number(CmpResult.equivalent)
 
 # A private count keeps a program's `len` out of comparisons (CORE-11).
-# A limit stops a count one past it, so a limit of zero probes for one item.
-# The limit grows until one side is within it, so the smaller side bounds the
-# visits to both. The factor 8 keeps the counts repeated for equal sizes few.
+# A count stops one past its limit. The limit grows until one side ends, so the
+# work is bounded by the smaller side whichever it is. Steps of eight keep the
+# recounting of two large sides low.
 const fn order_of_sizes<C>(lhs: C, rhs: C) -> CmpResult
     requires entry_count(C, i64) -> i64 {
     if entry_count(lhs, 0) == 0 { return order_of_counts(0, entry_count(rhs, 0)) }
     var limit = 1
     var right = entry_count(rhs, limit)
+    if right == 0 { return .greater }
     while above_zero(right - limit) {
         if !above_zero(entry_count(lhs, limit) - limit) { return .less }
         limit = limit * 8
         right = entry_count(rhs, limit)
     }
-    if right == 0 { return .greater }
     return order_of_counts(entry_count(lhs, right), right)
 }
 
