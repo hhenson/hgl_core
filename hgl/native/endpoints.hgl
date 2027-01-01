@@ -723,25 +723,29 @@ endpoint, and a node woken by it sees the input not valid under
 `when valid([])`; `modified` of the input is false in that cycle. Clearing
 an endpoint that is already not valid is silent.
 
-What the node may not write rejects: an input or a child of one
-(`endpoint.argument`), a part of the `out` of a `ref` result
-(`binding.immutable`), and `out` or a place in it outside a `when`
-(`out.lifecycle`). A field of an `atomic` result is no endpoint and rejects
-too.
+What the node may not write rejects: an input or a child of one, and a
+part of the `out` of a `ref` result (`binding.immutable`), and `out` or a
+place in it outside a `when` (`out.lifecycle`). A field of an `atomic`
+result is no endpoint and rejects too.
 
 In one evaluation a write after the clearing that gives the cleared place,
-or a part of it, a value is an error. It rejects with
-`out.write_after_invalidate` where every path to the write in the same
-handler passes the clearing and the compiler can tell that the write gives
-that place a value. Any other fails as the program runs, with
-`value.write_after_invalidate`. After `invalidate(out.bid)` a write of
-`out.ask` is allowed.
+or a part of it, a value is an error. An assignment, or a `return` with a
+value, rejects with `out.write_after_invalidate` where every path to it in
+the same handler passes the clearing and the compiler can tell that it
+gives that place a value. Any other such write fails as the program runs,
+one by a call that takes a `var` endpoint among them, even where its target
+is clear. After `invalidate(out.bid)` a write of `out.ask` is allowed.
 
 Type Args:
     T: The type the endpoint carries.
 
 Args:
     input: The endpoint to clear: `out`, or a place in it that is an endpoint.
+
+Raises:
+    - `value.write_after_invalidate`: at a later write in the same
+      evaluation that gives the cleared place, or a part of it, a value,
+      where the compiler does not reject that write.
 
 Examples:
     A zero command clears the output, and a second zero is silent.
@@ -790,7 +794,8 @@ export native const fn invalidate<T>(input: endpoint<T>)
 
 # The declaration above omits the `var` of END-11 (hgl_core#1007): the pinned
 # compiler refuses it with `function-kind/parameter.var` (hgl-compiler#1051).
-# With it an input gives `name/binding.immutable`.
+# Without it an input gives `phase/endpoint.argument`, which
+# scripts/compiler_exceptions.json records.
 
 /**
 Whether an input of the node is active: whether its ticks wake the node.

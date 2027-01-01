@@ -127,6 +127,7 @@ fn again(x: i64) -> bool {
     inject scheduler, clock
     when scheduled() { return true }
     when modified(x) {
+        write(format("{:%FT%T.6}Z\n", clock.evaluation_time), flush: true)
         schedule(scheduler, clock.evaluation_time, on_wall_clock: true)
         return false
     }
@@ -136,8 +137,9 @@ fn again(x: i64) -> bool {
 The one input asks for a wall-clock wake at the evaluation time itself.
 The handler publishes false once it has asked. The request is dropped, so no
 true follows even though the run leaves time for another cycle. The run's log
-has a warning that names the node and the time: `run_output.json` beside this
-file has what the line must hold.
+has a warning that names the node and the time. The handler first prints the
+time it asks for, and `run_output.json` beside this file requires the warning to
+name that same time.
 
 Rules:
     CAP-4, TIME-8, TST-17

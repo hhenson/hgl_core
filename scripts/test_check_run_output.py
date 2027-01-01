@@ -262,6 +262,34 @@ class RunOutputTest(unittest.TestCase):
                 line = f"[2027-01-02 01:38:30.329] [hgraph] {text}\n".encode()
                 self.assertEqual(check_run_output.expected_bytes(groups, line) == line, holds)
 
+    def test_real_time_dropped_wake_names_the_time_asked_for(self):
+        name = "conformance.runtime.realtime::a_wall_clock_wake_at_evaluation_time_is_dropped"
+        cases = check_run_output.load_expectations(
+            REPO_ROOT / check_run_output.REALTIME_EXPECTATIONS
+        )
+        groups = next(case.stdout for case in cases if case.name == name)
+        asked = "2027-01-02T01:38:30.329123Z"
+        for logged, holds in (
+            (asked, True),
+            ("2027-01-02T01:38:30.329124Z", False),
+            ("Z", False),
+        ):
+            with self.subTest(logged=logged):
+                written = (
+                    f"{asked}\n[2027-01-02 01:38:30.329] [hgraph] [warning] Dropped wake "
+                    f"requested by conformance.runtime.realtime::again for {logged} "
+                    "at or before the evaluation time\n"
+                ).encode()
+                self.assertEqual(
+                    check_run_output.expected_bytes(groups, written) == written, holds
+                )
+
+    def test_a_held_line_has_to_come_before(self):
+        for number in (0, 2, True, "1"):
+            with self.subTest(number=number):
+                with self.assertRaises(check_run_output.ExpectationError):
+                    check_run_output.stream_groups(["first", {"holds": [{"line": number}]}])
+
     def test_real_time_expectations_name_every_case_of_the_tier(self):
         cases = check_run_output.load_expectations(
             REPO_ROOT / check_run_output.REALTIME_EXPECTATIONS

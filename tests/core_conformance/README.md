@@ -74,7 +74,8 @@ outside the program: [`run_output.json`](run_output.json) maps a case's full
 name to the exact lines it writes to stdout and to stderr, in order, and an
 empty list to no output. It also covers runtime cases. A pair of lines in
 an inner list may appear in either order within that cycle, and
-`{"holds": [...]}` is one line that holds each text, for a log record. With the hgraph
+`{"holds": [...]}` is one line that holds each text, for a log record. There
+`{"line": N}` is the text of the stream's earlier line N, counted from 1. With the hgraph
 SDK set as for `hgl test`, run
 
 ```sh

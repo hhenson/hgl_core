@@ -147,3 +147,22 @@ test zoned_comparison_as_utc {
     assert compare_(london, utc + 1h, utc: true) == .unordered
     assert london =={utc: true} utc && !(london !={utc: true} utc)
 }
+
+fn zoned_order(a: zoned_datetime, b: zoned_datetime, flag: bool) -> CmpResult =>
+    compare_(a, b, utc: flag)
+
+/**
+A connection given to `utc` is false until it is valid, so the first result
+does not wait for it.
+
+Rules:
+    OPS-2, LIFT-6, FN-11
+
+Status:
+    proposed
+*/
+test a_silent_utc_connection_takes_its_default {
+    let london = @2026-09-03T09:30+01:00[Europe/London]
+    let utc = @2026-09-03T08:30+00:00[UTC]
+    assert eval zoned_order(a: [london], b: [utc], flag: [_, true]) == [.unordered, .equivalent]
+}

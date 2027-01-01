@@ -9,7 +9,9 @@ case's full name to the lines it writes to stdout and to stderr, each line
 ended by one newline. An empty list asserts that nothing is written.
 A pair of lines in an inner list may appear in either order.
 `{"holds": [TEXT, ...]}` stands for one line that holds each text, for a log
-record whose form is the target's. The real-time tier has a file of its own,
+record whose form is the target's. `{"line": N}` in place of a TEXT is the
+text of the stream's Nth line, counted from 1, which has to come before: a case
+prints an instant that no file can know and the record has to name it. The real-time tier has a file of its own,
 `tests/conformance/runtime/realtime/run_output.json`, given by `--expectations`.
 
 The harness builds the listed cases with `hgl test --target hgraph --keep DIR`
@@ -61,16 +63,27 @@ class Holds:
     parts: list
 
 
+def held_part(part, before):
+    """A text as bytes, or the number of one of the `before` lines that precede it."""
+    if isinstance(part, str) and part and "\n" not in part:
+        return part.encode("utf-8")
+    if isinstance(part, dict) and set(part) == {"line"}:
+        number = part["line"]
+        if type(number) is int and 1 <= number <= before:
+            return number
+    raise ExpectationError('expected a text or {"line": N} of an earlier line')
+
+
 def stream_groups(lines):
     groups = []
+    before = 0
     for item in lines:
         if isinstance(item, dict):
             parts = item.get("holds")
-            if set(item) != {"holds"} or not isinstance(parts, list) or not parts or not all(
-                isinstance(part, str) and part and "\n" not in part for part in parts
-            ):
+            if set(item) != {"holds"} or not isinstance(parts, list) or not parts:
                 raise ExpectationError('expected {"holds": [text, ...]}')
-            groups.append(Holds([part.encode("utf-8") for part in parts]))
+            groups.append(Holds([held_part(part, before) for part in parts]))
+            before += 1
             continue
         if isinstance(item, str):
             item = [item]
@@ -82,6 +95,7 @@ def stream_groups(lines):
         ):
             raise ExpectationError("expected single lines")
         groups.append([(line + "\n").encode("utf-8") for line in item])
+        before += len(item)
     return groups
 
 
@@ -91,10 +105,12 @@ def expected_bytes(groups, actual):
     for group in groups:
         if isinstance(group, Holds):
             line, end, _ = actual[len(expected):].partition(b"\n")
-            if end and all(part in line for part in group.parts):
+            earlier = expected.split(b"\n")
+            parts = [earlier[p - 1] if isinstance(p, int) else p for p in group.parts]
+            if end and all(part and part in line for part in parts):
                 expected.extend(line + end)
             else:
-                expected.extend(b"<a line that holds " + b", ".join(group.parts) + b">\n")
+                expected.extend(b"<a line that holds " + b", ".join(parts) + b">\n")
         elif len(group) == 2 and actual.startswith(group[1] + group[0], len(expected)):
             expected.extend(group[1] + group[0])
         else:

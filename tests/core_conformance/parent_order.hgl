@@ -132,6 +132,27 @@ test one_generic_struct_with_different_arguments_is_unordered {
 }
 
 /**
+A field whose type has no `compare_`, as a nullable has none, counts by its
+`==` through the parent: `equivalent` where the two are equal, and `unordered`
+where they are not.
+
+Rules:
+    OPS-14, OPS-2
+
+Status:
+    agreed
+*/
+test a_field_with_no_compare_counts_by_equality_through_the_parent {
+    let absent = Boxed<i64?>(value: null)
+    let one = Boxed<i64?>(value: 1)
+    assert order(absent, Boxed<i64?>(value: null)) == .equivalent
+    assert order(one, Boxed<i64?>(value: 1)) == .equivalent
+    assert order(absent, one) == .unordered
+    assert order(one, absent) == .unordered
+    assert order(one, Boxed<i64?>(value: 2)) == .unordered
+}
+
+/**
 A field typed as an abstract struct compares by the same rule again: by the
 struct it holds, and `unordered` where the two hold different structs.
 
