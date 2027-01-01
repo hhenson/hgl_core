@@ -1,0 +1,80 @@
+module conformance.runtime part list_failure
+
+fn observe_with_spare(xs: list<i64>, spare: i64?) -> bool {
+    when valid([]) {
+        passivate(spare)
+        if valid(spare) {
+            let check: i64 = spare
+            if check < 0 { return false }
+        }
+        return valid(xs)
+    }
+}
+
+fn describe_list_event(value: bool, failure: error) -> str {
+    when valid([]) {
+        if modified(failure) {
+            if modified(value) { return "both" }
+            if failure.code == "value.null" { return "null" }
+            return "other"
+        }
+        if modified(value) {
+            if value { return "value" }
+            return "loss"
+        }
+        return "neither"
+    }
+}
+
+fn list_after_failure(xs: list<i64>, spare: i64?) -> str {
+    let c = capture(observe_with_spare, xs, spare)
+    return describe_list_event(c.value, c.error)
+}
+
+/**
+A passive null leaves the node asleep. Losing the active list wakes
+it. The handler sees the latest spare, including a null if still held.
+
+Rules:
+    TIME-3, END-4, END-5, ERR-7, ERR-12
+
+Status:
+    agreed
+*/
+test only_the_list_loss_makes_the_handler_read_the_passive_null {
+    assert eval list_after_failure(
+        xs: [[1], _, _, delta<list<i64>>(removed: {0,})],
+        spare: [1, null, 2, 3],
+    ) == ["value", _, _, "loss"]
+    assert eval list_after_failure(
+        xs: [[1], _, _, delta<list<i64>>(removed: {0,})],
+        spare: [1, null, _, _],
+    ) == ["value", _, _, "null"]
+}
+
+/**
+A captured failure ends the reader. After a null on recovery, the
+next loss alone leaves it ended. A spare tick starts a fresh reader
+that samples the invalid list. A later loss wakes that reader once.
+When the null coincides with the loss itself, a vacant resize alone
+leaves the reader ended until the list publishes again.
+
+Rules:
+    TIME-3, CTRL-2, END-4, END-5, ERR-7, ERR-8, ERR-12
+
+Status:
+    agreed
+*/
+test a_list_loss_alone_cannot_restart_a_failed_reader {
+    assert eval list_after_failure(
+        xs: [
+            [1], delta<list<i64>>(removed: {0,}), [2], delta<list<i64>>(removed: {0,}),
+            _, [3], delta<list<i64>>(removed: {0,}), delta<list<i64>>(size_modified: 2),
+        ],
+        spare: [1, _, null, _, 3],
+    ) == ["value", "loss", "null", _, "loss", "value", "loss", _]
+    assert eval list_after_failure(
+        xs: [[1], delta<list<i64>>(removed: {0,}), delta<list<i64>>(size_modified: 3), [4]],
+        spare: [1, null, _, 2],
+    ) == ["value", "null", _, "value"]
+}
