@@ -36,10 +36,10 @@ paths = [
   "recipe.toml",
   "tests.toml",
 ]
-# The compiler exceeded 2 GiB while checking the pack on macOS.
 cargo_group = "conformance-rejections"
 parallel_safe = true
-memory_per_job_mib = 256
+# Four jobs peaked at 1.87 GiB and eight hit the 2 GiB cap (#986).
+memory_per_job_mib = 1024
 memcap_gb = 4
 time = "40m"
 parser = "hgl-test"
