@@ -7,7 +7,7 @@ struct VoidedQuote {
 
 # A child of an input is read-only, as the input is (END-11, FN-15). Not yet run:
 # the pinned compiler gives phase/endpoint.argument, "`invalidate` takes this
-# node's own `out`" (hgl-compiler#1051).
+# node's own `out`" (hgl_core#1007).
 # fn void_input_field(quote: VoidedQuote) {
 #     when valid(quote.bid) {
 #         # expect-error(name, "binding.immutable")

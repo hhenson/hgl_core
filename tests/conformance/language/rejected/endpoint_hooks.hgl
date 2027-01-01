@@ -37,7 +37,7 @@ fn passivate_in_stop(input: i64) {
 
 # END-4: only the node's own out may be cleared. END-11 gives both cases the
 # code name/binding.immutable, once `invalidate` takes a `var`. The pinned
-# compiler gives phase/endpoint.argument (hgl-compiler#1051).
+# compiler gives phase/endpoint.argument (hgl_core#1007).
 
 # expect-error(phase, "endpoint.argument")
 /**

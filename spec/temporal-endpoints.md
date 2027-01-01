@@ -1,7 +1,7 @@
 # Scalar temporal endpoint observations
 
 Status: END-1 through END-11 are agreed. `hgl/` still declares
-`invalidate` with a plain endpoint.
+`invalidate` with a plain endpoint (hgl_core#1007).
 
 ## Scope and API
 
