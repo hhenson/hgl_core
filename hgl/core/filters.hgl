@@ -125,7 +125,8 @@ entry, a position or a member that `value` does not hold then is removed.
 
 Type Args:
     P: The type given, a plain T, a `T?` or an `atomic<T?>`. It is inferred.
-    T: The type of a value that is not null. It is inferred.
+    T: The type of the result: the type given without its null, a `Quote` for a
+        `Quote?` and an `atomic<Quote>` for an `atomic<Quote?>`. It is inferred.
 
 Args:
     value: The connection that may hold a null.
@@ -173,12 +174,16 @@ impl fn not_null<T>(value: atomic<T?>) -> atomic<T> {
 # The value in the one position of a list. A change is written to it as the
 # change it is. The first after a null comes to a position emptied in the same
 # evaluation, so the position ends with what `value` holds and no more, and its
-# delta is the difference (TIME-7, END-5).
+# delta is the difference (TIME-7, END-5). After an invalidation there is no
+# position to empty.
 fn last_not_null<T>(value: T?) -> list<T, 1> {
     inject out
     state after_null = false
     when valid([]) {
-        if !valid(value) { invalidate(out) }
+        if !valid(value) {
+            after_null = false
+            invalidate(out)
+        }
         else if value == null { after_null = true }
         else if modified(value) {
             if after_null { out = delta<list<T, 1>>(removed: {0,}) }

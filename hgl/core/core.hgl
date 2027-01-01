@@ -4015,8 +4015,9 @@ Ticks:
       connection through the temporal candidate, or lifts the value
       candidate where the type declares none. Core's structural
       candidate selects the child connection without creating a node for
-      an in-bounds constant `list<V, N>`, non-negative constant
-      `list<V>`, or tuple index, and follows the selected child for a
+      an in-bounds constant `list<V, N>` or tuple index, one below zero
+      such as `pair[-1]` included, or a non-negative constant `list<V>`
+      index, and follows the selected child for a
       connection index or key, or a negative constant index on a growing
       `list<V>`. Changing the index from `0` to `-2` on a list of two
       keeps the same position and gives no tick of its own. Keeping
