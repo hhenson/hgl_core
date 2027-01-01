@@ -317,9 +317,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   Core's `ne_` carries the options core's `eq_` declares, `abs`, `rel`, and
   `utc`, and the six have no other. Proposed: an option that a program's
   `compare_` declares configures `<=>` alone, and the six read the outcome
-  with that option at its default. The defaults are HGL. A provider supplies `compare_` for the
-  ordered types and the zoned datetimes OPS-2 names, and those three kinds of
-  `eq_`, and none of the defaults.
+  with that option at its default. A provider supplies `compare_` for the
+  ordered types OPS-2 names and the three kinds of `eq_` above. The defaults
+  and the `compare_` for two zoned datetimes are HGL. The latter calls
+  `eq_` for those datetimes.
 
   Accepted illustration, a fragment; conformance planned:
 

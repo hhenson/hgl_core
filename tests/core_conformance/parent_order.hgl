@@ -183,12 +183,12 @@ Two concrete `Timed` values compare field by field. A different rank
 decides before the unordered pair of zoned datetimes.
 
 Rules:
-    OPS-14, OPS-2, GEN-3
+    OPS-14, OPS-12, OPS-2, GEN-3
 
 Status:
     agreed
 */
-test a_concrete_struct_keeps_structural_equality {
+test concrete_struct_equality_follows_fieldwise_comparison {
     let london = Timed(rank: 1, at: @2026-09-03T09:30+01:00[Europe/London])
     let utc = Timed(rank: 1, at: @2026-09-03T08:30+00:00[UTC])
     assert london == london

@@ -1,0 +1,61 @@
+module conformance.native_contract part provider
+
+# expect-error(name, "native.signature")
+/**
+The implementation changes the declared parameter type.
+
+Rules:
+    NATIVE-2
+
+Status:
+    agreed
+*/
+native const fn describe(value: str) -> str {}
+
+# expect-error(name, "native.missing_declaration")
+/**
+No declaration names this native function.
+
+Rules:
+    NATIVE-2
+
+Status:
+    agreed
+*/
+native const fn absent() -> i64 {}
+
+# expect-error(name, "name.duplicate")
+/**
+An HGL body already defines this function.
+
+Rules:
+    NATIVE-2
+
+Status:
+    agreed
+*/
+native const fn larger(value: i64, limit: i64) -> bool {}
+
+# expect-error(phase, "native.const_inject")
+/**
+A native value function cannot inject an endpoint.
+
+Rules:
+    NATIVE-3
+
+Status:
+    agreed
+*/
+native const fn injected() -> i64 { inject out }
+
+# expect-error(phase, "native.const_hook")
+/**
+A native value function cannot have a start hook.
+
+Rules:
+    NATIVE-3
+
+Status:
+    agreed
+*/
+native const fn started() -> i64 { start; }
