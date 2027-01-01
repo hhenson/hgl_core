@@ -398,6 +398,19 @@ language's CTRL-2). It is the delta from holding nothing to the value held:
 the whole value where that can be read, otherwise the valid children, with
 nothing removed.
 
+When a branch, reference, key or index moves the reader to a valid
+endpoint, the delta takes the reader from what it held before the cycle
+to what it holds now. At a first selection or designation, or after an
+empty designation or an invalid result, it gets the initial delta above.
+At every depth, `removed` names only what the reader held and lost.
+For a field lost in a dictionary entry that stays, read `removed` in
+the entry's delta in `updated`.
+
+A child that publishes whole gives its value, even an equal one.
+Otherwise a valid child with a delta has an update if it becomes valid
+or its delta names a change. An already valid child set with the same
+members has no update. A sampled window has none either.
+
 Whenever a reader samples a valid window of either kind, the window
 counts as modified and has no delta. A value arriving in that cycle
 is in the sample once, even if it is the first value. A reader already
@@ -511,7 +524,7 @@ Examples:
     ~~~
 
 Rules:
-    END-2, END-3, END-9, END-10, TYPE-11, TYPE-16, ERR-14, ERR-15, TIME-1, TIME-4, TIME-5, TIME-9, TIME-10, FN-16, CTRL-2
+    END-2, END-3, END-9, END-10, TYPE-11, TYPE-16, TYPE-16c, ERR-14, ERR-15, TIME-1, TIME-4, TIME-5, TIME-9, TIME-10, FN-16, CTRL-2, CTRL-13
 */
 export native const fn delta_value<T>(input: endpoint<T>) -> delta<T>
 
@@ -689,17 +702,33 @@ export native const fn last_modified<T>(input: endpoint<T>) -> datetime?
 /**
 Clear an endpoint: it is no longer valid or modified, and holds no value and no delta.
 
-A node clears its own output, `out`. The clearing wakes the active
-subscribers of the endpoint, and a node woken by it sees the input not
-valid under `when valid([])`; `modified` of the input is false in that
-cycle. Clearing an endpoint that is already not valid is silent.
-`start` neither reads nor writes `out` (the language's TIME-5, TIME-7).
+A node clears its own output in a `when`: `out` whole, or a child of it
+that is an endpoint of its own, as `invalidate(out.bid)` of a struct
+result. The other children keep their values, and the output stays valid
+while one of them is. The clearing wakes the active subscribers of the
+endpoint, and a node woken by it sees the input not valid under
+`when valid([])`; `modified` of the input is false in that cycle. Clearing
+an endpoint that is already not valid is silent.
+
+What the node may not write rejects: an input or a child of one
+(`endpoint.argument`), a part of the `out` of a `ref` result
+(`binding.immutable`), and `out` or a place in it outside a `when`
+(`out.lifecycle`). A field of an `atomic` result is no endpoint and rejects
+too.
+
+In one evaluation a write after the clearing that gives the cleared place,
+or a part of it, a value is an error. It rejects with
+`out.write_after_invalidate` where every path to the write in the same
+handler passes the clearing and the compiler can tell that the write gives
+that place a value. Any other fails as the program runs, with
+`value.write_after_invalidate`. After `invalidate(out.bid)` a write of
+`out.ask` is allowed.
 
 Type Args:
     T: The type the endpoint carries.
 
 Args:
-    input: The endpoint to clear, `out`.
+    input: The endpoint to clear: `out`, or a place in it that is an endpoint.
 
 Examples:
     A zero command clears the output, and a second zero is silent.
@@ -720,10 +749,35 @@ Examples:
     assert eval observe(command: [7, 0, 0, 7]) == [true, false, _, true]
     ~~~
 
+    Each quote clears a side that has no price. The other side stays valid.
+
+    ~~~hgl
+    struct Sides {
+        bid: i64
+        ask: i64
+    }
+    fn sides(bid: i64, ask: i64) -> Sides {
+        inject out
+        when {
+            if bid > 0 { out.bid = bid } else { invalidate(out.bid) }
+            if ask > 0 { out.ask = ask } else { invalidate(out.ask) }
+        }
+    }
+    fn seen(quote: Sides) -> tuple<bool, bool> {
+        when valid([]) { return (valid(quote.bid), valid(quote.ask)) }
+    }
+    fn shown(bid: i64, ask: i64) -> tuple<bool, bool> => seen(sides(bid, ask))
+    assert eval shown(bid: [7, 0], ask: [9, 9]) == [(true, true), (false, true)]
+    ~~~
+
 Rules:
-    END-4, TIME-3, TIME-5, TIME-7
+    END-4, END-7, END-8, END-11, TIME-3, TIME-5, TIME-7
 */
 export native const fn invalidate<T>(input: endpoint<T>)
+
+# The declaration above omits the `var` of END-11 (hgl_core#1007): the pinned
+# compiler refuses it with `function-kind/parameter.var` (hgl-compiler#1051).
+# With it an input gives `name/binding.immutable`.
 
 /**
 Whether an input of the node is active: whether its ticks wake the node.

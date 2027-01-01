@@ -6,10 +6,7 @@ module core part collection_order
 # and a struct have an order where each part has one (the language's GEN-45).
 
 # A `list<T, N>` too (TYPE-10): length decides first, a fixed one included.
-impl const fn compare_<T>{ordered: requires lt_(T, T) -> bool}(
-    lhs: list<T>,
-    rhs: list<T>,
-) -> CmpResult
+impl const fn compare_<T>{ordered: requires lt_(T, T) -> bool}(lhs: list<T>, rhs: list<T>) -> CmpResult
     requires compare_(T, T) -> CmpResult {
     let by_size = order_of_sizes(lhs, rhs)
     if !is_equivalent(by_size) { return by_size }

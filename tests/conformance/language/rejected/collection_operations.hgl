@@ -29,6 +29,26 @@ const fn in_rejects_a_number(entry: i64) -> bool {
 }
 
 /**
+An argument decides T in declared order, a bare literal too. So a candidate
+that takes a T and a `list<T>` takes no `2` with a `list<i64?>`. Core's `in_`
+has one for a `list<T?>` beside it.
+
+Rules:
+    GEN-2, GEN-5
+
+Status:
+    agreed
+*/
+test literal_entry_decides_before_a_nullable_list {
+    operator sought<T, C>(entry: T, values: C) -> bool
+    impl const fn sought<T>(entry: T, values: list<T>) -> bool => true
+
+    let marks: list<i64?> = [null, 2]
+    # expect-error(operator, "operator.no_candidate")
+    assert sought(2, marks)
+}
+
+/**
 `remove` requires a writable place, so a dictionary bound with `let` is
 rejected with `binding.immutable`.
 
