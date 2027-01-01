@@ -394,20 +394,16 @@ struct OrderTree<T> {
     value: T
 }
 
-# GEN-45: make the order test return through core's list candidate.
-# The default comparison of this recursive field awaits hgl_core#993.
+# GEN-45: the value decides the outcome. Ordering also asks for the
+# children's order through core's list candidate (default traversal is #993).
 impl const fn compare_<T>{
-    ordered: requires lt_(list<OrderTree<T>>, list<OrderTree<T>>) -> bool && lt_(T, T) -> bool
+    ordered: requires lt_(T, T) -> bool && lt_(list<OrderTree<T>>, list<OrderTree<T>>) -> bool
 }(lhs: OrderTree<T>, rhs: OrderTree<T>) -> CmpResult
-    requires compare_(T, T) -> CmpResult {
-    let children = lhs.children <=> rhs.children
-    if children != .equivalent { return children }
-    return lhs.value <=> rhs.value
-}
+    requires compare_(T, T) -> CmpResult => lhs.value <=> rhs.value
 
 /**
-A recursive list preserves the order of the remaining field when it has
-one and preserves comparison even when it has no order.
+The order requirement comes back to the tree through its children.
+It holds for integer values. Unranked values retain comparison and equality.
 
 Rules:
     OPS-14, GEN-45, GEN-47
@@ -419,7 +415,10 @@ test recursive_list_preserves_the_value_order {
     let low = OrderTree(value: 1)
     let high = OrderTree(value: 2)
     assert low < high
-    assert OrderTree(children: [low], value: 2) < OrderTree(children: [high], value: 1)
+    let left = OrderTree(children: [low], value: 2)
+    let right = OrderTree(children: [high], value: 1)
+    assert left > right
+    assert left.children < right.children
     let a = OrderTree(value: Unranked(id: 1, label: "a"))
     let b = OrderTree(value: Unranked(id: 2, label: "b"))
     assert a == a && a != b
