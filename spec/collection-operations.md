@@ -52,6 +52,8 @@ native impl const fn has<T>(store: set<T>, key: T) -> bool
 export operator in_<T, C>(entry: T, values: C) -> bool
 impl const fn in_<T>(entry: T, values: list<T>) -> bool    # a list<T, N> too
     requires eq_(T, T) -> bool
+impl const fn in_<T>(entry: T, values: list<T?>) -> bool   # a list<T?, N> too
+    requires !nullable_operand(T) -> T && eq_(T?, T?) -> bool
 impl const fn in_<T>(entry: T, values: set<T>) -> bool
 impl const fn in_<K, V>(entry: K, values: dict<K, V>) -> bool
 impl const fn in_<K, V>(entry: tuple<K, V>, values: dict<K, V>) -> bool
@@ -116,8 +118,11 @@ impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
 ```
 
 `list_entry` is a private operator of core, with a candidate for a list
-alone. The bodies of `add_` and `sub_` call private functions of core or
-native functions for their collection operations (CORE-11). The candidates of `in_` that compare with `==`
+alone. `nullable_operand` is another, with a candidate for a `T?` that gives a
+`T?`. It takes a plain `T` too, widened, so it is the requirement with its
+result, `nullable_operand(T) -> T`, that holds only for a T that takes null. The
+bodies of `add_` and `sub_` call private functions of core or native functions
+for their collection operations (CORE-11). The candidates of `in_` that compare with `==`
 require `eq_`, and so follow a `compare_` that a program declares (OPS-12;
 CORE-11, way 4). A key and a member are found with a private native
 function even where a program supplies `has` or `get` for a collection
@@ -160,14 +165,19 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
   included. So `has(limits, name)` publishes nothing while its key is not
   valid, whatever the dictionary holds. For a list whose entries take null,
   `in_(entry, values)` does not wait for `entry`, an `i64?` for a
-  `list<i64?>`: it is a null while it is not valid (LIFT-5). `remove` marks a
+  `list<i64?>`: it is a null while it is not valid (LIFT-5). It waits for an
+  `i64` looked for there, which is never a null (COLL-6). `remove` marks a
   `var`, so it is not lifted and is no candidate for a connection (FN-15): a
   call that gives it one rejects (`connection.as_constant`). A key leaves a
   temporal dictionary, and a member a temporal set, by its delta (TYPE-16).
 - **COLL-6.** `entry in values` calls `in_(entry, values)` (the language's
   EXPR-21). For a list it is true exactly where one of the list's entries
   compares equal to `entry` by `==`; for a set, exactly where `entry` is a
-  member. For a
+  member. A list whose entries take null is also asked for a value that
+  takes none, an `i64` in a `list<i64?>`. It is never looked for as a null,
+  and is compared with each entry by the `==` of two `i64?`, for which a null
+  and a number differ. A `compare_` that a program declares for its own `T?`
+  decides that `==` too (OPS-12). For a
   dictionary the key candidate is true exactly where the dictionary has
   `entry` as a key, whatever value it holds. The dictionary-entry
   candidate takes `entry: tuple<K, V>` and is true exactly where the

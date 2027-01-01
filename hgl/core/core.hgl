@@ -2980,12 +2980,14 @@ Whether the left operand is below the right: `a < b` is `lt_(a, b)`.
 Core's built-in ordering covers two values of one ordered scalar or `tenor`
 type, an `i64` with an `f64` in either order, two values typed as one
 abstract struct, and two lists, tuples, sets, dictionaries or concrete
-structs as the table says (OPS-14). A program declares a value candidate of `compare_` (same-type or
-mixed-type), at least one of the two types being its own, to have `<`, `<=`,
+structs as the table says (OPS-14). A program declares a value candidate
+of `compare_` (same-type or mixed-type), at least one of the two types
+being its own, to have `<`, `<=`,
 `>` and `>=`, and no candidate of the four themselves (OPS-12); a
 temporal-only `compare_` gives no default. A `compare_` can say that its
-type has no order, and the four are then rejected. Any pair with no value
-`compare_` candidate is rejected where it is written
+type has no order. Proposed (GEN-45 and GEN-46): it says so with
+`{ordered: false}`, and the four reject with `operator.unordered`. Any pair
+with no value `compare_` candidate is rejected where it is written
 (`operator.no_candidate`). The zoned types have no order, and nor has a
 list, a tuple or a concrete struct with a part whose type has none. Under
 OPS-12's defaults, each of `<`, `<=`, `>` and `>=` gives `true` for the
@@ -3087,8 +3089,8 @@ declares a value candidate of `compare_` (same-type or mixed-type), at least
 one of the two types being its own, to have `<=`, and no candidate of `le_`
 (OPS-12); a temporal-only `compare_` gives no default. Any pair with no
 value `compare_` is rejected where it is written (`operator.no_candidate`),
-and so is a type whose `compare_` says that it has no order. Core's default
-is true for the outcomes `less` and `equivalent`, so a NaN or any other
+and a type with no order rejects with `operator.unordered` (proposed).
+Core's default is true for the outcomes `less` and `equivalent`, so a NaN or any other
 `unordered` outcome makes it false, and `a <= b` is not `!(a > b)` where the
 two are unordered.
 
@@ -3162,8 +3164,8 @@ declares a value candidate of `compare_` (same-type or mixed-type), at least
 one of the two types being its own, to have `>`, and no candidate of `gt_`
 (OPS-12); a temporal-only `compare_` gives no default. Any pair with no
 value `compare_` is rejected where it is written (`operator.no_candidate`),
-and so is a type whose `compare_` says that it has no order. Core's default
-is true for the outcome `greater`, so a NaN or any other `unordered` outcome
+and a type with no order rejects with `operator.unordered` (proposed).
+Core's default is true for the outcome `greater`, so a NaN or any other `unordered` outcome
 makes it false.
 
 Type Args:
@@ -3236,8 +3238,8 @@ declares a value candidate of `compare_` (same-type or mixed-type), at least
 one of the two types being its own, to have `>=`, and no candidate of `ge_`
 (OPS-12); a temporal-only `compare_` gives no default. Any pair with no
 value `compare_` is rejected where it is written (`operator.no_candidate`),
-and so is a type whose `compare_` says that it has no order. Core's default
-is true for the outcomes `greater` and `equivalent`, so a NaN or any other
+and a type with no order rejects with `operator.unordered` (proposed).
+Core's default is true for the outcomes `greater` and `equivalent`, so a NaN or any other
 `unordered` outcome makes it false, and `a >= b` is not `!(a < b)` where the
 two are unordered.
 
@@ -3350,16 +3352,13 @@ no order has `==` and `<=>`, and no `<`.
 Two zoned datetimes are `equivalent` where `==` with no option is true and
 `unordered` where it is not, and have no order (OPS-2).
 
-`<=>` of two zoned datetimes awaits hgl_core#967. Until then a list,
-tuple or concrete struct with a zoned datetime part lacks core's
-`compare_`.
-
 `compare_` is the one comparison a program declares (OPS-12). A value
 candidate gives all six Boolean comparisons, of which only core declares
 candidates; a temporal-only one gives none. A candidate can say in its
 declaration that its type has no order (the language's GEN-44): the type
-then has `==` and `!=`, and `<`, `<=`, `>` and `>=` are rejected. The six
-are true for the outcomes this table shows:
+then has `==` and `!=`, and `<`, `<=`, `>` and `>=` are rejected.
+Proposed (GEN-45): write `compare_{ordered: false}` in that declaration.
+The six comparisons, where available, are true for the outcomes in this table:
 
 | Expression | True for |
 | --- | --- |
@@ -3377,6 +3376,11 @@ Type Args:
 Args:
     lhs: The left operand.
     rhs: The right operand.
+
+Options:
+    - `utc` (proposed): a `bool` for two `zoned_datetime` values, false by
+      default. With `a <=>{utc: true} b` or `compare_(a, b, utc: true)`,
+      only the instants decide equivalence.
 
 Returns:
     `CmpResult.less`, `CmpResult.equivalent` or `CmpResult.greater` as
@@ -3456,6 +3460,10 @@ Examples:
     let low = Fixed(rate: 1.0)
     let london = Timed(rank: 1, at: @2026-09-03T09:30+01:00[Europe/London])
     let utc = Timed(rank: 1, at: @2026-09-03T08:30+00:00[UTC])
+    assert (london.at <=> utc.at) == .unordered
+    assert (london.at <=>{utc: true} utc.at) == .equivalent
+    assert (london <=> utc) == .unordered
+    assert (low <=> Fixed(rate: 2.0)) == .less
     assert leg_order(low, Fixed(rate: 2.0)) == .less
     assert leg_order(low, london) == .unordered
     assert leg_order(london, london) == .equivalent
@@ -3465,7 +3473,7 @@ Examples:
 
 Rules:
     OPS-1, OPS-2, OPS-3, OPS-12, OPS-14, NUM-5, NUM-6, NUM-7, TEN-3, EXPR-11, TYPE-1, TYPE-3,
-    GEN-3, FN-6, FN-11
+    GEN-3, GEN-44, GEN-45, FN-6, FN-11
 */
 export operator compare_<L, R>(lhs: L, rhs: R) -> CmpResult
 
@@ -4453,6 +4461,16 @@ impl const fn ne_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: f64, rhs: i64) -> bool =>
     !eq_{abs: abs, rel: rel}(lhs, rhs)
 impl const fn ne_(lhs: zoned_datetime, rhs: zoned_datetime, utc: bool = false) -> bool =>
     !eq_(lhs, rhs, utc: utc)
+
+# OPS-2: use the same instant and zone test as equality in both modes.
+impl const fn compare_{ordered: false}(
+    lhs: zoned_datetime,
+    rhs: zoned_datetime,
+    utc: bool = false,
+) -> CmpResult {
+    if eq_(lhs, rhs, utc: utc) { return .equivalent }
+    return .unordered
+}
 
 # OPS-9: the required option keeps these candidates out of unconfigured calls.
 # The requirements name value operations; a runtime body calls those candidates.
