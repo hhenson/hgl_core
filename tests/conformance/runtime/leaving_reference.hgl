@@ -34,7 +34,7 @@ fn check_quote(key: i64, price: i64, ref path: i64, want: i64, switched: bool) -
 
 fn paired_quote(key: i64, p: i64, want: i64, switched: bool) -> i64 =>
     check_quote(key, p, p, want, switched)
-fn last_quote(live: set<i64>, flag: bool, a: dict<i64, i64>, b: dict<i64, i64>, want: i64, switched: bool) -> i64 =>
+fn departing_quote(live: set<i64>, flag: bool, a: dict<i64, i64>, b: dict<i64, i64>, want: i64, switched: bool) -> i64 =>
     map{keys: live}(paired_quote, closing_book(flag, a, b), want, switched)[1]
 
 /**
@@ -49,10 +49,10 @@ Status:
     agreed
 */
 test a_departing_child_reads_the_new_book {
-    assert eval last_quote(live: [_, {1,}, delta<set<i64>>(removed: {1,})], flag: [false, _, true],
+    assert eval departing_quote(live: [_, {1,}, delta<set<i64>>(removed: {1,})], flag: [false, _, true],
         a: [{1: 7}, _, {1: 12}], b: [{1: 9}], want: [_, 9], switched: [_, true]) == [_, 1]
     assert raises("value.missing_key") {
-        eval last_quote(live: [_, {1,}, delta<set<i64>>(removed: {1,})], flag: [false, _, true],
+        eval departing_quote(live: [_, {1,}, delta<set<i64>>(removed: {1,})], flag: [false, _, true],
             a: [{1: 7}, _, {1: 12}], b: [{1: 9}], want: [_, 12], switched: [_, true])
     }
 }
@@ -68,9 +68,9 @@ Status:
     agreed
 */
 test a_departing_child_samples_an_equal_quote {
-    assert eval last_quote(live: [_, {1,}, delta<set<i64>>(removed: {1,})], flag: [false, _, true],
+    assert eval departing_quote(live: [_, {1,}, delta<set<i64>>(removed: {1,})], flag: [false, _, true],
         a: [{1: 7}], b: [{1: 7, 2: 3}], want: [_, 7], switched: [_, true]) == [_, 1]
-    assert eval last_quote(live: [_, {1,}], flag: [false, _, true],
+    assert eval departing_quote(live: [_, {1,}], flag: [false, _, true],
         a: [{1: 7}], b: [{1: 7, 2: 3}], want: [_, 7], switched: [_, true]) == [_, 1, 2]
 }
 
@@ -85,7 +85,7 @@ Status:
     agreed
 */
 test a_departing_child_keeps_the_same_quote {
-    assert eval last_quote(live: [_, {1,}, delta<set<i64>>(removed: {1,})], flag: [false, _, false],
+    assert eval departing_quote(live: [_, {1,}, delta<set<i64>>(removed: {1,})], flag: [false, _, false],
         a: [{1: 7}, _, {1: 7}], b: [{1: 9}], want: [_, 7], switched: [_, false]) == [_, 1]
 }
 
