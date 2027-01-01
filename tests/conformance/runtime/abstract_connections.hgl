@@ -1,0 +1,295 @@
+module conformance.runtime part abstract_connections
+
+# TIME-9a: a graph passes on the connection it is given, whatever type it
+# declares. A node has the fields of the type it declares and no more.
+
+abstract struct Cargo { label: str }
+
+struct Drum : Cargo { radius: f64 }
+
+struct Crate : Cargo { side: f64 }
+
+abstract struct Seal { label: str }
+
+struct WaxSeal : Seal { size: i64 }
+
+struct LeadSeal : Seal { arms: i64 }
+
+fn cargo_by_graph(cargo: Cargo) -> Cargo => cargo
+
+fn cargo_by_node(cargo: Cargo) -> Cargo {
+    when { return cargo }
+}
+
+fn cargo_complete(cargo: Cargo) -> bool {
+    when modified(cargo) { return all_valid(cargo) }
+}
+
+fn drum_complete(drum: Drum) -> bool => cargo_complete(drum)
+
+fn cargo_presence(cargo: Cargo, probe: bool) -> bool {
+    when modified(probe) && valid([]) { return valid(cargo) }
+}
+
+fn drum_presence(drum: Drum, probe: bool) -> bool => cargo_presence(drum, probe)
+
+# A graph: the cast asks the struct of the connection as the graph is built.
+fn drum_radius(cargo: Cargo) -> f64 {
+    let drum: Drum? = cargo as Drum
+    if drum != null { return drum.radius }
+    return 0.0
+}
+
+/**
+A graph that declares an abstract struct publishes the declared fields of the connection it is given.
+The trace is of a `Cargo`, which has no value of its own, so what is
+expected is the delta of its one field.
+
+Rules:
+    TIME-9, TYPE-3, TST-5
+
+Status:
+    agreed
+*/
+test a_graph_result_of_an_abstract_struct_publishes_the_declared_field {
+    assert eval cargo_by_graph(cargo: [Drum(label: "a", radius: 2.0)]) == [delta<Cargo>(label: "a")]
+}
+
+/**
+A node given a struct for an abstract one observes the declared fields alone.
+The radius neither makes `cargo` valid nor wakes the node. The label does both.
+`drum_presence` is woken by its probe in each cycle, so it shows that `cargo`
+is not valid while the radius alone has a value.
+
+Rules:
+    TIME-9, TIME-3
+
+Status:
+    agreed
+*/
+test a_node_observes_only_the_fields_of_the_abstract_struct {
+    assert eval drum_complete(drum: [
+        delta<Drum>(radius: 2.0),
+        delta<Drum>(label: "a"),
+        delta<Drum>(radius: 5.0),
+    ]) == [_, true, _]
+    assert eval drum_presence(
+        drum:  [delta<Drum>(radius: 2.0), delta<Drum>(label: "a"), delta<Drum>(radius: 5.0)],
+        probe: [true, true, true],
+    ) == [false, true, true]
+}
+
+fn cargo_count(book: dict<str, Cargo>) -> i64 {
+    when { return len(book) }
+}
+
+fn two_drums(first: Drum, second: Drum) -> i64 =>
+    cargo_count({"x": first, "y": second})
+
+/**
+A node counts the entries of a dictionary of an abstract struct and reads none of them.
+The entry `"x"` has at first a radius and no label. It is not valid in the
+node, so its key is not counted until the label arrives.
+
+Rules:
+    TIME-9, TIME-1
+
+Status:
+    agreed
+*/
+test a_dictionary_of_an_abstract_struct_is_counted_without_a_read {
+    assert eval cargo_count(book: [
+        {"x": Drum(label: "a", radius: 2.0), "y": Crate(label: "b", side: 3.0)},
+    ]) == [2]
+    assert eval two_drums(
+        first:  [delta<Drum>(radius: 2.0), delta<Drum>(label: "a")],
+        second: [delta<Drum>(label: "b"), _],
+    ) == [1, 2]
+}
+
+fn cargo_labelled(book: dict<str, Cargo>, label: str) -> i64 {
+    when {
+        var found = 0
+        for key, value in book {
+            if value.label == label { found += 1 }
+        }
+        return found
+    }
+}
+
+/**
+A loop over a dictionary of an abstract struct binds each entry, whose declared field is read.
+
+Rules:
+    TIME-9, CTRL-12
+
+Status:
+    agreed
+*/
+test a_loop_reads_a_declared_field_of_an_abstract_entry {
+    assert eval cargo_labelled(
+        book: [{"x": Drum(label: "a", radius: 2.0), "y": Crate(label: "b", side: 3.0)}],
+        label: ["b"],
+    ) == [1]
+}
+
+fn wax_seals(seals: set<Seal>) -> i64 {
+    when {
+        var found = 0
+        for seal in seals {
+            if seal is WaxSeal { found += 1 }
+        }
+        return found
+    }
+}
+
+/**
+A set of an abstract struct holds whole values, each the struct it was made as.
+
+Rules:
+    TIME-9, EXPR-34
+
+Status:
+    agreed
+*/
+test a_set_member_keeps_its_struct_in_a_node {
+    let seals: set<Seal> = {WaxSeal(label: "a", size: 1), LeadSeal(label: "b", arms: 4)}
+    assert eval wax_seals(seals: [seals]) == [1]
+}
+
+const fn cargo_area(cargo: Cargo) -> f64 {
+    if cargo is Drum { return 3.0 * cargo.radius * cargo.radius }
+    return 0.0
+}
+
+fn lifted_area(drum: Drum) -> f64 => cargo_area(cargo_by_graph(drum))
+
+fn radius_through_graph(drum: Drum) -> f64 => drum_radius(cargo_by_graph(drum))
+
+fn crate_radius(crate: Crate) -> f64 => drum_radius(crate)
+
+/**
+A connection keeps its struct through a graph that declares an abstract one.
+A lifted value function takes the whole `Drum`, and a cast finds it. The
+cast of a `Crate` to a `Drum` gives a null.
+
+Rules:
+    TIME-9, EXPR-34, FN-11
+
+Status:
+    agreed
+*/
+test a_connection_keeps_its_struct_through_a_graph {
+    let drum = Drum(label: "a", radius: 2.0)
+    assert eval lifted_area(drum: [drum]) == [12.0]
+    assert eval radius_through_graph(drum: [drum, delta<Drum>(radius: 5.0)]) == [2.0, 5.0]
+    assert eval crate_radius(crate: [Crate(label: "b", side: 3.0)]) == [0.0]
+}
+
+fn radius_through_node(drum: Drum) -> f64 => drum_radius(cargo_by_node(drum))
+
+/**
+What a node gives as an abstract struct has no other struct.
+The cast leaves the answer open, so building the graph fails.
+
+Rules:
+    TIME-9, EXPR-34
+
+Status:
+    agreed
+*/
+test a_node_result_loses_the_struct_it_was_given {
+    assert raises("struct.unknown") {
+        eval radius_through_node(drum: [Drum(label: "a", radius: 2.0)])
+    }
+}
+
+fn radius_of_either_drum(side: bool, first: Drum, second: Drum) -> f64 =>
+    drum_radius(if side { first } else { second })
+
+fn radius_of_drum_or_crate(side: bool, drum: Drum, crate: Crate) -> f64 =>
+    drum_radius(if side { drum } else { crate })
+
+/**
+A connection selected while the program runs has the struct that all its choices share.
+Two drums share theirs. A drum and a crate share none, so building the
+graph fails.
+
+Rules:
+    TIME-9, CTRL-2
+
+Status:
+    agreed
+*/
+test a_selected_connection_has_the_struct_its_choices_share {
+    let drum = Drum(label: "a", radius: 2.0)
+    assert eval radius_of_either_drum(
+        side: [true, false], first: [drum], second: [Drum(label: "b", radius: 5.0)],
+    ) == [2.0, 5.0]
+    assert raises("struct.unknown") {
+        eval radius_of_drum_or_crate(side: [true], drum: [drum], crate: [Crate(label: "b", side: 3.0)])
+    }
+}
+
+fn first_mapped_radius(drum: Drum, crate: Crate) -> f64 {
+    let cargos: list<Cargo, 2> = [drum, crate]
+    return drum_radius(map(cargo_by_graph, cargos)[0])
+}
+
+/**
+A `map` over a list of a fixed size is one call for each position, which keeps its struct.
+
+Rules:
+    TIME-9, TIME-2, MAP-1
+
+Status:
+    agreed
+*/
+test a_fixed_map_keeps_the_struct_of_each_position {
+    assert eval first_mapped_radius(
+        drum: [Drum(label: "a", radius: 2.0)], crate: [Crate(label: "b", side: 3.0)],
+    ) == [2.0]
+}
+
+fn radius_after_keyed_write(key: str, drum: Drum, crate: Crate) -> f64 {
+    var book: dict<str, Cargo> = {"x": drum}
+    book[key] = crate
+    return drum_radius(book["x"])
+}
+
+fn radius_after_end_write(row: list<Cargo>, drum: Drum, crate: Crate) -> f64 {
+    var cargos = row
+    cargos[0] = drum
+    cargos[-1] = crate
+    return drum_radius(cargos[0])
+}
+
+fn radius_after_fixed_end_write(row: list<Cargo, 1>, crate: Crate) -> f64 {
+    var cargos = row
+    cargos[-1] = crate
+    return drum_radius(cargos[0])
+}
+
+/**
+A write at a key or an index that moves leaves each place one of two connections.
+The key is a connection, and the end of a growing list moves. Each place
+may then be a drum or a crate, so building the graph fails. The end of a
+list of one is always position 0, which is the crate.
+
+Rules:
+    TIME-9, GEN-21
+
+Status:
+    agreed
+*/
+test a_write_at_a_moving_place_leaves_the_struct_open {
+    let drum = Drum(label: "a", radius: 2.0)
+    let crate = Crate(label: "b", side: 3.0)
+    assert raises("struct.unknown") {
+        eval radius_after_keyed_write(key: ["x"], drum: [drum], crate: [crate])
+    }
+    assert raises("struct.unknown") {
+        eval radius_after_end_write(row: [[drum], [drum, drum]], drum: [drum], crate: [crate])
+    }
+    assert eval radius_after_fixed_end_write(row: [[drum]], crate: [crate]) == [0.0]
+}

@@ -1,6 +1,7 @@
 """Tests of the list of compiler exceptions. They need no compiler."""
 
 import argparse
+import contextlib
 import os
 import tempfile
 import unittest
@@ -39,13 +40,37 @@ class CompilerExceptions(unittest.TestCase):
             self.assertRegex(entry["issue"], r"^[a-z_-]+#\d+$")
             self.assertNotEqual(entry["agreed"], entry["pinned"])
 
+    def test_a_copy_needs_a_new_directory(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            stale = Path(scratch) / "tests/gone.hgl"
+            stale.parent.mkdir()
+            stale.touch()
+            with self.assertRaises(FileExistsError):
+                compiler_exceptions.overlay(ROOT, Path(scratch))
+
+    def test_the_compiler_is_found_by_name_and_by_path(self):
+        script = '#!/bin/sh\n[ -f tests/conformance/README.md ] && echo "ran in $PWD"\n'
+        with tempfile.TemporaryDirectory() as scratch:
+            program = Path(scratch) / "bin/hgl"
+            program.parent.mkdir()
+            program.write_text(script)
+            program.chmod(0o755)
+            path = f"{program.parent}{os.pathsep}{os.environ['PATH']}"
+            # `hgl` is also the source directory of the checkout.
+            for cwd, name in ((ROOT, "hgl"), (Path(scratch), "bin/hgl")):
+                with (self.subTest(name=name), contextlib.chdir(cwd),
+                      patch.dict(os.environ, HGL_AI_BUILD_DIR=scratch, PATH=path),
+                      patch.object(run_conformance, "Plan", return_value=Plan(ROOT)),
+                      patch.object(run_conformance, "check_report") as report):
+                    run_conformance.run(argparse.Namespace(selection=None, step=REJECT, hgl=name))
+                    self.assertRegex(report.call_args.args[1], r"^ran in .*/tree\n$")
+
     def test_the_compiler_reads_the_listed_codes_at_the_same_lines(self):
         entries = compiler_exceptions.load()
         before = {e["file"]: (ROOT / e["file"]).read_bytes() for e in entries}
         plan = Plan(ROOT)
 
         def driver(command, *, cwd, **_):
-            self.assertTrue(Path(command[0]).is_absolute())
             for file, source in before.items():
                 self.assertIn(file, command)
                 changed = (cwd / file).read_bytes()

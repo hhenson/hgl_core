@@ -153,8 +153,8 @@ test a_wider_membership_does_not_meet_a_callee_requires {
 A conversion under a membership must be one that each listed type admits
 (GEN-7, entry D4). Under `requires T in {str}`, a `Child<T>` is a
 `Child<str>`, which does not convert to `Base<i64>`, so `parent` rejects
-where it is declared. With `{i64}` the rule admits it; that control waits
-on hgl-compiler#1235.
+where it is declared. With `{i64}` the rule admits it:
+`a_singleton_membership_admits_what_its_type_admits` is that control.
 
 Rules:
     GEN-7, GEN-3, TYPE-3
@@ -399,3 +399,82 @@ Status:
     agreed
 */
 fn copy_tender(q: Tender) -> Tender => copy_valid(q)
+
+/**
+An operator given where a function type is expected needs a candidate known
+from the `requires`, as a call of it does (GEN-7, entry D2). `twofold` has a
+candidate for an `i64` only, and `relayed` states nothing of `T`, so it
+rejects where it is declared, with no call of it.
+
+Rules:
+    GEN-7, GEN-5, FN-17
+
+Status:
+    agreed
+*/
+test an_operator_given_as_a_function_needs_a_candidate_from_the_requires {
+    operator twofold<T>(value: T) -> T
+    impl const fn twofold(value: i64) -> i64 => value * 2
+
+    const fn applied<T>(x: T, f: const fn(T) -> T) -> T => f(x)
+
+    const fn relayed<T>(x: T) -> T {
+        # expect-error(operator, "operator.no_candidate")
+        return applied(x, twofold)
+    }
+}
+
+/**
+A constant index of a list whose size is generic is judged in each instance
+(GEN-7, entry I5). `head` is accepted where it is declared, and so is its call
+for two entries. A `list<i64, 0>` has no entry 0, so the program rejects at
+`head(none)`. The rejection is agreed (EXPR-7); the code `list.index` is
+proposed (GEN-33).
+
+Rules:
+    GEN-7, EXPR-7, GEN-33
+
+Status:
+    proposed
+*/
+test a_constant_index_outside_the_list_of_an_instance {
+    const fn head<T, N>(xs: list<T, N>) -> T => xs[0]
+
+    const fn first_of_two() -> i64 {
+        let two: list<i64, 2> = [7, 8]
+        return head(two)
+    }
+
+    const fn first_of_none() -> i64 {
+        let none: list<i64, 0> = []
+        # expect-error(type, "list.index")
+        return head(none)
+    }
+}
+
+/**
+A `signal` has no delta, so an instance that binds `T` to one has no
+`delta<T>` (GEN-7, entry I9). `observe` is accepted where it is declared, and
+so is `observe(count)`. The program rejects at `observe(tick)`.
+
+Rules:
+    GEN-7, TYPE-16
+
+Status:
+    agreed
+*/
+test a_signal_instance_has_no_delta {
+    fn observe<T>(x: T) -> bool {
+        when modified(x) {
+            let d: result<delta<T>, error> = delta_value(x)
+            return true
+        }
+    }
+
+    fn count_observed(count: i64) -> bool => observe(count)
+
+    fn tick_observed(tick: signal) -> bool {
+        # expect-error(shape, "delta.unsupported_shape")
+        return observe(tick)
+    }
+}

@@ -5,6 +5,7 @@ import json
 import os
 import re
 import resource
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -83,7 +84,9 @@ def run(args):
             # The same relative paths and lines, with the codes the pin gives.
             cwd = Path(scratch) / "tree"
             compiler_exceptions.overlay(plan.root, cwd)
-            command[0] = str(Path(args.hgl).absolute())
+            # A bare name is looked up on PATH. A path is relative to the checkout.
+            if found := shutil.which(args.hgl):
+                command[0] = str(Path(found).absolute())
         print(f"{step}: {len(sites)} checks from {len(paths)} source files", flush=True)
         done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               encoding="utf-8", errors="replace", cwd=cwd)

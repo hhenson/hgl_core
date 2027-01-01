@@ -1,4 +1,4 @@
-"""Copy hgl/ and tests/ to DIR with the codes that the pinned compiler is known to give.
+"""Copy hgl/ and tests/ to a new DIR with the codes that the pinned compiler is known to give.
 
 The cases state the agreed codes. compiler_exceptions.json lists the rejections for
 which the pinned compiler gives another. In the copy an entry that no longer holds
@@ -33,8 +33,10 @@ def substitute(text, entry):
 
 
 def overlay(root, tree):
+    # Files left from an earlier copy would be compiled too.
+    tree.mkdir(parents=True)
     for name in ("hgl", "tests"):
-        shutil.copytree(root / name, tree / name, dirs_exist_ok=True)
+        shutil.copytree(root / name, tree / name)
     for entry in load():
         path = tree / entry["file"]
         text = path.read_bytes().decode("utf-8")

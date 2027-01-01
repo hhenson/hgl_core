@@ -80,7 +80,7 @@ export enum CmpResult {
     */
     greater,
     /**
-    The operands have no order: a number compared with a NaN, two tenors of which neither is less than or equal to the other, or two zoned datetimes that are not equal; two values typed as one abstract struct that hold different structs; two values of one concrete struct, typed as it or as its parent, whose first pair of fields that is not `equivalent` is unordered; two lists of one length, or two tuples, whose first pair of positions that is not `equivalent` is unordered; or two sets, or two dictionaries, of one size that are not equal.
+    The operands have no order: a number compared with a NaN, two tenors of which neither is less than or equal to the other, or two zoned datetimes that are not equal; two values typed as one abstract struct that hold different structs, or one generic struct with different arguments; two values of one concrete struct, typed as it or as its parent, whose first pair of fields that is not `equivalent` is unordered; two lists of one length, or two tuples, whose first pair of positions that is not `equivalent` is unordered; or two sets, or two dictionaries, of one size that are not equal.
 
     Rules:
         OPS-2, OPS-3, OPS-14, NUM-6, TEN-3

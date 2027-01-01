@@ -111,7 +111,12 @@ and leave the probe out of its subscriptions.
 | Source rejections | [Collection children](language/rejected/collection_children.hgl), [references](language/rejected/references.hgl), [generic instances](language/rejected/generic_instances.hgl), [scheduled wakes](language/rejected/scheduled_wakes.hgl), [window reads](language/rejected/window_reads.hgl), [a test's value code](language/rejected/test_value_code.hgl), [delta constructors](language/rejected/delta_constructors.hgl), [run configuration and store keys](language/rejected/run_configuration.hgl), [run placement](language/rejected/run_placement.hgl), [format strings](language/rejected/formatting.hgl), [collection conversion](language/rejected/structural_conversion.hgl), [enum conversion](language/rejected/enum_conversion.hgl), [integer and bytes conversion](language/rejected/number_bytes_conversion.hgl), [type values](language/rejected/type_values.hgl), [numeric constants](language/rejected/numeric_constants.hgl), [duration remainder](language/rejected/duration_remainder.hgl), [`+` and `-` of collections](language/rejected/collection_arithmetic.hgl), [`has`, `in_` and `remove` of collections](language/rejected/collection_operations.hgl), [operators of tuples](language/rejected/tuple_arithmetic.hgl), [`abs` of a tenor](language/rejected/absolute_value.hgl), [`sqrt` of a duration](language/rejected/square_root.hgl), [the weekday of a time](language/rejected/weekdays.hgl), [the month end of a time and of a zoned datetime](language/rejected/month_ends.hgl), [members of a date](language/rejected/date_properties.hgl), [comparison defaults](language/rejected/comparison_defaults.hgl), [literal forms](language/rejected/literal_forms.hgl), [lexical literals](language/rejected/lexical_literals.hgl), [text blocks](language/rejected/text_blocks.hgl), [an unclosed string](language/rejected/unclosed_string.hgl), [an unclosed text block](language/rejected/unclosed_text_block.hgl), [an unclosed comment](language/rejected/unclosed_comment.hgl), [declaration names](language/rejected/declaration_names.hgl), [field type names](language/rejected/field_type_names.hgl), [function parameters](language/rejected/function_parameters.hgl), [configuration parameters](language/rejected/configuration_parameters.hgl), [property clauses](language/rejected/property_clauses.hgl), [requirement operands](language/rejected/requirement_operands.hgl), [endpoint escapes](language/rejected/endpoint_escapes.hgl), [source layout](language/rejected/source_layout.hgl), [line-break forms](language/rejected/line_breaks_mixed.hgl) and [characters that begin no token](language/rejected/stray_characters.hgl) |
 | Validity, silence and invalidation | [Scalar endpoint observers](runtime/scalar_endpoints.hgl) |
 | Services | [Declarations](language/accepted/services.hgl), [qualified names](language/accepted/programs/service_alias/), [rejections](language/rejected/services.hgl), [requests](runtime/service_requests.hgl), [subscriptions](runtime/service_windows.hgl), [channels](runtime/service_channels.hgl) and [publication](runtime/service_publish.hgl) |
-| Notifications and admission | [Input activity](runtime/input_activity.hgl) and [handler order](runtime/handler_order.hgl) |
+| Notifications and admission | [Input activity](runtime/input_activity.hgl), [handler order](runtime/handler_order.hgl), [header selectors and guards](runtime/header_selectors.hgl) and [unguarded reads](language/rejected/payload_guards.hgl) |
+| What a node writes to and reads of its own result (TIME-7, TIME-9) | [Traces](runtime/own_result.hgl) and [rejections](language/rejected/own_result.hgl) |
+| A connection given as an abstract struct (TIME-9a) | [Traces](runtime/abstract_connections.hgl) and [rejections](language/rejected/abstract_connections.hgl) |
+| The nullable of a struct and its children | [Traces](runtime/nullable_children.hgl) |
+| The first child of a selection, and a store set before a run | [Starting reads](runtime/starting_reads.hgl) |
+| Where a capability stands | [Rejections](language/rejected/capabilities.hgl) |
 | Fan-in and logical time | [Graph cycles](runtime/graph_cycles.hgl) |
 | Node lifetime and shared state | [Run lifecycle](runtime/run_lifecycle.hgl), [run-wide store](runtime/run_store.hgl) and [store access in wiring and at child start](runtime/selected_child_store.hgl) |
 | Lifted values, fields and collection updates | [Lifted inputs](runtime/lifted_inputs.hgl) and [collection ticks](runtime/collection_ticks.hgl) |
@@ -221,9 +226,9 @@ A case states the agreed code, also where the pinned compiler gives another.
 `scripts/compiler_exceptions.json` lists each such rejection with the code the
 pinned compiler gives and the issue that ends it. The release steps put the
 listed codes into a copy of `hgl/` and `tests/` and run the packs there, as
-`python3 -B scripts/compiler_exceptions.py DIR` writes it. An entry that no
-longer holds fails its case: take it off the list. A plain `hgl test` in the
-checkout reads no list and reports these cases as failed.
+`python3 -B scripts/compiler_exceptions.py DIR` writes it to a new directory. An
+entry that no longer holds fails its case: take it off the list. A plain
+`hgl test` in the checkout reads no list and reports these cases as failed.
 
 ## Real-time tier
 
