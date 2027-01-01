@@ -1,0 +1,237 @@
+module conformance.runtime part header_selectors
+
+# TIME-3, TIME-4: what the header of a `when` subscribes to and requires, and
+# which guards admit a read in its body. In each trace `a` publishes 1.0,
+# nothing and 3.0, and `b` nothing, 10.0 and 20.0.
+
+fn default_total(a: f64, b: f64) -> f64 {
+    when { return a + b }
+}
+
+fn named_total(a: f64, b: f64) -> f64 {
+    when modified(a, b) && valid(a, b) { return a + b }
+}
+
+fn total_on_a(a: f64, b: f64) -> f64 {
+    when modified(a) { return a + b }
+}
+
+/**
+Without a validity selector every input must be valid, whichever wakes the node.
+`modified(a)` takes `b` away as a wake source and leaves it required.
+
+Rules:
+    TIME-3
+
+Status:
+    agreed
+*/
+test the_default_admission_requires_every_input {
+    assert eval default_total(a: [1.0, _, 3.0], b: [_, 10.0, 20.0]) == [_, 11.0, 23.0]
+    assert eval named_total(a: [1.0, _, 3.0], b: [_, 10.0, 20.0]) == [_, 11.0, 23.0]
+    assert eval total_on_a(a: [1.0, _, 3.0], b: [_, 10.0, 20.0]) == [_, _, 23.0]
+}
+
+fn while_first_valid(a: f64, b: f64) -> f64 {
+    when valid(a) { return a }
+}
+
+fn first_entry(args: ...f64) -> f64 {
+    when valid(args[0]) { return args[0] }
+}
+
+fn on_first_alone(a: f64, b: f64) -> f64 {
+    when modified(a) && valid([]) { return a }
+}
+
+/**
+`valid` of an input by its name requires that input alone and keeps the default subscription.
+An entry of a pack of inputs is an input. `modified(a) && valid([])` requires
+nothing, subscribes to `a` alone, and guards the read of `a`.
+
+Rules:
+    TIME-3, TIME-4
+
+Status:
+    agreed
+*/
+test a_named_validity_selector_requires_that_input_alone {
+    assert eval while_first_valid(a: [1.0, _, 3.0], b: [_, 10.0, 20.0]) == [1.0, 1.0, 3.0]
+    assert eval first_entry([1.0, _, 3.0], [_, 10.0, 20.0]) == [1.0, 1.0, 3.0]
+    assert eval on_first_alone(a: [1.0, _, 3.0], b: [_, 10.0, 20.0]) == [1.0, _, 3.0]
+}
+
+fn pair_total_or_zero(a: f64, b: f64) -> f64 {
+    when valid([]) {
+        if valid(a) && valid(b) { return a + b }
+        return 0.0
+    }
+}
+
+fn total_so_far(a: f64, b: f64) -> f64 {
+    inject out
+    when !valid(out) { return a + b }
+    when valid(out) { return out + a + b }
+}
+
+/**
+`valid([])` requires no input, and `valid(out)` names none, so the default stands beside it.
+The running total waits for both inputs. Its two headers choose the handler
+by whether the result holds a value.
+
+Rules:
+    TIME-3, TIME-4
+
+Status:
+    agreed
+*/
+test validity_of_out_is_a_condition_and_no_selector {
+    assert eval pair_total_or_zero(a: [1.0, _, 3.0], b: [_, 10.0, 20.0]) == [0.0, 11.0, 23.0]
+    assert eval total_so_far(a: [1.0, _, 3.0], b: [_, 10.0, 20.0]) == [_, 11.0, 34.0]
+}
+
+fn sample_held(a: f64, const every: duration) -> f64 {
+    inject scheduler
+    start { schedule(scheduler, every) }
+    when modified([]) && valid([]) {
+        schedule(scheduler, every)
+        if valid(a) { return a }
+    }
+}
+
+fn repeat_later(a: f64, const after: duration) -> f64 {
+    inject scheduler
+    when modified(a) { schedule(scheduler, after) }
+    when modified([]) { return a }
+}
+
+/**
+A handler of an empty selection runs at the wakes of the scheduler and at no input.
+The sampler publishes nothing at 1us, where `a` is not valid, and still asks
+for its next wake. At 3us it publishes the 5.0 that arrives with the wake.
+
+Rules:
+    TIME-3, TIME-8
+
+Status:
+    agreed
+*/
+test an_empty_selection_samples_at_each_wake {
+    assert eval{length: 5us} sample_held(a: [_, _, 4.0, 5.0], every: 1us) ==
+        [_, _, 4.0, 5.0, 5.0]
+    assert eval repeat_later(a: [1.0, _, _, _, 2.0], after: 2us) ==
+        [_, _, 1.0, _, _, _, 2.0]
+}
+
+fn sample_by_scheduler(price: f64, const every: duration) -> f64 {
+    state last: f64 = 0.0
+    inject scheduler
+    start { schedule(scheduler, every) }
+    when modified(price) && valid(price) { last = price }
+    when scheduled() {
+        schedule(scheduler, every)
+        return last
+    }
+}
+
+fn sample_by_alarm(price: f64, const every: duration) -> f64 {
+    state last: f64 = 0.0
+    inject alarm
+    start { schedule(alarm, every) }
+    when modified(price) && valid(price) { last = price }
+    when scheduled() {
+        schedule(alarm, every)
+        return last
+    }
+}
+
+/**
+`scheduled()` holds at a due scheduler wake that lands with an input, and not at an alarm there.
+The first wake is due at 10us. Where the price publishes then, the scheduled
+handler gives the new price, and the alarm gives nothing and asks for no
+more. Where no price has published, the handler runs all the same: a header
+that is `scheduled()` alone requires no input to be valid.
+
+Rules:
+    TIME-9, TIME-3, TIME-11
+
+Status:
+    agreed
+*/
+test a_wake_that_lands_with_an_input_is_the_schedulers_and_not_the_alarms {
+    assert eval{length: 25us} sample_by_scheduler(price: [4us: 10.0, 10us: 11.0], every: 10us) ==
+        [10us: 11.0, 20us: 11.0]
+    assert eval{length: 25us} sample_by_scheduler(price: [15us: 11.0], every: 10us) ==
+        [10us: 0.0, 20us: 11.0]
+    assert eval{length: 25us} sample_by_alarm(price: [4us: 10.0, 10us: 11.0], every: 10us) == []
+}
+
+fn guarded_on_both_paths(quote: f64, retail: bool) -> f64 {
+    when valid(retail) {
+        if retail {
+            if !valid(quote) { return 0.0 }
+        } else {
+            if !valid(quote) { return -1.0 }
+        }
+        return quote
+    }
+}
+
+fn second_guarded_two_ways(parts: list<f64, 2>, strict: bool) -> f64 {
+    when valid(strict) {
+        if strict {
+            if !all_valid(parts) { return 0.0 }
+        } else {
+            if !valid(parts[1]) { return -1.0 }
+        }
+        return parts[1]
+    }
+}
+
+fn guarded_by_name_and_by_path(parts: list<f64, 2>) -> f64 {
+    when {
+        let entry = parts[1]
+        if valid(parts[1]) { return entry }
+        let first = parts[0]
+        if valid(first) { return parts[0] }
+        return 0.0
+    }
+}
+
+fn guarded_from_the_end(parts: list<f64, 2>) -> f64 {
+    when {
+        if valid(parts[1]) { return parts[-1] }
+        return 0.0
+    }
+}
+
+/**
+A guard holds where paths meet when each path has passed one, and by any name of the endpoint.
+The two paths of `second_guarded_two_ways` guard one read by different
+tests. A `let` that holds an endpoint and the path it was given name the
+same one, and so does `parts[-1]` of a list of two.
+
+Rules:
+    TIME-4, TIME-1, ERR-14
+
+Status:
+    agreed
+*/
+test guards_meet_and_follow_the_endpoint {
+    assert eval guarded_on_both_paths(quote: [_, _, 5.0], retail: [true, false, _]) ==
+        [0.0, -1.0, 5.0]
+    assert eval second_guarded_two_ways(
+        parts: [delta<list<f64, 2>>(updated: {0: 1.0}), delta<list<f64, 2>>(updated: {1: 2.0})],
+        strict: [true, _],
+    ) == [0.0, 2.0]
+    assert eval second_guarded_two_ways(
+        parts: [delta<list<f64, 2>>(updated: {0: 1.0}), delta<list<f64, 2>>(updated: {1: 2.0})],
+        strict: [false, _],
+    ) == [-1.0, 2.0]
+    assert eval guarded_by_name_and_by_path(
+        parts: [delta<list<f64, 2>>(updated: {0: 1.0}), delta<list<f64, 2>>(updated: {1: 2.0})],
+    ) == [1.0, 2.0]
+    assert eval guarded_from_the_end(
+        parts: [delta<list<f64, 2>>(updated: {0: 1.0}), delta<list<f64, 2>>(updated: {1: 2.0})],
+    ) == [0.0, 2.0]
+}

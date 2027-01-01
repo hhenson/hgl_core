@@ -3492,7 +3492,7 @@ other candidates. A call with no matching candidate rejects.
 
 | From | To |
 | --- | --- |
-| `i64` | `f64`, `bool`, `str`, `bytes`, an enum, `datetime` |
+| `i64` | `f64`, `bool`, `str`, `bytes`, an enum. Proposed (OPS-18): `datetime` |
 | An enum | `i64`, `str` |
 | `f64` | `i64`, `bool`, `str` |
 | `bool` | `i64`, `f64`, `str` |
@@ -3520,10 +3520,10 @@ the table under `Returns:` reads as the type asked for; bytes that are
 not well-formed UTF-8; bytes converted to `i64` with no octets, more
 than 8 octets, or 8 unsigned octets holding more than an `i64` does; an
 `i64` converted to `bytes` with a `size` outside 1 to 8, a number too
-large for `size`, or one below zero without `signed`; an `i64` converted
-to a `datetime` outside the years 1 to 9999, or with a `unit` that is not
-above zero. Proposed (OPS-7):
+large for `size`, or one below zero without `signed`. Proposed (OPS-7):
 an integer that is no member's number fails its conversion to an enum.
+Proposed (OPS-18): an `i64` fails its conversion to a `datetime` outside
+the years 1 to 9999, or with a `unit` that is not above zero.
 
 `bytes` to `i64` reads raw octets, not decimal digits:
 `convert<i64>(convert<bytes>("42"), invalid: .fail)` is `13362`, not
@@ -3725,12 +3725,22 @@ Examples:
 
     assert convert<datetime>(@2026-03-01) == @2026-03-01T00:00:00Z
     assert convert<date>(@2026-03-01T23:59:59Z) == @2026-03-01
+    let london = @2026-09-03T00:30+01:00[Europe/London]
+    assert convert<date>(london) == @2026-09-03
+    assert convert<civil_datetime>(london) == @2026-09-03T00:30
+    assert convert<date>(@2026-09-03T09:30) == @2026-09-03
+
+    assert convert<str>(@2026-09-03) == "2026-09-03"
+    assert convert<str>(@09:30) == "09:30:00"
     assert convert<str>(@2026-09-03T09:30+01:00) == "2026-09-03T08:30:00Z"
+    assert convert<str>(@2026-09-03T09:30) == "2026-09-03T09:30:00"
+    assert convert<str>(90m) == "1h30m"
+    assert convert<date>("2026-09-03", invalid: .fail) == @2026-09-03
+    assert is_err(convert<date>("2026-02-29"))
     assert convert<datetime>("2026-09-03T09:30+01:00", invalid: .fail) == @2026-09-03T08:30Z
     assert is_err(convert<datetime>("2026-09-03T09:30"))
     assert convert<civil_datetime>("2026-09-03T09:30", invalid: .fail) == @2026-09-03T09:30
     assert convert<duration>("1h30m", invalid: .fail) == 90m
-    assert convert<datetime>{unit: 1s, invalid: .fail}(1788427800) == @2026-09-03T09:30Z
     assert convert<str>(18M) == "1Y6M"
     assert convert<str>(1M - 1D) == "1M-1D"
 
@@ -3765,6 +3775,13 @@ Examples:
 
     assert is_err(convert<Stream>(2))
     assert raises("convert.invalid") { convert<Stream>(2, invalid: .fail) }
+    ~~~
+
+    Proposed (OPS-18): an `i64` is a count of `unit` from 1970 in UTC.
+
+    ~~~hgl
+    assert convert<datetime>{unit: 1s, invalid: .fail}(1788427800) == @2026-09-03T09:30Z
+    assert is_err(convert<datetime>{unit: 1s}(1788427800000))
     ~~~
 
 Rules:

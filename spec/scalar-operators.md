@@ -131,13 +131,13 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   an infinity, or outside `i64` once rounded; text that is not what the
   third table reads as the type asked for; bytes that are not well-formed
   UTF-8; bytes converted to `i64` with no octets, more than 8 octets, or 8
-  unsigned octets holding more than an `i64` does; an `i64` converted to a
-  `datetime` as OPS-18 says; an `i64` converted to
+  unsigned octets holding more than an `i64` does; an `i64` converted to
   `bytes` with a `size` outside 1 to 8, a number too large for `size`, or
   one below zero without `signed`. The message of a failed conversion
   between an `i64` and `bytes` says which of these it is, with what is at
   fault: the count of the octets, the `size`, or the number. Proposed: an
-  `i64` that is no member's number fails its conversion to an enum. Its
+  `i64` that is no member's number fails its conversion to an enum. Proposed:
+  an `i64` fails its conversion to a `datetime` as OPS-18 says. A conversion's
   error policy is checked wherever it can be: the conversion then returns
   `result<T, error>`, and a failure is an Err, ordinary result data
   (NUM-10). A policy under which a failure escapes instead is an option.
@@ -156,8 +156,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   (`argument.unknown`), and never given a connection
   (`connection.as_constant`). `size` has no default, so
   `convert<bytes>(258)` rejects with `operator.no_candidate`. Proposed:
-  `unit`, of an `i64` to a `datetime`, is as `size` is in both (OPS-18). A conversion
-  that cannot fail returns T.
+  `unit`, of an `i64` to a `datetime`, is a configuration parameter with no
+  default too (OPS-18). A conversion that cannot fail returns T.
 - **OPS-9.** Same-type temporal addition and subtraction may select an
   `invalid: .identity`, a const generic `InvalidInputPolicy` whose member is
   `identity`. Addition requires a value `add_(T, T) -> T`;
@@ -478,10 +478,14 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   1. **Written.** `convert<str>` of a `date`, a `time`, a `datetime`, a
      `civil_datetime` or a `duration` gives the text of FMT-5.
   2. **Read.** Text is read as the literal of the type asked for, without its
-     `@` (the language's LEX-11, LEX-13, LEX-19), and a `duration` after one
-     optional `-`. It is all of the text. So what `convert<str>` writes reads
-     back as the same value. Text that is no such literal fails (OPS-7), as does
-     one whose instant is outside the years 1 to 9999 in UTC.
+     `@` (the language's LEX-11 to LEX-13, LEX-19), and a `duration` after one
+     optional `-`. It is all of the text. Text that is no such literal fails
+     (OPS-7), as does one whose instant is outside the years 1 to 9999 in UTC.
+     One form is read that no literal has: a `zoned_datetime`'s offset with
+     seconds that are not zero, `-04:56:02`, as its text gives one (the
+     language's TYPE-2). It is checked against the zone as any written offset
+     is. So what `convert<str>` writes reads back as the same value, for every
+     type here.
   3. **An offset decides.** A date and time with an offset is a `datetime`, one
      with none a `civil_datetime`. Each fails to read as the other: text with no
      offset names no instant, and no offset is assumed.
@@ -525,7 +529,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 
 | `convert` from | To |
 | --- | --- |
-| `i64` | `f64`, `bool`, `str`, `bytes`, an enum, `datetime` (OPS-18) |
+| `i64` | `f64`, `bool`, `str`, `bytes`, an enum. Proposed: `datetime` (OPS-18) |
 | `f64` | `i64`, `bool`, `str` |
 | `bool` | `i64`, `f64`, `str` |
 | `str` | `i64`, `f64`, `bool`, `bytes`, `date`, `datetime`, `civil_datetime`, `duration` |
@@ -908,7 +912,7 @@ Text and times (OPS-18), with each conversion under `invalid: .fail`:
 | `convert<duration>("-1.5s")` | `-1500ms` |
 | `convert<date>(@2026-09-03T00:30+01:00[Europe/London])` | `@2026-09-03` |
 | `convert<date>(@2026-09-03T00:30+01:00)` | `@2026-09-02`, in UTC |
-| `convert<datetime>{unit: 1s}(1788427800)` | `@2026-09-03T09:30Z` |
+| `convert<datetime>{unit: 1s}(1788427800)` | Proposed: `@2026-09-03T09:30Z` |
 
 The conversions of OPS-18 that `hgl/` does not declare yet (hgl_core#1046):
 
