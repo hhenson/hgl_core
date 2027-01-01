@@ -48,7 +48,8 @@ examples write traces as the language's TST-5 to TST-9 say.
   The [replay cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/one_field.hgl)
   compare errors from separate captures in one run. The original
   nodes differ, and the failures can occur at the same time or at
-  different times.
+  different times. Two errors of one capture keep their original times,
+  whether or not they name the same node.
 - **CEVAL-2.** Each temporal input of type T has a replay list, a
   `list<tuple<datetime, delta<T>>>` of its present publications. Each tuple
   holds the absolute evaluation time and the publication's delta. Times
