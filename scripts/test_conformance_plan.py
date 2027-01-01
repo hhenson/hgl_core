@@ -12,7 +12,8 @@ from pathlib import Path
 import check_run_output as streams
 import plan_changes
 import run_conformance
-from conformance_plan import CORE, CPP, REJECT, STEPS, Plan, Site, compare, definitions
+from conformance_plan import (CORE, CPP, REJECT, SIGNS, STEPS, Plan, Site, compare, definitions,
+                              references)
 from run_conformance import check_gaps, check_report
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -101,6 +102,65 @@ integration_test opt_in { assert true }
         self.assertIn(Path("tests/conformance/runtime/unused_nodes.hgl"), selected)
         self.assertTrue(p.expand({"core"}) <= selected)
         self.assertFalse(p.expand({"conformance.language.accepted"}) & selected)
+
+    def test_signs_and_private_helpers(self):
+        p = self.plan
+        for source, old, new, test in [
+            ("hgl/native/indexing.hgl", "container: bytes", "container: str", "tests/hgraph/byte_index.hgl"),
+            ("hgl/core/collections.hgl", "held[member] = false\n    return", "return",
+             "tests/core_conformance/collection_arithmetic.hgl"),
+            ("hgl/core/formatting.hgl", "given = given + 1", "given = given + 2",
+             "tests/core_conformance/debug_print_format_candidate.hgl"),
+        ]:
+            text = (ROOT / source).read_text(encoding="utf-8")
+            self.assertIn(old, text)
+            with self.subTest(source):
+                self.assertIn(Path(test), p.select([("M", source, text.replace(old, new, 1))]))
+
+    def test_every_core_sign_is_known(self):
+        known = {"in_"}.union(*SIGNS.values())
+        declared = {name for group, text in self.plan.sources.values() if group == "core"
+                    for name, body in definitions(text)
+                    if body.startswith("export operator") and name.endswith("_")}
+        self.assertIn("getitem_", declared)
+        self.assertEqual(declared - known, set())
+
+    def test_references(self):
+        for code, name in [("x[k]", "getitem_"), ("a + b", "add_"), ("a - b", "sub_"), ("-a", "neg_"),
+                           ("a <=> b", "compare_"), ("a < b", "lt_"), ("a in b", "in_"),
+                           ("a && b && c", "all_"), ("x.name", "getattr_")]:
+            self.assertIn(name, references(code))
+        self.assertEqual(references('label("a + b") # c - d'), {"label"})
+
+    def test_private_helper_selects_only_its_users(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            self.add_stream_case(root)
+            core = root / "hgl/core/label.hgl"
+            core.parent.mkdir(parents=True)
+            text = """module core part labels
+const fn inner() -> i64 => 2
+const fn middle() -> i64 => inner()
+export const fn outer() -> i64 => middle()
+export const fn other() -> i64 => 3
+"""
+            core.write_text(text)
+            base = root / "tests/conformance/language/accepted/programs"
+            for name in ("outer", "other"):
+                folder = base / name
+                folder.mkdir(parents=True)
+                (folder / "case.hgl").write_text(f"""module sample.{name}_case
+/**
+Examples:
+    ~~~hgl
+    assert {name}() == 2
+    ~~~
+*/
+const value: i64 = 1
+""")
+            selected = Plan(root).select([("M", "hgl/core/label.hgl", text.replace("=> 2", "=> 1"))])
+            self.assertIn((base / "outer/case.hgl").relative_to(root), selected)
+            self.assertNotIn((base / "other/case.hgl").relative_to(root), selected)
 
     def test_historical_modules(self):
         source = 'MODULE_SUITES = {"retired": "core_conformance"}\nraise AssertionError'

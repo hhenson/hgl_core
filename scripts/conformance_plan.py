@@ -14,6 +14,15 @@ CPP = "conformance-cpp"
 CORE = "core-conformance-cpp"
 STEPS = (REJECT, CPP, CORE)
 HGRAPH = Path("tests/hgraph")
+# EXPR-18 to EXPR-21 and EXPR-33: a sign calls its identity without naming it.
+# Signs match as plain text, so `list<T>` counts as `<`: that only selects more.
+SIGNS = {
+    "+": ("add_", "iadd_"), "-": ("sub_", "isub_", "neg_"), "*": ("mul_", "imul_"),
+    "/": ("div_", "idiv_"), "//": ("floordiv_", "ifloordiv_"), "%": ("mod_", "imod_"),
+    "==": ("eq_",), "!=": ("ne_",), "<": ("lt_",), "<=": ("le_",), ">": ("gt_",), ">=": ("ge_",),
+    "<=>": ("compare_",), "&&": ("and_", "all_"), "||": ("or_", "any_"), "!": ("not_",),
+    "[": ("getitem_", "setitem_"), ".": ("getattr_", "setattr_"), "{": ("make_set_", "make_dict_"),
+}
 
 
 class Site(NamedTuple):
@@ -54,8 +63,16 @@ def definitions(body):
     return Counter((d.name, body[d.start:d.end]) for d in mapping.declarations(body, clean))
 
 
-def identifiers(text):
-    return set(re.findall(r"\w+", mapping.blank_noncode(text)))
+def references(text):
+    """The names that code uses, with the identities its signs call."""
+    code = mapping.blank_noncode(text)
+    names = set(re.findall(r"\w+", code))
+    if "in" in names:
+        names.add("in_")
+    for sign, identities in SIGNS.items():
+        if sign in code:
+            names.update(identities)
+    return names
 
 
 def examples(path, text, overloads):
@@ -153,7 +170,7 @@ class Plan:
                 continue
             for site, body in examples(path, text, overloads):
                 self.sites.append(site)
-                self.example_names.setdefault(path, set()).update(identifiers(body))
+                self.example_names.setdefault(path, set()).update(references(body))
 
         self.outputs = streams.load_expectations(root / streams.EXPECTATIONS)
         wanted = {case.name for case in self.outputs}
@@ -186,6 +203,15 @@ class Plan:
     def expand(self, groups):
         return {p for p, (group, _) in self.sources.items() if group in groups}
 
+    def core_users(self, names):
+        """Add each core declaration that uses one of the names, directly or through others."""
+        names = set(names)
+        uses = [(name, references(body)) for group, text in self.sources.values() if group == "core"
+                for name, body in definitions(text)]
+        while found := {name for name, used in uses if name not in names and not names.isdisjoint(used)}:
+            names |= found
+        return names
+
     def select(self, changes):
         """A/M paths with old text for modified core and stream inputs. None means full."""
         if changes is None:
@@ -214,15 +240,16 @@ class Plan:
                     groups.update(self.sources[s.path][0] for s in self.sites
                                   if s.kind == "rejection")
                     # Compare overloads as a multiset, including removed names.
-                    # A reference anywhere in a companion selects its group.
+                    # A reference anywhere in a companion selects its group, also
+                    # one to a core declaration that uses a changed one.
                     before, after = definitions(old or ""), definitions(text)
-                    names = {"core"}
-                    names.update(name for name, _ in (before - after) + (after - before))
+                    names = self.core_users(name for name, _ in (before - after) + (after - before))
+                    names.add("core")
                     for source, (candidate, body) in self.sources.items():
                         if candidate in groups:
                             continue
                         if (not names.isdisjoint(self.example_names.get(source, ()))
-                                or not names.isdisjoint(identifiers(body))):
+                                or not names.isdisjoint(references(body))):
                             groups.add(candidate)
             else:
                 return set(self.sources)

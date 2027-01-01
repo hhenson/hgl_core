@@ -1,7 +1,5 @@
 # How the unit `repository` of hgl_core, the whole repository, is built on hgl-ai v3
 # (file.builder.recipe.v1). tests.toml has the steps that run the built compiler.
-# v2 does not read this file: its recipe is recipes/hgl_core.toml. Written from that
-# recipe's active revision 808443. Until v3 replaces v2, a change there comes here too.
 #
 # Keep the compiler's paths in sync with all consumers in tests.toml. A step cannot
 # declare a dependency on a step in the other file.
@@ -137,9 +135,7 @@ name = "compiler"
 # scripts/. It does not run hgl.
 #   hgl.tar  hgl/, the compiler, its list of unsupported cases and test helpers
 #   sdk.tar  the hgraph SDK of the compiler's tag
-# v2 keeps the compiler by its pin under $XDG_CACHE_HOME. A v3 step cannot write there,
-# so each build compiles it, as v2's macOS builds do. It needs no `flock`, which v2's step
-# takes for that cache and macOS does not have.
+# A step cannot write under $XDG_CACHE_HOME, so each build compiles the compiler.
 run = '''
 set -eu
 git_local() {
@@ -177,7 +173,7 @@ cp -R "$sdk" "$t/sdk"
 chmod -R u+w "$t/sdk"
 
 # The tester starts packed programs without a shell, so what needs one is a program here.
-# `printf` writes them: in v3's builder on macOS sh cannot make the file that a here document needs.
+# `printf` writes them: in the builder on macOS sh cannot make the file that a here document needs.
 printf '%s\n' '#!/bin/sh
 # Runs a command from the root of the pack with the packed SDK.
 set -eu
