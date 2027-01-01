@@ -73,7 +73,8 @@ Core owns numerical domains, public configuration, results, and errors.
   Tolerances must be finite and nonnegative. Configured `!=` is the complement
   under the same options. An invalid tolerance, negative or not finite, is
   an HGL error with code `numeric.invalid_tolerance`, under the ordinary
-  phase rules.
+  phase rules. Two values that hold numbers take the same options, for each
+  pair of numbers inside ([OPS-18](scalar-operators.md)).
 
 ```text
 abs(a - b) <= max(abs_tolerance,
@@ -126,10 +127,10 @@ abs(a - b) <= max(abs_tolerance,
   failure, and in a `when` the node fails. A returned Err alone
   cannot satisfy an escaping-error assertion.
 - **NUM-11.** `abs` and `rel` are configuration parameters of the numeric
-  candidates of `eq_` and `ne_` (the language's FN-18), each an `f64`. They
-  are written in the braces of either spelling, `a =={abs: 0.01} b` and
-  `eq_{abs: 0.01}(a, b)`, and a named argument in the parentheses does not
-  name one. In temporal composition they bind during graph construction,
+  candidates of `eq_` and `ne_`, and of those of OPS-18 (the language's
+  FN-18), each an `f64`. They are written in the braces of either spelling,
+  `a =={abs: 0.01} b` and `eq_{abs: 0.01}(a, b)`, and a named argument in the
+  parentheses does not name one. In temporal composition they bind during graph construction,
   and a connection given to one rejects (`connection.as_constant`); in a
   value function or runtime hook they are values for the current
   invocation. They create no temporal dependency (the language's EXPR-14).
