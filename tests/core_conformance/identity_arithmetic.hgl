@@ -363,6 +363,10 @@ test identity_arithmetic_of_other_whole_values {
         [ok(IdentityPair(x: 1, y: 2)), err(error(message: "no quote", code: "convert.invalid"))]
 }
 
+enum AtomicPrice { bid, ask }
+
+impl const fn neg_(value: set<AtomicPrice>) -> set<AtomicPrice> => value
+
 /**
 A bracketed literal beside a set is read as that set's type, so the two
 operands have one type. The literal is always valid: it is the result alone
@@ -378,9 +382,16 @@ test identity_arithmetic_reads_a_literal_as_a_set {
     fn set_plus_literal(members: set<i64>) -> set<i64> => members +{invalid: .identity} [1]
     fn literal_plus_set(members: set<i64>) -> set<i64> => [1] +{invalid: .identity} members
 
+    fn set_less_literal(members: set<AtomicPrice>) -> set<AtomicPrice> =>
+        members -{invalid: .identity} [AtomicPrice.bid]
+
     let change = delta<set<i64>>(added: {2,})
     assert eval set_plus_literal(members: [_, {2,}]) == [{1,}, change]
     assert eval literal_plus_set(members: [_, {2,}]) == [{1,}, change]
+    assert eval set_less_literal(members: [_, {AtomicPrice.ask,}]) == [
+        {AtomicPrice.bid,},
+        delta<set<AtomicPrice>>(added: {AtomicPrice.ask,}, removed: {AtomicPrice.bid,}),
+    ]
 }
 
 fn nullable_total(lhs: i64?, rhs: i64?) -> i64? => lhs +{invalid: .identity} rhs
@@ -566,10 +577,14 @@ test identity_arithmetic_of_atomic_structs {
 fn atomic_list_sum(lhs: atomic<list<str>>, rhs: atomic<list<str>>) -> atomic<list<str>> =>
     lhs +{invalid: .identity} rhs
 
-enum AtomicPrice { bid, ask }
-
 impl const fn sub_(lhs: list<AtomicPrice>, rhs: list<AtomicPrice>) -> list<AtomicPrice> => lhs
 impl const fn neg_(value: list<AtomicPrice>) -> list<AtomicPrice> => value
+
+fn list_less_literal(prices: list<AtomicPrice>) -> list<AtomicPrice> =>
+    prices -{invalid: .identity} [AtomicPrice.ask]
+
+fn growing_difference(lhs: list<AtomicPrice>, rhs: list<AtomicPrice>) -> list<AtomicPrice> =>
+    lhs -{invalid: .identity} rhs
 
 fn atomic_list_difference(
     lhs: atomic<list<AtomicPrice>>, rhs: atomic<list<AtomicPrice>>,
@@ -605,6 +620,9 @@ fn atomic_list_plus_literal(prices: atomic<list<f64>>) -> atomic<list<f64>> =>
     prices +{invalid: .identity} [1]
 fn literal_plus_atomic_list(prices: atomic<list<f64>>) -> atomic<list<f64>> =>
     [1] +{invalid: .identity} prices
+fn atomic_list_less_literal(prices: atomic<list<AtomicPrice>>) -> atomic<list<AtomicPrice>> =>
+    prices -{invalid: .identity} [AtomicPrice.ask]
+
 /**
 A literal beside an `atomic` operand takes that operand's type, as it does
 beside a list, so its integers are `f64` here. The literal is always valid: it
@@ -622,6 +640,8 @@ Status:
 test identity_arithmetic_reads_a_literal_beside_an_atomic {
     assert eval atomic_list_plus_literal(prices: [_, [2.5]]) == [[1.0], [2.5, 1.0]]
     assert eval literal_plus_atomic_list(prices: [_, [2.5]]) == [[1.0], [1.0, 2.5]]
+    assert eval atomic_list_less_literal(prices: [_, [AtomicPrice.bid]]) ==
+        [[AtomicPrice.ask], [AtomicPrice.bid]]
 }
 
 # An `atomic<T?>` is taken whole too, and its null gives way. These graphs are
@@ -651,6 +671,12 @@ test identity_arithmetic_fails_for_a_growing_list_with_a_gap {
     assert eval growing_sum(lhs: [[1], _], rhs: [_, [9]]) == [[1], [1, 9]]
     assert raises("value.unset_read") {
         eval growing_sum(lhs: [[1], delta<list<i64>>(updated: {2: 3})], rhs: [[9], _])
+    }
+    assert raises("value.unset_read") {
+        eval growing_difference(
+            lhs: [[AtomicPrice.bid], delta<list<AtomicPrice>>(updated: {2: AtomicPrice.ask})],
+            rhs: [[AtomicPrice.ask], _],
+        )
     }
 }
 
@@ -719,6 +745,16 @@ test identity_arithmetic_leaves_out_a_growing_list_that_shrinks_to_a_gap {
         lhs: [[9], _, _],
         rhs: [delta<list<i64>>(updated: {1: 3}), delta<list<i64>>(size_modified: 1), _],
         before: [[0], _, _], on: [false, _, true]) == [[0], _, [9]]
+    fn late_difference(
+        lhs: list<AtomicPrice>, rhs: list<AtomicPrice>, before: list<AtomicPrice>, on: bool,
+    ) -> list<AtomicPrice> =>
+        if on { growing_difference(lhs, rhs) } else { before }
+
+    assert eval late_difference(
+        lhs: [delta<list<AtomicPrice>>(updated: {1: AtomicPrice.bid}),
+              delta<list<AtomicPrice>>(size_modified: 1), _],
+        rhs: [[AtomicPrice.ask], _, _], before: [[AtomicPrice.bid], _, _], on: [false, _, true],
+    ) == [[AtomicPrice.bid], _, [AtomicPrice.ask]]
     assert raises("value.unset_read") {
         eval late_sum(
             lhs: [delta<list<i64>>(updated: {1: 3}), _, _],
@@ -752,6 +788,10 @@ test identity_arithmetic_combines_an_operand_that_becomes_empty {
     assert eval prices_total(
         lhs: [[BookSide.bid], _],
         rhs: [[BookSide.ask], delta<list<BookSide>>(size_modified: 0)]) == [[BookSide.ask], []]
+    assert eval growing_difference(
+        lhs: [[AtomicPrice.bid], delta<list<AtomicPrice>>(size_modified: 0)],
+        rhs: [[AtomicPrice.ask], _],
+    ) == [[AtomicPrice.bid], []]
     assert eval book_total(
         lhs: [[BookSide.bid: 9.0], _],
         rhs: [[BookSide.ask: 7.0], delta<dict<BookSide, f64>>(removed: {BookSide.ask,})],

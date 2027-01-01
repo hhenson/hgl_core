@@ -107,8 +107,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   `i64` binding needs conversion there (EXPR-5). Contextual typing,
   widening and reading an argument as its parameter requires are
   distinct from conversion (GEN-5d).
-- **OPS-5.** `&&`, `||`, and `!` take bools. A number or a string has no
-  truth value. Three or more operands joined by `&&` alone with no
+- **OPS-5.** Core's candidates of `&&`, `||`, and `!` take bools. A number
+  or a string has no truth value. Three or more operands joined by `&&` alone with no
   intervening parentheses call `all_`, and those joined by `||` alone
   call `any_`. Core's candidates apply `and_` or `or_` from left to right.
   In value and runtime code a symbol short-circuits, a chain as well as
@@ -116,8 +116,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   order (EXPR-2, EXPR-6, EXPR-20). A link that carries a configuration
   is a call of its own: it joins no chain, and evaluates both its
   operands (EXPR-20). Core's Boolean candidates have no options. A
-  configured link needs a matching candidate for a type declared in
-  the implementing library or project (hgl_spec#708).
+  configured link takes the operand types of the selected candidate
+  (GEN-5). For these core operators the implementing library or project
+  must declare a type named by the candidate (hgl_spec#708).
 - **OPS-6.** Core's conversions yield what the third table below says.
   The text of a number is all of the text: nothing stands before or
   after it, a space among them. The text a number converts to converts back
@@ -182,8 +183,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   added whole. Without the option, a null part gives null (OPS-15). In value
   code a null whole operand is then read as an `i64` and fails with
   `value.null`. In a graph a connection of `i64?` is not read as one of `i64`
-  (the language's ERR-12), and the call rejects (`operator.no_candidate`). A `+`
-  that the program declares for `i64?` is used in both.
+  (the language's ERR-12), and the call rejects (`operator.no_candidate`). For a
+  program-owned type `Quote`, an eligible plain `+` taking two `Quote?`
+  operands can be selected in value code and in a graph.
 
   **A type with its own operator.** `a +{invalid: .identity} b` is matched to
   a declaration like any other call. If the type declares a `+` that takes the
@@ -421,10 +423,12 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   language's GEN-16). Of a part of type `T?` each requires the operator of `T`,
   since a requirement reads no `T?` as its `T` (GEN-16c). So `/` rejects for a
   struct with an `i64` field, as it gives an `f64`, and `*` rejects for one with
-  a list field (`operator.no_candidate`). The program then declares the operator
-  for that part's type, for its `T` where the part is a `T?`, or for the whole
-  type. One declared for the whole type is more specific than core's and is the
-  one selected (the language's GEN-5).
+  a list field (`operator.no_candidate`). A program can supply a candidate
+  for the part if it owns a type in the candidate's signature. For a part
+  of type `T?`, core asks for the operation on `T`. For core-only part
+  types, a program can supply a candidate for the whole struct it declares.
+  An eligible, more specific candidate for the whole type is selected
+  (the language's GEN-5).
   A part of type `T?` that is null in either operand is null in the result, and
   unary `-` of a null part is null. The operator of `T` is never given the null,
   and the program need declare none for `T?`. Proposed: one that it does declare
