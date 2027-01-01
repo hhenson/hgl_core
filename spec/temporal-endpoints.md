@@ -1,7 +1,7 @@
 # Scalar temporal endpoint observations
 
 Status: END-1 through END-11 are agreed. `hgl/` still declares
-`invalidate` with a plain endpoint.
+`invalidate` with a plain endpoint (hgl_core#1007).
 
 ## Scope and API
 
@@ -141,15 +141,24 @@ Without the sink, an unused charge is wired out.
   holds at an exit without an arrival. A struct or tuple gives null
   for the window. A list or dictionary omits it from `updated`. Neither
   a sample nor the loss of a value by age invalidates the window.
-  A reader that a branch, a reference, a key or an index moves from one
-  valid endpoint to another has the delta from what it held before the
-  cycle to what it holds now (the language's CTRL-13, TIME-10). Each child
-  that holds a value has an update, with an equal value too. Each child
-  that the reader held and holds no more is in `removed`, for a list, a
-  tuple and a struct as for a dictionary. A set names only the members
-  gained and lost, and a list its size only where that differs. A child
-  the reader never held is not named. Conformance planned for a list, a
-  tuple and a struct.
+  A reader that a branch, a reference, a key or an index moves to a
+  valid endpoint has the delta from what it held before the cycle to
+  what it holds now (the language's CTRL-13, TIME-10). At a first
+  selection or designation, or after an empty designation or an invalid
+  result, the reader held nothing. It gets the initial delta above,
+  with nothing removed.
+
+  A child that publishes whole gives its value, an equal one too.
+  Otherwise a valid child with a delta has an update where that delta
+  names a change or the child becomes valid (TYPE-16c). A sampled
+  window has no update.
+  A set names only the members gained and lost, so an already valid
+  child set with the same members has no update. A list names its size
+  only where that differs. Each child that the reader held and holds
+  no more is in `removed`, for a list, a tuple and a struct as for a
+  dictionary. This holds at every depth. A field lost in an entry that
+  stays is in that entry's `removed`. A child the reader never held
+  cannot be removed, but can have an update.
   An endpoint that does not tick has no delta.
   An admitted `delta_value(x)` takes its form from its place (ERR-14,
   ERR-15).
@@ -202,7 +211,14 @@ Without the sink, an unused charge is wired out.
   runs. This includes a write in a later handler, a write whose
   overlap depends on a run-time key, index or delta (including an
   index from the end of a growing list), and a write by a call taking
-  a `var` endpoint. Conformance planned.
+  a `var` endpoint. The
+  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/invalidation.hgl)
+  check a `return` and a whole write after the invalidation, and the
+  [runtime cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/partial_invalidation.hgl)
+  a sibling's write and a `return` after an invalidation on some paths.
+  Conformance planned for a write in a later handler, a write whose
+  overlap a run-time key, index or delta decides, and a write by a
+  call taking a `var` endpoint.
 - **END-5.** All writes of one evaluation accumulate into one final
   state. The cycle has at most one publication and one delta per
   endpoint. The delta is the net change from what the endpoint held
@@ -416,13 +432,15 @@ Without the sink, an unused charge is wired out.
   given that result, one that is no `ref` parameter. It observes the
   endpoint designated as if wired to it: valid where that endpoint is,
   ticking where it publishes.
-  Where the result comes to designate another
-  endpoint, the reader ticks in that cycle with the value that endpoint
-  holds, whether or not the endpoint publishes then, and with the delta
-  END-3 gives a reader that moves; where the endpoint
-  holds none, the reader is not valid, and is silent, until it publishes;
-  and the endpoint left behind no longer reaches it. A result given the
-  designation it holds gives its reader no tick: the reader goes on
+  At a first designation or a change to another endpoint, the reader
+  ticks in that cycle with the value the endpoint holds, whether or not
+  it publishes then, and with the delta END-3 gives a reader that moves.
+  At the first designation or a move from an empty designation or an
+  invalid result, the reader starts from nothing and gets the initial
+  delta with no removals. Where the endpoint holds no value, the reader
+  is invalid and silent until it publishes. The endpoint left behind
+  no longer reaches the reader. A result given the designation it
+  holds gives its reader no tick: the reader goes on
   observing the endpoint, a publication of it in that cycle included. In
   a node, a `ref` parameter is passive to what it designates: a
   publication of that endpoint does not wake the node, and `valid` of
@@ -508,7 +526,7 @@ Without the sink, an unused charge is wired out.
   input as it is.
 
   Accepted fragment, in a node `fn gate(price: f64, open: bool) -> f64`
-  that injects `out`; conformance planned:
+  that injects `out`:
 
   ```hgl
   when valid(price, open) {
@@ -526,6 +544,14 @@ Without the sink, an unused charge is wired out.
   `invalidate(out.bid)` for a result of `atomic<Quote>`;
   `invalidate(out.bid)` for a result of `ref Quote`
   (`binding.immutable`).
+
+  Conformance: the
+  [runtime cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/partial_invalidation.hgl)
+  invalidate a field, and the
+  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/invalidation.hgl)
+  check the last three rejections. The code of the first waits for the `var`
+  mark (hgl_core#1007): until the compiler takes it,
+  `invalidate(price)` gives `endpoint.argument`.
 
 ## Publication and silence
 

@@ -1,0 +1,108 @@
+module conformance.requirement_options
+
+enum PaceMode { fast, slow }
+
+operator option_paced<T>(value: T) -> T
+
+impl const fn option_paced<const mode: PaceMode>(value: i64) -> i64 requires mode == .fast =>
+    value + 1
+
+impl const fn option_paced<const mode: PaceMode>(value: i64) -> i64 requires mode == .slow =>
+    value + 2
+
+const fn option_quick<T>(value: T) -> T
+    requires option_paced{mode: .fast}(T) -> T => option_paced{mode: .fast}(value)
+
+const fn option_chosen<T, const M: PaceMode>(value: T) -> T
+    requires option_paced{mode: M}(T) -> T => option_paced{mode: M}(value)
+
+const fn option_near<T>(a: T, b: T) -> bool
+    requires eq_{abs: f64}(T, T) -> bool => a =={abs: 0.1} b
+
+/**
+A requirement names options of its operator. One that is a generic value
+parameter is given a constant, which may be the declaration's own parameter,
+and any other is given a type.
+
+Rules:
+    GEN-16
+
+Status:
+    agreed
+*/
+test a_requirement_names_the_options_it_uses {
+    assert option_quick(1) == 2
+    assert option_chosen(1, M: .slow) == 3
+    assert option_near(1.0, 1.05)
+}
+
+const fn stated_sum<T>(a: T, b: T) -> T requires add_(T, T) -> T => a + b
+
+const fn sum_by_callee<T>(a: T, b: T) -> T => stated_sum(a, b)
+
+# The warning `requires.unused`, at `add_(T, T) -> T`.
+const fn sum_stated_again<T>(a: T, b: T) -> T requires add_(T, T) -> T => stated_sum(a, b)
+
+# The warning `requires.incomplete`, at the `==`.
+const fn near_without_option<T>(a: T, b: T) -> bool
+    requires eq_(T, T) -> bool => a =={abs: 0.1} b
+
+# The warning `requires.excluded`, at the `bool`.
+const fn doubled_number<T>(a: T) -> T requires T in {i64, bool} => sum_by_callee(a, a)
+
+/**
+A `requires` that states a use its body lacks, leaves out an option, or lists
+a type that a called function rejects is accepted, with a warning, and its
+instances run. A test cannot assert the three warnings.
+
+Rules:
+    GEN-16, GEN-7
+
+Status:
+    agreed
+*/
+test a_requires_that_does_not_match_its_body_is_accepted {
+    assert sum_by_callee(1, 2) == 3
+    assert sum_stated_again(1, 2) == 3
+    assert near_without_option(1.0, 1.05)
+    assert doubled_number(2) == 4
+}
+
+# expect-error(name, "argument.unknown")
+/**
+A requirement names an option that a candidate of its operator declares.
+No candidate declares `mood`.
+
+Rules:
+    GEN-16
+
+Status:
+    agreed
+*/
+const fn option_misspelt<T>(value: T) -> T requires option_paced{mood: .fast}(T) -> T => value
+
+# expect-error(constraint, "requirement.operand")
+/**
+An option that is a generic value parameter is given a constant, not a type.
+
+Rules:
+    GEN-16
+
+Status:
+    agreed
+*/
+const fn option_given_a_type<T>(value: T) -> T requires option_paced{mode: PaceMode}(T) -> T => value
+
+/**
+No candidate takes a `str` with the option `.fast`.
+
+Rules:
+    GEN-16
+
+Status:
+    agreed
+*/
+const fn option_unmet() -> str {
+    # expect-error(constraint, "requires.unmet")
+    return option_quick("a")
+}
