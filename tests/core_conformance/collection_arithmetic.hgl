@@ -581,11 +581,12 @@ test a_sum_under_identity_gives_the_valid_operand {
         [first, both]
 }
 
-# Passes `value` on, and loses its value when `gone` ticks.
+# Passes `value` on, and loses its value when `gone` ticks. Each handler names the
+# one input it needs: with no `valid`, it would wait for both (TIME-3).
 fn withdrawable<T>(value: T, gone: bool) -> T {
     inject out
-    when modified(value) { return value }
-    when modified(gone) { invalidate(out) }
+    when modified(value) && valid(value) { return value }
+    when modified(gone) && valid(gone) { invalidate(out) }
 }
 
 fn sets_withdrawn_sum(
