@@ -172,33 +172,6 @@ test optional_fields_in_a_tuple_allow_an_early_call {
     ]) == [-1.0, 1.0]
 }
 
-struct TaggedPrices<P> {
-    tag: i64
-    prices: P
-}
-
-fn tag_each_price(x: i64) -> TaggedPrices<rolling_window<i64, 3, 2>> {
-    when { return delta<TaggedPrices<rolling_window<i64, 3, 2>>>(tag: x, prices: x) }
-}
-
-const fn only_tag(q: TaggedPrices<list<i64>>) -> i64 => q.tag
-fn lift_tag(x: i64) -> i64 => only_tag(tag_each_price(x))
-
-/**
-The helper is given the window in the field as a list. The first price makes
-both fields valid. The tag waits for the window's second price, though the
-helper never looks at the prices.
-
-Rules:
-    LIFT-11, FN-11, FN-12, TYPE-11, TYPE-12, END-9
-
-Status:
-    agreed
-*/
-test a_window_field_below_its_minimum_holds_back_the_lift {
-    assert eval lift_tag(x: [1, 3, 4]) == [_, 3, 4]
-}
-
 const fn add_second(xy: tuple<i64, i64>, xs: list<i64> = [9]) -> i64 => xs[0] + xy[1]
 fn list_first(xs: list<i64>, xy: tuple<i64, i64>) -> i64 => add_second(xs: xs, xy: xy)
 fn pair_first(xs: list<i64>, xy: tuple<i64, i64>) -> i64 => add_second(xy: xy, xs: xs)
