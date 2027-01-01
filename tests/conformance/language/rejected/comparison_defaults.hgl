@@ -460,3 +460,32 @@ const fn struct_with_unordered_field_rejects_relational_operators(
     # expect-error(operator, "operator.unordered")
     let at_least = lhs >= rhs
 }
+
+struct HoldsUnorderedCodes {
+    codes: list<HoldsUnorderedCode>
+}
+
+/**
+A list, a tuple and a struct pass on that a part has no order, at any depth.
+
+Rules:
+    OPS-14, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn collections_of_structs_without_an_order_reject_relational_operators(
+    lhs: HoldsUnorderedCode,
+    rhs: HoldsUnorderedCode,
+    lhs_held: HoldsUnorderedCodes,
+    rhs_held: HoldsUnorderedCodes,
+) {
+    # expect-error(operator, "operator.unordered")
+    let lists = [lhs] < [rhs]
+    # expect-error(operator, "operator.unordered")
+    let tuples = (0, lhs) < (0, rhs)
+    # expect-error(operator, "operator.unordered")
+    let nested = (0, [lhs]) >= (0, [rhs])
+    # expect-error(operator, "operator.unordered")
+    let held = lhs_held < rhs_held
+}
