@@ -362,7 +362,7 @@ const fn mapping_rejection_text_key_optional(key: str, member: i64?) -> i64 => 1
 
 fn mapping_rejection_record_text_key_optional(key: str, value: i64?) { when {} }
 
-const fn mapping_rejection_nullable_position(key: i64?, member: i64) -> i64 => member
+const fn mapping_rejection_nullable_position(member: i64, key: i64?) -> i64 => member
 
 /**
 A map over a growing list injects an `i64` position.
