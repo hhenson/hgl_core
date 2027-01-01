@@ -42,6 +42,9 @@ examples write traces as the language's TST-5 to TST-9 say.
   configuration (the language's TST-8). Where it leaves out every field,
   the run is from the earliest start until nothing is scheduled (CRUN-2).
   Imports and overloads cannot replace `replay` or `record`.
+  FN-3 applies to `replay`. Calls of the same type share an endpoint
+  when their entire lists of timed deltas are identical, including
+  any recorded error context (ERR-4).
 - **CEVAL-2.** Each temporal input of type T has a replay list, a
   `list<tuple<datetime, delta<T>>>` of its present publications. Each tuple
   holds the absolute evaluation time and the publication's delta. Times

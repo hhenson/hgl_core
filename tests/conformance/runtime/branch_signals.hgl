@@ -1,0 +1,41 @@
+module conformance.runtime part branch_signals
+
+fn price_sides(a: i64, b: i64) -> list<i64, 2> => [a, b]
+
+fn describe_ticks(ticks: ...signal) -> i64 {
+    when modified() && valid([]) {
+        if modified(ticks[0]) && modified(ticks[1]) { return 3 }
+        if modified(ticks[0]) { return 1 }
+        return 2
+    }
+}
+
+fn select_ticks(open: bool, first: signal, second: signal) -> i64 {
+    if open { describe_ticks(first, second) }
+}
+
+fn watch_prices(open: bool, a: i64, b: i64, text: str) -> i64 =>
+    select_ticks(open, price_sides(a, b), text)
+
+fn watch_text(open: bool, a: i64, b: i64, text: str) -> i64 =>
+    select_ticks(open, text, price_sides(a, b))
+
+/**
+The bid alone makes the list valid. On entry it ticks its signal.
+The ask then ticks it again. The other signal ticks on both equal
+text publications. Reversing the arguments reverses the two flags.
+
+Rules:
+    CTRL-2, TYPE-12, EXPR-9, TIME-3, END-7
+
+Status:
+    agreed
+*/
+test a_signal_observes_either_side_of_a_list_in_a_new_branch {
+    assert eval watch_prices(
+        [false, true, _, _, _], [7, _, _, _, 8], [_, _, 1, _, 2], [_, _, _, "", ""],
+    ) == [_, 1, 1, 2, 3]
+    assert eval watch_text(
+        [false, true, _, _, _], [7, _, _, _, 8], [_, _, 1, _, 2], [_, _, _, "", ""],
+    ) == [_, 2, 2, 1, 3]
+}
