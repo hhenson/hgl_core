@@ -62,7 +62,7 @@ language gives (SVC-3, SVC-7, SVC-47, SVC-20, SVC-16, SVC-44).
 | Instance | Of a channel: the channel, with its generic arguments, types and values alike (SVC-3b), at one path, with the adaptor bound to serve it. Each has its own pending arrivals, status and lifetime, and, where a native adaptor serves it, its own bound | SVC-3, SVC-11 |
 | Connector | The part of a native adaptor that the compiler supplies: its offers, its status setter and the part by which the adaptor ends itself, the queues they fill toward the graph, and the logic of their bounds. It works outside any cycle | CSVC-2, CSVC-9 |
 | Offer | Target code gives the connector a delta of a channel's output type, which for a scalar, and for an `atomic<V>` whose V is not nullable, is the value | CSVC-2, CSVC-9, CSVC-20 |
-| Arrival | A delta of a channel's result type. It may stand for several offers or ticks under `conflate`, or for several offers that collapsed into one. The tokens of its offers are held beside it and are no part of it (CSVC-9, item 9) | CSVC-1, CSVC-11, CSVC-12, CSVC-20, SVC-9 |
+| Arrival | A delta of a channel's result type. It may stand for several offers or ticks under `conflate`, or for several offers that collapsed into one. An HGL adaptor makes one of each tick of what it assigns, and one where that stops being valid and held a part (CSVC-20, item 2). The tokens of its offers are held beside it and are no part of it (CSVC-9, item 9) | CSVC-1, CSVC-11, CSVC-12, CSVC-20, SVC-9 |
 | Pending composition | Under `conflate`, the internal record of the changes merged so far for one delivery. The take resolves it against the current result to give one arrival | CSVC-11 |
 | Pending | Of an arrival: held, and not yet taken or dropped | CSVC-2 |
 | Readable whole | Of a connection in a cycle: a read of it where a value of its type is required gives that value and does not fail (`value.unset_read`). A dictionary with an entry that lacks a required field is valid and not readable whole | The language's TIME-1, END-8 |
@@ -178,12 +178,14 @@ flowchart LR
   6. What is sent on a channel reaches what serves it in the cycle it
      is sent, and what a cycle takes does not depend on what the cycle
      sends (the note's SVC-25).
-  7. Each offer or HGL tick supplies a delta of the result type
+  7. Each offer, and each tick or loss of what an HGL adaptor assigns
+     (CSVC-20, item 2), supplies a delta of the result type
      (CSVC-20, item 4, decided on 2026-12-20). A native adaptor offers deltas, and its
      connector's queue collapses them as it fills, so one pending
      arrival may stand for several that were offered (CSVC-20, items
      5 and 6). An arrival that an HGL adaptor makes is the delta of
-     its tick, and collapses with none (CSVC-12). A take merges
+     its tick, or the removals of a loss that is no tick (the
+     language's SVC-16e), and collapses with none (CSVC-12). A take merges
      nothing. Under `conflate` the arrivals merge as they are made.
      The take resolves the pending composition (CSVC-11).
      The plain call takes one arrival in a
@@ -377,7 +379,7 @@ flowchart LR
   the same arrivals and no connector has stopped the native one
   (CSVC-40). An HGL adaptor's arrivals are as a native adaptor's:
   each tick of what it assigns is one, that tick's delta, whatever it
-  leaves unset (CSVC-20, item 2). Its arrivals do not collapse, and
+  leaves unset, and so is a loss that is no tick (CSVC-20, item 2). Its arrivals do not collapse, and
   need no rule to: each is made in a cycle, at most one in a cycle,
   and for collapsing is as a native adaptor's offer that is accepted
   while that cycle is under way, which joins no arrival that was
@@ -652,7 +654,9 @@ owner's.
      (CSVC-3, item 7): it holds what the arrival names and no more,
      and nothing keeps what it held before. That is so whatever
      serves the channel: an HGL adaptor's arrival is the delta of its
-     tick (CSVC-20, item 4), and brings no whole value again. `burst`
+     tick, or the removals of a loss that is no tick (CSVC-20, items 2
+     and 4; the language's SVC-16e), and brings no whole value again.
+     `burst`
      publishes its list there, an atomic, and keeps no value of the
      result type before the child starts again or after (CSVC-3, item
      7).
@@ -686,6 +690,17 @@ owner's.
      for the [`Pair`](#examples) of the examples,
      makes an arrival, to a result that holds no `b` among them, as a
      native adaptor's offer of that delta is one.
+
+     It makes one too in a cycle in which what it assigns goes from
+     valid to not valid and held a part, though that loss is no tick
+     (TIME-7, the language's SVC-16e). The delta names as removed each
+     key, member, field or position that was held, and for a list the
+     new size where the size changed. It is held, taken, given to
+     `burst` and merged under `conflate` as any other arrival of an
+     HGL adaptor (CSVC-3, CSVC-11, CSVC-12). What publishes whole, as
+     a scalar or an `atomic<V>`, has no part to remove, and its loss
+     makes none. Nor does a loss in an instance that no call names
+     (CSVC-39).
   3. A tick of the argument that item 1 does not send sends nothing,
      a tick while the call is not live among them. It is no failure, and nothing
      waits on its account: the next tick that leaves the argument
@@ -693,8 +708,8 @@ owner's.
      argument holds when the call's branch next starts.
   4. What crosses toward the graph is carried as a delta value (the
      language's TYPE-16), which for a scalar, and for an `atomic<V>`
-     whose V is not nullable, is the value. Each offer and each tick an HGL
-     adaptor supplies is one such delta (decided on 2026-12-20).
+     whose V is not nullable, is the value. Each offer, and each arrival an HGL
+     adaptor makes (item 2), is one such delta (decided on 2026-12-20).
      Under `conflate` the take resolves the pending composition
      into a single delta of that same type (CSVC-11). The plain call and
      `conflate` publish the arrival they take to the result as that
@@ -711,8 +726,9 @@ owner's.
      a call sends and is made of no offer (CSVC-3, item 7).
 
      An arrival that an HGL adaptor makes (item 2) is the delta of
-     its tick, as the language's TIME-7 has that tick. So its
-     removals cross. A dictionary that gains `"a"` in one cycle and
+     its tick, as the language's TIME-7 has that tick, or the removals
+     of a loss that is no tick (the language's SVC-16e). So its
+     removals cross, that of the last valid part included. A dictionary that gains `"a"` in one cycle and
      `"b"` in a later one makes two arrivals, each of which sets its
      key. One that is published whole as `{"a": 1}` and then as
      `{"b": 2}` drops `"a"` (TIME-7), and its second arrival sets
@@ -1820,6 +1836,20 @@ deep, and is not readable whole: entry 1 has `a` and no `b`. The
 second arrival sets `b`, and the result holds `{1: Pair(a: 1, b: 2)}`.
 A native adaptor that offers those two deltas, one while each cycle
 is under way, gives the call the same (CSVC-8).
+
+Expected observation (CSVC-20, item 2; CSVC-3), for
+`channel wire() -> Pair`. The HGL adaptor that serves it sets `a` to 1
+in one cycle, invalidates `a` in the next and sets `b` to 2 in the one
+after. The second leaves its `Pair` not valid, and is no tick.
+
+| The adaptor's cycle | The arrival | The result of `wire()` once it has taken it |
+| --- | --- | --- |
+| `a` set to 1 | `delta<Pair>(a: 1)` | `a` is 1 |
+| `a` invalidated | `delta<Pair>(removed: {"a",})` | Not valid |
+| `b` set to 2 | `delta<Pair>(b: 2)` | `b` is 2, and `a` is not valid |
+
+Where the call becomes live with the three pending, `burst(wire())`
+gives one list of those three deltas, in that order.
 
 ### Fed-back keys and requests
 

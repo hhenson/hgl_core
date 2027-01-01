@@ -29,8 +29,9 @@ that move a date. A tenor's own arithmetic, order and text are native, in
 ## Rules
 
 - **TEN-1.** Core's candidates for a tenor take the operand types of
-  the first table below. A program can declare further candidates
-  (GEN-4, GEN-5, OPS-1). A pairing with no applicable candidate rejects
+  the first table below. A program can declare further candidates for
+  types it owns (hgl_spec#708, GEN-4, GEN-5, OPS-1). A pairing with
+  no applicable candidate rejects
   with `operator.no_candidate`. Scaling commutes and admits its operands
   in either order. A date is the left operand.
 - **TEN-2.** A sum, a difference, a negation, and a scaling apply to each
