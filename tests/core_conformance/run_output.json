@@ -154,5 +154,13 @@
   "core_conformance::debug_print_distinguishes_a_written_default": {
     "stdout": ["open", "open", "build", "open", "open", "build", "open"],
     "stderr": []
+  },
+  "core_conformance::a_lifted_sink_prints_whole_values": {
+    "stdout": ["[7, 8] on 05", "[7, 9] on 05", "[7, 9] on 06"],
+    "stderr": []
+  },
+  "core_conformance::a_lifted_sink_uses_the_callers_pattern": {
+    "stdout": ["06 Jan [7]", "06 Jan [7]"],
+    "stderr": []
   }
 }
