@@ -480,6 +480,9 @@ Without the sink, an unused charge is wired out.
   follows its `ref` parameter; a follower's wake on the first write
   after expiry, the absence of price ticks after expiry and a
   follower's silence on a repeat. The
+  [selector cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/equal_calls.hgl)
+  switch between quiet results to check which calls share an endpoint
+  (FN-3). The
   [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/references.hgl)
   cover a read of a `ref` parameter's value and of its `delta_value`, an
   assignment to a part of a `ref` result's `out`, a `signal` parameter

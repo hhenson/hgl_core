@@ -1,0 +1,66 @@
+module conformance.runtime part branch_first_wake
+
+fn count_reader_wakes(x: i64) -> i64 {
+    state n: i64 = 0
+    when valid([]) {
+        n += 1
+        if modified(x) { return n }
+    }
+}
+
+fn select_count_reader(open: bool, x: i64) -> i64 {
+    if open { count_reader_wakes(x) }
+}
+
+fn read_across_entry(open: bool, x: i64) -> i64 =>
+    select_count_reader(open, offer_until_zero(x))
+
+/**
+An input with no value on entry gives no wake. A held value wakes the
+new reader once. A later loss wakes that reader without a publication,
+so its next publication reports the third wake.
+
+Rules:
+    CTRL-2, TIME-3, END-4
+
+Status:
+    agreed
+*/
+test a_new_reader_has_no_loss_to_observe {
+    assert eval read_across_entry([false, true, _], [_, _, 7]) == [_, _, 1]
+    assert eval read_across_entry([true, false, true, _], [7, 0, _, 7]) == [1, _, _, 1]
+    assert eval read_across_entry([false, true, _, _], [7, _, 0, 7]) == [_, 1, _, 3]
+}
+
+fn check_entry_permit(x: i64, permit: i64) -> bool
+    expect permit == 1 raises "numeric.out_of_range"
+{
+    when modified(x) && valid([]) { return true }
+}
+
+fn select_entry_check(open: bool, x: i64, permit: i64) -> bool {
+    if open { check_entry_permit(x, permit) }
+}
+
+fn permitted_on_entry(open: bool, x: i64, permit: i64) -> bool =>
+    select_entry_check(open, offer_until_zero(x), permit)
+
+/**
+The permit is passive. Check it at an actual wake, including a loss
+that leaves the handler silent. Starting with just the permit is quiet.
+
+Rules:
+    CTRL-2, TIME-3, FN-20
+
+Status:
+    agreed
+*/
+test a_passive_permit_alone_cannot_run_a_new_reader {
+    assert eval permitted_on_entry([false, true, _], [_, _, 7], [0, _, 1]) == [_, _, true]
+    assert raises("numeric.out_of_range") {
+        eval permitted_on_entry([false, true], [7, _], [0, _])
+    }
+    assert raises("numeric.out_of_range") {
+        eval permitted_on_entry([false, true, _], [7, _, 0], [1, _, 0])
+    }
+}

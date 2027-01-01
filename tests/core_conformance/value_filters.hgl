@@ -279,3 +279,50 @@ test a_filter_keeps_only_what_it_has_seen {
     assert eval filter_inside(selected: [false, _, true, _], x: [5, -1, _, 7]) == [_, _, _, 7]
     assert eval filter_outside(selected: [false, _, true, _], x: [5, -1, _, 7]) == [_, _, 5, 7]
 }
+
+fn filter_complete(values: list<i64>) -> bool {
+    when valid([]) { return all_valid(values) }
+}
+
+fn filter_plain_list(values: list<i64>) -> bool => filter_complete(not_null(values))
+
+/**
+A resize with no values is silent. Filling position zero leaves the second
+position vacant, both on first publication and after losing all values.
+
+Rules:
+    FILT-3, FILT-5, FILT-6, TIME-7, TYPE-16
+
+Status:
+    agreed
+*/
+test not_null_keeps_the_vacant_tail {
+    assert eval filter_plain_list(values: [
+        delta<list<i64>>(size_modified: 2),
+        delta<list<i64>>(updated: {0: 7}),
+        delta<list<i64>>(updated: {1: 8}),
+        delta<list<i64>>(removed: {0, 1}),
+        delta<list<i64>>(updated: {0: 9}),
+        delta<list<i64>>(updated: {1: 10}),
+    ]) == [_, false, true, false, false, true]
+}
+
+/**
+The nullable filter starts with the current size on each return to validity.
+The hgraph target cannot yet write nullable lists (hgl-compiler#2587).
+
+Examples:
+    ~~~hgl no-run
+    assert eval filter_nullable_list(values: [
+        delta<list<i64>?>(value: delta<list<i64>>(size_modified: 2)),
+        delta<list<i64>?>(value: delta<list<i64>>(updated: {0: 7})),
+        delta<list<i64>?>(value: delta<list<i64>>(updated: {1: 8})),
+        delta<list<i64>?>(value: delta<list<i64>>(removed: {0, 1})),
+        delta<list<i64>?>(value: delta<list<i64>>(updated: {0: 9})),
+        delta<list<i64>?>(value: delta<list<i64>>(updated: {1: 10})),
+    ]) == [_, false, true, false, false, true]
+    ~~~
+
+Agreed (FILT-3, FILT-5, TIME-7, CTRL-2, TYPE-16e).
+*/
+fn filter_nullable_list(values: list<i64>?) -> bool => filter_complete(not_null(values))
