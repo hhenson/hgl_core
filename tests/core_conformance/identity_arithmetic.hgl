@@ -724,8 +724,8 @@ A growing list that shrinks until only gaps are left is not valid, so identity
 arithmetic takes the other operand alone and does not read the list.
 
 Position one of the list is set and position zero is a gap. Shrinking it to
-one position leaves the gap. The sum starts after that: reading the gap
-would fail, as the last case shows.
+one position leaves the gap. The sum and difference start after the shrink.
+Starting while an unreadable member remains fails with `value.unset_read`.
 
 Rules:
     OPS-9, TADD-3, TIME-7, TIME-9
@@ -738,6 +738,11 @@ test identity_arithmetic_leaves_out_a_growing_list_that_shrinks_to_a_gap {
         lhs: list<i64>, rhs: list<i64>, before: list<i64>, on: bool) -> list<i64> =>
         if on { lhs +{invalid: .identity} rhs } else { before }
 
+    fn late_difference(
+        lhs: list<AtomicPrice>, rhs: list<AtomicPrice>, before: list<AtomicPrice>, on: bool,
+    ) -> list<AtomicPrice> =>
+        if on { growing_difference(lhs, rhs) } else { before }
+
     assert eval late_sum(
         lhs: [delta<list<i64>>(updated: {1: 3}), delta<list<i64>>(size_modified: 1), _],
         rhs: [[9], _, _], before: [[0], _, _], on: [false, _, true]) == [[0], _, [9]]
@@ -745,11 +750,6 @@ test identity_arithmetic_leaves_out_a_growing_list_that_shrinks_to_a_gap {
         lhs: [[9], _, _],
         rhs: [delta<list<i64>>(updated: {1: 3}), delta<list<i64>>(size_modified: 1), _],
         before: [[0], _, _], on: [false, _, true]) == [[0], _, [9]]
-    fn late_difference(
-        lhs: list<AtomicPrice>, rhs: list<AtomicPrice>, before: list<AtomicPrice>, on: bool,
-    ) -> list<AtomicPrice> =>
-        if on { growing_difference(lhs, rhs) } else { before }
-
     assert eval late_difference(
         lhs: [delta<list<AtomicPrice>>(updated: {1: AtomicPrice.bid}),
               delta<list<AtomicPrice>>(size_modified: 1), _],

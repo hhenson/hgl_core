@@ -95,8 +95,9 @@ export operator slice<S, R>{closed: ClosedEnds = .begin}(sequence: S, begin: i64
 - **IDX-6.** Graph reads and program candidates. A program may declare a value
   candidate (`impl const fn`) or a temporal candidate (`impl fn`) of
   `getitem_` for its own types, selected by GEN-5 (GEN-19). Of `getattr_`, it
-  may declare one for a type with no member of its own, an enum, or a generic
-  one. A read of a struct's field, an `error`'s field, a date or clock
+  may declare an eligible candidate for a type it owns that has no members
+  of its own, such as an enum (hgl_spec#708). A read of a struct's field, an
+  `error`'s field, a date or clock
   property (IDX-8) or `is_contiguous` of a `bytes` (IDX-9) binds Core's candidate whatever is
   declared, or, of a hook's child, calls none (GEN-19c), and a candidate
   declared outside core naming one of them as its first parameter's type
