@@ -5,6 +5,8 @@ sentences that begin "Proposed:". `hgl/` declares OPS-15's candidates for
 tuples, and none for structs yet (hgl_core#753). It declares OPS-12's
 default candidates and OPS-14's candidates for lists, tuples, sets,
 dictionaries, concrete structs and values typed as one abstract struct.
+The pinned compiler rejects comparison of a recursive struct holding a list
+of itself (hgl_core#993).
 It declares `==` directly for two zoned datetimes (OPS-2). Their
 `compare_` and the order requirements for lists and tuples await
 hgl_core#967. The language's
