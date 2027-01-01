@@ -74,9 +74,9 @@ fn unrolled_positions(second: bool, xs: list<i64, 2>, x: i64) -> i64 {
 }
 
 /**
-Both positions take the same whole input. The ordinary loop composes
-both copies in the caller. A fixed map gives each position its own
-child, so changing the selected position gives a tick only there.
+An ordinary loop and a fixed-size map both compose their calls in the
+caller. Each position copies the same whole input, so the two copies
+share an endpoint and changing the selected position is silent.
 
 Rules:
     FN-3, CTRL-7, MAP-7, TIME-10
@@ -84,7 +84,7 @@ Rules:
 Status:
     agreed
 */
-test each_fixed_position_owns_the_nodes_it_composes {
+test equal_calls_at_fixed_positions_share_in_the_caller {
     assert eval unrolled_positions([false, true, _], [[5, 6]], [7, _, 8]) == [7, _, 8]
-    assert eval mapped_positions([false, true, _], [[5, 6]], [7, _, 8]) == [7, 7, 8]
+    assert eval mapped_positions([false, true, _], [[5, 6]], [7, _, 8]) == [7, _, 8]
 }
