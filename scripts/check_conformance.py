@@ -35,6 +35,7 @@ MODULE_SUITES = {
     "core_conformance.cmp_result_name_conversion": "core_conformance",
     "core_conformance.cmp_result_ordering": "core_conformance",
     "core_conformance.collection_arithmetic": "core_conformance",
+    "core_conformance.tolerance_in_values": "core_conformance",
     "core_conformance.tuple_arithmetic": "core_conformance",
     "core_conformance.debug_print_format_candidate": "core_conformance",
     "core_conformance.dictionary_get_always_present": "core_conformance",
