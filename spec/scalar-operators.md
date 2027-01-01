@@ -112,21 +112,23 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   other comparison forms return a bool.
 - **OPS-4.** `convert<T>(value)` converts a value to the type T. Core
   supplies the conversions of the second table below. A program can
-  declare candidates of its own (GEN-4, GEN-5). A call with no matching
-  candidate rejects. An integer literal fits an expected `f64`, but an
+  declare candidates for types it owns (hgl_spec#708, GEN-4, GEN-5). A
+  call with no matching candidate rejects. An integer literal fits an expected `f64`, but an
   `i64` binding needs conversion there (EXPR-5). Contextual typing,
   widening and reading an argument as its parameter requires are
   distinct from conversion (GEN-5d).
-- **OPS-5.** `&&`, `||`, and `!` take bools. A number or a string has no
-  truth value. Three or more operands joined by `&&` alone with no
+- **OPS-5.** Core's candidates of `&&`, `||`, and `!` take bools. A number
+  or a string has no truth value. Three or more operands joined by `&&` alone with no
   intervening parentheses call `all_`, and those joined by `||` alone
   call `any_`. Core's candidates apply `and_` or `or_` from left to right.
   In value and runtime code a symbol short-circuits, a chain as well as
   a single link. A call by name evaluates every argument in written
   order (EXPR-2, EXPR-6, EXPR-20). A link that carries a configuration
   is a call of its own: it joins no chain, and evaluates both its
-  operands (EXPR-20). Core's own candidates have no option, so such a
-  link calls a candidate of a program or a library.
+  operands (EXPR-20). Core's Boolean candidates have no options. A
+  configured link takes the operand types of the selected candidate
+  (GEN-5). For these core operators the implementing library or project
+  must declare a type named by the candidate (hgl_spec#708).
 - **OPS-6.** Core's conversions yield what the third table below says.
   The text of a number is all of the text: nothing stands before or
   after it, a space among them. The text a number converts to converts back
@@ -191,8 +193,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   added whole. Without the option, a null part gives null (OPS-15). In value
   code a null whole operand is then read as an `i64` and fails with
   `value.null`. In a graph a connection of `i64?` is not read as one of `i64`
-  (the language's ERR-12), and the call rejects (`operator.no_candidate`). A `+`
-  that the program declares for `i64?` is used in both.
+  (the language's ERR-12), and the call rejects (`operator.no_candidate`). For a
+  program-owned type `Quote`, an eligible plain `+` taking two `Quote?`
+  operands can be selected in value code and in a graph.
 
   **A type with its own operator.** `a +{invalid: .identity} b` is matched to
   a declaration like any other call. If the type declares a `+` that takes the
@@ -231,9 +234,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   `+` of the part's type, or one that the program declares for that type. A
   struct `Flagged` with a `bool` field has neither for that field, so the call
   rejects (`operator.no_candidate`), even where `Flagged` declares a plain `+`.
-  The program declares a `+` for `bool`, or a `+` for `Flagged` that takes the
-  option, or uses `atomic<Flagged>`. With the second, a struct that has a field
-  of type `Flagged` is added too, and needs no plain `+` of `Flagged`.
+  The program can declare a `+` for `Flagged` that takes the option, or use
+  `atomic<Flagged>`. With a configured `+` for `Flagged`, a struct with a
+  `Flagged` field can also be added without a plain `+` for `Flagged`.
 
   The same holds for `-`. Core's asks the plain `-` and the unary `-` of the
   part's type.
@@ -433,10 +436,12 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   language's GEN-16). Of a part of type `T?` each requires the operator of `T`,
   since a requirement reads no `T?` as its `T` (GEN-16c). So `/` rejects for a
   struct with an `i64` field, as it gives an `f64`, and `*` rejects for one with
-  a list field (`operator.no_candidate`). The program then declares the operator
-  for that part's type, for its `T` where the part is a `T?`, or for the whole
-  type. One declared for the whole type is more specific than core's and is the
-  one selected (the language's GEN-5).
+  a list field (`operator.no_candidate`). A program can supply a candidate
+  for the part if it owns a type in the candidate's signature. For a part
+  of type `T?`, core asks for the operation on `T`. For core-only part
+  types, a program can supply a candidate for the whole struct it declares.
+  An eligible, more specific candidate for the whole type is selected
+  (the language's GEN-5).
   A part of type `T?` that is null in either operand is null in the result, and
   unary `-` of a null part is null. The operator of `T` is never given the null,
   and the program need declare none for `T?`. Proposed: one that it does declare
@@ -955,8 +960,8 @@ Deliberate source rejections under OPS-15 (`operator.no_candidate`):
   (`conformance.language.rejected::tuple_quotient_of_integers`).
 - `count - count`, since two `str` have no `-`
   (`conformance.language.rejected::tuple_difference_with_text`).
-- `flags + flags` for a `tuple<i64, bool?>`, in a program that declares `+` for
-  `bool?` alone. With `+` declared for `bool` it is accepted
+- `lamps + lamps` for a `tuple<i64, Lamp?>`, in a program that declares `Lamp`
+  and supplies `+` for `Lamp?` alone. A `+` for `Lamp` satisfies the requirement
   (`conformance.language.rejected::tuple_sum_with_an_operator_of_the_nullable`).
 
 Accepted illustration of OPS-18, a fragment

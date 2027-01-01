@@ -1,0 +1,90 @@
+module conformance.runtime part mapped_calls
+
+fn choose_copies(second: bool, a: i64, b: i64) -> i64 =>
+    endpoint_tick(pick_endpoint(second, configured_copy(a, 2), configured_copy(b, 2)))
+
+fn choose_by_key(second: bool, a: i64, key: i64, b: i64) -> i64 =>
+    choose_copies(second, a, b) + key
+
+fn choose_in_books(second: bool, xs: dict<i64, i64>, ys: dict<i64, i64>) -> dict<i64, i64> =>
+    map(choose_by_key, second, xs, ys)
+
+fn choose_in_one_book(second: bool, xs: dict<i64, i64>) -> dict<i64, i64> =>
+    choose_in_books(second, xs, xs)
+
+/**
+The same entry given twice names one input within each child.
+Removing key 1 stops the child. On its return the equal calls in
+the new child share again. Both moves of the selector are silent.
+
+Rules:
+    FN-3, MAP-2, MAP-7, MAP-9, TIME-10
+
+Status:
+    agreed
+*/
+test the_same_entry_given_twice_still_shares_in_a_new_child {
+    assert eval choose_in_one_book([false, true, _, false, true, _],
+        [{1: 7}, _, delta<dict<i64, i64>>(removed: {1,}), {1: 8}, _, {1: 9}]) ==
+        [{1: 8}, _, delta<dict<i64, i64>>(removed: {1,}), {1: 9}, _, {1: 10}]
+}
+
+/**
+Different books hold 7 at the same key. Their later updates differ.
+Selecting the second copy gives another 7 before adding the key.
+
+Rules:
+    FN-3, MAP-2, MAP-9, TIME-10
+
+Status:
+    agreed
+*/
+test distinct_entries_keep_their_identity_under_one_key {
+    assert eval choose_in_books([false, true, _], [{1: 7}, _, {1: 9}], [{1: 7}, _, {1: 8}]) ==
+        [{1: 8}, {1: 8}, {1: 9}]
+}
+
+fn choose_captured(second: bool, items: dict<i64, i64>, x: i64) -> dict<i64, i64> =>
+    map(fn(item: i64, a: i64) -> i64 { return choose_copies(second, a, x) }, items, x)
+
+/**
+The whole argument and the capture name the same connection.
+The selector moves at 1us without a tick.
+
+Rules:
+    FN-3, CTRL-7, MAP-2, TIME-10
+
+Status:
+    agreed
+*/
+test a_capture_and_a_whole_argument_can_be_one_input {
+    assert eval choose_captured([false, true, _], [{1: 5}], [7, _, 8]) == [{1: 7}, _, {1: 8}]
+}
+
+fn copy_whole(item: i64, x: i64) -> i64 => configured_copy(x, 2)
+
+fn mapped_positions(second: bool, xs: list<i64, 2>, x: i64) -> i64 {
+    let ys = map(copy_whole, xs, x)
+    return endpoint_tick(pick_endpoint(second, ys[0], ys[1]))
+}
+
+fn unrolled_positions(second: bool, xs: list<i64, 2>, x: i64) -> i64 {
+    let ys = [for i in 0..<2: copy_whole(xs[i], x)]
+    return endpoint_tick(pick_endpoint(second, ys[0], ys[1]))
+}
+
+/**
+An ordinary loop and a fixed-size map both compose their calls in the
+caller. Each position copies the same whole input, so the two copies
+share an endpoint and changing the selected position is silent.
+
+Rules:
+    FN-3, CTRL-7, MAP-7, TIME-10
+
+Status:
+    agreed
+*/
+test equal_calls_at_fixed_positions_share_in_the_caller {
+    assert eval unrolled_positions([false, true, _], [[5, 6]], [7, _, 8]) == [7, _, 8]
+    assert eval mapped_positions([false, true, _], [[5, 6]], [7, _, 8]) == [7, _, 8]
+}

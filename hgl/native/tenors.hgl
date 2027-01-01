@@ -32,6 +32,5 @@ native const fn weekend(day: date) -> bool
 # TEN-8: true where the two dates are in one month of one year.
 native const fn same_month(lhs: date, rhs: date) -> bool
 
-# TEN-8: a `Rolling`'s member number, read independently of any operator
-# candidate a program may declare for `Rolling`.
+# TEN-8: a `Rolling` member's number.
 native const fn rolling_number(value: Rolling) -> i64
