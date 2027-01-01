@@ -1,0 +1,74 @@
+module conformance.language.rejected part requirement_options
+
+enum PaceMode { fast, slow }
+
+operator option_paced<T>(value: T) -> T
+
+impl const fn option_paced<const mode: PaceMode>(value: i64) -> i64 requires mode == .fast =>
+    value + 1
+
+impl const fn option_paced<const mode: PaceMode>(value: i64) -> i64 requires mode == .slow =>
+    value + 2
+
+const fn option_quick<T>(value: T) -> T
+    requires option_paced{mode: .fast}(T) -> T => option_paced{mode: .fast}(value)
+
+# expect-error(name, "argument.unknown")
+/**
+A requirement names an option that a candidate of its operator declares.
+No candidate declares `mood`.
+
+Rules:
+    GEN-16
+
+Status:
+    agreed
+*/
+const fn option_misspelt<T>(value: T) -> T requires option_paced{mood: .fast}(T) -> T => value
+
+# expect-error(constraint, "requirement.operand")
+/**
+An option that is a generic value parameter is given a constant, not a type.
+
+Rules:
+    GEN-16
+
+Status:
+    agreed
+*/
+const fn option_given_a_type<T>(value: T) -> T requires option_paced{mode: PaceMode}(T) -> T => value
+
+/**
+No candidate takes a `str` with the option `.fast`.
+
+Rules:
+    GEN-16
+
+Status:
+    agreed
+*/
+const fn option_unmet() -> str {
+    # expect-error(constraint, "requires.unmet")
+    return option_quick("a")
+}
+
+const fn stated_sum<T>(a: T, b: T) -> T requires add_(T, T) -> T => a + b
+
+const fn doubled_by_callee<T>(a: T) -> T => stated_sum(a, a)
+
+const fn quadrupled_by_callee<T>(a: T) -> T => doubled_by_callee(doubled_by_callee(a))
+
+/**
+What a called function asks of an operator is judged in the instance, at any
+depth. A `bool` has no `+`, which `stated_sum` asks for.
+
+Rules:
+    GEN-7, GEN-16
+
+Status:
+    agreed
+*/
+const fn quadrupled_flag() -> bool {
+    # expect-error(constraint, "requires.unmet")
+    return quadrupled_by_callee(true)
+}

@@ -35,26 +35,26 @@ fn passivate_in_stop(input: i64) {
     }
 }
 
-# END-4: only the node's own out may be cleared.
+# END-11: `invalidate` writes its endpoint, a `var`, and an input is read-only.
 
-# expect-error(phase, "endpoint.argument")
+# expect-error(name, "binding.immutable")
 /**
 A node cannot invalidate an ordinary input.
 
 Rules:
-    END-4
+    END-11, FN-15
 
 Status:
     agreed
 */
 fn invalidate_value_input(input: i64) { when { invalidate(input) } }
 
-# expect-error(phase, "endpoint.argument")
+# expect-error(name, "binding.immutable")
 /**
 A node cannot invalidate a referenced input.
 
 Rules:
-    END-4
+    END-11, FN-15, FN-16
 
 Status:
     agreed
