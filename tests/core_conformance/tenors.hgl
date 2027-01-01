@@ -153,6 +153,40 @@ test a_calendar_says_what_a_business_day_is {
     assert @2026-01-02 +{calendar: Weekdays()} 1B == @2026-01-05
 }
 
+const fn on_calendar<C>(day: date, by: tenor, calendar: C) -> date
+    requires business_day(C, date) -> bool => day +{calendar: calendar} by
+const fn back_on_calendar<C>(day: date, by: tenor, calendar: C) -> date
+    requires business_day(C, date) -> bool => day -{calendar: calendar} by
+
+/**
+The calendar is asked before the count is taken, whatever the count: the
+least and the largest `i64` fail alike, with the calendar's own error or past
+the end of the `date` range.
+
+Rules:
+    TEN-2, TEN-5, TEN-6
+
+Status:
+    agreed
+*/
+test the_least_count_of_business_days_asks_the_calendar {
+    # A calendar that fails on every date: it reads an empty list.
+    struct Unanswered {
+        answers: list<bool>
+    }
+    impl const fn business_day(calendar: Unanswered, day: date) -> bool => calendar.answers[0]
+
+    let least = (-9223372036854775807 - 1) * 1B
+    let largest = 9223372036854775807 * 1B
+    let unanswered = Unanswered(answers: [])
+    assert raises("value.index_out_of_range") { on_calendar(@2026-01-05, least, unanswered) }
+    assert raises("value.index_out_of_range") { on_calendar(@2026-01-05, largest, unanswered) }
+    assert raises("value.index_out_of_range") { back_on_calendar(@2026-01-05, least, unanswered) }
+    assert raises("value.index_out_of_range") { back_on_calendar(@2026-01-05, largest, unanswered) }
+    assert raises("numeric.out_of_range") { on_calendar(@0001-01-10, least, Weekdays()) }
+    assert raises("numeric.out_of_range") { back_on_calendar(@9999-12-20, least, Weekdays()) }
+}
+
 /**
 A rolling rule gives the business day a moved date becomes. 2026-01-31
 is a Saturday and 2026-02-01 a Sunday.

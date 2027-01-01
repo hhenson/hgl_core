@@ -335,48 +335,46 @@ const fn above_zero(value: i64) -> bool =>
 const fn below_zero(value: i64) -> bool =>
     cmp_outcome_number(compare_(value, 0.0)) == cmp_outcome_number(CmpResult.less)
 
-# TEN-6: the business day `count` business days after the one on or after
-# `day`, for a count that is not negative.
-const fn business_days_on<C>(day: date, count: i64, calendar: C) -> date
+# TEN-6: the business day that many business days from the business day `from`,
+# a `step` of 1D or -1D at a time. It takes the size of `count` and not its
+# sign, and negates no count: the least `i64` has no negation.
+const fn business_days_from<C>(from: date, count: i64, step: tenor, calendar: C) -> date
     requires business_day(C, date) -> bool {
-    var at: date = on_or_after(day, calendar)
+    var at: date = from
     var left: i64 = count
     while above_zero(left) {
-        at = moved(at, 1D)
+        at = moved(at, step)
         if business_day(calendar, at) { left -= 1 }
     }
-    return at
-}
-
-# TEN-6: the business day `count` business days before the one on or
-# before `day`, for a count that is not negative.
-const fn business_days_back<C>(day: date, count: i64, calendar: C) -> date
-    requires business_day(C, date) -> bool {
-    var at: date = on_or_before(day, calendar)
-    var left: i64 = count
-    while above_zero(left) {
-        at = moved(at, -1D)
-        if business_day(calendar, at) { left -= 1 }
+    while below_zero(left) {
+        at = moved(at, step)
+        if business_day(calendar, at) { left += 1 }
     }
     return at
 }
 
 # TEN-4, TEN-6: `day + by`.
-const fn moved_on<C>(day: date, by: tenor, calendar: C) -> date {
+const fn moved_on<C>(day: date, by: tenor, calendar: C) -> date
+    requires business_day(C, date) -> bool {
     let count = business_days(by)
     if count != null {
-        if below_zero(count) { return business_days_back(day, -count, calendar) }
-        return business_days_on(day, count, calendar)
+        if below_zero(count) {
+            return business_days_from(on_or_before(day, calendar), count, -1D, calendar)
+        }
+        return business_days_from(on_or_after(day, calendar), count, 1D, calendar)
     }
     return moved(day, by)
 }
 
 # TEN-4, TEN-6: `day - by`.
-const fn moved_back<C>(day: date, by: tenor, calendar: C) -> date {
+const fn moved_back<C>(day: date, by: tenor, calendar: C) -> date
+    requires business_day(C, date) -> bool {
     let count = business_days(by)
     if count != null {
-        if below_zero(count) { return business_days_on(day, -count, calendar) }
-        return business_days_back(day, count, calendar)
+        if below_zero(count) {
+            return business_days_from(on_or_after(day, calendar), count, 1D, calendar)
+        }
+        return business_days_from(on_or_before(day, calendar), count, -1D, calendar)
     }
     return moved(day, -by)
 }
