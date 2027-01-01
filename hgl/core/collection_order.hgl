@@ -75,7 +75,7 @@ const fn is_equivalent(outcome: CmpResult) -> bool =>
 # A private count keeps a program's `len` out of comparisons (CORE-11).
 # A count stops one past its limit. The limit grows until one side ends, so the
 # work is bounded by the smaller side whichever it is. Steps of eight keep the
-# recounting of two large sides low.
+# recounting of two large sides low. The step after 2^60 is the largest `i64`.
 const fn order_of_sizes<C>(lhs: C, rhs: C) -> CmpResult
     requires entry_count(C, i64) -> i64 {
     if entry_count(lhs, 0) == 0 { return order_of_counts(0, entry_count(rhs, 0)) }
@@ -84,7 +84,7 @@ const fn order_of_sizes<C>(lhs: C, rhs: C) -> CmpResult
     if right == 0 { return .greater }
     while above_zero(right - limit) {
         if !above_zero(entry_count(lhs, limit) - limit) { return .less }
-        limit = limit * 8
+        limit = if above_zero(limit - 1152921504606846975) { 9223372036854775807 } else { limit * 8 }
         right = entry_count(rhs, limit)
     }
     return order_of_counts(entry_count(lhs, right), right)

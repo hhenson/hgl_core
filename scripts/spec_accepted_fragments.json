@@ -211,15 +211,6 @@
         }
       ]
     },
-    "spec/diagnostics.md#1": {
-      "unsupported": "DBG-4 / hgl_core#423: core does not yet declare the print_delta option of the graph debug_print candidates.",
-      "diagnostics": [
-        {
-          "code": "operator.no_candidate",
-          "line": 11
-        }
-      ]
-    },
     "spec/indexing-and-members.md#2": {
       "scope": {
         "body": "statements",

@@ -90,8 +90,8 @@ impl fn debug_print<...As, ...Ks>{
     const sample: i64 = 1,
     const require_valid: bool = false,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks})
-    requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
-          && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
+    requires each k in arg_keys(As) { graph_formatted(As[k]) -> bool }
+          && each k in arg_keys(Ks) { graph_formatted(Ks[k]) -> bool }
           && (any k in arg_keys(As) { k == k } || any k in arg_keys(Ks) { k == k })
 {
     write(
@@ -143,8 +143,8 @@ impl fn debug_print<...As, ...Ks>{
     const sample: i64 = 1,
     const require_valid: bool = false,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks})
-    requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
-          && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
+    requires each k in arg_keys(As) { graph_formatted(As[k]) -> bool }
+          && each k in arg_keys(Ks) { graph_formatted(Ks[k]) -> bool }
 {
     write(
         _format_on_trigger{trigger: trigger, sample: sample, require_valid: require_valid}(

@@ -107,6 +107,7 @@ paths = [
   "spec/**",
   "scripts/check_spec_accepted.py",
   "scripts/spec_accepted_fragments.json",
+  "scripts/check_conformance.py",
   "scripts/compiler_exceptions.py",
   "scripts/compiler_exceptions.json",
   "tests/conformance/language/rejected/**/*.hgl",
@@ -223,6 +224,7 @@ platforms = ["linux"]
 paths = [
   "hgl/**",
   "tests/conformance/language/rejected/**/*.hgl",
+  "scripts/check_conformance.py",
   "scripts/compiler_exceptions.py",
   "scripts/compiler_exceptions.json",
   "recipes/**",
@@ -280,6 +282,7 @@ paths = [
   "tests/conformance/language/accepted/**/*.hgl",
   "tests/conformance/language/rejected/**/*.hgl",
   "tests/conformance/runtime/*.hgl",
+  "scripts/check_conformance.py",
   "scripts/compiler_exceptions.py",
   "scripts/compiler_exceptions.json",
   "recipes/**",

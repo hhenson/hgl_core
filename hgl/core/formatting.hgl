@@ -7,6 +7,12 @@ const fn _at_least_one(count: i64) -> result<i64, error> {
     return ok(count)
 }
 
+# The one list of the types that the graph candidates of `format` and
+# `debug_print` take. They require this operator and never call it.
+operator graph_formatted<T>(value: T) -> bool
+impl const fn graph_formatted<T>(value: T) -> bool
+    requires T in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} => true
+
 # The public candidates of `format` and `debug_print` constrain the payload
 # types. These helpers only borrow the endpoints for `_format`.
 # The graph candidate of `format` as a function. A function has no
@@ -123,8 +129,8 @@ impl fn format<...As, ...Ks>{
     const ticked: str = "*",
     const sample: i64 = 1,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str
-    requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
-          && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
+    requires each k in arg_keys(As) { graph_formatted(As[k]) -> bool }
+          && each k in arg_keys(Ks) { graph_formatted(Ks[k]) -> bool }
           && (any k in arg_keys(As) { k == k } || any k in arg_keys(Ks) { k == k })
 {
     return _format_on_inputs{
@@ -261,8 +267,8 @@ impl fn format<...As, ...Ks>{
     const ticked: str = "*",
     const sample: i64 = 1,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str
-    requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
-          && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} }
+    requires each k in arg_keys(As) { graph_formatted(As[k]) -> bool }
+          && each k in arg_keys(Ks) { graph_formatted(Ks[k]) -> bool }
 {
     return _format_on_trigger{
         trigger: trigger,

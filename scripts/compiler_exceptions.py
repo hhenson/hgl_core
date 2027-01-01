@@ -6,10 +6,11 @@ fails its case.
 """
 
 import json
-import re
 import shutil
 import sys
 from pathlib import Path
+
+import check_conformance as mapping
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,18 +22,22 @@ def load():
 def substitute(text, entry):
     """Replace the one agreed annotation in the body of the entry's function."""
     name = entry["function"]
-    bodies = list(re.finditer(rf"(?ms)^fn {re.escape(name)}\(.*?^\}}", text))
+    bodies = [d for d in mapping.declarations(text, mapping.blank_noncode(text))
+              if d.kind.endswith("fn") and d.name == name]
     if len(bodies) != 1:
         raise ValueError(f"{entry['file']}: {len(bodies)} functions `{name}`, expected one")
     agreed = f"# expect-error({entry['agreed']})"
-    body = bodies[0]
-    if body[0].count(agreed) != 1:
+    start, end = bodies[0].start, bodies[0].end
+    body = text[start:end]
+    if body.count(agreed) != 1:
         raise ValueError(f"{entry['file']}: `{name}` does not hold `{agreed}` once")
-    changed = body[0].replace(agreed, f"# expect-error({entry['pinned']})")
-    return text[: body.start()] + changed + text[body.end() :]
+    return text[:start] + body.replace(agreed, f"# expect-error({entry['pinned']})") + text[end:]
 
 
 def overlay(root, tree):
+    for name in ("hgl", "tests"):
+        if tree.resolve().is_relative_to((root / name).resolve()):
+            raise ValueError(f"{tree}: the copy would hold itself, choose a directory outside {name}/")
     # Files left from an earlier copy would be compiled too.
     tree.mkdir(parents=True)
     for name in ("hgl", "tests"):
@@ -49,3 +54,4 @@ if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit("usage: compiler_exceptions.py DIR")
     overlay(ROOT, Path(sys.argv[1]))
+    print(f"known exceptions counted as passes in a whole run of this copy: {len(load())}")
