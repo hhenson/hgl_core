@@ -8,7 +8,7 @@ those declarations are still owed.
 | Contract | Rules | Subject |
 | --- | --- | --- |
 | [Numeric operators](numeric-operators.md) | NUM-1 to NUM-14 | Numeric domains, operator options, division and comparison of numbers, `abs` and `sqrt` |
-| [Scalar operators](scalar-operators.md) | OPS-1 to OPS-18 | Operators of the other scalar types, of structs and tuples part by part, the comparison outcome, conversion |
+| [Scalar operators](scalar-operators.md) | OPS-1 to OPS-19 | Operators of the other scalar types, of structs and tuples part by part, the comparison outcome, conversion |
 | [Temporal arithmetic](temporal-arithmetic.md) | TADD-1 to TADD-3 | Addition and subtraction of temporal values with an `invalid` policy |
 | [Value-function lifting](value-function-lifting.md) | LIFT-1 to LIFT-23 | What a value function lifted onto temporal inputs observes |
 | [Temporal endpoints](temporal-endpoints.md) | END-1 to END-11 | Publication, validity, deltas, windows, references, `null_sink` |
