@@ -99,6 +99,61 @@ test in_of_a_nullable_float_list_compares_by_equality {
 }
 
 /**
+`==` decides for a null in the list as well: where a program's `compare_` of
+two `T?` says that a null and a value are equivalent, the value finds the null,
+given as a `T` or as a `T?`.
+
+Rules:
+    COLL-6, EXPR-21, OPS-12
+
+Status:
+    agreed
+*/
+test in_of_a_nullable_list_follows_a_declared_comparison {
+    struct Ticket { id: i64 }
+    impl const fn compare_(lhs: Ticket?, rhs: Ticket?) -> CmpResult => .equivalent
+
+    let present: Ticket = Ticket(id: 1)
+    let held: Ticket? = present
+    let missing: Ticket? = null
+    let tickets: list<Ticket?> = [null]
+    assert missing == held
+    assert in_(held, tickets)
+    assert in_(present, tickets)
+}
+
+/**
+Which of the two list candidates a call selects, read from an operator whose
+candidates have the parameter types of those of `in_`. An `i64?` and a list
+whose entries take no null select the one for a `list<T>`. An `i64` or a bare
+literal with a `list<i64?>` selects the one for a `list<T?>`, and so does an
+empty list written in the call, which both take.
+
+Rules:
+    COLL-6, GEN-5, GEN-12
+
+Status:
+    agreed
+*/
+test in_of_a_list_selects_by_the_entry_type {
+    operator selected<T, C>(entry: T, values: C) -> str
+    impl const fn selected<T>(entry: T, values: list<T>) -> str => "list<T>"
+    impl const fn selected<T>(entry: T, values: list<T?>) -> str => "list<T?>"
+
+    let n: i64 = 2
+    let held: i64? = 2
+    let values: list<i64> = [1, 2]
+    let marks: list<i64?> = [null, 2]
+    assert selected(n, values) == "list<T>"
+    assert selected(2, values) == "list<T>"
+    assert selected(n, [1, 2]) == "list<T>"
+    assert selected(held, marks) == "list<T>"
+    assert selected(n, marks) == "list<T?>"
+    assert selected(2, marks) == "list<T?>"
+    assert selected(n, []) == "list<T?>"
+}
+
+/**
 A list of `i64` takes an `i64` and a bare literal, and a list written in the
 call, an empty one included, leaves the call one candidate.
 

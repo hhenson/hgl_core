@@ -172,8 +172,10 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
   EXPR-21). For a list it is true exactly where one of the list's entries
   compares equal to `entry` by `==`; for a set, exactly where `entry` is a
   member. A list whose entries take null is also asked for a value that
-  takes none, an `i64` in a `list<i64?>`: a null in the list is not equal
-  to it, and only an `i64?` that holds null finds one. For a
+  takes none, an `i64` in a `list<i64?>`. It is never looked for as a null,
+  and is compared with each entry by the `==` of two `i64?`, for which a null
+  and a number differ. A `compare_` that a program declares for its own `T?`
+  decides that `==` too (OPS-12). For a
   dictionary the key candidate is true exactly where the dictionary has
   `entry` as a key, whatever value it holds. The dictionary-entry
   candidate takes `entry: tuple<K, V>` and is true exactly where the
