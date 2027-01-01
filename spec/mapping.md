@@ -471,18 +471,19 @@ of `T?`.
 - **MAP-9.** Where `f` has a parameter of the name `key` gives, `"key"`
   unless the call says otherwise, that parameter is the child's key: a
   connection of K, or of `i64` for a position, which publishes once, in
-  the cycle the child starts. No argument is given for it. Over
-  dictionaries, sets and growing lists, an `f` that declares that parameter
-  `const` rejects (`connection.as_constant`). Over lists of a fixed size
-  the position is known where the graph is built, so `const key: i64` takes
-  it. A call that gives no connection selects a value candidate (MAP-11).
-  So an `f` whose
+  the cycle the child starts. No argument is given for it. So an `f` whose
   only parameter is `key: str` has none left for a split argument, and
   `map{key: "k"}(f, wanted)` gives it the members of a `set<str>`. That
   parameter is no `atomic<K>`. A child that asks a service by a struct key
   (the language's SVC-42) takes it from the key set, split beside the
   dictionary: `map(of, keys(book), book)`, with
   `of(pair: atomic<Pair>, size: i64)`.
+
+  Where a temporal candidate is selected over dictionaries, sets or growing
+  lists, an `f` that declares that parameter `const` rejects
+  (`connection.as_constant`). Over lists of a fixed size the position is
+  known where the graph is built, so `const key: i64` takes it. MAP-11 says
+  which calls take a value candidate, whose key is a value.
 - **MAP-10.** An operator that starts a child graph for each key and
   returns the children's results has one entry for each live child.
   The key enters `keys(result)` when the child starts and leaves when

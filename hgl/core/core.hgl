@@ -1350,7 +1350,7 @@ is `day - tenor`. The date is always on the left of a tenor.
 A sum of collections is a new one: neither operand changes. The list is
 always on the left of an entry, and the set of a member. An empty literal added
 to a list of lists, `rows + []`, is ambiguous (`operator.ambiguous`), since it
-is a list to join and an entry to add: give it a name with a type. So is one
+is a list to join and an entry to add: give it a name with a type. So is `{,}`
 added to a set of sets. To grow a list in place, use `append` or `extend`.
 
 Proposed (COLL-8): a list of a fixed size with another, or with an entry, gives
@@ -1693,7 +1693,7 @@ A difference of two dictionaries goes by key alone, whatever value the right
 holds for one, and is a new dictionary: neither operand changes. So is a
 difference of two sets a new set, and a member the left has not takes nothing
 from it. Neither has a form with `.identity`, as a dictionary and a set have no
-unary `-`. An empty literal taken from a set of sets is ambiguous
+unary `-`. `{,}` taken from a set of sets is ambiguous
 (`operator.ambiguous`). Two lists have no `-` (`operator.no_candidate`).
 
 Proposed (COLL-9): a set less a member, `marks - 2`, is the set without it.
@@ -4467,10 +4467,10 @@ impl const fn ne_(lhs: zoned_datetime, rhs: zoned_datetime, utc: bool = false) -
 # condition (hgl-compiler#2157).
 #
 # A literal takes its type from the other operand only through one `T`, as in
-# `price +{invalid: .identity} 1` and `prices +{invalid: .identity} [1]`, where
-# `prices` may be a list or a set. So the types `literal_operand` names have a
-# candidate with one, and so has an `atomic` of one. None is a type another
-# widens to.
+# `price +{invalid: .identity} 1`, `prices +{invalid: .identity} [1]` for a list
+# and `marks +{invalid: .identity} {1,}` for a set. So the types
+# `literal_operand` names have a candidate with one, and so has an `atomic` of
+# one. None is a type another widens to.
 #
 # OPS-9 takes a tuple part by part, which these bodies do not (hgl_core#747): one
 # that is not whole would be left out, and a null part would make a null. So a
