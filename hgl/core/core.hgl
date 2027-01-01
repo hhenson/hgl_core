@@ -3518,7 +3518,7 @@ value itself and an error that escapes where it fails. A `result` takes
 its form from its place: where an `i64` is expected, `convert<i64>(text)`
 gives the value or raises its error, and where an `i64?` is, null for a
 failure. The table lists core's conversions. A program can declare
-other candidates. A call with no matching candidate rejects.
+candidates for types it owns. A call with no matching candidate rejects.
 
 | From | To |
 | --- | --- |
@@ -4433,9 +4433,7 @@ impl const fn sqrt(value: i64) -> f64 => sqrt(convert<f64>(value))
 # comparison of two types that have `<=>` reads its outcome, unless core has a
 # more specific candidate. The same-type candidate lets a contextual
 # literal (such as `.member` or `[]`) take its type from the other operand.
-# Each body reads the `CmpResult` member through core's unexported native
-# `cmp_outcome_number` and compares `i64` values with core's concrete `eq_`
-# and `or_`.
+# Each body reads the `CmpResult` member's number and compares the integers.
 impl const fn eq_<T>(lhs: T, rhs: T) -> bool
     requires compare_(T, T) -> CmpResult =>
     cmp_outcome_number(compare_(lhs, rhs)) == cmp_outcome_number(CmpResult.equivalent)

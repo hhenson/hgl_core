@@ -12,6 +12,9 @@ def main(hgl: str) -> int:
         [hgl, "check", "--open-calls", "--quiet", "hgl"], stdout=subprocess.PIPE
     )
     if check.returncode:
+        print(f"CORE-11 compiler check exited {check.returncode}.", file=sys.stderr)
+        if check.stdout:
+            print(check.stdout.decode(errors="replace"), file=sys.stderr, end="")
         return check.returncode
     report = json.loads(check.stdout)
     if report != {"version": 1, "calls": []}:

@@ -121,13 +121,12 @@ impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
 alone. `nullable_operand` is another, with a candidate for a `T?` that gives a
 `T?`. It takes a plain `T` too, widened, so it is the requirement with its
 result, `nullable_operand(T) -> T`, that holds only for a T that takes null. The
-bodies of `add_` and `sub_` call private functions of core or native
-functions, and no operator a program can declare a candidate of
-([foundation](foundation.md), CORE-11): a program's own `difference` or
-`remove` changes no `-`. The candidates of `in_` that compare with `==`
+bodies of `add_` and `sub_` call private functions of core or native functions
+for their collection operations (CORE-11). The candidates of `in_` that compare with `==`
 require `eq_`, and so follow a `compare_` that a program declares (OPS-12;
 CORE-11, way 4). A key and a member are found with a private native
-function: a program's own `has` or `get` changes no `in_`.
+function even where a program supplies `has` or `get` for a collection
+with a type it declares.
 
 Each candidate takes its operator's parameter names (the language's
 GEN-6), so a dictionary and a set are `has`'s `store`. `len`, `has`,

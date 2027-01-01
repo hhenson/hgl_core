@@ -36,8 +36,8 @@ fn check_quote(key: i64, price: i64, ref path: i64, want: i64, switched: bool, r
         } else { let bad: i64 = get(global_state, "missing quote") }
         let at: i64 = (clock.evaluation_time - earliest_start) // 1us
         if valid(switched) && switched {
-            put(global_state, "stopped switched", at)
-        } else { put(global_state, "stopped same", at) }
+            put(global_state, "stop cycle switched", at)
+        } else { put(global_state, "stop cycle same", at) }
     }
 }
 
@@ -53,12 +53,12 @@ fn with_quote_close(count: i64, probe: bool) -> i64 {
     inject global_state
     when modified(probe) && valid([]) {
         var total: i64 = 0
-        if has(global_state, "stopped switched") {
-            let at: i64 = get(global_state, "stopped switched")
+        if has(global_state, "stop cycle switched") {
+            let at: i64 = get(global_state, "stop cycle switched")
             total += at
         }
-        if has(global_state, "stopped same") {
-            let at: i64 = get(global_state, "stopped same")
+        if has(global_state, "stop cycle same") {
+            let at: i64 = get(global_state, "stop cycle same")
             total += at
         }
         return total

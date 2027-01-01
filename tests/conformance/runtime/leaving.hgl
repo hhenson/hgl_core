@@ -17,7 +17,7 @@ fn check_key(price: i64, book: dict<i64, i64>, runs: i64) -> i64 {
                 let bad: i64 = get(global_state, "key still present or wrong visits")
             }
         } else { let bad: i64 = get(global_state, "missing count") }
-        put(global_state, "stopped", (clock.evaluation_time - earliest_start) // 1us)
+        put(global_state, "stop cycle", (clock.evaluation_time - earliest_start) // 1us)
     }
 }
 
@@ -34,7 +34,7 @@ fn check_slot(price: i64, line: list<i64>, runs: i64) -> i64 {
                 let bad: i64 = get(global_state, "position still present or wrong visits")
             }
         } else { let bad: i64 = get(global_state, "missing count") }
-        put(global_state, "stopped", (clock.evaluation_time - earliest_start) // 1us)
+        put(global_state, "stop cycle", (clock.evaluation_time - earliest_start) // 1us)
     }
 }
 
@@ -46,7 +46,7 @@ fn counter(line: list<i64>, runs: i64) -> list<i64> => map(check_slot, line, lin
 fn with_close(count: i64, probe: bool) -> i64 {
     inject global_state
     when modified(probe) && valid([]) {
-        let stopped: i64 = get(global_state, "stopped")
+        let stopped: i64 = get(global_state, "stop cycle")
         return stopped
     }
     when modified(count) && valid([]) { return count }

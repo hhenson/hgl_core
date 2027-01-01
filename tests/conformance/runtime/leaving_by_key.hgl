@@ -37,11 +37,11 @@ fn tally(key: i64, a: i64, want: i64, runs: i64) -> i64 {
             } else { let bad: i64 = get(global_state, "missed price") }
         } else { let bad: i64 = get(global_state, "missed check") }
         var total: i64 = (clock.evaluation_time - earliest_start) // 1us
-        if has(global_state, "stopped") {
-            let before: i64 = get(global_state, "stopped")
+        if has(global_state, "stop cycle") {
+            let before: i64 = get(global_state, "stop cycle")
             total += before
         }
-        put(global_state, "stopped", total)
+        put(global_state, "stop cycle", total)
     }
 }
 

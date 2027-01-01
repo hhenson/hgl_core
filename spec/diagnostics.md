@@ -5,8 +5,10 @@ begins "Proposed:". The operator and its value, input,
 trigger and start candidates are declared in `hgl/core/diagnostics.hgl`.
 The graph declaration below describes the three temporal candidates
 together. Core does not declare the option `print_delta` (DBG-4) yet.
-A graph call over another type than `i64`, `f64`, `bool` or `str` selects
-the value candidate until `print_delta` is declared (hgl_core#423).
+The input and trigger candidates take `i64`, `f64`, `bool`, `str`, `duration`
+and their nullable forms. Until `print_delta` is declared (hgl_core#423), a
+plain graph call, one with no trigger and no option, over another type selects
+the value candidate. With a trigger or an option such a call has no candidate.
 
 ## Scope and API
 
@@ -111,11 +113,9 @@ impl const fn debug_print<...As, ...Ks>(
   that text, written as it ticks. For a line at start (DBG-2) core applies
   `sample` itself as the graph starts, and formats, writes and flushes the
   line there, with no text that ticks and even if no cycle runs.
-  Proposed: no candidate of `debug_print` calls `format` by name
-  (CORE-11): the graph and trigger candidates call the functions that
-  `format`'s temporal candidates call, and the value candidate calls a
-  private native function with the contract of `format`'s value candidate,
-  so a program's candidate of `format` changes no line.
+  Proposed: the graph and trigger candidates share core's temporal
+  formatting functions. The value candidate uses core's formatter even
+  where a program supplies `format` for a type it declares (CORE-11).
 
 ## Examples
 
