@@ -517,6 +517,12 @@ owns symbol syntax, precedence, and phase checking. An instant is a
      also where no two numbers are compared, as for two empty lists.
   6. `!=` is the complement of `==` with the same options. A call with neither
      option is OPS-12's.
+  7. Under tolerances that NUM-4 takes, a failure passes on in two cases: that
+     of the read in item 4, and that of a program's `compare_` by which two
+     parts are compared. An Err or a null that is a part is compared by item 1
+     and fails nothing. The positions of a list or a tuple and the fields of a
+     struct are compared in order, and none after the first that differs, so a
+     `compare_` past that one is not called and cannot fail the comparison.
 
 | Operator | Operands | Result |
 | --- | --- | --- |
@@ -539,7 +545,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `-x` | `duration` | `duration` |
 | `<`, `<=`, `>`, `>=` | Two of one ordered type (OPS-2), or two that OPS-14 orders | `bool` |
 | `<=>` | Two of one ordered type (OPS-2), two `zoned_datetime`, or two that OPS-14 compares | `CmpResult` |
-| `==`, `!=` | Two values of one type, or two lists that OPS-14 compares | `bool` |
+| `==`, `!=` | Two values of one type, or two lists that OPS-14 compares. With a tolerance, also two lists of one element type, whatever the size of each, that OPS-18 takes | `bool` |
 
 | `convert` from | To |
 | --- | --- |

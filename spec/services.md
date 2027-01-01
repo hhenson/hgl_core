@@ -692,6 +692,28 @@ owner's.
      a scalar or an `atomic<V>`, has no part to remove, and its loss
      makes none. Nor does a loss in an instance that no call names
      (CSVC-39).
+
+     A `list<V>` that is not valid can change its size, which is no tick
+     and makes no arrival (TIME-7). So the arrival of the cycle in which
+     the list is valid again, or is for the first time, gives its size
+     where that is not the size that the arrivals before it left, though
+     no size changed in that cycle. That excepts END-5. Where the list is
+     the shorter, the delta names the positions dropped as removed, as
+     that of any shrink does (END-3). The arrivals leave a list with no
+     position before one has named it, and where one removes it, or
+     removes what holds it: a key, a field or a position. One that
+     removes the list's own positions leaves its size. All this holds
+     for a list at any depth of what is assigned, also where the value
+     around it stayed valid. Where these rules call an arrival the delta
+     of its tick, it is that delta with such sizes.
+
+     Nothing else has this gap. A fixed list keeps its size. A struct
+     and a tuple have only their parts, and a set has nothing while it
+     is not valid. A dictionary can gain or lose a key whose entry holds
+     no value, and no delta names that key, the dictionary valid or not:
+     the other end has the entry from when it holds a value. Whatever
+     becomes valid in any of them is named in that cycle, and a list
+     inside gives its size as above.
   3. A tick of the argument that item 1 does not send sends nothing,
      a tick while the call is not live among them. It is no failure, and nothing
      waits on its account: the next tick that leaves the argument
@@ -717,7 +739,8 @@ owner's.
      a call sends and is made of no offer (CSVC-3, item 7).
 
      An arrival that an HGL adaptor makes (item 2) is the delta of
-     its tick, as the language's TIME-7 has that tick, or the removals
+     its tick, as the language's TIME-7 has that tick, with the size of
+     a list that is valid again (item 2), or the removals
      of a loss that is no tick (the language's SVC-16e). So its
      removals cross, that of the last valid part included. A dictionary that gains `"a"` in one cycle and
      `"b"` in a later one makes two arrivals, each of which sets its
@@ -1840,6 +1863,34 @@ after. The second leaves its `Pair` not valid, and is no tick.
 
 Where the call becomes live with the three pending, `burst(wire())`
 gives one list of those three deltas, in that order.
+
+Expected observation (CSVC-20, item 2; CSVC-3), for
+`channel wire() -> list<f64>`, which an HGL adaptor serves. Each row is
+one cycle of the adaptor.
+
+| The adaptor's list | The arrival | The result of `wire()` once it has taken it |
+| --- | --- | --- |
+| Published as `[1.0, 2.0]` | `delta<list<f64>>(updated: {0: 1.0, 1: 2.0}, size_modified: 2)` | `[1.0, 2.0]` |
+| Loses both values | `delta<list<f64>>(removed: {0, 1})` | Not valid, with two positions |
+| Shortened to one position | None: the list stays not valid | As it was |
+| Position 0 set to 9.0 | `delta<list<f64>>(updated: {0: 9.0}, removed: {1,}, size_modified: 1)` | `[9.0]` |
+
+The list's size did not change in the last cycle. The arrival gives it
+since the arrivals before left two positions. Were the third cycle left
+out, the last arrival would be `delta<list<f64>>(updated: {0: 9.0})`,
+and the result would keep a second position with no value.
+
+For `channel wire() -> Levels`, where the struct `Levels` has the fields
+`mark: i64` and `levels: list<i64>`, the adaptor publishes
+`Levels(mark: 0, levels: [1, 2])`, and then both positions of `levels`
+lose their value, while `mark` keeps the struct valid. That arrival is
+`delta<Levels>(removed: {"levels",})`, which leaves `levels` with no
+position. Then position 0 of `levels` is set to 9. The adaptor's
+`levels` still has two positions, so the arrival is
+`delta<Levels>(levels: delta<list<i64>>(updated: {0: 9}, size_modified: 2))`.
+
+The [channel cases](../tests/conformance/runtime/service_channels.hgl)
+cover the `Pair`, the list and the list in a struct.
 
 ### Fed-back keys and requests
 

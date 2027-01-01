@@ -2730,8 +2730,9 @@ export operator sqrt<T>(value: T) -> f64
 Whether two values are equal: `a == b` is `eq_(a, b)`.
 
 Core's built-in candidates compare two values of one type, an `i64` with
-an `f64` in either order, and two lists of one element type that has a
-`compare_` and of different sizes; any other pair needs a value candidate
+an `f64` in either order, and two lists of one element type and of
+different sizes, where that type has a `compare_` or a tolerance is given
+(OPS-18); any other pair needs a value candidate
 of `compare_`, which a program can declare where at least one of the two
 types is its own, and is otherwise rejected where it is written
 (`operator.no_candidate`). Only core declares candidates of `eq_` (OPS-12). A
@@ -2757,7 +2758,7 @@ each field type has a value `compare_`.
 | Two lists, or two tuples | They are of one length and each position is equal: by `<=>` where the type of each position has a value `compare_`, by `==` otherwise (OPS-14) |
 | Two dictionaries | They have the same keys and each value is equal |
 | Two sets | They have the same members |
-| Two `result<T, error>` | Their tags are equal, and then their payloads; neither is raised |
+| Two `result<T, error>` | Their tags are equal, and then their payloads; neither is raised, except with a tolerance where the type's `compare_` is the program's, as said below |
 | Two values of any other one type: an enum's, a `timezone`, a `zoned_time`, a `T?` and null | They compare as `==` compares two values of one type |
 | Any pair with a program-declared value `compare_` | It gives `CmpResult.equivalent` (OPS-12) |
 
@@ -2825,6 +2826,16 @@ Returns:
 
 Raises:
     - `numeric.invalid_tolerance`: `abs` or `rel` is negative or non-finite.
+    - `value.null`: with a tolerance, an operand is null and stands alone, and
+      the `compare_` of its `T?` type is the program's.
+    - The code of a failure: with a tolerance, an operand that stands alone is
+      an Err, and the `compare_` of its `result` type is the program's.
+    - The code of a failure of a program's `compare_`, where two operands or
+      two of their parts are compared by it. The positions of a list or a
+      tuple and the fields of a struct are compared in order, and none after
+      the first that differs.
+
+    An Err or a null that is a part of an operand is compared and not raised.
 
 Ticks:
     - With values, the call is evaluated directly, with no timing of its
@@ -2926,8 +2937,9 @@ export operator eq_<L, R>(lhs: L, rhs: R) -> bool
 Whether two values differ: `a != b` is `ne_(a, b)`.
 
 Core's built-in equality covers two values of one type, an `i64` and an
-`f64` in either order, or two lists of one element type that has a
-`compare_` and of different sizes. A program declares a value candidate of
+`f64` in either order, or two lists of one element type and of different
+sizes, where that type has a `compare_` or a tolerance is given (OPS-18).
+A program declares a value candidate of
 `compare_` to have `==` and `!=` of any other pair, at least one of whose
 types is its own, and no candidate of `ne_` (OPS-12): `a != b` is
 `!(a == b)` wherever `==` has a value candidate. A temporal-only `compare_`
@@ -2962,6 +2974,9 @@ Returns:
 
 Raises:
     - `numeric.invalid_tolerance`: `abs` or `rel` is negative or non-finite.
+    - With a tolerance, `value.null` or the code of a failure, for an operand
+      that stands alone and is read, as for `eq_`.
+    - The code of a failure of a program's `compare_`, as for `eq_`.
 
 Ticks:
     As for `eq_`: lifted where a graph gives it a connection, the result
