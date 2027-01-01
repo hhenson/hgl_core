@@ -1,0 +1,30 @@
+module conformance.runtime part list_alarm
+
+fn select_list_or_alarm(xs: list<i64>) -> str {
+    inject alarm
+    start { schedule(alarm, 1us) }
+    when scheduled() { return "alarm" }
+    when valid([]) {
+        if valid(xs) { return "valid" }
+        return "loss"
+    }
+}
+
+/**
+A loss beats the alarm. A change of length that leaves an invalid
+list invalid lets the alarm run.
+
+Rules:
+    TIME-3, TIME-11, END-4
+
+Status:
+    agreed
+*/
+test only_a_transition_to_invalid_takes_the_alarm_wake {
+    assert eval select_list_or_alarm(xs: [
+        [1], delta<list<i64>>(removed: {0,}),
+    ]) == ["valid", "loss"]
+    assert eval select_list_or_alarm(xs: [
+        _, delta<list<i64>>(size_modified: 2),
+    ]) == [_, "alarm"]
+}
