@@ -1,0 +1,57 @@
+module conformance.runtime part list_permit
+
+fn list_with_permit(xs: list<i64>, permit: i64) -> bool
+    expect permit > 0 raises "numeric.out_of_range"
+{
+    when modified(xs) && valid(permit) { return true }
+}
+
+/**
+A loss wakes the check even when it could not run on the preceding
+publication. The passive permit becomes valid just as the list loses
+its only value. The check fails before the modification test.
+
+Rules:
+    TIME-3, TIME-4, FN-20, END-4, END-5
+
+Status:
+    agreed
+*/
+test a_required_passive_input_can_become_valid_on_a_loss {
+    assert raises("numeric.out_of_range") {
+        let trace = eval list_with_permit(
+            xs: [[1], delta<list<i64>>(removed: {0,})],
+            permit: [_, 0],
+        )
+    }
+}
+
+fn issue_list_permit(command: i64) -> i64 {
+    inject out
+    when {
+        if command == 2 { invalidate(out) }
+        else { return command }
+    }
+}
+
+fn change_list_permit(xs: list<i64>, command: i64) -> bool =>
+    list_with_permit(xs, issue_list_permit(command))
+
+/**
+An earlier loss cannot wake a check on a later resize. Command 2
+clears the permit in the cycle of the loss. The permit returns as
+zero while the list remains invalid. Only the final publication wakes the
+reader again.
+
+Rules:
+    TIME-3, TIME-4, FN-20, END-4, END-5
+
+Status:
+    agreed
+*/
+test a_required_passive_input_can_become_valid_after_a_loss {
+    assert eval change_list_permit(
+        xs: [[1], delta<list<i64>>(removed: {0,}), delta<list<i64>>(size_modified: 2), [3]],
+        command: [1, 2, 0, 1],
+    ) == [true, _, _, true]
+}
