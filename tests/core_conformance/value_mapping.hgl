@@ -448,3 +448,38 @@ test value_map_gives_a_bare_function_a_set {
     let entries = map(mapped_beside, wanted, sizes)
     assert entries == {"bb": 5}
 }
+
+struct KeyedQuote {
+    id: str
+    strike: f64
+}
+
+const fn strike_of_key(key: KeyedQuote, first: f64?, second: f64?) -> f64 => key.strike
+
+const fn strike_rise(a: KeyedQuote, b: KeyedQuote) -> f64 => b.strike - a.strike
+
+/**
+Where two collections hold different values of one key, the child's key is the
+first argument's, and each set gives the child the value it holds.
+
+Rules:
+    MAP-2, MAP-5
+
+Status:
+    agreed
+*/
+test the_first_argument_gives_the_key {
+    let low = KeyedQuote(id: "a", strike: 1.0)
+    let high = KeyedQuote(id: "a", strike: 2.0)
+    let other = KeyedQuote(id: "b", strike: 3.0)
+    let mine: dict<KeyedQuote with key {.id}, f64> = {low: 10.0}
+    let theirs: dict<KeyedQuote with key {.id}, f64> = {high: 20.0, other: 30.0}
+    let from_mine: dict<KeyedQuote with key {.id}, f64> = {low: 1.0, other: 3.0}
+    let from_theirs: dict<KeyedQuote with key {.id}, f64> = {high: 2.0, other: 3.0}
+    assert map{join: .outer}(strike_of_key, mine, theirs) == from_mine
+    assert map{join: .outer}(strike_of_key, theirs, mine) == from_theirs
+    let before: set<KeyedQuote with key {.id}> = {low,}
+    let after: set<KeyedQuote with key {.id}> = {high,}
+    let risen: dict<KeyedQuote with key {.id}, f64> = {low: 1.0}
+    assert map(strike_rise, before, after) == risen
+}

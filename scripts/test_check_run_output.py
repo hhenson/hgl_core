@@ -98,6 +98,18 @@ class RunOutputTest(unittest.TestCase):
                 result, out = self.run_check({NAME: {"stdout": lines}}, expected)
                 self.assertEqual(result, status, out)
 
+    def test_a_line_that_holds_each_text_passes(self):
+        for parts, line, status in (
+            (["node", "12:00"], "warning: node at 12:00", 0),
+            (["node", "12:00"], "warning: node", 1),
+            (["node"], "", 1),
+        ):
+            with self.subTest(parts=parts, line=line):
+                expected = {NAME: {"stdout": [], "stderr": [{"holds": parts}]}}
+                written = {NAME: {"stderr": line and line + "\n"}}
+                result, out = self.run_check(written, expected)
+                self.assertEqual(result, status, out)
+
     def test_changed_expected_line_fails(self):
         expected = {**EXPECTED, NAME: {"stdout": ["first 4", "second 9"], "stderr": ["note"]}}
         status, out = self.run_check(CONFORMING, expected)

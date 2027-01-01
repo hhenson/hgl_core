@@ -8,6 +8,8 @@ them byte for byte with `tests/core_conformance/run_output.json`, which maps a
 case's full name to the lines it writes to stdout and to stderr, each line
 ended by one newline. An empty list asserts that nothing is written.
 A pair of lines in an inner list may appear in either order.
+`{"holds": [TEXT, ...]}` stands for one line that holds each text, for a log
+record whose form is the target's.
 
 The harness builds the listed cases with `hgl test --target hgraph --keep DIR`
 and then runs each case alone in its own process through the target's test
@@ -51,9 +53,22 @@ class Case:
     stderr: list
 
 
+@dataclass
+class Holds:
+    parts: list
+
+
 def stream_groups(lines):
     groups = []
     for item in lines:
+        if isinstance(item, dict):
+            parts = item.get("holds")
+            if set(item) != {"holds"} or not isinstance(parts, list) or not parts or not all(
+                isinstance(part, str) and part and "\n" not in part for part in parts
+            ):
+                raise ExpectationError('expected {"holds": [text, ...]}')
+            groups.append(Holds([part.encode("utf-8") for part in parts]))
+            continue
         if isinstance(item, str):
             item = [item]
         elif not isinstance(item, list) or len(item) != 2:
@@ -71,7 +86,13 @@ def expected_bytes(groups, actual):
     # Match a pair in its observed order only at its own position.
     expected = bytearray()
     for group in groups:
-        if len(group) == 2 and actual.startswith(group[1] + group[0], len(expected)):
+        if isinstance(group, Holds):
+            line, end, _ = actual[len(expected):].partition(b"\n")
+            if end and all(part in line for part in group.parts):
+                expected.extend(line + end)
+            else:
+                expected.extend(b"<a line that holds " + b", ".join(group.parts) + b">\n")
+        elif len(group) == 2 and actual.startswith(group[1] + group[0], len(expected)):
             expected.extend(group[1] + group[0])
         else:
             expected.extend(b"".join(group))

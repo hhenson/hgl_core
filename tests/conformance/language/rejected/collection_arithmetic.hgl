@@ -333,6 +333,35 @@ const fn empty_set_and_groups(groups: set<set<i64>>) -> set<set<i64>> {
 }
 
 /**
+Empty brackets are a list, which is neither a set of sets nor a set of integers.
+
+Rules:
+    COLL-8, EXPR-9
+
+Status:
+    agreed
+*/
+const fn empty_brackets_and_groups(groups: set<set<i64>>) -> set<set<i64>> {
+    # expect-error(operator, "operator.no_candidate")
+    return groups + []
+}
+
+/**
+Brackets are not read as a set where the left operand is a set of their
+entries.
+
+Rules:
+    COLL-8, EXPR-9
+
+Status:
+    agreed
+*/
+const fn brackets_and_marks(marks: set<i64>) -> set<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return marks + [2]
+}
+
+/**
 An empty set taken from a set of sets is as ambiguous.
 
 Rules:
