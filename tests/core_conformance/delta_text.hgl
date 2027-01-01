@@ -464,9 +464,15 @@ test delta_nullable_tuple_text {
     assert eval position_text(n: [7]) == ["(delta<i64?>(value: 7), null)"]
 }
 
+const fn atomic_position_change_text(n: i64) -> str {
+    if n == 0 { return convert<str>(delta<list<tuple<atomic<list<i64>?>, str>>>()) }
+    return convert<str>(delta<list<tuple<atomic<list<i64>?>, str>>>(
+        updated: {0: (delta<atomic<list<i64>?>>(value: [1, n]), "a")}))
+}
+
 /**
 A list delta of tuples with an atomic nullable position has constructor
-text even when it has no updates.
+text, with an update and with none.
 
 Rules:
     FMT-5, TYPE-16, TYPE-18
@@ -477,4 +483,10 @@ Status:
 test delta_atomic_nullable_tuple_text {
     assert convert<str>(delta<list<tuple<atomic<list<i64>?>, str>>>()) ==
         "delta<list<tuple<atomic<list<i64>?>, str>>>()"
+    assert atomic_position_change_text(2) ==
+        "delta<list<tuple<atomic<list<i64>?>, str>>>(updated: {0: delta<tuple<atomic<list<i64>?>, str>>(updated: (delta<atomic<list<i64>?>>(value: [1, 2]), \"a\"))})"
+
+    assert eval atomic_position_change_text(n: [0, 2]) == [
+        "delta<list<tuple<atomic<list<i64>?>, str>>>()",
+        "delta<list<tuple<atomic<list<i64>?>, str>>>(updated: {0: delta<tuple<atomic<list<i64>?>, str>>(updated: (delta<atomic<list<i64>?>>(value: [1, 2]), \"a\"))})"]
 }

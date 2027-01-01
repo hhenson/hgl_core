@@ -130,10 +130,13 @@ impl fn format<...As, ...Ks>{
   A nullable argument is written as its value's text when it has a
   value and as `null` when it has none. A list, set or dictionary delta
   is written as its constructor (TYPE-16), omitting empty or null
-  properties. The delta of a nullable and that of an atomic holding a
-  nullable use their constructors wherever they stand, as in `delta<i64?>()`
-  for a published null, `delta<i64?>(value: 7)` for a published value and
-  `delta<atomic<list<i64>?>>(value: [1, 2])`.
+  properties. `delta<T?>`, where `delta<T>` has text as a part of a
+  collection, and `delta<atomic<T?>>`, where `T` has it, are written as
+  their constructors wherever they stand: `delta<i64?>()` for a published
+  null, `delta<i64?>(value: 7)` for a published value and
+  `delta<atomic<list<i64>?>>(value: [1, 2])`. A `str`, a `date`, a `time`,
+  a `datetime` and a `duration` have such text, and so has each type with
+  a `convert<str>`. Without it the two deltas have no conversion.
   For a tuple with positions, `convert<str>` writes its
   delta as its constructor too. It omits `updated` where every position
   is null and `removed` where empty. The delta of `tuple<>` is still
@@ -326,7 +329,7 @@ Of a `duration`, `%H` is the hours left after its whole days, and
 | A list delta | Its TYPE-16 constructor, omitting empty or null properties | `delta<list<i64>>(updated: {0: 4})` |
 | A set delta | The same | `delta<set<i64>>(added: {1, 2}, removed: {3,})` |
 | A dictionary delta | The same | `delta<dict<str, i64>>(updated: {"a": 1}, removed: {"b",})` |
-| A nullable's delta or the delta of an atomic holding a nullable | Its TYPE-16 constructor, omitting `value` for a published null | `delta<i64?>()`, `delta<atomic<list<i64>?>>(value: [1, 2])` |
+| `delta<T?>` where `delta<T>` has text as a part, or `delta<atomic<T?>>` where `T` has it | Its TYPE-16 constructor, omitting `value` for a published null | `delta<i64?>()`, `delta<atomic<list<i64>?>>(value: [1, 2])` |
 | A nonempty tuple's delta | Its TYPE-16 constructor, omitting an all-null `updated` and an empty `removed` | `delta<tuple<f64, i64>>(updated: (1.0, null), removed: {1,})` |
 | A `Marked<T>` that holds none | The `not_valid` text, with the prefix for a marked place where it ticked | `<not valid>`, `*<not valid>` |
 | Any other type | What `convert<str>` of it gives; the call rejects where the type has none | `1W6D` for a `tenor` |

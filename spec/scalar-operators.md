@@ -1,12 +1,22 @@
 # Scalar operators and conversion
 
-Status: OPS-12, OPS-13, OPS-14, OPS-16 and OPS-17 are agreed, and OPS-15 but for its
+Status: OPS-12, OPS-13, OPS-14 and OPS-16 to OPS-18 are agreed, and OPS-15 but for its
 sentences that begin "Proposed:". `hgl/` declares OPS-15's candidates for
 tuples, and none for structs yet (hgl_core#753). It declares no
 `convert<str>` for a struct yet (OPS-4, OPS-6, hgl-compiler#751). It declares
 OPS-12's default candidates, OPS-14's collection and struct comparisons and
 OPS-2's comparison of zoned datetimes. The pinned compiler rejects the
 default comparison of a struct holding a list of itself (hgl_core#993).
+Of OPS-18 `hgl/` takes two values of one concrete struct only where a field has
+no `compare_`, a `T?` among them, and has no candidate for two values typed
+as one abstract struct or for an `any` (hgl-compiler#5378). It rejects these
+(`operator.no_candidate`), and a value that holds one as an element, a
+position, a field, a dictionary's value or the payload of a `T?` or a
+`result`; a set's member and a dictionary's key may be one. It sees a program's
+`compare_` for a collection only where core has none for it: for a list or a
+tuple with a part that has no `compare_`. Any other list or tuple, and a
+dictionary, it takes part by part, and two sets that stand alone it compares by
+their `==` where OPS-18 rejects them (hgl-compiler#5378).
 The language's GEN-43 to GEN-47 came with commit dd17fe1c1702 of hgl_spec.
 Agreed operator
 domains for the scalar types other than numbers, the rounding and range
@@ -305,7 +315,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   such as an `==` that stops at the first field that differs. It gives in
   every case what the outcome of `compare_` gives, but where an option says
   otherwise: a tolerance (NUM-4), which does not configure `<=>` (NUM-7), and
-  `utc` (OPS-2). Core declares three kinds of `eq_` more specific than the default:
+  `utc` (OPS-2). Core declares four kinds of `eq_` beside the default:
   - For two numbers. With no tolerance it is true where `<=>` is
     `equivalent`. With `abs` or `rel` it is NUM-4's closeness, which `<=>`
     does not show: `1.0 =={abs: 0.01} 1.005` is true, and `1.0 <=> 1.005` is
@@ -314,13 +324,15 @@ owns symbol syntax, precedence, and phase checking. An instant is a
     is `equivalent`. With `utc: true` it compares the instants alone (OPS-2).
   - For two values of one type that has no candidate of `compare_`: OPS-2's
     structural `==`.
+  - For two values that hold others, where `abs` or `rel` is given (OPS-18).
+    It is no candidate of a call with neither.
 
   Core's `ne_` carries the options core's `eq_` declares, `abs`, `rel`, and
   `utc`, and the six have no other. Proposed: an option that a program's
   `compare_` declares configures `<=>` alone, and the six read the outcome
   with that option at its default. A provider supplies `compare_` for the
-  ordered types OPS-2 names and the three kinds of `eq_` above. The defaults
-  and the `compare_` for two zoned datetimes are HGL. The latter calls
+  ordered types OPS-2 names and the first three kinds of `eq_` above. The
+  defaults and the `compare_` for two zoned datetimes are HGL. The latter calls
   `eq_` for those datetimes.
 
   Accepted illustration, a fragment; conformance planned:
@@ -471,6 +483,35 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   7. The candidates are temporal: a call in value code rejects
      (`call.role`), and one in a hook or a value function finds none
      (`operator.no_candidate`).
+- **OPS-18.** `==` and `!=` take the tolerances `abs` and `rel` (NUM-4, NUM-11)
+  also for two values that hold others: two lists of one element type, whatever
+  the size of each, and two values of one tuple, set, dictionary or struct
+  type, an abstract struct among them, of one `T?`, or of one `result` type. Two
+  numbers that stand in the same place of the two, at any depth, are compared as
+  NUM-4 and NUM-5 say, each pair with the same tolerances. Nothing else changes:
+  1. The shape is exact: the length of a list, the keys of a dictionary, the
+     type of a struct, which side of a `result` is held, and where a null
+     stands. A null is within no tolerance of a number.
+  2. A member of a set and a key of a dictionary are found by identity
+     (COLL-11, NUM-7), so a number there has no tolerance: `{1, 2}` and
+     `{1, 3}` differ under any.
+  3. A part that is no number and holds none, a text, a date or an enum,
+     compares by the `==` of its type. So a value with no number inside takes
+     the options and compares exactly. A text, a date or another such value
+     that stands alone takes none (`operator.no_candidate`).
+  4. A program gives its type a comparison with `compare_` alone (the
+     language's GEN-43), and a tolerance does not configure `<=>` (NUM-7). So
+     two values of a type whose `==` is a program's `compare_` take no
+     tolerance (`operator.no_candidate`), and as a part of another value they
+     compare by that `==`, which is given none. Two such values
+     of a `result` or a `T?` type that stand alone, and are no connections, are
+     then read, as any operand is that no candidate takes whole (the language's
+     ERR-12 and ERR-15): where the type they hold takes a tolerance, what they
+     hold is compared. A failure is raised, and a null fails with `value.null`.
+  5. A tolerance that NUM-4 refuses fails with `numeric.invalid_tolerance`
+     also where no two numbers are compared, as for two empty lists.
+  6. `!=` is the complement of `==` with the same options. A call with neither
+     option is OPS-12's.
 
 | Operator | Operands | Result |
 | --- | --- | --- |
@@ -543,7 +584,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `i64` to an enum | The member of that number |
 | A list, a set, a dictionary, a tuple or a struct to `str` | The value as a program writes it, a `str` among its parts in quotes: `[1, 2]`, `{1, 2}`, `{"a": 1}`, `(1, "a")`, `Point(x: 1.0, y: 2.0)` ([formatting](formatting.md), FMT-5) |
 | A list, set or dictionary delta to `str` | Its TYPE-16 constructor, omitting empty or null properties (FMT-5) |
-| A nullable's delta or the delta of an atomic holding a nullable to `str` | Its TYPE-16 constructor, with no argument for a published null and `value` for a published value (FMT-5) |
+| `delta<T?>` to `str` where `delta<T>` has text as a part of a collection, or `delta<atomic<T?>>` to `str` where `T` has it | Its TYPE-16 constructor, with no argument for a published null and `value` for a published value (FMT-5) |
 | A nonempty tuple's delta to `str` | Its TYPE-16 constructor, omitting an all-null `updated` and an empty `removed` (FMT-5) |
 | A nullable to `str` | The payload's text, or `null` where the value has none |
 | `error` to `str` | Its constructor, a null `code` left out: `error(message: "bad")`, `error(message: "bad", code: "convert.invalid")` |
@@ -917,3 +958,29 @@ Deliberate source rejections under OPS-15 (`operator.no_candidate`):
 - `flags + flags` for a `tuple<i64, bool?>`, in a program that declares `+` for
   `bool?` alone. With `+` declared for `bool` it is accepted
   (`conformance.language.rejected::tuple_sum_with_an_operator_of_the_nullable`).
+
+Accepted illustration of OPS-18, a fragment
+(`core_conformance.tolerance_in_values`):
+
+```hgl
+test parts_within_a_tolerance {
+    assert [0.333, 0.667] =={abs: 0.01} [0.33, 0.67]
+    assert [0.333, 0.667] !={abs: 0.01} [0.33]                # the length is exact
+    assert ("a", 0.333) =={abs: 0.01} ("a", 0.33)
+    assert ("a", 0.333) !={abs: 0.01} ("b", 0.333)            # a text is exact
+    let book: dict<str, f64> = {"a": 0.333}
+    assert book =={abs: 0.01} {"a": 0.33}
+    assert book !={abs: 0.01} {"b": 0.333}                    # a key is exact
+}
+```
+
+Deliberate source rejections under OPS-18 (`operator.no_candidate`):
+
+- `left =={abs: 0.25} right` for a `str`
+  (`conformance.language.rejected::a_text_alone_takes_no_tolerance`).
+- `a !={rel: 0.25} b` for two values of a struct with a `compare_` of its own
+  (`conformance.language.rejected::an_own_comparison_takes_no_tolerance`).
+- `a =={abs: 0.25} b` for two values of a `result` or of a `T?` type that a
+  program declares a `compare_` for, where the type held takes no tolerance
+  (`conformance.language.rejected::a_result_with_its_own_comparison_takes_no_tolerance`,
+  `conformance.language.rejected::a_nullable_with_its_own_comparison_takes_no_tolerance`).
