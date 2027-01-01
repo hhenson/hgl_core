@@ -72,8 +72,8 @@ Args:
     kwargs: The inputs that fill places of the same names.
 
 Raises:
-    - `numeric.out_of_range`: `sample` is below 1, failing the node as it
-      starts.
+    - `numeric.out_of_range`: A constant `sample` below 1 rejects at compile
+      time. A run-time sample below 1 fails the node at start.
 
 Examples:
     ~~~hgl
@@ -92,6 +92,7 @@ impl fn debug_print<...As, ...Ks>{
     requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str} }
           && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str} }
           && (any k in arg_keys(As) { k == k } || any k in arg_keys(Ks) { k == k })
+    expect sample > 0 raises "numeric.out_of_range"
 {
     write(
         _format_on_inputs{sample: sample, require_valid: require_valid}(
@@ -123,8 +124,8 @@ Args:
     kwargs: The inputs that fill places of the same names.
 
 Raises:
-    - `numeric.out_of_range`: `sample` is below 1, failing the node as it
-      starts.
+    - `numeric.out_of_range`: A constant `sample` below 1 rejects at compile
+      time. A run-time sample below 1 fails the node at start.
 
 Examples:
     ~~~hgl
@@ -143,6 +144,7 @@ impl fn debug_print<...As, ...Ks>{
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks})
     requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str} }
           && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str} }
+    expect sample > 0 raises "numeric.out_of_range"
 {
     write(
         _format_on_trigger{trigger: trigger, sample: sample, require_valid: require_valid}(
@@ -196,7 +198,8 @@ Validity:
     There are no inputs to wait for.
 
 Raises:
-    - `numeric.out_of_range`: A sample below one fails at start.
+    - `numeric.out_of_range`: A constant `sample` below 1 rejects at compile
+      time. A run-time sample below 1 fails the node at start.
 
 Examples:
     ~~~hgl
@@ -213,10 +216,11 @@ Rules:
 impl fn debug_print<...As, ...Ks>{
     const sample: i64 = 1,
     const require_valid: bool = false,
-}(const fmt_str: str, args: ...As{0}, kwargs: ...{Ks}{0}) {
+}(const fmt_str: str, args: ...As{0}, kwargs: ...{Ks}{0})
+    expect sample > 0 raises "numeric.out_of_range"
+{
     inject clock
     start {
-        let count: i64 = _at_least_one(sample)
-        if count == 1 { write(_format(fmt_str, clock) + "\n", flush: true) }
+        if sample == 1 { write(_format(fmt_str, clock) + "\n", flush: true) }
     }
 }

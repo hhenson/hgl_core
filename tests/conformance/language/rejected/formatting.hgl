@@ -276,3 +276,115 @@ fn format_borrowed_price_with_wrong_specifier(price: i64) -> str {
     # expect-error(type, "format.specifier")
     return format{require_valid: false}("{*label}={*:.1f}", price, label: "bid")
 }
+
+/**
+A zero sample rejects at the input format call.
+
+Rules:
+    FMT-8, FN-20
+
+Status:
+    agreed
+*/
+fn format_zero_sample(price: i64) -> str {
+    # expect-error(constraint, "numeric.out_of_range")
+    return format{sample: 0}("at {}", price)
+}
+
+/**
+A negative sample rejects at the input format call.
+
+Rules:
+    FMT-8, FN-20
+
+Status:
+    agreed
+*/
+fn format_negative_sample(price: i64) -> str {
+    # expect-error(constraint, "numeric.out_of_range")
+    return format{sample: -2}("at {}", price)
+}
+
+/**
+A trigger does not admit a zero sample.
+
+Rules:
+    FMT-8, FN-20
+
+Status:
+    agreed
+*/
+fn format_trigger_zero_sample(price: i64, beat: bool) -> str {
+    # expect-error(constraint, "numeric.out_of_range")
+    return format{trigger: beat, sample: 0}("at {}", price)
+}
+
+/**
+A trigger without text inputs still requires a positive sample.
+
+Rules:
+    FMT-8, FN-20
+
+Status:
+    agreed
+*/
+fn format_trigger_negative_sample(beat: i64) -> str {
+    # expect-error(constraint, "numeric.out_of_range")
+    return format{trigger: beat, sample: -1}("beat {{}}")
+}
+
+/**
+A start-only format rejects a zero sample at the call.
+
+Rules:
+    FMT-8, FN-20
+
+Status:
+    agreed
+*/
+fn format_start_zero_sample() -> str {
+    # expect-error(constraint, "numeric.out_of_range")
+    return format{sample: 0}("open")
+}
+
+/**
+A diagnostic line with inputs rejects a zero sample at the call.
+
+Rules:
+    DBG-4, FMT-8, FN-20
+
+Status:
+    agreed
+*/
+fn debug_print_zero_sample(value: i64) {
+    # expect-error(constraint, "numeric.out_of_range")
+    debug_print{sample: 0}("value {}", value)
+}
+
+/**
+A triggered diagnostic line rejects a negative sample at the call.
+
+Rules:
+    DBG-4, FMT-8, FN-20
+
+Status:
+    agreed
+*/
+fn debug_print_trigger_negative_sample(beat: bool) {
+    # expect-error(constraint, "numeric.out_of_range")
+    debug_print{trigger: beat, sample: -1}("beat")
+}
+
+/**
+A diagnostic line at start rejects a zero sample at the call.
+
+Rules:
+    DBG-4, FMT-8, FN-20
+
+Status:
+    agreed
+*/
+fn debug_print_start_zero_sample() {
+    # expect-error(constraint, "numeric.out_of_range")
+    debug_print{sample: 0}("open")
+}

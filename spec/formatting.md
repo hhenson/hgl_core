@@ -107,8 +107,9 @@ impl fn format<...As, ...Ks>{
   lists. That library's locale flag, `L`, is not admitted, so that a
   text does not depend on where the program runs. `%j` writes a
   `duration`'s whole days. A fill, an alignment and a width stand
-  before the directives, `{:>12%H:%M}`, and pad what they write; with
-  no directive they pad the text FMT-5 gives, `{:>12}` of the time half
+  before the directives, `{:>12%H:%M}`, and pad what they write.
+  Such a width counts characters, as that of a `str` does. With no
+  directive they pad the text FMT-5 gives, `{:>12}` of the time half
   past nine being `"    09:30:00"`. A sign, `#`, `0` or a type letter
   there rejects (`format.specifier`).
 - **FMT-5.** With no specifier a `str` is written as its characters, with
@@ -128,7 +129,11 @@ impl fn format<...As, ...Ks>{
   A nullable argument is written as its value's text when it has a
   value and as `null` when it has none. A list, set or dictionary delta
   is written as its constructor (TYPE-16), omitting empty or null
-  properties. For a tuple with positions, `convert<str>` writes its
+  properties. The delta of a nullable and that of an atomic holding a
+  nullable use their constructors wherever they stand, as in `delta<i64?>()`
+  for a published null, `delta<i64?>(value: 7)` for a published value and
+  `delta<atomic<list<i64>?>>(value: [1, 2])`.
+  For a tuple with positions, `convert<str>` writes its
   delta as its constructor too. It omits `updated` where every position
   is null and `removed` where empty. The delta of `tuple<>` is still
   written `()`. Core gives no text for a struct's delta.
@@ -176,9 +181,10 @@ impl fn format<...As, ...Ks>{
   value is written as FMT-7 writes none. `print_delta` says whether a
   collection that ticked is written as its delta (FMT-5), which is the
   default, or whole. `sample` gives one text in every that many;
-  it is 1 or more. A `sample` below 1 fails the call's node as it starts,
-  an HGL error with code `numeric.out_of_range`, and no text is given. With
-  a `trigger`, a connection taken as a signal, the
+  it is 1 or more. A constant `sample` below 1 rejects the call at compile
+  time with `numeric.out_of_range` (FN-20). When known only at run time,
+  a `sample` below 1 fails the node as it starts with the same code and
+  gives no text. With a `trigger`, a connection taken as a signal, the
   text ticks in each cycle in which the trigger ticks and in no other,
   with the arguments as they stand, and with no arguments at each tick of
   the trigger and not when the graph starts. The HGL graph candidate controls
@@ -320,6 +326,7 @@ Of a `duration`, `%H` is the hours left after its whole days, and
 | A list delta | Its TYPE-16 constructor, omitting empty or null properties | `delta<list<i64>>(updated: {0: 4})` |
 | A set delta | The same | `delta<set<i64>>(added: {1, 2}, removed: {3,})` |
 | A dictionary delta | The same | `delta<dict<str, i64>>(updated: {"a": 1}, removed: {"b",})` |
+| A nullable's delta or the delta of an atomic holding a nullable | Its TYPE-16 constructor, omitting `value` for a published null | `delta<i64?>()`, `delta<atomic<list<i64>?>>(value: [1, 2])` |
 | A nonempty tuple's delta | Its TYPE-16 constructor, omitting an all-null `updated` and an empty `removed` | `delta<tuple<f64, i64>>(updated: (1.0, null), removed: {1,})` |
 | A `Marked<T>` that holds none | The `not_valid` text, with the prefix for a marked place where it ticked | `<not valid>`, `*<not valid>` |
 | Any other type | What `convert<str>` of it gives; the call rejects where the type has none | `1W6D` for a `tenor` |

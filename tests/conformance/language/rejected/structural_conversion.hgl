@@ -189,6 +189,216 @@ const fn string_nullable_text(value: str?) -> str {
 const fn text<T>(x: T) -> str requires convert(T) -> str => convert<str>(x)
 
 /**
+A string literal does not select a delta conversion.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+const fn string_literal_direct_text() -> str {
+    # expect-error(operator, "operator.no_candidate")
+    return convert<str>("a")
+}
+
+/**
+A string literal does not meet the text conversion requirement.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+const fn string_literal_required_text() -> str {
+    # expect-error(constraint, "requires.unmet")
+    return text("a")
+}
+
+/**
+A string does not select a delta conversion.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+const fn string_value_direct_text(value: str) -> str {
+    # expect-error(operator, "operator.no_candidate")
+    return convert<str>(value)
+}
+
+/**
+A string does not meet the text conversion requirement.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+const fn string_value_required_text(value: str) -> str {
+    # expect-error(constraint, "requires.unmet")
+    return text(value)
+}
+
+/**
+A scalar delta that resolves to `str` does not select a delta conversion.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+const fn string_delta_alias_direct_text(value: delta<str>) -> str {
+    # expect-error(operator, "operator.no_candidate")
+    return convert<str>(value)
+}
+
+/**
+A scalar delta that resolves to `str` does not meet the text conversion requirement.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+const fn string_delta_alias_required_text(value: delta<str>) -> str {
+    # expect-error(constraint, "requires.unmet")
+    return text(value)
+}
+
+/**
+A nullable string does not meet the text conversion requirement.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+const fn nullable_string_required_text(value: str?) -> str {
+    # expect-error(constraint, "requires.unmet")
+    return text(value)
+}
+
+/**
+A nullable date does not select a delta conversion.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+const fn nullable_date_direct_text(value: date?) -> str {
+    # expect-error(operator, "operator.no_candidate")
+    return convert<str>(value)
+}
+
+/**
+A nullable date does not meet the text conversion requirement.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+const fn nullable_date_required_text(value: date?) -> str {
+    # expect-error(constraint, "requires.unmet")
+    return text(value)
+}
+
+/**
+A nullable time does not select a delta conversion.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+const fn nullable_time_direct_text(value: time?) -> str {
+    # expect-error(operator, "operator.no_candidate")
+    return convert<str>(value)
+}
+
+/**
+A nullable time does not meet the text conversion requirement.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+const fn nullable_time_required_text(value: time?) -> str {
+    # expect-error(constraint, "requires.unmet")
+    return text(value)
+}
+
+/**
+A nullable datetime does not select a delta conversion.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+const fn nullable_datetime_direct_text(value: datetime?) -> str {
+    # expect-error(operator, "operator.no_candidate")
+    return convert<str>(value)
+}
+
+/**
+A nullable datetime does not meet the text conversion requirement.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+const fn nullable_datetime_required_text(value: datetime?) -> str {
+    # expect-error(constraint, "requires.unmet")
+    return text(value)
+}
+
+/**
+A nullable duration does not select a delta conversion.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+const fn nullable_duration_direct_text(value: duration?) -> str {
+    # expect-error(operator, "operator.no_candidate")
+    return convert<str>(value)
+}
+
+/**
+A nullable duration does not meet the text conversion requirement.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+const fn nullable_duration_required_text(value: duration?) -> str {
+    # expect-error(constraint, "requires.unmet")
+    return text(value)
+}
+
+/**
 A result whose error type has no text has no whole-value conversion, and
 the call falls back to a read of the result at the payload's
 conversion, which a non-`error` propagation type rejects.
