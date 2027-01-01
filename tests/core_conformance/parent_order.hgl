@@ -62,8 +62,7 @@ const fn badge_order(lhs: Badge, rhs: Badge) -> CmpResult => lhs <=> rhs
 /**
 Two values typed as one abstract struct compare by the concrete struct each
 holds: field by field where it is one struct, and `unordered` where they hold
-different structs. A `zoned_datetime` field, which has no `compare_`, counts by
-its `==`.
+different structs. A zoned field compares by instant and zone.
 
 Rules:
     OPS-14, OPS-3, TYPE-3, GEN-3
@@ -180,22 +179,23 @@ test a_program_compare_for_the_parent_is_selected {
 }
 
 /**
-Two values typed as one concrete struct do not take the parent's candidate: a
-`Timed`, whose `at` has no `compare_`, keeps OPS-2's structural `==`, field by
-field.
+Two concrete `Timed` values compare field by field. A different rank
+decides before the unordered pair of zoned datetimes.
 
 Rules:
-    OPS-14, OPS-2, GEN-3
+    OPS-14, OPS-12, OPS-2, GEN-3
 
 Status:
     agreed
 */
-test a_concrete_struct_keeps_structural_equality {
+test concrete_struct_equality_follows_fieldwise_comparison {
     let london = Timed(rank: 1, at: @2026-09-03T09:30+01:00[Europe/London])
     let utc = Timed(rank: 1, at: @2026-09-03T08:30+00:00[UTC])
     assert london == london
     assert london != utc
     assert london != Timed(rank: 2, at: london.at)
+    assert (london <=> utc) == .unordered
+    assert (london <=> Timed(rank: 2, at: utc.at)) == .less
 }
 
 /**
