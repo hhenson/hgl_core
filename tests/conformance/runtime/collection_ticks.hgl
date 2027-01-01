@@ -481,6 +481,35 @@ test a_whole_struct_is_a_trace_cell {
     ]
 }
 
+fn quote_without_admission(quote: MarketQuote) -> MarketQuote {
+    when { return quote }
+}
+
+/**
+A struct passed on needs no `all_valid` and publishes the change it received.
+The first cell sets the bid alone, so the quote is valid and not all valid.
+Each later cell sets one field, and the result's delta names that field alone.
+
+Rules:
+    TIME-1, TIME-4, TIME-7
+
+Status:
+    agreed
+*/
+test a_partly_valid_struct_is_passed_on_as_its_change {
+    assert eval quote_without_admission(quote: [
+        delta<MarketQuote>(bid: 10),
+        delta<MarketQuote>(ask: 12),
+        _,
+        delta<MarketQuote>(bid: 11),
+    ]) == [
+        delta<MarketQuote>(bid: 10),
+        delta<MarketQuote>(ask: 12),
+        _,
+        delta<MarketQuote>(bid: 11),
+    ]
+}
+
 fn relay_book(book: dict<str, i64>) -> dict<str, i64> {
     when all_valid(book) { return book }
 }

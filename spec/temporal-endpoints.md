@@ -331,7 +331,7 @@ Without the sink, an unused charge is wired out.
   The [endpoint read cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/endpoint_reads.hgl)
   check the read forms and the endpoint binding. The
   [collection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/collection_ticks.hgl)
-  check both reads and a whole read, and the
+  check both reads, a whole read and a struct passed on, and the
   [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/collection_children.hgl)
   an unadmitted read at a constant index, of a field, and of a struct
   whole.
