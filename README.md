@@ -111,10 +111,3 @@ Run `hgl check --open-calls hgl` to list operator calls a program could
 redirect (CORE-11). The compiler reports findings in JSON. The gate runs
 `python3 -B scripts/check_open_calls.py hgl` and fails on any `open` or
 `undecided` call.
-
-Run `python3 -B scripts/check_case_names.py HEAD...` (or `--pulls` for every
-fetched `refs/pull/N/head`) before a batch opens and at Ready of a case pull
-request. It needs only git. It fails when two heads, or a head and what has
-landed on `origin/main` since its merge base, add one top-level name to one
-module under `tests/`, which the compiler rejects as `name.duplicate` once both
-land. Run `python3 -B scripts/test_check_case_names.py` for its tests.

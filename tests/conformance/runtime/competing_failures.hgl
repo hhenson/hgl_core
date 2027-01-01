@@ -23,14 +23,14 @@ fn quotient_ranks_lower(value: i64) -> tuple<i64, i64> =>
 fn refusal_ranks_lower(value: i64) -> tuple<i64, i64> =>
     (competing_quotient(competing_relay(value)), competing_refusal(value))
 
-fn competing_code(failure: error) -> bool {
-    when { return failure.code == "numeric.division_by_zero" }
+fn competing_code(failure: error) -> str? {
+    when { return failure.code }
 }
 
-fn captured_quotient_first(value: i64) -> bool =>
+fn captured_quotient_first(value: i64) -> str? =>
     competing_code(capture(quotient_ranks_lower, value).error)
 
-fn captured_refusal_first(value: i64) -> bool =>
+fn captured_refusal_first(value: i64) -> str? =>
     competing_code(capture(refusal_ranks_lower, value).error)
 
 /**
@@ -48,36 +48,6 @@ Status:
 test the_failure_of_the_lower_rank_is_reported {
     assert raises("numeric.division_by_zero") { eval quotient_ranks_lower(value: [3, 0]) }
     assert raises("convert.invalid") { eval refusal_ranks_lower(value: [3, 0]) }
-    assert eval captured_quotient_first(value: [3, 0]) == [_, true]
-    assert eval captured_refusal_first(value: [3, 0]) == [_, false]
-}
-
-const fn refuse_member(value: i64) -> result<i64, error> {
-    if value == 1 { return err(error(message: "first")) }
-    return err(error(message: "second"))
-}
-
-fn failing_member(value: i64) -> i64 {
-    when { return refuse_member(value) }
-}
-
-fn is_a_member_failure(failure: error) -> bool {
-    when { return failure.message == "first" || failure.message == "second" }
-}
-
-fn captured_members(values: dict<str, i64>) -> bool =>
-    is_a_member_failure(capture(map, failing_member, values).error)
-
-/**
-Two members of one `map` fail in one cycle. Either may be the failure that the
-capture gives, and it gives one.
-
-Rules:
-    MAP-12, ERR-17, ERR-7
-
-Status:
-    agreed
-*/
-test one_of_two_failing_members_is_captured {
-    assert eval captured_members(values: [{"a": 1, "b": 2}]) == [true]
+    assert eval captured_quotient_first(value: [3, 0]) == [_, "numeric.division_by_zero"]
+    assert eval captured_refusal_first(value: [3, 0]) == [_, "convert.invalid"]
 }

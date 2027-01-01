@@ -1,4 +1,4 @@
-module conformance.language.accepted part requirement_options
+module conformance.requirement_options
 
 enum PaceMode { fast, slow }
 
@@ -66,4 +66,43 @@ test a_requires_that_does_not_match_its_body_is_accepted {
     assert sum_stated_again(1, 2) == 3
     assert near_without_option(1.0, 1.05)
     assert doubled_number(2) == 4
+}
+
+# expect-error(name, "argument.unknown")
+/**
+A requirement names an option that a candidate of its operator declares.
+No candidate declares `mood`.
+
+Rules:
+    GEN-16
+
+Status:
+    agreed
+*/
+const fn option_misspelt<T>(value: T) -> T requires option_paced{mood: .fast}(T) -> T => value
+
+# expect-error(constraint, "requirement.operand")
+/**
+An option that is a generic value parameter is given a constant, not a type.
+
+Rules:
+    GEN-16
+
+Status:
+    agreed
+*/
+const fn option_given_a_type<T>(value: T) -> T requires option_paced{mode: PaceMode}(T) -> T => value
+
+/**
+No candidate takes a `str` with the option `.fast`.
+
+Rules:
+    GEN-16
+
+Status:
+    agreed
+*/
+const fn option_unmet() -> str {
+    # expect-error(constraint, "requires.unmet")
+    return option_quick("a")
 }

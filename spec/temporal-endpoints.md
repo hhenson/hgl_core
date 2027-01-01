@@ -202,7 +202,12 @@ Without the sink, an unused charge is wired out.
   runs. This includes a write in a later handler, a write whose
   overlap depends on a run-time key, index or delta (including an
   index from the end of a growing list), and a write by a call taking
-  a `var` endpoint. Conformance planned.
+  a `var` endpoint. The
+  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/invalidation.hgl)
+  check a `return` and a whole write after the invalidation, and the
+  [runtime cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/partial_invalidation.hgl)
+  a sibling's write and a `return` after an invalidation on some paths.
+  Conformance planned for the rest.
 - **END-5.** All writes of one evaluation accumulate into one final
   state. The cycle has at most one publication and one delta per
   endpoint. The delta is the net change from what the endpoint held
@@ -508,7 +513,7 @@ Without the sink, an unused charge is wired out.
   input as it is.
 
   Accepted fragment, in a node `fn gate(price: f64, open: bool) -> f64`
-  that injects `out`; conformance planned:
+  that injects `out`:
 
   ```hgl
   when valid(price, open) {
@@ -526,6 +531,14 @@ Without the sink, an unused charge is wired out.
   `invalidate(out.bid)` for a result of `atomic<Quote>`;
   `invalidate(out.bid)` for a result of `ref Quote`
   (`binding.immutable`).
+
+  Conformance: the
+  [runtime cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/partial_invalidation.hgl)
+  invalidate a field, and the
+  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/invalidation.hgl)
+  check the last three rejections. The code of the first waits for the `var`
+  mark (hgl_core#1007): until the compiler takes it,
+  `invalidate(price)` gives `endpoint.argument`.
 
 ## Publication and silence
 

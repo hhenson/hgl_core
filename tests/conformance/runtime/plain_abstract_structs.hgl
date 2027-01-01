@@ -48,8 +48,9 @@ fn round_seen_by_node(round: RoundSilhouette) -> bool => silhouette_complete(rou
 fn round_through_node(round: RoundSilhouette) -> Silhouette => silhouette_by_node(round)
 
 /**
-A node has the fields that its declared struct has. A change of the radius
-makes the input neither valid nor modified, and is not passed on.
+A node has the fields that its declared struct has. The first radius leaves
+its input not valid, since no declared field has a value. The name makes it
+valid. The last radius is no tick of the input, which stays valid.
 
 Rules:
     TIME-9, TYPE-3, TST-5
