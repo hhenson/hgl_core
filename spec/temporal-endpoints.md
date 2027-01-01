@@ -208,8 +208,8 @@ Without the sink, an unused charge is wired out.
   [runtime cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/partial_invalidation.hgl)
   a sibling's write and a `return` after an invalidation on some paths.
   Conformance planned for a write in a later handler, a write whose
-  overlap a run-time key or index decides, and a write by a call
-  taking a `var` endpoint.
+  overlap a run-time key, index or delta decides, and a write by a
+  call taking a `var` endpoint.
 - **END-5.** All writes of one evaluation accumulate into one final
   state. The cycle has at most one publication and one delta per
   endpoint. The delta is the net change from what the endpoint held
