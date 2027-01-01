@@ -72,6 +72,23 @@ test unequal_sets {
 }
 
 /**
+A singleton stays below a growing set even when their keys are disjoint.
+
+Rules:
+    OPS-14
+
+Status:
+    agreed
+*/
+test unequal_sets_reversed {
+    var entries: dict<i64, i64> = {-1: 1}
+    for i in 0..<64 {
+        entries[i] = i
+        assert {99,} < keys(entries)
+    }
+}
+
+/**
 Growing sets of the same keys stay equivalent despite different values
 in the source dictionaries.
 

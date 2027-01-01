@@ -8,8 +8,7 @@ dictionaries, concrete structs and values typed as one abstract struct.
 The pinned compiler rejects comparison of a recursive struct holding a list
 of itself (hgl_core#993).
 It declares `==` directly for two zoned datetimes (OPS-2). Their
-`compare_` and the order requirements for lists and tuples await
-hgl_core#967. The language's
+`compare_` awaits hgl_core#967. The language's
 GEN-43 to GEN-47 came with commit dd17fe1c1702 of hgl_spec. Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the

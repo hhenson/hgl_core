@@ -339,3 +339,31 @@ test growing_collections_compare_with_empty_on_each_tick {
         delta<dict<i64, i64>>(updated: {3: 3})
     ]) == [false, false, false]
 }
+
+/**
+Of two collections that differ by one entry the shorter is below the longer,
+on either side and at every size up to 70.
+
+Rules:
+    OPS-14
+
+Status:
+    agreed
+*/
+test one_entry_orders_collections_of_any_size {
+    var fewer: list<i64> = []
+    var more: list<i64> = [0]
+    var some: dict<i64, i64> = {:}
+    var others: dict<i64, i64> = {0: 0}
+    for i in 1..<70 {
+        assert (fewer <=> more) == .less && (more <=> fewer) == .greater
+        assert (more <=> more) == .equivalent
+        assert (some <=> others) == .less && (others <=> some) == .greater
+        assert (keys(some) <=> keys(others)) == .less
+        assert (keys(others) <=> keys(some)) == .greater
+        append(fewer, i - 1)
+        append(more, i)
+        some[i - 1] = i - 1
+        others[i] = i
+    }
+}

@@ -130,3 +130,24 @@ test struct_with_unordered_field_keeps_value_comparison {
     assert (first <=> other) == .unordered
     assert (first <=> later) == .less
 }
+
+/**
+A list, a tuple and a struct that hold a struct with no order keep their
+equality, inequality and three-way comparison.
+
+Rules:
+    OPS-12, OPS-14, GEN-45
+
+Status:
+    proposed
+*/
+test collections_of_structs_without_an_order_keep_value_comparison {
+    let first = RankedPayload(rank: 1, payload: UnorderedPayload(code: 1))
+    let later = RankedPayload(rank: 2, payload: UnorderedPayload(code: 2))
+    assert [first] == [first] && [first] != [later]
+    assert ([first] <=> [later]) == .less
+    assert (0, first) == (0, first) && (0, first) != (0, later)
+    assert ((0, first) <=> (0, later)) == .less
+    assert Box(item: [first]) == Box(item: [first])
+    assert (Box(item: [first]) <=> Box(item: [later])) == .less
+}
