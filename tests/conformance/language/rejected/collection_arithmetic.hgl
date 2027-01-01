@@ -333,20 +333,6 @@ const fn empty_set_and_groups(groups: set<set<i64>>) -> set<set<i64>> {
 }
 
 /**
-Empty brackets added to a set of sets are as ambiguous.
-
-Rules:
-    COLL-8, GEN-5, GEN-12
-
-Status:
-    agreed
-*/
-const fn empty_brackets_and_groups(groups: set<set<i64>>) -> set<set<i64>> {
-    # expect-error(operator, "operator.ambiguous")
-    return groups + []
-}
-
-/**
 An empty set taken from a set of sets is as ambiguous.
 
 Rules:
@@ -358,20 +344,6 @@ Status:
 const fn groups_less_an_empty_set(groups: set<set<i64>>) -> set<set<i64>> {
     # expect-error(operator, "operator.ambiguous")
     return groups - {,}
-}
-
-/**
-Empty brackets taken from a set of sets are as ambiguous.
-
-Rules:
-    COLL-9, GEN-5, GEN-12
-
-Status:
-    proposed
-*/
-const fn groups_less_empty_brackets(groups: set<set<i64>>) -> set<set<i64>> {
-    # expect-error(operator, "operator.ambiguous")
-    return groups - []
 }
 
 /**

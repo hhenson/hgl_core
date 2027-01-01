@@ -84,7 +84,8 @@ test a_nullable_number_can_start_with_a_constant_null {
 
 /**
 An eval leaves the window out with either spelling: a `null` written for it is
-no trace.
+no trace. The bid first arrives in the second cycle, and the silent first cycle
+shows that nothing else wakes the reader.
 
 Rules:
     TST-5, UNIT-8
@@ -93,13 +94,14 @@ Status:
     agreed
 */
 test an_omitted_window_takes_no_trace {
-    assert eval window_present(bid: [1.0]) == [false]
-    assert eval window_present(bid: [1.0], prices: null) == [false]
+    assert eval window_present(bid: [_, 1.0]) == [_, false]
+    assert eval window_present(bid: [_, 1.0], prices: null) == [_, false]
 }
 
 /**
 An eval leaves the atomic input out with either spelling, though the atomic can
-publish a null of its own.
+publish a null of its own. The silent first cycle shows that the `null` is not
+published at the start.
 
 Rules:
     TST-5, UNIT-8
@@ -108,8 +110,8 @@ Status:
     agreed
 */
 test an_omitted_atomic_input_takes_no_trace {
-    assert eval levels_present(bid: [1.0]) == [false]
-    assert eval levels_present(bid: [1.0], levels: null) == [false]
+    assert eval levels_present(bid: [_, 1.0]) == [_, false]
+    assert eval levels_present(bid: [_, 1.0], levels: null) == [_, false]
 }
 
 /**

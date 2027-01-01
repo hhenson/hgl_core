@@ -174,7 +174,8 @@ test optional_signals_accept_ticks {
 
 /**
 In an eval, `null` written for an optional signal leaves it out, as giving no
-argument does. Only the value wakes the reader, and the signal never ticks.
+argument does. Only the value wakes the reader, and the signal never ticks. The
+value first arrives in the second cycle, and the first cycle is silent.
 
 Rules:
     TST-5, UNIT-8
@@ -183,10 +184,10 @@ Status:
     agreed
 */
 test a_null_leaves_out_an_optional_signal_in_an_eval {
-    assert eval optional_parameter(value: [7, _, 8]) == [false, _, false]
-    assert eval optional_parameter(value: [7, _, 8], trigger: null) == [false, _, false]
-    assert eval defaulted_parameter(value: [7, _, 8]) == [false, _, false]
-    assert eval defaulted_parameter(value: [7, _, 8], trigger: null) == [false, _, false]
+    assert eval optional_parameter(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval optional_parameter(value: [_, 7, _, 8], trigger: null) == [_, false, _, false]
+    assert eval defaulted_parameter(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval defaulted_parameter(value: [_, 7, _, 8], trigger: null) == [_, false, _, false]
 }
 
 fn optional_left_out(value: i64) -> bool => optional_parameter(value)
