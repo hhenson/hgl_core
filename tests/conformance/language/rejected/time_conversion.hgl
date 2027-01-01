@@ -5,7 +5,7 @@ An `i64` gives a `datetime` in a unit that the call writes: leaving `unit`
 out leaves no matching candidate.
 
 Rules:
-    OPS-4, OPS-8, OPS-18
+    OPS-4, OPS-8, OPS-19
 
 Status:
     proposed
@@ -20,7 +20,7 @@ const fn instant_from_int_without_unit() -> datetime {
 parentheses rejects with `argument.unknown`.
 
 Rules:
-    OPS-8, OPS-18, FN-18
+    OPS-8, OPS-19, FN-18
 
 Status:
     proposed
@@ -35,7 +35,7 @@ A `civil_datetime` names no instant, so it converts to no `datetime` unless
 the call gives a zone.
 
 Rules:
-    OPS-4, OPS-18
+    OPS-4, OPS-19
 
 Status:
     agreed

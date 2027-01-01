@@ -1,13 +1,23 @@
 # Scalar operators and conversion
 
-Status: OPS-12, OPS-13, OPS-14, OPS-16 and OPS-17 are agreed, and OPS-15 and OPS-18 but
+Status: OPS-12, OPS-13, OPS-14 and OPS-16 to OPS-18 are agreed, and OPS-15 and OPS-19 but
 for their sentences that begin "Proposed:". `hgl/` does not declare the conversions that
-OPS-18's second example table lists yet (hgl_core#1046). `hgl/` declares OPS-15's candidates for
+OPS-19's second example table lists yet (hgl_core#1046). `hgl/` declares OPS-15's candidates for
 tuples, and none for structs yet (hgl_core#753). It declares no
 `convert<str>` for a struct yet (OPS-4, OPS-6, hgl-compiler#751). It declares
 OPS-12's default candidates, OPS-14's collection and struct comparisons and
 OPS-2's comparison of zoned datetimes. The pinned compiler rejects the
 default comparison of a struct holding a list of itself (hgl_core#993).
+Of OPS-18 `hgl/` takes two values of one concrete struct only where a field has
+no `compare_`, a `T?` among them, and has no candidate for two values typed
+as one abstract struct or for an `any` (hgl-compiler#5378). It rejects these
+(`operator.no_candidate`), and a value that holds one as an element, a
+position, a field, a dictionary's value or the payload of a `T?` or a
+`result`; a set's member and a dictionary's key may be one. It sees a program's
+`compare_` for a collection only where core has none for it: for a list or a
+tuple with a part that has no `compare_`. Any other list or tuple, and a
+dictionary, it takes part by part, and two sets that stand alone it compares by
+their `==` where OPS-18 rejects them (hgl-compiler#5378).
 The language's GEN-43 to GEN-47 came with commit dd17fe1c1702 of hgl_spec.
 Agreed operator
 domains for the scalar types other than numbers, the rounding and range
@@ -138,7 +148,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   between an `i64` and `bytes` says which of these it is, with what is at
   fault: the count of the octets, the `size`, or the number. Proposed: an
   `i64` that is no member's number fails its conversion to an enum. Proposed:
-  an `i64` fails its conversion to a `datetime` as OPS-18 says. A conversion's
+  an `i64` fails its conversion to a `datetime` as OPS-19 says. A conversion's
   error policy is checked wherever it can be: the conversion then returns
   `result<T, error>`, and a failure is an Err, ordinary result data
   (NUM-10). A policy under which a failure escapes instead is an option.
@@ -158,7 +168,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   (`connection.as_constant`). `size` has no default, so
   `convert<bytes>(258)` rejects with `operator.no_candidate`. Proposed:
   `unit`, of an `i64` to a `datetime`, is a configuration parameter with no
-  default too (OPS-18). A conversion that cannot fail returns T.
+  default too (OPS-19). A conversion that cannot fail returns T.
 - **OPS-9.** Same-type temporal addition and subtraction may select an
   `invalid: .identity`, a const generic `InvalidInputPolicy` whose member is
   `identity`. Addition requires a value `add_(T, T) -> T`;
@@ -308,7 +318,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   such as an `==` that stops at the first field that differs. It gives in
   every case what the outcome of `compare_` gives, but where an option says
   otherwise: a tolerance (NUM-4), which does not configure `<=>` (NUM-7), and
-  `utc` (OPS-2). Core declares three kinds of `eq_` more specific than the default:
+  `utc` (OPS-2). Core declares four kinds of `eq_` beside the default:
   - For two numbers. With no tolerance it is true where `<=>` is
     `equivalent`. With `abs` or `rel` it is NUM-4's closeness, which `<=>`
     does not show: `1.0 =={abs: 0.01} 1.005` is true, and `1.0 <=> 1.005` is
@@ -317,13 +327,15 @@ owns symbol syntax, precedence, and phase checking. An instant is a
     is `equivalent`. With `utc: true` it compares the instants alone (OPS-2).
   - For two values of one type that has no candidate of `compare_`: OPS-2's
     structural `==`.
+  - For two values that hold others, where `abs` or `rel` is given (OPS-18).
+    It is no candidate of a call with neither.
 
   Core's `ne_` carries the options core's `eq_` declares, `abs`, `rel`, and
   `utc`, and the six have no other. Proposed: an option that a program's
   `compare_` declares configures `<=>` alone, and the six read the outcome
   with that option at its default. A provider supplies `compare_` for the
-  ordered types OPS-2 names and the three kinds of `eq_` above. The defaults
-  and the `compare_` for two zoned datetimes are HGL. The latter calls
+  ordered types OPS-2 names and the first three kinds of `eq_` above. The
+  defaults and the `compare_` for two zoned datetimes are HGL. The latter calls
   `eq_` for those datetimes.
 
   Accepted illustration, a fragment; conformance planned:
@@ -474,8 +486,37 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   7. The candidates are temporal: a call in value code rejects
      (`call.role`), and one in a hook or a value function finds none
      (`operator.no_candidate`).
+- **OPS-18.** `==` and `!=` take the tolerances `abs` and `rel` (NUM-4, NUM-11)
+  also for two values that hold others: two lists of one element type, whatever
+  the size of each, and two values of one tuple, set, dictionary or struct
+  type, an abstract struct among them, of one `T?`, or of one `result` type. Two
+  numbers that stand in the same place of the two, at any depth, are compared as
+  NUM-4 and NUM-5 say, each pair with the same tolerances. Nothing else changes:
+  1. The shape is exact: the length of a list, the keys of a dictionary, the
+     type of a struct, which side of a `result` is held, and where a null
+     stands. A null is within no tolerance of a number.
+  2. A member of a set and a key of a dictionary are found by identity
+     (COLL-11, NUM-7), so a number there has no tolerance: `{1, 2}` and
+     `{1, 3}` differ under any.
+  3. A part that is no number and holds none, a text, a date or an enum,
+     compares by the `==` of its type. So a value with no number inside takes
+     the options and compares exactly. A text, a date or another such value
+     that stands alone takes none (`operator.no_candidate`).
+  4. A program gives its type a comparison with `compare_` alone (the
+     language's GEN-43), and a tolerance does not configure `<=>` (NUM-7). So
+     two values of a type whose `==` is a program's `compare_` take no
+     tolerance (`operator.no_candidate`), and as a part of another value they
+     compare by that `==`, which is given none. Two such values
+     of a `result` or a `T?` type that stand alone, and are no connections, are
+     then read, as any operand is that no candidate takes whole (the language's
+     ERR-12 and ERR-15): where the type they hold takes a tolerance, what they
+     hold is compared. A failure is raised, and a null fails with `value.null`.
+  5. A tolerance that NUM-4 refuses fails with `numeric.invalid_tolerance`
+     also where no two numbers are compared, as for two empty lists.
+  6. `!=` is the complement of `==` with the same options. A call with neither
+     option is OPS-12's.
 
-- **OPS-18.** Dates and times convert to and from text, and to one another.
+- **OPS-19.** Dates and times convert to and from text, and to one another.
   1. **Written.** `convert<str>` of a `date`, a `time`, a `datetime`, a
      `civil_datetime` or a `duration` gives the text of FMT-5.
   2. **Read.** Text is read as the literal of the type asked for, without its
@@ -530,7 +571,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 
 | `convert` from | To |
 | --- | --- |
-| `i64` | `f64`, `bool`, `str`, `bytes`, an enum. Proposed: `datetime` (OPS-18) |
+| `i64` | `f64`, `bool`, `str`, `bytes`, an enum. Proposed: `datetime` (OPS-19) |
 | `f64` | `i64`, `bool`, `str` |
 | `bool` | `i64`, `f64`, `str` |
 | `str` | `i64`, `f64`, `bool`, `bytes`, `date`, `datetime`, `civil_datetime`, `duration` |
@@ -572,8 +613,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `civil_datetime` or `zoned_datetime` to `date` | The date on its own clock |
 | `zoned_datetime` to `civil_datetime` | The date and time on its own clock |
 | A `date`, `time`, `datetime`, `civil_datetime` or `duration` to `str` | Its text with no specifier (FMT-5): `2026-11-22`, `09:30:00`, `2026-11-22T09:30:00Z`, `2026-11-22T09:30:00`, `1h30m` |
-| `str` to `date`, `datetime`, `civil_datetime` or `duration` | The value of the literal it writes, without an `@` (OPS-18): `"2026-11-22"`; `"2026-11-22T09:30Z"`, `"2026-11-22T09:30:00.25+01:00"`; `"2026-11-22T09:30"`; `"1h30m"`, `"-1.5s"` |
-| `i64` to `datetime` | Proposed: the instant so many of `unit` after `@1970-01-01T00:00Z` (OPS-18) |
+| `str` to `date`, `datetime`, `civil_datetime` or `duration` | The value of the literal it writes, without an `@` (OPS-19): `"2026-11-22"`; `"2026-11-22T09:30Z"`, `"2026-11-22T09:30:00.25+01:00"`; `"2026-11-22T09:30"`; `"1h30m"`, `"-1.5s"` |
+| `i64` to `datetime` | Proposed: the instant so many of `unit` after `@1970-01-01T00:00Z` (OPS-19) |
 | `tenor` to `str` | Its text, in its largest units (TEN-9) |
 | `list<A>` to `list<B>` | The same elements |
 | A connection of V or of `atomic<V>` to `rolling_window<V, Max, Min>` | The window of the values published (OPS-17) |
@@ -902,7 +943,7 @@ An `i64` and its octets convert with configuration parameters in braces
 | `convert<i64>(data, order: .little)` | Rejects, `argument.unknown` (`order` in parentheses) |
 | `convert<bytes>{size: width}(count)` with `width` a connection | Rejects, `connection.as_constant` |
 
-Text and times (OPS-18), with each conversion under `invalid: .fail`:
+Text and times (OPS-19), with each conversion under `invalid: .fail`:
 
 | Expression | Result |
 | --- | --- |
@@ -915,7 +956,7 @@ Text and times (OPS-18), with each conversion under `invalid: .fail`:
 | `convert<date>(@2026-09-03T00:30+01:00)` | `@2026-09-02`, in UTC |
 | `convert<datetime>{unit: 1s}(1788427800)` | Proposed: `@2026-09-03T09:30Z` |
 
-The conversions of OPS-18 that `hgl/` does not declare yet (hgl_core#1046):
+The conversions of OPS-19 that `hgl/` does not declare yet (hgl_core#1046):
 
 | From | To | Zone |
 | --- | --- | --- |
@@ -983,3 +1024,29 @@ Deliberate source rejections under OPS-15 (`operator.no_candidate`):
 - `flags + flags` for a `tuple<i64, bool?>`, in a program that declares `+` for
   `bool?` alone. With `+` declared for `bool` it is accepted
   (`conformance.language.rejected::tuple_sum_with_an_operator_of_the_nullable`).
+
+Accepted illustration of OPS-18, a fragment
+(`core_conformance.tolerance_in_values`):
+
+```hgl
+test parts_within_a_tolerance {
+    assert [0.333, 0.667] =={abs: 0.01} [0.33, 0.67]
+    assert [0.333, 0.667] !={abs: 0.01} [0.33]                # the length is exact
+    assert ("a", 0.333) =={abs: 0.01} ("a", 0.33)
+    assert ("a", 0.333) !={abs: 0.01} ("b", 0.333)            # a text is exact
+    let book: dict<str, f64> = {"a": 0.333}
+    assert book =={abs: 0.01} {"a": 0.33}
+    assert book !={abs: 0.01} {"b": 0.333}                    # a key is exact
+}
+```
+
+Deliberate source rejections under OPS-18 (`operator.no_candidate`):
+
+- `left =={abs: 0.25} right` for a `str`
+  (`conformance.language.rejected::a_text_alone_takes_no_tolerance`).
+- `a !={rel: 0.25} b` for two values of a struct with a `compare_` of its own
+  (`conformance.language.rejected::an_own_comparison_takes_no_tolerance`).
+- `a =={abs: 0.25} b` for two values of a `result` or of a `T?` type that a
+  program declares a `compare_` for, where the type held takes no tolerance
+  (`conformance.language.rejected::a_result_with_its_own_comparison_takes_no_tolerance`,
+  `conformance.language.rejected::a_nullable_with_its_own_comparison_takes_no_tolerance`).

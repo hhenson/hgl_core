@@ -1,7 +1,7 @@
 module core part time_text
 
 # Dates and times and their text, and the times of different kinds (OPS-4,
-# OPS-6 to OPS-8, OPS-18). The text is read by its UTF-8 octets, so that each
+# OPS-6 to OPS-8, OPS-19). The text is read by its UTF-8 octets, so that each
 # test is one of `i64`. Two `i64` are ordered by the sign of their difference
 # (`above_zero`, `below_zero`), so no program candidate of `compare_` redirects
 # one (GEN-5). Each difference taken here fits an `i64`.

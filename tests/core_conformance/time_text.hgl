@@ -24,7 +24,7 @@ A date, a time, a datetime, a civil datetime and a duration are written as
 `format` writes them. A civil datetime has no `Z`, since it has no offset.
 
 Rules:
-    OPS-18, FMT-5
+    OPS-19, FMT-5
 
 Status:
     agreed
@@ -49,7 +49,7 @@ The text that `convert<str>` writes reads back as the same value, at both
 ends of each range too.
 
 Rules:
-    OPS-18
+    OPS-19
 
 Status:
     agreed
@@ -72,7 +72,7 @@ test written_times_read_back {
 Text is a date where it is a date literal without its `@`.
 
 Rules:
-    OPS-7, OPS-8, OPS-18
+    OPS-7, OPS-8, OPS-19
 
 Status:
     agreed
@@ -92,7 +92,7 @@ Text with an offset is the instant it names. One that gives an instant
 outside the years 1 to 9999 in UTC fails.
 
 Rules:
-    OPS-7, OPS-8, OPS-18
+    OPS-7, OPS-8, OPS-19
 
 Status:
     agreed
@@ -121,7 +121,7 @@ A date and time with no offset names no instant. It reads as a
 `civil_datetime`, and one with an offset does not.
 
 Rules:
-    OPS-18, LEX-11
+    OPS-19, LEX-11
 
 Status:
     agreed
@@ -145,7 +145,7 @@ its units once each and in descending order, a fraction in the last part
 alone, and a whole number of microseconds within the range.
 
 Rules:
-    OPS-7, OPS-8, OPS-18, LEX-13
+    OPS-7, OPS-8, OPS-19, LEX-13
 
 Status:
     agreed
@@ -173,7 +173,7 @@ zoned one to its civil datetime. Half past midnight in London in summer is
 the day before in UTC.
 
 Rules:
-    OPS-18, IDX-8
+    OPS-19, IDX-8
 
 Status:
     agreed
@@ -193,7 +193,7 @@ the call gives. A unit that is not above zero and an instant outside the
 years 1 to 9999 fail, and no product wraps.
 
 Rules:
-    OPS-7, OPS-8, OPS-18
+    OPS-7, OPS-8, OPS-19
 
 Status:
     proposed
@@ -220,7 +220,7 @@ On a connection each text gives a tick, an Err as ordinary data, and a date
 gives its text.
 
 Rules:
-    OPS-18, OPS-7, FN-6
+    OPS-19, OPS-7, FN-6
 
 Status:
     agreed
