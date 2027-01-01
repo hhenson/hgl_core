@@ -60,6 +60,7 @@ DECLARATION = re.compile(
     rf"(?m)(?:^|(?<=\{{))(?P<indent>[ \t]*)(?:export{GAP})?"
     rf"(?:(?P<named>(?:native{GAP})?(?:impl{GAP})?(?:const{GAP})?fn"
     rf"|test|integration_test|(?:abstract{GAP})?struct|enum|operator"
+    rf"|feed|subscribe|request|publish|channel|(?:native{GAP})?adaptor"
     rf"|native{GAP}type|const){GAP}(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
     r"|(?P<owner>instantiate|use)\b|(?P<errors>errors)(?=[ \t]*\{))"
 )
@@ -267,9 +268,10 @@ def declarations(text, clean):
                     break
         segment = clean[match.end() : region_end]
         blocks = []
-        expression = kind in {"const", "instantiate", "use", "operator"} or (
-            "native" in kind and kind.endswith("fn")
-        )
+        expression = kind in {
+            "const", "instantiate", "use", "operator",
+            "feed", "subscribe", "request", "publish", "channel", "native adaptor",
+        } or ("native" in kind and kind.endswith("fn"))
         parentheses = 0
         brackets = 0
         cursor = 0
