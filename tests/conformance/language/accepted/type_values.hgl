@@ -651,3 +651,23 @@ test self_typed_constant_query {
     assert SELF == type(type(1))
     assert convert<str>(SELF) == "Type"
 }
+
+enum TextMode { on, off }
+struct Timed<const span: duration> { value: i64 }
+struct Scaled<const ratio: f64> { value: i64 }
+struct Moded<const mode: TextMode> { value: i64 }
+
+/**
+Type text formats durations, floating values and qualified enum members.
+
+Rules:
+    TYPE-18, FMT-5
+
+Status:
+    agreed
+*/
+test canonical_generic_arguments {
+    assert convert<str>(type(Timed<5m>(value: 1))) == "Timed<5m>"
+    assert convert<str>(type(Scaled<1>(value: 1))) == "Scaled<1.0>"
+    assert convert<str>(type(Moded<TextMode.on>(value: 1))) == "Moded<TextMode.on>"
+}

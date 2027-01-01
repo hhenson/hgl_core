@@ -1,0 +1,120 @@
+module conformance.generic_instances.instances
+
+struct Pair<A, B> {
+    first: A
+    second: B
+}
+
+const fn check_pair<...Ts>(xs: tuple<...Ts>) -> bool {
+    let p: Pair<...Ts>? = null
+    return true
+}
+
+const fn flagged_pair<...Ts>(xs: tuple<...Ts>) -> bool {
+    let p: Pair<bool, ...Ts>? = null
+    return true
+}
+
+const fn instance_total<T>(a: T, b: T) -> T requires add_(T, T) -> T => a + b
+const fn instance_twice<T>(a: T) -> T => instance_total(a, a)
+
+const fn distinct<T>(a: T, b: T) -> i64 {
+    let found: set<T> = {a, b}
+    return len(found)
+}
+
+/**
+I10 counts the fixed prefix alongside the types the instance expands.
+
+Rules:
+    GEN-7, GEN-10
+
+Status:
+    agreed
+*/
+test a_pack_fills_the_remaining_struct_parameters {
+    assert check_pair((1, 2))
+    assert flagged_pair((1,))
+}
+
+/**
+I13 finds integer addition for the requirement of the nested call.
+
+Rules:
+    GEN-7, GEN-16
+
+Status:
+    agreed
+*/
+test an_instance_supplies_the_required_addition {
+    assert instance_twice(2) == 4
+}
+
+/**
+I14 admits integers as set elements.
+
+Rules:
+    GEN-7, TYPE-25
+
+Status:
+    agreed
+*/
+test an_instance_supplies_a_stable_key {
+    assert distinct(1, 2) == 2
+}
+
+/**
+I10 finds only one argument for two parameters.
+
+Rules:
+    GEN-7, GEN-10
+
+Status:
+    agreed
+*/
+test a_short_struct_expansion {
+    # expect-error(type, "generic.argument_count")
+    assert check_pair((1,))
+}
+
+/**
+I10 counts the prefix and both expanded types.
+
+Rules:
+    GEN-7, GEN-10
+
+Status:
+    agreed
+*/
+test a_long_prefixed_expansion {
+    # expect-error(type, "generic.argument_count")
+    assert flagged_pair((1, 2))
+}
+
+/**
+I13 finds no boolean addition for the nested requirement.
+
+Rules:
+    GEN-7, GEN-16
+
+Status:
+    agreed
+*/
+test missing_instance_addition {
+    # expect-error(constraint, "requires.unmet")
+    assert instance_twice(true)
+}
+
+/**
+I14 rejects the set when the instance supplies floating keys.
+
+Rules:
+    GEN-7, TYPE-25
+
+Status:
+    agreed
+*/
+test unstable_instance_key {
+    # expect-error(type, "key.unstable")
+    assert distinct(1.5, 2.5) == 2
+}

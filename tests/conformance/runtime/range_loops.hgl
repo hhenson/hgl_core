@@ -90,6 +90,7 @@ Status:
 */
 test generic_iterables_settle_after_selection {
     assert eval selected_range_sum(value: "ordinary") == [10]
+    assert eval selected_list(value: "ordinary") == [[3, 4]]
     assert eval selected_list(value: 3) == [[4, 5]]
     assert eval selected_list_extent(value: 3) == [[4, 5]]
     assert eval inferred_selected_extent(value: 3) == [[4, 5]]

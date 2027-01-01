@@ -1,0 +1,72 @@
+module conformance.runtime part no_children
+
+fn mark_tuple(x: i64) -> tuple<> {
+    when modified(x) { return () }
+}
+
+fn count_ticks(value: tuple<>) -> i64 {
+    when modified(value) { return 1 }
+}
+
+fn constant_empty_tuple() -> i64 => count_ticks(())
+
+fn left_of_empty_tuple(pair: tuple<i64, tuple<>>) -> i64 {
+    when all_valid(pair) { return pair[0] }
+}
+
+/**
+The first empty tuple wakes its reader. Repeated publications are silent.
+
+Rules:
+    TIME-7, TIME-9
+
+Status:
+    agreed
+*/
+test empty_tuple_ticks_once {
+    assert eval mark_tuple(x: [1, 2, 3]) == [(), _, _]
+    assert eval count_ticks(value: [(), _, ()]) == [1, _, _]
+    assert eval constant_empty_tuple() == [1]
+}
+
+/**
+Publishing the empty child satisfies the guard through later sibling updates.
+
+Rules:
+    TIME-7, TIME-9
+
+Status:
+    agreed
+*/
+test empty_tuple_completes_its_parent {
+    assert eval left_of_empty_tuple(pair: [(7, null), (8, ()), (9, null)]) == [_, 8, 9]
+}
+
+fn count_empty(value: Empty) -> i64 {
+    when modified(value) { return 1 }
+}
+
+fn mark_empty(x: i64) -> Empty {
+    when modified(x) { return Empty() }
+}
+
+fn publish_empty_delta(x: i64) -> Empty {
+    when modified(x) { return delta<Empty>() }
+}
+
+fn count_empty_delta(x: i64) -> i64 => count_empty(publish_empty_delta(x))
+
+/**
+An empty struct becomes valid on the first whole value or empty delta.
+
+Rules:
+    TIME-7, TIME-9, TYPE-16
+
+Status:
+    agreed
+*/
+test empty_struct_ticks_once {
+    assert eval count_empty(value: [Empty(), _, Empty()]) == [1, _, _]
+    assert eval mark_empty(x: [1, 2, 3]) == [Empty(), _, _]
+    assert eval count_empty_delta(x: [1, 2, 3]) == [1, _, _]
+}

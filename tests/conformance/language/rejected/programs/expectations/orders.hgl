@@ -1,0 +1,266 @@
+module conformance.expectations.orders
+
+errors { "order.floor", "order.lot" }
+
+const fn checked_round{places: i64 = 2}(value: f64) -> f64
+    expect places >= 0 raises "numeric.out_of_range"
+    expect places <= 15 raises "numeric.out_of_range"
+{
+    return value
+}
+
+const fn tidy<const P: i64>(value: f64) -> f64 => checked_round{places: P}(value)
+
+native const fn allowed(lot: i64) -> bool
+
+const fn sized(lot: i64) -> i64
+    expect lot > 0 raises "numeric.out_of_range"
+    expect allowed(lot) raises "order.lot"
+{
+    return lot
+}
+
+const fn five_lots() -> i64 => sized(5)
+
+/**
+The call in five_lots compiles without invoking allowed. A cold query checks its type.
+
+Rules:
+    FN-20, NATIVE-7, TYPE-18
+
+Status:
+    agreed
+*/
+test a_native_condition_waits_for_its_provider {
+    assert type(five_lots()) == type(5)
+}
+
+/**
+I8 admits the instance with two places.
+
+Rules:
+    FN-20, GEN-7
+
+Status:
+    agreed
+*/
+test an_instance_satisfies_both_conditions {
+    assert tidy<2>(1.5) == 1.5
+}
+
+fn clipped(price: f64, floor: f64, const scale: f64 = 1.0) -> f64
+    expect scale > 0.0 raises "numeric.out_of_range"
+    expect floor >= 0.0 raises "order.floor"
+{
+    when modified(price) { return price }
+}
+
+fn floored(price: f64, floor: f64?) -> f64
+    expect floor != null raises "order.floor"
+{
+    when modified(price) { return price }
+}
+
+const fn stepped(step: i64) -> result<i64, error>
+    expect step > 0 raises "numeric.out_of_range"
+{
+    return ok(step)
+}
+
+# expect-error(constraint, "numeric.out_of_range")
+/**
+The first condition rejects a negative count.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+const fn negative_places(x: f64) -> f64 => checked_round{places: -1}(x)
+
+# expect-error(constraint, "numeric.out_of_range")
+/**
+The second condition rejects sixteen places.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+const fn excess_places(x: f64) -> f64 => checked_round{places: 16}(x)
+
+# expect-error(constraint, "numeric.out_of_range")
+/**
+A known zero scale fails at the call.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+fn zero_scale(p: f64, f: f64) -> f64 => clipped(p, f, scale: 0.0)
+
+# expect-error(constraint, "order.floor")
+/**
+A constant input is checked while compiling.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+fn negative_floor(p: f64) -> f64 => clipped(p, -1.0)
+
+# expect-error(constraint, "order.floor")
+/**
+Explicit null gives the condition a known value.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+fn null_floor(p: f64) -> f64 => floored(p, null)
+
+# expect-error(constraint, "numeric.out_of_range")
+/**
+A result return type does not defer a known violation.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+const fn zero_step() -> result<i64, error> => stepped(0)
+
+# expect-error(constraint, "numeric.out_of_range")
+/**
+The first line fails without consulting the native provider.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+const fn zero_lot() -> i64 => sized(0)
+
+# expect-error(constraint, "numeric.out_of_range")
+/**
+D1 checks a fixed call even without an instance.
+
+Rules:
+    FN-20, GEN-7
+
+Status:
+    agreed
+*/
+const fn bad<T>(x: T) -> f64 => checked_round{places: -1}(1.0)
+
+# expect-error(constraint, "numeric.out_of_range")
+/**
+I8 checks the bound at the call that fixes P.
+
+Rules:
+    FN-20, GEN-7
+
+Status:
+    agreed
+*/
+const fn bad_instance(x: f64) -> f64 => tidy<16>(x)
+
+# expect-error(phase, "endpoint.argument")
+/**
+The condition receives a value, so valid has no endpoint.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+fn endpoint_guard(floor: f64) -> f64 expect valid(floor) raises "order.floor"
+{
+    when { return floor }
+}
+
+# expect-error(phase, "ref.read")
+/**
+A condition cannot read a reference parameter.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+fn reference_guard(ref low: f64) -> f64 expect low >= 0.0 raises "order.floor"
+{
+    when modified(low) { return 1.0 }
+}
+
+# expect-error(phase, "endpoint.argument")
+/**
+An endpoint operation in a condition rejects even for a reference.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+fn delta_guard(ref low: f64) -> f64 expect delta_value(low) >= 0.0 raises "order.floor"
+{
+    when modified(low) { return 1.0 }
+}
+
+# expect-error(type, "result.propagation_type")
+/**
+A string failure cannot carry the error raised by a condition.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+const fn parse_step(step: i64) -> result<i64, str> expect step > 0 raises "order.floor"
+{
+    return ok(step)
+}
+
+# expect-error(name, "error_code.unknown")
+/**
+The module declares no such code.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+const fn unknown_code(x: i64) -> i64 expect x > 0 raises "order.unlisted"
+{
+    return x
+}
+
+# expect-error(phase, "connection.as_constant")
+/**
+A graph condition needs a value fixed at construction.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+fn graph_guard(x: i64) -> i64 expect x > 0 raises "order.floor"
+{
+    return x
+}

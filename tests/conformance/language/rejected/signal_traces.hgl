@@ -125,5 +125,69 @@ Status:
 */
 test a_value_where_a_trace_is_taken {
     # expect-error(type, "type.mismatch")
-    assert eval scaled(value: [1.0, 2.0], factor: 3.0) == [2.0, 4.0]
+    assert eval scaled(value: [1.0, 2.0], factor: 3.0) == []
+}
+
+fn any_tick(ticks: ...signal) -> bool {
+    when { return true }
+}
+
+const YES: bool = true
+fn from_beat(beat: bool) -> bool => on_tick(beat)
+
+/**
+Only the second cell is illegal.
+
+Rules:
+    TST-5
+
+Status:
+    agreed
+*/
+test false_after_a_tick {
+    # expect-error(type, "type.mismatch")
+    assert eval on_tick(tick: [true, false]) == []
+}
+
+/**
+The second pack entry has a false cell.
+
+Rules:
+    TST-5
+
+Status:
+    agreed
+*/
+test false_in_a_signal_pack {
+    # expect-error(type, "type.mismatch")
+    assert eval any_tick([true], [false]) == []
+}
+
+/**
+A constant name cannot replace literal true.
+
+Rules:
+    TST-5
+
+Status:
+    agreed
+*/
+test a_named_true_in_a_signal_trace {
+    # expect-error(type, "type.mismatch")
+    assert eval on_tick(tick: [YES]) == []
+}
+
+/**
+A signal requires its trace written out at the call.
+
+Rules:
+    TST-5
+
+Status:
+    agreed
+*/
+test a_bound_signal_trace {
+    let beats = eval from_beat(beat: [true])
+    # expect-error(type, "type.mismatch")
+    assert eval on_tick(tick: beats) == []
 }
