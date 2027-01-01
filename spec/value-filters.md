@@ -128,4 +128,4 @@ is added to the price kept.
 | `bid` 8 alone | `bid` 8, and no `ask` | `delta<Quote>(bid: 8, removed: {"ask",})` |
 
 Deliberate rejection: `const fn first(r: result<i64, error>) -> i64 =>
-ok_value(r)` (`call.role`).
+ok_value(r)` (`call.role`). Conformance planned.

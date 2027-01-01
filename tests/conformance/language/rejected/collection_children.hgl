@@ -44,8 +44,9 @@ fn bid_without_admission(quote: BookQuote) -> i64 {
 /**
 A struct is read whole only where it is all valid.
 The default admission, `valid(quote)`, is true once any field is valid
-and admits no whole read; `all_valid(quote)` would. The `let` that writes
-the type reads the quote whole. `return quote` would pass it on (TIME-7).
+and admits no whole read; `all_valid(quote)` would. The `atomic` result
+takes the quote whole. A `BookQuote` result would pass it on (TIME-7),
+which reads nothing whole.
 
 Rules:
     TIME-1, TIME-4, TIME-9
@@ -53,44 +54,52 @@ Rules:
 Status:
     agreed
 */
-fn whole_quote_without_admission(quote: BookQuote) -> BookQuote {
+fn quote_without_admission(quote: BookQuote) -> atomic<BookQuote> {
     when {
         # expect-error(phase, "payload.unguarded")
-        let whole: BookQuote = quote
-        return whole
+        return quote
     }
 }
 
+struct NotedOrder {
+    price: f64
+    note: str?
+}
+
+const fn order_label(order: NotedOrder) -> str {
+    let note = order.note
+    if note == null { return "plain" }
+    return note
+}
+
 /**
-`all_valid` of a list does not ask an optional child, so it does not admit
-that child's whole read. `all_valid(rows[0])` would.
+A struct given whole to a value function is read whole there.
+The default admission does not admit the read; `all_valid(order)` would,
+and would not ask the optional note.
 
 Rules:
-    TIME-1, TIME-9
+    TIME-1, TIME-4, TIME-9
 
 Status:
     agreed
 */
-fn optional_row_without_admission(rows: list<BookQuote?, 2>) -> bool {
-    when all_valid(rows) {
+fn label_without_admission(order: NotedOrder) -> str {
+    when {
         # expect-error(phase, "payload.unguarded")
-        var held: BookQuote? = rows[0]
-        return held == null
+        return order_label(order)
     }
 }
 
 /**
-A set has no child, and the nullable of one has none either.
+`all_valid` takes a type with children or a window, and a scalar is neither.
 
 Rules:
-    TIME-9, END-7
+    TIME-9
 
 Status:
     agreed
 */
-fn all_valid_of_a_nullable_set(items: set<str>?) -> bool {
-    when modified(items) {
-        # expect-error(phase, "endpoint.argument")
-        return all_valid(items)
-    }
+fn all_valid_of_a_scalar(price: f64) -> f64 {
+    # expect-error(phase, "endpoint.argument")
+    when all_valid(price) { return price }
 }

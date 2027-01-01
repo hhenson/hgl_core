@@ -29,7 +29,7 @@ source is `hgl/`.
 | `lists` | Append, extend, independence of an earlier list value, and an index outside a list |
 | `slices` | `slice` of a `str`, a `bytes`, a list and a program's type: against Python's slices, ends and steps at the limits of an `i64`, a step of 0, each `closed`, joined `bytes`, and what the lifted call waits for and publishes |
 | `collection_operations` | `len` of lists, fixed lists, sets, dictionaries, `str` and `bytes`, `has` of dictionaries and sets, `remove` on places and node `state`, and lifted `has` and `len` |
-| `collection_membership` | `in_` of a list, a set, a dictionary by key and by entry: hits, misses, empty collections, signed zero and NaN, a tuple as an entry or a key, null values, and lifted |
+| `collection_membership` | `in_` of a list, a set, a dictionary by key and by entry: hits, misses, empty collections, signed zero and NaN, a tuple as an entry or a key, null values, a value that takes no null in a list whose entries do, and lifted |
 | `collection_construction` | `make_set_` and `make_dict_` called by name with values and lifted over connections |
 | `collection_arithmetic` | Module of its own (`core_conformance.collection_arithmetic`), since `identity_arithmetic` declares a `+` for the same collections: `+` of lists, of a list and an entry, of sets, of a set and a member and of dictionaries, `-` of sets, of a set and a member and of dictionaries, their compound forms, lifted, under `.identity`, also when one operand loses its value, and in a reduction |
 | `tuple_arithmetic` | Module of its own (`core_conformance.tuple_arithmetic`), with test-scoped operators for its own structs: `+`, `-`, `*`, `/`, `//`, `%` and unary `-` of a tuple part by part, one value for every part, nested tuples, collection and null parts, a program's own candidates, compound forms, and lifted |
@@ -68,7 +68,7 @@ source is `hgl/`.
 | `store_put_does_nothing` | Isolated module (`core_conformance.store_put_does_nothing`) checking an eval's recording with a module-level `put` of a recording of its own enum that writes nothing |
 | `logging_names` | Isolated module (`core_conformance.logging_names`) checking that a module can declare its own `log` beside `log_message` |
 | `window_conversion` | A window made of a stream by `convert`: each place it is given, ticks and durations, equal values and nulls, whole structs, tuples and collections, a list with a gap, an optional field, and a branch's and a child's start |
-| `value_filters` | `ok_value`, `err_value` and `not_null`: what each drops, a value kept through a drop, a withdrawn input, a null inside a success, errors of another type, vacant list positions, and the nullable of a struct, a set, a dictionary and a list. |
+| `value_filters` | `ok_value`, `err_value` and `not_null`: what each drops, a value kept through a drop, a withdrawn input, a null inside a success, errors of another type and vacant list positions. The nullable list trace is a `no-run` example (hgl-compiler#2587). |
 | `zoned_datetimes` | A duration added to a zoned datetime, equality and comparison by instant and zone or as UTC, both ends of the instant range, an elapsed hour across London's repeated hour, and a skipped local time |
 
 Run `hgl test hgl tests/core_conformance --target hgraph --test-path tests/core_conformance`

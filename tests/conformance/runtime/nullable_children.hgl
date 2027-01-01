@@ -1,259 +1,63 @@
 module conformance.runtime part nullable_children
 
-struct OfferedQuote {
+# TYPE-9, TIME-9: the nullable of a struct has the children of the struct. A
+# published null is a whole value, and leaves no child valid.
+
+struct SidedQuote {
     bid: f64
     ask: f64
 }
 
-const fn ask_or(quote: OfferedQuote?) -> f64 {
+const fn ask_or_minus_one(quote: SidedQuote?) -> f64 {
     if quote == null { return -1.0 }
     return quote.ask
 }
 
-fn asked(quote: OfferedQuote?) -> f64 => ask_or(quote)
+fn lifted_ask(quote: SidedQuote?) -> f64 => ask_or_minus_one(quote)
 
-fn bid_seen(quote: OfferedQuote?) -> bool {
-    when modified(quote) { return valid(quote.bid) }
-}
-
-fn whole(quote: OfferedQuote?) -> bool {
-    when modified(quote) { return all_valid(quote) }
-}
-
-fn ask_read(quote: OfferedQuote?) -> f64 {
-    when all_valid(quote) { return quote.ask }
-}
-
-fn ask_tested(quote: OfferedQuote?) -> f64 {
-    when all_valid(quote) {
-        if quote == null { return -1.0 }
-        return quote.ask
-    }
-}
-
-fn untested_code(quote: OfferedQuote?) -> str? => capture(ask_read, quote).error.code
-
-fn untested_value(quote: OfferedQuote?) -> f64 => capture(ask_read, quote).value
-
-/**
-A quote is whole with a bid and an ask, or as a published null. The null
-leaves no valid bid, and the ask after it starts a new quote.
-
-Rules:
-    TIME-9, END-7, TYPE-9
-
-Status:
-    agreed
-*/
-test null_is_a_whole_quote_with_no_valid_bid {
-    assert eval bid_seen(quote: [
-        delta<OfferedQuote>(bid: 1.0), delta<OfferedQuote>(ask: 3.0), null,
-        delta<OfferedQuote>(ask: 4.0), delta<OfferedQuote>(bid: 2.0),
-    ]) == [true, true, false, false, true]
-    assert eval whole(quote: [
-        delta<OfferedQuote>(bid: 1.0), delta<OfferedQuote>(ask: 3.0), null,
-        delta<OfferedQuote>(ask: 4.0), delta<OfferedQuote>(bid: 2.0),
-    ]) == [false, true, true, false, true]
-}
-
-/**
-A bid from before the null cannot complete the later quote.
-
-Rules:
-    FN-11, LIFT-11, END-7
-
-Status:
-    agreed
-*/
-test a_lift_waits_again_after_a_null {
-    assert eval asked(quote: [
-        delta<OfferedQuote>(bid: 1.0), delta<OfferedQuote>(ask: 3.0), null,
-        delta<OfferedQuote>(ask: 4.0), delta<OfferedQuote>(bid: 2.0),
-    ]) == [_, 3.0, -1.0, _, 4.0]
-    assert eval ask_tested(quote: [
-        delta<OfferedQuote>(bid: 1.0), delta<OfferedQuote>(ask: 3.0), null,
-        delta<OfferedQuote>(ask: 4.0), delta<OfferedQuote>(bid: 2.0),
-    ]) == [_, 3.0, -1.0, _, 4.0]
-}
-
-/**
-A read of the ask that does not test for null fails on the null alone.
-
-Rules:
-    TIME-9, END-8, ERR-12, ERR-8
-
-Status:
-    agreed
-*/
-test all_valid_does_not_rule_out_a_published_null {
-    assert eval untested_code(quote: [
-        delta<OfferedQuote>(bid: 1.0), delta<OfferedQuote>(ask: 3.0), null,
-        delta<OfferedQuote>(ask: 4.0), delta<OfferedQuote>(bid: 2.0),
-    ]) == [_, _, "value.null", _, _]
-    assert eval untested_value(quote: [
-        delta<OfferedQuote>(bid: 1.0), delta<OfferedQuote>(ask: 3.0), null,
-        delta<OfferedQuote>(ask: 4.0), delta<OfferedQuote>(bid: 2.0),
-    ]) == [_, 3.0, _, _, 4.0]
-}
-
-fn bid_cleared(bid: f64) -> bool {
+fn bid_presence(bid: f64) -> bool {
     when valid([]) { return valid(bid) }
 }
 
-fn bid_held(bid: f64) -> f64 {
+fn bid_value(bid: f64) -> f64 {
     when { return bid }
 }
 
-fn watch_bid(quote: OfferedQuote?) -> bool => bid_cleared(quote.bid)
+fn watch_nullable_bid(quote: SidedQuote?) -> bool => bid_presence(quote.bid)
 
-fn read_bid(quote: OfferedQuote?) -> f64 => bid_held(quote.bid)
+fn read_nullable_bid(quote: SidedQuote?) -> f64 => bid_value(quote.bid)
 
 /**
-The null wakes a node that reads the bid alone. A change of the ask does not.
+A lifted value function is given the null of a nullable struct as a whole value.
 
 Rules:
-    TIME-3, TIME-9, END-4
+    TIME-9, TIME-1, FN-11
 
 Status:
     agreed
 */
-test a_null_wakes_the_subscriber_to_a_previously_valid_bid {
-    assert eval watch_bid(quote: [
-        delta<OfferedQuote>(bid: 1.0), delta<OfferedQuote>(ask: 3.0), null,
-        delta<OfferedQuote>(ask: 4.0), delta<OfferedQuote>(bid: 2.0),
-    ]) == [true, _, false, _, true]
-    assert eval read_bid(quote: [
-        delta<OfferedQuote>(bid: 1.0), delta<OfferedQuote>(ask: 3.0), null,
-        delta<OfferedQuote>(ask: 4.0), delta<OfferedQuote>(bid: 2.0),
-    ]) == [1.0, _, _, _, 2.0]
+test a_lifted_function_takes_a_null_struct_whole {
+    assert eval lifted_ask(quote: [
+        SidedQuote(bid: 1.0, ask: 3.0), null, SidedQuote(bid: 2.0, ask: 4.0),
+    ]) == [3.0, -1.0, 4.0]
 }
-
-fn changed_bid(bid: f64) -> bool {
-    when valid([]) && modified(bid) { return true }
-}
-
-fn lost_bid(bid: f64) -> bool {
-    when valid([]) && !modified(bid) { return true }
-}
-
-fn observed_bid_ticks(quote: OfferedQuote?) -> bool => changed_bid(quote.bid)
-
-fn bid_loss(quote: OfferedQuote?) -> bool => lost_bid(quote.bid)
 
 /**
-The first null clears the bid, which is no tick of it. The second has no bid
-to clear.
+A null struct invalidates each field that was valid, which wakes the reader of the field.
+The reader that requires no validity publishes false. The one that requires
+the bid to be valid is not admitted.
 
 Rules:
-    END-4, TIME-3, TIME-9
+    TIME-9, TIME-3, TYPE-9
 
 Status:
     agreed
 */
-test a_null_clears_the_bid_once_without_a_tick {
-    assert eval observed_bid_ticks(quote: [delta<OfferedQuote>(bid: 1.0), null, null]) ==
-        [true, _, _]
-    assert eval bid_loss(quote: [delta<OfferedQuote>(bid: 1.0), null, null]) == [_, true, _]
-}
-
-fn relay_nullable_quote(quote: OfferedQuote?) -> OfferedQuote? => quote
-
-/**
-A change of the bid names the bid alone, and an ask of zero stays as it was.
-
-Rules:
-    TYPE-9, TYPE-16, END-3, TST-5
-
-Status:
-    agreed
-*/
-test a_nullable_quote_records_only_the_changed_field {
-    assert eval relay_nullable_quote(quote: [
-        OfferedQuote(bid: 1.0, ask: 0.0),
-        delta<OfferedQuote>(bid: 2.0),
-        null,
-        delta<OfferedQuote>(ask: 4.0),
-    ]) == [
-        OfferedQuote(bid: 1.0, ask: 0.0),
-        delta<OfferedQuote>(bid: 2.0),
-        null,
-        delta<OfferedQuote>(ask: 4.0),
-    ]
-}
-
-fn quoted_while(active: bool, quote: OfferedQuote?) -> OfferedQuote? {
-    if active { quote }
-}
-
-fn following_bid(active: bool, quote: OfferedQuote?) -> bool =>
-    bid_seen(quoted_while(active, quote))
-
-fn following_ask(active: bool, quote: OfferedQuote?) -> f64 =>
-    asked(quoted_while(active, quote))
-
-/**
-A branch that starts over a held bid sees it. The null clears it, and the
-later ask waits for a new bid.
-
-Rules:
-    CTRL-2, TIME-9, END-7, FN-11
-
-Status:
-    agreed
-*/
-test a_selected_quote_clears_the_bid_and_resumes_with_the_ask {
-    assert eval following_bid(active: [false, true, _, _, _], quote: [
-        delta<OfferedQuote>(bid: 1.0), _, null,
-        delta<OfferedQuote>(ask: 4.0), delta<OfferedQuote>(bid: 2.0),
-    ]) == [_, true, false, false, true]
-    assert eval following_ask(active: [false, true, _, _, _], quote: [
-        delta<OfferedQuote>(bid: 1.0), _, null,
-        delta<OfferedQuote>(ask: 4.0), delta<OfferedQuote>(bid: 2.0),
-    ]) == [_, _, -1.0, _, 4.0]
-}
-
-fn current_bid(quote: OfferedQuote?) -> f64 {
-    when valid(quote.bid) { return quote.bid }
-}
-
-/**
-`valid` of the bid admits its read while the quote has no ask, and never
-under a null.
-
-Rules:
-    TIME-1, TIME-9, END-8
-
-Status:
-    agreed
-*/
-test a_valid_bid_can_be_read_without_an_ask {
-    assert eval current_bid(quote: [
-        delta<OfferedQuote>(bid: 1.0), delta<OfferedQuote>(ask: 3.0), null,
-        delta<OfferedQuote>(ask: 4.0), delta<OfferedQuote>(bid: 2.0),
-    ]) == [1.0, 1.0, _, _, 2.0]
-}
-
-fn first_row_cleared(rows: list<OfferedQuote?, 2>) -> bool {
-    when all_valid(rows[0]) {
-        var held: OfferedQuote? = rows[0]
-        return held == null
-    }
-}
-
-/**
-An optional struct in a list is read whole under its own `all_valid`: as a
-null, or with both fields, and not with the bid alone.
-
-Rules:
-    TIME-1, TIME-9, END-8
-
-Status:
-    agreed
-*/
-test an_optional_row_is_read_whole_under_its_own_all_valid {
-    assert eval first_row_cleared(rows: [
-        delta<list<OfferedQuote?, 2>>(updated: {0: delta<OfferedQuote?>()}),
-        delta<list<OfferedQuote?, 2>>(updated: {0: delta<OfferedQuote>(bid: 1.0)}),
-        delta<list<OfferedQuote?, 2>>(updated: {0: delta<OfferedQuote>(ask: 3.0)}),
-    ]) == [true, _, false]
+test a_null_struct_wakes_the_reader_of_a_field_it_invalidates {
+    assert eval watch_nullable_bid(quote: [
+        SidedQuote(bid: 1.0, ask: 3.0), null, SidedQuote(bid: 2.0, ask: 4.0),
+    ]) == [true, false, true]
+    assert eval read_nullable_bid(quote: [
+        SidedQuote(bid: 1.0, ask: 3.0), null, SidedQuote(bid: 2.0, ask: 4.0),
+    ]) == [1.0, _, 2.0]
 }

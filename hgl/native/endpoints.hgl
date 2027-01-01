@@ -20,7 +20,6 @@ value (the language's TIME-5).
 | --- | --- |
 | A scalar | it has ticked, and has not been invalidated since |
 | A list, a tuple, a struct or a dictionary | any element, field or entry is valid, or it has no child and has ticked (including `tuple<>`, a struct with no field and `list<V, 0>`) |
-| The nullable of a list, a tuple, a struct or a dictionary | it holds a published null, which leaves no child valid, or the value it holds is valid |
 | A window | a value has arrived; a window that exits have emptied stays valid |
 | A `ref` parameter | a reference is present, whatever the endpoint it designates holds |
 
@@ -84,20 +83,6 @@ Examples:
     ) == [[false, false], [true, false], [true, false], [true, true]]
     ~~~
 
-    A published null is a value, and it leaves no field valid. Each tick
-    of `offer_validity` is `[valid(offer), valid(offer.bid)]`.
-
-    ~~~hgl
-    struct Offer {
-        bid: i64
-    }
-    fn offer_validity(offer: Offer?) -> list<bool, 2> {
-        when modified(offer) { return [valid(offer), valid(offer.bid)] }
-    }
-    assert eval offer_validity(offer: [Offer(bid: 0), null]) ==
-        [[true, true], [true, false]]
-    ~~~
-
     A window of 3us stays valid when its one value leaves it, at 4us.
 
     ~~~hgl
@@ -123,16 +108,15 @@ Examples:
     ~~~
 
 Rules:
-    END-1, END-4, END-7, END-8, END-9, END-10, TIME-1, TIME-4, TIME-5, TIME-7, TIME-9, TIME-10, TYPE-9
+    END-1, END-4, END-7, END-8, END-9, END-10, TIME-1, TIME-4, TIME-5, TIME-7, TIME-9, TIME-10
 */
 export native const fn valid<T>(input: endpoint<T>) -> bool
 
 /**
 Whether a type with children and each of its children are valid, or a window holds its minimum.
 
-`all_valid` takes a list, a tuple, a struct, a dictionary, the nullable of
-one of these, or a window; another endpoint is rejected
-(`endpoint.argument`). For a type with children (the
+`all_valid` takes a list, a tuple, a struct, a dictionary or a window;
+another endpoint is rejected (`endpoint.argument`). For a type with children (the
 language's TIME-9) it asks `valid` of every element, field or entry, one
 level deep. A child whose type is `T?`, or a field that the language's
 TYPE-4 makes optional, is not asked. A type with children that is not
@@ -141,7 +125,6 @@ valid is not all valid; a valid one that has no child is.
 | Endpoint | `all_valid` is true where |
 | --- | --- |
 | A list, a tuple, a struct or a dictionary | it is valid, and each child that is not optional is valid by its own `valid` |
-| The nullable of a list, a tuple, a struct or a dictionary | it holds a published null, or the value it holds is all valid |
 | A list of lists | each contained list is present and has a valid element, or is an empty list that has ticked |
 | A window of a tick count | it holds at least its minimum count of values |
 | A window of a duration | the values held span at least its minimum, from the oldest to the newest |
@@ -166,8 +149,7 @@ arrival, also once exits have emptied it.
 value (the language's TIME-5).
 
 Type Args:
-    T: The type the endpoint carries: a type with children, the nullable
-        of one, or a window.
+    T: The type the endpoint carries: a type with children or a window.
 
 Args:
     input: The endpoint asked about: an input of the node by its name, a
@@ -181,9 +163,7 @@ Validity:
     Nothing is required valid: a type with children that is not valid gives
     false. As a guard, `all_valid(x)` admits a read of `x` whole and of
     each of its children, but for a child read whole as a struct, a
-    tuple or a fixed list, which needs its own `all_valid`. A published
-    null is all valid and has no valid child: a read of a child through
-    it fails with `value.null`, so test `x` against null first.
+    tuple or a fixed list, which needs its own `all_valid`.
 
 Examples:
     A fixed list of two positions, each set by its own delta. Each tick
@@ -203,22 +183,6 @@ Examples:
         slot:    [   _,    0,    1],
         reading: [   _,    3,    8],
     ) == [[false, false], [true, false], [true, true]]
-    ~~~
-
-    The nullable of a struct is all valid with both fields, or with a
-    published null. The ask after the null starts a new quote.
-
-    ~~~hgl
-    struct TwoPrices {
-        bid: i64
-        ask: i64
-    }
-    fn quote_ready(quote: TwoPrices?) -> bool {
-        when modified(quote) { return all_valid(quote) }
-    }
-    assert eval quote_ready(quote: [
-        delta<TwoPrices>(bid: 1), null, delta<TwoPrices>(ask: 4), delta<TwoPrices>(bid: 2),
-    ]) == [false, true, false, true]
     ~~~
 
     A window of at most three readings and at least two is valid from
@@ -299,7 +263,7 @@ Examples:
     ~~~
 
 Rules:
-    END-7, END-8, END-9, TIME-1, TIME-4, TIME-5, TIME-7, TIME-9, TYPE-9, TYPE-11, FN-11, ERR-12
+    END-7, END-8, END-9, TIME-1, TIME-4, TIME-5, TIME-7, TIME-9, TYPE-11, FN-11
 */
 export native const fn all_valid<T>(input: endpoint<T>) -> bool
 
