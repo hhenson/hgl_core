@@ -9,7 +9,8 @@ case's full name to the lines it writes to stdout and to stderr, each line
 ended by one newline. An empty list asserts that nothing is written.
 A pair of lines in an inner list may appear in either order.
 `{"holds": [TEXT, ...]}` stands for one line that holds each text, for a log
-record whose form is the target's.
+record whose form is the target's. The real-time tier has a file of its own,
+`tests/conformance/runtime/realtime/run_output.json`, given by `--expectations`.
 
 The harness builds the listed cases with `hgl test --target hgraph --keep DIR`
 and then runs each case alone in its own process through the target's test
@@ -37,6 +38,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 EXPECTATIONS = Path("tests/core_conformance/run_output.json")
 TEST_ROOT = Path("tests/core_conformance")
 RUNTIME_ROOT = Path("tests/conformance/runtime")
+REALTIME_ROOT = RUNTIME_ROOT / "realtime"
+REALTIME_EXPECTATIONS = REALTIME_ROOT / "run_output.json"
 STREAMS = ("stdout", "stderr")
 CASE_TIMEOUT = 120
 
@@ -141,12 +144,12 @@ def test_sources(cases):
     """Only link modules that own a listed test, including named parts."""
     wanted = {case.name for case in cases}
     sources = []
-    for root in (TEST_ROOT, RUNTIME_ROOT):
+    for root in (TEST_ROOT, RUNTIME_ROOT, REALTIME_ROOT):
         for path in sorted((REPO_ROOT / root).glob("*.hgl")):
             text = path.read_text(encoding="utf-8")
             module = module_name(text, path)
             if any(
-                item.kind == "test" and f"{module}::{item.name}" in wanted
+                item.kind in {"test", "integration_test"} and f"{module}::{item.name}" in wanted
                 for item in declarations(text, blank_noncode(text))
             ):
                 sources.append(path.relative_to(REPO_ROOT))

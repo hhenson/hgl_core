@@ -135,9 +135,9 @@ fn again(x: i64) -> bool {
 /**
 The one input asks for a wall-clock wake at the evaluation time itself.
 The handler publishes false once it has asked. The request is dropped, so no
-true follows even though the run leaves time for another cycle. The runtime
-pack's `a_wall_clock_wake_at_evaluation_time_is_warned_of` checks the warning,
-which real time leaves unchanged.
+true follows even though the run leaves time for another cycle. The run's log
+has a warning that names the node and the time: `run_output.json` beside this
+file has what the line must hold.
 
 Rules:
     CAP-4, TIME-8, TST-17

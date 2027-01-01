@@ -1,6 +1,6 @@
 {
   "conformance.runtime::a_wall_clock_wake_at_evaluation_time_is_warned_of": {
-    "stdout": [{"holds": ["warning", "wall_clock_wake_now", "1970-01-01T00:00:00.000001"]}],
+    "stdout": [{"holds": ["[warning] Dropped wake requested by conformance.runtime::wall_clock_wake_now for 1970-01-01T00:00:00.000001Z"]}],
     "stderr": []
   },
   "conformance.runtime::unused_charge_is_wired_out": {
@@ -99,12 +99,8 @@
     "stdout": [],
     "stderr": []
   },
-  "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_graph_lines": {
-    "stdout": ["value 2 2 2"],
-    "stderr": []
-  },
-  "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines": {
-    "stdout": ["at 2 2 2", "at 3 3 3"],
+  "core_conformance.format_value_candidate_text::debug_print_uses_core_format_for_an_owned_payload": {
+    "stdout": ["changed"],
     "stderr": []
   },
   "core_conformance::writes_to_process_streams": {

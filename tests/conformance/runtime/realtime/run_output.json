@@ -1,0 +1,18 @@
+{
+  "conformance.runtime.realtime::one_bind_gives_each_run_its_own_pool": {
+    "stdout": [],
+    "stderr": []
+  },
+  "conformance.runtime.realtime::a_run_publishes_what_the_simulation_does_no_sooner_than_scheduled": {
+    "stdout": [],
+    "stderr": []
+  },
+  "conformance.runtime.realtime::a_run_stops_at_its_configurations_end": {
+    "stdout": [],
+    "stderr": []
+  },
+  "conformance.runtime.realtime::a_wall_clock_wake_at_evaluation_time_is_dropped": {
+    "stdout": [{"holds": ["[warning] Dropped wake requested by conformance.runtime.realtime::again for ", "Z at or before the evaluation time"]}],
+    "stderr": []
+  }
+}

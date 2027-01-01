@@ -11,6 +11,7 @@ a failing case are each reported.
 import contextlib
 import io
 import json
+import re
 import stat
 import sys
 import tempfile
@@ -241,6 +242,19 @@ class RunOutputTest(unittest.TestCase):
             with self.subTest(case=case.name):
                 test = case.name.split("::", 1)[1]
                 self.assertRegex(sources, rf"(?m)^test {test} \{{")
+
+    def test_real_time_expectations_name_every_case_of_the_tier(self):
+        cases = check_run_output.load_expectations(
+            REPO_ROOT / check_run_output.REALTIME_EXPECTATIONS
+        )
+        sources = check_run_output.test_sources(cases)
+        self.assertTrue(sources)
+        tier = sorted((REPO_ROOT / check_run_output.REALTIME_ROOT).glob("*.hgl"))
+        self.assertEqual(sources, [path.relative_to(REPO_ROOT) for path in tier])
+        declared = re.findall(
+            r"(?m)^integration_test (\w+)", "".join(p.read_text(encoding="utf-8") for p in tier)
+        )
+        self.assertCountEqual([case.name.split("::", 1)[1] for case in cases], declared)
 
 
 if __name__ == "__main__":

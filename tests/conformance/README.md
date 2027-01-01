@@ -230,12 +230,18 @@ case of either pack is an integration test, and no ordinary `test` belongs to
 this tier. What a simulation can show stays in the runtime pack; the tier is
 only for a rule that speaks of the host clock, outside events or an adaptor.
 
-Run the tier only when asked for, through its path-gated integration step or
-directly:
+Run the tier only when asked for, through its path-gated integration step
+(`conformance-realtime` in `tests.toml`) or directly:
 
 ```sh
 hgl test tests/conformance/runtime/realtime --target NAME --integration-only
 ```
+
+The step also compares what each case writes with
+[`run_output.json`](runtime/realtime/run_output.json), such as the warning of a
+dropped wake, which a case cannot read. Every case of the tier is listed there.
+To do the same by hand, run `scripts/check_run_output.py` with
+`--expectations tests/conformance/runtime/realtime/run_output.json`.
 
 A case asserts only what holds on a slow host:
 

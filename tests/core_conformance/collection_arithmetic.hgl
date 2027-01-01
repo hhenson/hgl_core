@@ -637,14 +637,24 @@ test a_sum_under_identity_becomes_the_operand_that_stays {
         [{1, 2}, {1, 3}]
 }
 
+enum Reach { near, mid, far }
+
+const fn opposite_reach(reach: Reach) -> Reach =>
+    if reach == Reach.near {
+        Reach.far
+    } else {
+        if reach == Reach.far { Reach.near } else { reach }
+    }
+
 /**
 Under `.identity` a difference of two collections becomes the whole left
 operand when the right loses its value, and the negated right one when the left
 does, also where the one that stays did not tick.
 
 Core negates no collection and takes no list from a list, so the test declares
-these. Its `neg_` gives a set and a dictionary as they are and negates each entry
-of a list. Its `-` of two lists gives the left and then the negated right.
+these for collections of its own `Reach`. Its `neg_` gives a set and a dictionary
+as they are and exchanges near and far in a list. Its `-` of two lists gives the
+left and then the negated right.
 
 Rules:
     COLL-10, OPS-9, END-4, TADD-3, TIME-7, TST-1
@@ -653,47 +663,58 @@ Status:
     agreed
 */
 test a_difference_under_identity_becomes_the_operand_that_stays {
-    impl const fn neg_(value: set<i64>) -> set<i64> => value
-    impl const fn neg_(value: dict<str, i64>) -> dict<str, i64> => value
-    impl const fn neg_(value: list<i64>) -> list<i64> => [for entry in value: -entry]
-    impl const fn sub_(lhs: list<i64>, rhs: list<i64>) -> list<i64> {
-        let negated: list<i64> = [for entry in rhs: -entry]
+    impl const fn neg_(value: set<Reach>) -> set<Reach> => value
+    impl const fn neg_(value: dict<Reach, i64>) -> dict<Reach, i64> => value
+    impl const fn neg_(value: list<Reach>) -> list<Reach> =>
+        [for reach in value: opposite_reach(reach)]
+    impl const fn sub_(lhs: list<Reach>, rhs: list<Reach>) -> list<Reach> {
+        let negated: list<Reach> = [for reach in rhs: opposite_reach(reach)]
         return lhs + negated
     }
 
     fn sets_withdrawn_difference(
-        left: set<i64>, left_gone: bool, right: set<i64>, right_gone: bool) -> set<i64> =>
+        left: set<Reach>, left_gone: bool, right: set<Reach>, right_gone: bool) -> set<Reach> =>
         withdrawable(left, left_gone) -{invalid: .identity} withdrawable(right, right_gone)
 
     fn books_withdrawn_difference(
-        left: dict<str, i64>, left_gone: bool,
-        right: dict<str, i64>, right_gone: bool) -> dict<str, i64> =>
+        left: dict<Reach, i64>, left_gone: bool,
+        right: dict<Reach, i64>, right_gone: bool) -> dict<Reach, i64> =>
         withdrawable(left, left_gone) -{invalid: .identity} withdrawable(right, right_gone)
 
     fn lists_withdrawn_difference(
-        left: list<i64>, left_gone: bool, right: list<i64>, right_gone: bool) -> list<i64> =>
+        left: list<Reach>, left_gone: bool, right: list<Reach>, right_gone: bool) -> list<Reach> =>
         withdrawable(left, left_gone) -{invalid: .identity} withdrawable(right, right_gone)
 
     assert eval sets_withdrawn_difference(
-        left: [{1, 2}, _], left_gone: [], right: [{2, 3}, _], right_gone: [_, true]) ==
-        [{1,}, {1, 2}]
+        left: [{Reach.near, Reach.mid}, _],
+        left_gone: [],
+        right: [{Reach.mid, Reach.far}, _], right_gone: [_, true]) ==
+        [{Reach.near,}, {Reach.near, Reach.mid}]
     assert eval sets_withdrawn_difference(
-        left: [{1, 2}, _], left_gone: [_, true], right: [{2, 3}, _], right_gone: []) ==
-        [{1,}, {2, 3}]
+        left: [{Reach.near, Reach.mid}, _],
+        left_gone: [_, true],
+        right: [{Reach.mid, Reach.far}, _], right_gone: []) ==
+        [{Reach.near,}, {Reach.mid, Reach.far}]
     assert eval books_withdrawn_difference(
-        left: [{"ask": 1, "bid": 2}, _], left_gone: [],
-        right: [{"bid": 10}, _], right_gone: [_, true]) ==
-        [{"ask": 1}, {"ask": 1, "bid": 2}]
+        left: [{Reach.near: 1, Reach.mid: 2}, _],
+        left_gone: [],
+        right: [{Reach.mid: 10}, _], right_gone: [_, true]) ==
+        [{Reach.near: 1}, {Reach.near: 1, Reach.mid: 2}]
     assert eval books_withdrawn_difference(
-        left: [{"ask": 1, "bid": 2}, _], left_gone: [_, true],
-        right: [{"bid": 10}, _], right_gone: []) ==
-        [{"ask": 1}, {"bid": 10}]
+        left: [{Reach.near: 1, Reach.mid: 2}, _],
+        left_gone: [_, true],
+        right: [{Reach.mid: 10}, _], right_gone: []) ==
+        [{Reach.near: 1}, {Reach.mid: 10}]
     assert eval lists_withdrawn_difference(
-        left: [[1, 2], _], left_gone: [], right: [[3], _], right_gone: [_, true]) ==
-        [[1, 2, -3], [1, 2]]
+        left: [[Reach.near, Reach.mid], _],
+        left_gone: [],
+        right: [[Reach.near], _], right_gone: [_, true]) ==
+        [[Reach.near, Reach.mid, Reach.far], [Reach.near, Reach.mid]]
     assert eval lists_withdrawn_difference(
-        left: [[1, 2], _], left_gone: [_, true], right: [[3], _], right_gone: []) ==
-        [[1, 2, -3], [-3]]
+        left: [[Reach.near, Reach.mid], _],
+        left_gone: [_, true],
+        right: [[Reach.near], _], right_gone: []) ==
+        [[Reach.near, Reach.mid, Reach.far], [Reach.far]]
 }
 
 fn rows_joined(rows: list<list<i64>>, zero: list<i64>) -> list<i64> => reduce(add_, rows, zero)
