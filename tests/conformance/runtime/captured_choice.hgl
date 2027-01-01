@@ -1,0 +1,130 @@
+module conformance.runtime part captured_choice
+
+fn remembered_choice(side: i64, bid: i64, ask: i64, take: bool) -> i64 {
+    let seen = capture(picked_for_capture, side, bid, ask)
+    return endpoint_tick(sample_reference(take, seen.value))
+}
+
+/**
+At 1us the reader saves the bid. The choice moves to the ask at 2us.
+Only the bid's 8 reaches the reader at 3us. Clearing the choice leaves
+the saved bid live. At 6us the reader takes the ask and samples its 12.
+
+Rules:
+    ERR-7, FN-16, TIME-10, END-10, END-11
+
+Status:
+    agreed
+*/
+test a_reference_saved_from_a_capture_keeps_its_target {
+    assert eval remembered_choice(
+        side: [0,    1, 2,  _,  3,  2,    _,  _],
+        bid:  [7,    _, _,  8,  9,  _,    _, 10],
+        ask:  [7,    _, _, 11,  _, 12,    _, 13],
+        take: [_, true, _,  _,  _,  _, true,  _],
+    ) ==      [_,    7, _,  8,  9,  _,   12, 13]
+}
+
+fn current_choice(side: i64, bid: i64, ask: i64) -> i64 {
+    let seen = capture(picked_for_capture, side, bid, ask)
+    return endpoint_tick(seen.value)
+}
+
+/**
+An ordinary reader follows the new choice immediately. The ask also
+holds 7 at 2us. At 3us both prices change and only the ask reaches it.
+The ask publishes 12 in the same cycle the choice returns to it.
+
+Rules:
+    ERR-7, FN-16, TIME-10, END-10, END-11
+
+Status:
+    agreed
+*/
+test an_ordinary_reader_follows_the_captured_choice {
+    assert eval current_choice(
+        side: [0, 1, 2,  _, 3,  2, _,  _],
+        bid:  [7, _, _,  8, 9,  _, _, 10],
+        ask:  [7, _, _, 11, _, 12, _, 13],
+    ) ==      [_, 7, 7, 11, _, 12, _, 13]
+}
+
+fn relay_choice(side: i64, bid: i64, ask: i64) -> i64 =>
+    picked_for_capture(side, bid, ask)
+
+fn relayed_changes(side: i64, bid: i64, ask: i64) -> bool {
+    let seen = capture(relay_choice, side, bid, ask)
+    return capture_change(seen.value)
+}
+
+/**
+A graph returns the connection it selected. An active follower wakes
+on each change of designation, including a change between endpoints
+that hold 7. Only the first clear wakes it, with modified false.
+
+Rules:
+    ERR-7, FN-7, FN-16, TIME-3, TIME-10, END-4, END-10, END-11
+
+Status:
+    agreed
+*/
+test a_captured_graph_passes_on_the_reference {
+    assert eval relayed_changes(
+        side: [0,    1,    2,  2,  _,     3, 3,    2],
+        bid:  [7,    _,    _,  8,  9,     _, _,   10],
+        ask:  [7,    _,    _, 11, 12,     _, _,   13],
+    ) ==      [_, true, true,  _,  _, false, _, true]
+}
+
+fn probe_choice(side: i64, x: i64, probe: bool) -> bool {
+    let seen = capture(picked_for_capture, side, x, x)
+    return reference_is_present(probe, seen.value)
+}
+
+/**
+The designation is present at 1us before the price is available.
+The price remains available after the choice is cleared at 3us.
+
+Rules:
+    ERR-7, FN-16, TIME-10, END-10, END-11
+
+Status:
+    agreed
+*/
+test a_capture_keeps_reference_presence_separate_from_price_validity {
+    assert eval probe_choice(
+        side:  [    0,    1,    _,     3,    1],
+        x:     [    _,    _,    7,     _,    _],
+        probe: [ true, true, true,  true, true],
+    ) ==       [false, true, true, false, true]
+}
+
+fn report_prices(saved: i64, current: i64) -> tuple<i64, i64> {
+    when { return (saved, current) }
+}
+
+fn compare_choices(side: i64, bid: i64, ask: i64, take: bool) -> tuple<i64, i64> {
+    let seen = capture(picked_for_capture, side, bid, ask)
+    let saved = sample_reference(take, seen.value)
+    return report_prices(saved, seen.value)
+}
+
+/**
+Two readers of the same capture diverge when both prices change as the
+choice switches. The one that saved the bid still reads the bid. The
+ordinary reader reads the ask from that cycle.
+
+Rules:
+    ERR-7, FN-16, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test one_capture_serves_a_saved_reference_and_an_ordinary_reader {
+    assert eval compare_choices(
+        side: [0,    1,  2,  _],
+        bid:  [7,    _,  8,  9],
+        ask:  [7,    _, 11, 12],
+        take: [_, true,  _,  _],
+    ) == [_, (7, 7), (8, 11), (9, 12)]
+}

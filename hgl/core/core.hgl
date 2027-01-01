@@ -4818,9 +4818,16 @@ Raises:
 
 Examples:
     ~~~hgl
+    fn joined_fixed(parts: list<str, 2>) -> str => join(parts)
+
     assert join{separator: ", "}(["a", "b"]) == "a, b"
     assert join("one", "two", "three") == "one two three"
     assert join{separator: "/"}() == ""
+
+    assert eval joined_fixed(parts: [
+        delta<list<str, 2>>(updated: {0: "a"}),
+        delta<list<str, 2>>(updated: {1: "b"}),
+    ]) == [_, "a b"]
     ~~~
 
 Rules:
