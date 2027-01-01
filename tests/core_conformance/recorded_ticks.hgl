@@ -27,21 +27,24 @@ test a_null_publication_has_a_tuple_in_the_recording {
         (opening + 4us, published_null)]
 }
 
-/**
-A single absolute key is ordered. One second before the start it fails
-during eval. The pinned compiler does not yet accept the proposed
-execution code (hgl-compiler#5075).
+fn replay_absolute(x: i64) -> i64 => x
 
-Examples:
-    ~~~hgl no-run
+/**
+An absolute key one second before the start fails when `eval` executes.
+
+Proposed: the code `trace.before_start` (CEVAL-2).
+
+Rules:
+    CEVAL-2, TST-7
+
+Status:
+    proposed
+*/
+test an_absolute_replay_key_before_start_fails {
     assert raises("trace.before_start") {
         eval{start: @2026-01-01T00:00:01Z} replay_absolute([@2026-01-01T00:00:00Z: 7])
     }
-    ~~~
-
-Proposed diagnostic (CEVAL-2, TST-7).
-*/
-fn replay_absolute(x: i64) -> i64 => x
+}
 
 /**
 An absolute key exactly at the start publishes in the first cycle.

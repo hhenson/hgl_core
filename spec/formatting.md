@@ -124,7 +124,8 @@ impl fn format<...As, ...Ks>{
   form: `2026-11-22`; `09:30:00`, and where
   the fraction of a second is not zero with its six digits,
   `09:30:00.250000`; and `2026-11-22T09:30:00Z`, a `datetime` being an
-  instant in UTC, with its fraction as a `time` has it. A `duration` is
+  instant in UTC, with its fraction as a `time` has it. A `civil_datetime`
+  is written as a `datetime` is, without the `Z`. A `duration` is
   written as its literal is, in its largest units, a whole number of
   each unit that is not zero: `1h30m`, `1s500ms`, and `0s` for none.
   A nullable argument is written as its value's text when it has a
@@ -134,9 +135,9 @@ impl fn format<...As, ...Ks>{
   collection, and `delta<atomic<T?>>`, where `T` has it, are written as
   their constructors wherever they stand: `delta<i64?>()` for a published
   null, `delta<i64?>(value: 7)` for a published value and
-  `delta<atomic<list<i64>?>>(value: [1, 2])`. A `str`, a `date`, a `time`,
-  a `datetime` and a `duration` have such text, and so has each type with
-  a `convert<str>`. Without it the two deltas have no conversion.
+  `delta<atomic<list<i64>?>>(value: [1, 2])`. A `str` has such text, and
+  so has each type with a `convert<str>`. Without it the two deltas have
+  no conversion.
   For a tuple with positions, `convert<str>` writes its
   delta as its constructor too. It omits `updated` where every position
   is null and `removed` where empty. The delta of `tuple<>` is still
@@ -316,6 +317,7 @@ Of a `duration`, `%H` is the hours left after its whole days, and
 | `date` | ISO 8601 | `2026-11-22` |
 | `time` | ISO 8601, with the fraction of a second, six digits, only where it is not zero | `09:30:00`, `09:30:00.250000` |
 | `datetime` | ISO 8601, in UTC, its fraction as a `time`'s | `2026-11-22T09:30:00Z` |
+| `civil_datetime` | ISO 8601, with no offset, its fraction as a `time`'s | `2026-11-22T09:30:00` |
 | `duration` | Its literal, in its largest units | `1h30m`, `1s500ms`, `0s`, `-250ms` |
 | A list | As a program writes it, a `str` among its parts in quotes | `[1, 2]`, `[]` |
 | A set | The same, with a comma for a single member | `{"a", "b"}`, `{"a",}`, `{,}` |

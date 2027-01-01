@@ -20,14 +20,16 @@ from check_run_output import executable
 MODULE = "core_conformance"
 TICKS = 64
 TOTAL = TICKS * (TICKS + 1) // 2
-# Each tick probes the left once. Against a singleton, count one right and
-# at most two left. For equal sets count both, mark one and look up the other.
+# Each tick probes the left once. Against a singleton on either side, at most
+# three more visits. For equal sets count both, look up each left member in the
+# right, and allow one visit more per member for counts stopped at a limit.
 BUDGETS = {
     "growing_list": (TICKS, 0),
     "growing_dictionary": (TICKS, 0),
     "growing_set": (TICKS, 0),
     "unequal_sets": (4 * TICKS, 0),
-    "equal_sets": (TICKS + 4 * TOTAL, TOTAL),
+    "unequal_sets_reversed": (4 * TICKS, 0),
+    "equal_sets": (TICKS + 4 * TOTAL, 0),
 }
 
 
