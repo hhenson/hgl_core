@@ -482,9 +482,7 @@ export const smallest_step: duration = 1us
 An instant before every evaluation time, at which no cycle runs: 1970-01-01T00:00:00Z.
 
 `earliest_start` is `smallest_step` after it. A wake asked of a scheduler
-at `never` is dropped, as one at any time before the evaluation time is,
-but for one asked with `on_wall_clock: true` in a run in real time,
-which is already due and comes in the next cycle.
+at `never` is dropped with a warning even with `on_wall_clock: true`.
 
 Examples:
     ~~~hgl
@@ -787,7 +785,8 @@ evaluation (SOURCE-1).
 | `0s`, in `start` | A wake at the start, the node's first evaluation |
 | Another `duration`: zero outside `start`, or one below zero | Rejected with `schedule.duration_bounds` where the compiler sees its value, a literal or a constant; otherwise the call fails with `schedule.non_positive_duration` |
 | A `datetime` after the current evaluation time | A wake then |
-| A `datetime` before the current evaluation time | Nothing: the wake is dropped, and nothing fails; but asked with `on_wall_clock: true` in a run in real time it is already due, and comes in the next cycle |
+| The current evaluation time in `start` | A wake at the start |
+| A `datetime` before the evaluation time, or at it outside `start` | The wake is dropped with a warning on either clock. The call succeeds |
 
 A scheduler keeps its wakes: `next_scheduled_time` and `is_scheduled`
 read them, and `un_schedule` and `reset` cancel them. An alarm is
@@ -814,13 +813,13 @@ Options:
       `schedule(scheduler, 5s, tag: "poll")`.
     - `on_wall_clock`: a `bool`, false when none is given. In a run in
       real time `true` times the wake on the wall clock, `clock.now`. The
-      request is then measured from the later of the evaluation time and
-      `clock.now`. A `duration` asks for a wake that long after it, and a
-      `datetime` is a time on the wall clock. A wake that is then already
-      due, at or before that time, is not dropped: it comes in the next cycle, at the later of that time and
-      the evaluation time plus `smallest_step`, and in `start` at that
-      time. In simulation it changes nothing. A scheduler takes it, and
-      an alarm does not. Written
+      base for a positive duration is the later of the evaluation time
+      and `clock.now`. A `datetime` names a wall-clock instant. The drops
+      above still apply. If the target is after the evaluation time but
+      the wall clock reaches it by cycle end, the wake comes in the next
+      cycle, at the later of the wall time then and the evaluation time
+      plus `smallest_step`. In simulation it changes nothing.
+      A scheduler takes it, and an alarm does not. Written
       `schedule(scheduler, 5s, on_wall_clock: true)`.
 
 Raises:
@@ -2743,8 +2742,9 @@ equality. `ne_` is the complement; `compare_` gives the full outcome,
 and a tolerance does not configure it. Of two types that have a value
 candidate of `compare_`, `==` with no option is true where that outcome is
 `equivalent` (OPS-12): a type or pair declares a value `compare_` alone to
-have `==`. For a struct that declares a value `compare_`, `==` reads that
-outcome and not the fields.
+have `==`. For a concrete struct, `==` uses the selected value `compare_`.
+Core compares fields in declaration order, inherited fields first, when
+each field type has a value `compare_`.
 
 | Operands | Equal where |
 | --- | --- |
@@ -2752,7 +2752,7 @@ outcome and not the fields.
 | Two of one type among `str`, `bool`, `bytes`, `date`, `time`, `datetime`, `civil_datetime` and `duration` | They are the same value |
 | Two `tenor` | They are of one form and their counts are equal, however each is written: `1Y` is `12M`, `1M` is not `30D`, `0B` is not `0D` |
 | Two `zoned_datetime` | Their instants and their zone names both are; with `utc: true`, their instants are |
-| Two concrete structs with no declared `compare_` | They are of one struct with the same generic arguments, and each field is equal as `==` of its type has it |
+| Two concrete structs using core equality | They are of one struct with the same generic arguments and each field is equivalent by `<=>`, or equal by `==` when core uses structural equality |
 | Two values typed as one abstract struct with no program-declared `compare_` for it | They hold one concrete struct with the same generic arguments, and core's `compare_` gives `equivalent` for them (OPS-14) |
 | Two lists, or two tuples | They are of one length and each position is equal: by `<=>` where the type of each position has a value `compare_`, by `==` otherwise (OPS-14) |
 | Two dictionaries | They have the same keys and each value is equal |
@@ -2980,10 +2980,7 @@ Whether the left operand is below the right: `a < b` is `lt_(a, b)`.
 Core's built-in ordering covers two values of one ordered scalar or `tenor`
 type, an `i64` with an `f64` in either order, two values typed as one
 abstract struct, and two lists, tuples, sets, dictionaries or concrete
-structs as the table says (OPS-14). `hgl/` does not declare the fieldwise
-order of concrete structs yet (hgl_core#957): until it does, `<` of two is
-rejected (`operator.no_candidate`) unless the struct has a `compare_` of its
-own. A program declares a value candidate of `compare_` (same-type or
+structs as the table says (OPS-14). A program declares a value candidate of `compare_` (same-type or
 mixed-type), at least one of the two types being its own, to have `<`, `<=`,
 `>` and `>=`, and no candidate of the four themselves (OPS-12); a
 temporal-only `compare_` gives no default. A `compare_` can say that its
@@ -3051,6 +3048,11 @@ Examples:
     ~~~
 
     ~~~hgl
+    struct Point {
+        x: i64
+        y: i64
+    }
+
     let short: list<i64, 1> = [9]
     let long: list<i64, 2> = [1, 1]
     let few: set<i64> = {9,}
@@ -3060,6 +3062,7 @@ Examples:
     let left: dict<str, i64> = {"a": 1, "b": 2}
     let right: dict<str, i64> = {"a": 1, "b": 3}
     assert short < long
+    assert Point(x: 1, y: 5) < Point(x: 2, y: 0)
     assert (1, "b") < (1, "c")
     assert few < low && !(low < high) && !(high < low)
     assert small < left && !(left < right) && !(left < left)
@@ -3079,9 +3082,7 @@ Core's built-in ordering covers two values of one ordered type (`i64`,
 `duration` or `tenor`), an `i64` and an `f64` in either order, two values
 typed as one abstract struct, and two lists, tuples, sets, dictionaries or
 concrete structs (OPS-14), ordered as `lt_`'s table says; tenors, abstract
-structs and these collections and structs are only partly ordered. `hgl/`
-does not declare the fieldwise order of concrete structs yet (hgl_core#957),
-so only one with a `compare_` of its own can have an order. A program
+structs and these collections and structs are only partly ordered. A program
 declares a value candidate of `compare_` (same-type or mixed-type), at least
 one of the two types being its own, to have `<=`, and no candidate of `le_`
 (OPS-12); a temporal-only `compare_` gives no default. Any pair with no
@@ -3156,9 +3157,7 @@ Core's built-in ordering covers two values of one ordered type (`i64`,
 `duration` or `tenor`), an `i64` and an `f64` in either order, two values
 typed as one abstract struct, and two lists, tuples, sets, dictionaries or
 concrete structs (OPS-14), ordered as `lt_`'s table says; tenors, abstract
-structs and these collections and structs are only partly ordered. `hgl/`
-does not declare the fieldwise order of concrete structs yet (hgl_core#957),
-so only one with a `compare_` of its own can have an order. A program
+structs and these collections and structs are only partly ordered. A program
 declares a value candidate of `compare_` (same-type or mixed-type), at least
 one of the two types being its own, to have `>`, and no candidate of `gt_`
 (OPS-12); a temporal-only `compare_` gives no default. Any pair with no
@@ -3232,9 +3231,7 @@ Core's built-in ordering covers two values of one ordered type (`i64`,
 `duration` or `tenor`), an `i64` and an `f64` in either order, two values
 typed as one abstract struct, and two lists, tuples, sets, dictionaries or
 concrete structs (OPS-14), ordered as `lt_`'s table says; tenors, abstract
-structs and these collections and structs are only partly ordered. `hgl/`
-does not declare the fieldwise order of concrete structs yet (hgl_core#957),
-so only one with a `compare_` of its own can have an order. A program
+structs and these collections and structs are only partly ordered. A program
 declares a value candidate of `compare_` (same-type or mixed-type), at least
 one of the two types being its own, to have `>=`, and no candidate of `ge_`
 (OPS-12); a temporal-only `compare_` gives no default. Any pair with no
@@ -3353,11 +3350,9 @@ no order has `==` and `<=>`, and no `<`.
 Two zoned datetimes are `equivalent` where `==` with no option is true and
 `unordered` where it is not, and have no order (OPS-2).
 
-`hgl/` does not declare the fieldwise candidate for concrete structs
-(hgl_core#957) or the one for zoned datetimes (hgl_core#967) yet. Until it
-does, `<=>` is rejected of two zoned datetimes, of two values of a concrete
-struct with no `compare_` of its own, and of two lists or tuples that hold
-either.
+`<=>` of two zoned datetimes awaits hgl_core#967. Until then a list,
+tuple or concrete struct with a zoned datetime part lacks core's
+`compare_`.
 
 `compare_` is the one comparison a program declares (OPS-12). A value
 candidate gives all six Boolean comparisons, of which only core declares
@@ -3386,9 +3381,9 @@ Args:
 Returns:
     `CmpResult.less`, `CmpResult.equivalent` or `CmpResult.greater` as
     `lhs` is below, equal to or above `rhs`, and `CmpResult.unordered`
-    where these two values are none of the three. A type without `<` can
-    still give `less` or `greater`: two `list<zoned_datetime>` of different
-    lengths do (OPS-14).
+    where these two values are none of the three. A concrete struct with
+    a field type that has no order can still give `less` or `greater`
+    when an earlier field decides the outcome (OPS-14).
 
 Ticks:
     As for `lt_`: lifted where a graph gives it a connection, the result
@@ -3401,6 +3396,11 @@ Validity:
 
 Examples:
     ~~~hgl
+    struct Point {
+        x: i64
+        y: i64
+    }
+
     fn order(left: f64, right: f64) -> CmpResult => left <=> right
 
     assert (1 <=> 2) == .less
@@ -3424,6 +3424,7 @@ Examples:
     assert (bids <=> asks) == .less
     let odd: list<f64> = [1.0, nan]
     assert (odd <=> odd) == .unordered
+    assert (Point(x: 1, y: 5) <=> Point(x: 2, y: 0)) == .less
     assert ((1, "b") <=> (1, "c")) == .less
     let one: set<i64> = {9,}
     let first: set<i64> = {1, 2}
@@ -3959,21 +3960,25 @@ export operator any_(values: ...bool) -> bool
 /**
 Read an element or entry by index or key: `x[k]` is `getitem_(x, k)`.
 
-Core's read contract covers lists, ordinary tuples, and dictionaries,
-alongside candidates a program declares for its own types. Of a list, a
-dictionary or an ordinary tuple, the brackets and the written
+Core's read contract covers lists, ordinary tuples, `str`, `bytes`,
+windows and dictionaries, alongside candidates a program declares for its
+own types. For each of core's types, the brackets and the written
 `getitem_(x, k)` bind core's candidate whatever a program declares
 (GEN-19d, condition 1), of an ordinary value, of a structural connection
-and of an atomic one. An assignment into a place, `x[k] = v`, calls
-`setitem_` rather than `getitem_`. In a hook, a child of a type with
-children (the language's TIME-9) such as `parts[i]` is an endpoint and
+and of an atomic one. Elements of `str`, `bytes` and windows are read-only.
+An admitted assignment into a place, `x[k] = v`, calls `setitem_`.
+In a hook, a child of a type with children (the language's TIME-9)
+such as `parts[i]` is an endpoint and
 makes no call (GEN-19c). `get` provides fallback and `result` dictionary
 reads.
 
 | Container | Key | Result |
 | --- | --- | --- |
 | `list<V>` or `list<V, N>` | `i64` | Element at `k`, counting from the end when below zero |
-| `tuple<...Ts>` | Constant `i64` | Element at position `k` |
+| `tuple<...Ts>` | Constant `i64` | Element at position `k`, counting from the end when below zero |
+| `str` | `i64` | One Unicode scalar value as a `str`, counting from the end when below zero |
+| `bytes` | `i64` | The octet as an `i64` from 0 to 255, counting from the end when below zero |
+| `rolling_window<V, ...>` | `i64` | As of the list of the values it holds, oldest first |
 | `dict<K, V>` | `K` | Stored `V` for `k`, raising `value.missing_key` when absent |
 | User type with `getitem_` | Candidate's key type | What the selected candidate returns |
 
@@ -3991,8 +3996,8 @@ Returns:
     `null` is returned when `V` is nullable.
 
 Raises:
-    - `value.index_out_of_range`: an index outside a list, at or past its
-      size or before `-n`.
+    - `value.index_out_of_range`: an index outside a list, a `str`, a
+      `bytes` or a window, at or past its size `n` or below `-n`.
     - `value.missing_key`: an absent key in an ordinary or atomic
       dictionary read.
 
@@ -4008,8 +4013,10 @@ Ticks:
       `list<V>`. Changing the index from `0` to `-2` on a list of two
       keeps the same position and gives no tick of its own. Keeping
       `-1` as the list grows selects the new last position.
-    - An atomic projection lifts the value candidate and ticks when an
-      input ticks and is admitted.
+    - An atomic projection, including an element of a `str`, a `bytes`
+      or a window, lifts the value candidate. Each admitted tick of the
+      container or index gives a tick, even for an equal element.
+      An out-of-range read fails the node in that cycle.
 
 Validity:
     - A structural child connection is not valid where the key is not
@@ -4035,6 +4042,22 @@ Examples:
     }
 
     impl const fn getitem_(container: FlagBox, key: bool) -> bool => key
+
+    fn letter(word: str, i: i64) -> str => word[i]
+    fn kept(price: f64) -> rolling_window<f64, 3, 2> {
+        when { return price }
+    }
+    fn newest(price: f64) -> f64 => kept(price)[-1]
+
+    let row = [1, 2]
+    let book: dict<str, i64> = {"a": 1}
+    assert row[-1] == 2
+    assert (1, "a")[-1] == "a"
+    assert "n\u{e9}"[-1] == "\u{e9}"
+    assert convert<bytes>("PING")[0] == 80
+    assert book["a"] == 1
+    assert eval letter(word: ["ab", "cb", _], i: [-1, _, 0]) == ["b", "b", "c"]
+    assert eval newest(price: [1.0, 2.0, 2.0]) == [_, 2.0, 2.0]
 
     let box = FlagBox(flag: true)
     assert getitem_(box, true)

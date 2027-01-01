@@ -9,7 +9,6 @@ repo = "hgl_core"
 unit = "repository"
 env = { HGL_HGRAPH_REPO = "hgraph", HGL_HGRAPH_TAG_FILE = "compiler:HGRAPH_TAG", HGL_HGRAPH_SCRIPTS_TREE = "432c5891b90e65b982bd96f1fb886c93da79f0f0", CARGO_TERM_COLOR = "never" }
 
-# hgl-compiler main includes #2429. Wiring evaluates every temporal branch.
 # Only fetched when provisioning a missing SDK.
 [[source]]
 name = "date"
@@ -19,14 +18,14 @@ sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
 [[git]]
 name = "compiler"
 repo = "hgl-compiler"
-rev = "36af0ccfea0004a263daa5b1cf1cb82cf21df3c1"
+rev = "1d291ace28329dd716db1cf7ffe2a4521b0b08b8"
 cargo = true
 
 [[git]]
 name = "core"
 repo = "hgl_core"
 # The spec/hgl_core gitlink at the compiler pin above.
-rev = "20456271bc14447424066f2c52e7f1051b0f6174"
+rev = "d627d0d1568537f00041e5099ee625d6ae38f6f9"
 
 [[step]]
 name = "rule-heads"
@@ -83,14 +82,6 @@ cd scripts
 for suite in test_*.py; do
   case "$suite" in
     test_check_rule_heads.py|test_check_conformance.py) continue ;;
-    test_check_case_names.py)
-      # The recorded-heads test reads the checkout's history, but merge-tree
-      # writes new objects. The builder protects the checkout's Git directory.
-      history=$(git rev-parse --path-format=absolute --git-path objects)
-      objects=$(mktemp -d "$HGL_AI_BUILD_DIR/case-objects.XXXXXX")
-      GIT_ALTERNATE_OBJECT_DIRECTORIES="$history" GIT_OBJECT_DIRECTORY="$objects" \
-        python3 -B -m unittest -v "$suite"
-      continue ;;
   esac
   python3 -B -m unittest -v "$suite"
 done
@@ -100,10 +91,8 @@ paths = [
   "scripts/test_*.py",
   "hgl/core/core.hgl",
   "spec/**",
-  "scripts/check_case_names.py",
   "scripts/check_spec_accepted.py",
   "scripts/spec_accepted_fragments.json",
-  "scripts/check_test_selection.py",
   "recipe.toml",
 ]
 cargo_group = "script-tests"
@@ -112,7 +101,7 @@ memory_per_job_mib = 256
 memcap_gb = 2
 time = "10m"
 parser = "lines"
-needs = ["tool:python3", "tool:git"]
+needs = ["tool:python3"]
 
 [[step]]
 name = "compiler"

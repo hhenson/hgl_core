@@ -125,6 +125,7 @@ and leave the probe out of its subscriptions.
 | Unused results and sinks | [Graph membership](runtime/unused_nodes.hgl) and [process stream checks](../core_conformance/README.md) |
 | Wakes and source suspension | [Scheduling](runtime/scheduled_wakes.hgl) and [source timing](runtime/source_timing.hgl) |
 | What a reader of a reference observes, and what wakes a node holding one | [References](runtime/reference_ticks.hgl) |
+| Text and octet reads | [Positions and bounds](language/accepted/element_reads.hgl), [ticks and joins](runtime/element_reads.hgl) |
 | Date and clock properties | [Values](language/accepted/date_properties.hgl), [ticks](runtime/date_properties.hgl) and [rejections](language/rejected/date_properties.hgl) |
 | Type queries | [Cold node and graph metadata](runtime/type_queries.hgl) |
 
@@ -220,16 +221,6 @@ totals:
 hgl test hgl tests/conformance/language --target NAME --test-path tests/conformance/language
 hgl test hgl tests/conformance/runtime  --target NAME --test-path tests/conformance/runtime
 ```
-
-To verify `hgl test` selection and reporting (TST-15) with `--test-path` and
-`--rejections-only` against `language/rejected/rejection_owners.hgl`, a failing
-control, and an empty selection, run:
-
-```sh
-python3 -B scripts/check_test_selection.py --hgl HGL
-```
-
-Its own unit tests are `python3 -B scripts/test_check_test_selection.py`.
 
 ## Real-time tier
 
