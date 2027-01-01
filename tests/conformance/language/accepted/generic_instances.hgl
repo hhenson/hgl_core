@@ -246,9 +246,9 @@ test a_singleton_membership_admits_what_its_type_admits {
 
     const fn depth_of(item: Child<i64>) -> i64 => item.depth
     const fn measure<U>(item: Child<U>, ruler: const fn(Child<U>) -> i64) -> i64 => ruler(item)
-    const fn depth<T>(item: Child<T>) -> i64 requires T in {i64} => measure(item, depth_of)
+    const fn taken_depth<T>(item: Child<T>) -> i64 requires T in {i64} => measure(item, depth_of)
 
     let item = Child<i64>(value: 4, depth: 2)
     assert parent(item).value == 4
-    assert depth(item) == 2
+    assert taken_depth(item) == 2
 }
