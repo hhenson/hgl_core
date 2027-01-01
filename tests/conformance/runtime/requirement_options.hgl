@@ -1,0 +1,20 @@
+module conformance.runtime part requirement_options
+
+fn optional_total<T>(a: T, b: T) -> T
+    requires add_{invalid: .identity}(T, T) -> T => a +{invalid: .identity} b
+
+fn optional_whole_total(a: i64, b: i64) -> i64 => optional_total(a, b)
+
+/**
+A graph states the option of the `+` it uses. Under `.identity` the side that
+has a value is the sum until the other has one.
+
+Rules:
+    GEN-16, OPS-9
+
+Status:
+    agreed
+*/
+test a_graph_requires_an_operator_with_its_option {
+    assert eval optional_whole_total(a: [1, _], b: [_, 2]) == [1, 3]
+}

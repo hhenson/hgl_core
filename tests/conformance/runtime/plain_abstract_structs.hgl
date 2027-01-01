@@ -1,0 +1,91 @@
+module conformance.runtime part plain_abstract_structs
+
+abstract struct Silhouette { name: str }
+
+struct RoundSilhouette : Silhouette { radius: f64 }
+
+struct SquareSilhouette : Silhouette { side: f64 }
+
+fn silhouette_by_graph(shape: Silhouette) -> Silhouette => shape
+
+fn silhouette_by_node(shape: Silhouette) -> Silhouette {
+    when { return shape }
+}
+
+fn silhouette_complete(shape: Silhouette) -> bool {
+    when modified(shape) { return all_valid(shape) }
+}
+
+fn silhouette_radius(shape: Silhouette) -> f64 {
+    let round: RoundSilhouette? = shape as RoundSilhouette
+    if round != null { return round.radius }
+    return 0.0
+}
+
+fn round_by_graph(round: RoundSilhouette) -> f64 => silhouette_radius(silhouette_by_graph(round))
+
+fn square_by_graph(square: SquareSilhouette) -> f64 => silhouette_radius(silhouette_by_graph(square))
+
+/**
+A graph passes on the connection that it is given, so a struct given for its
+abstract parent is still that struct there.
+
+Rules:
+    TIME-9, EXPR-34
+
+Status:
+    agreed
+*/
+test a_graph_keeps_the_struct_given_for_an_abstract_one {
+    assert eval round_by_graph(
+        round: [RoundSilhouette(name: "a", radius: 2.0), delta<RoundSilhouette>(radius: 5.0)]
+    ) == [2.0, 5.0]
+    assert eval square_by_graph(square: [SquareSilhouette(name: "b", side: 3.0)]) == [0.0]
+}
+
+fn round_seen_by_node(round: RoundSilhouette) -> bool => silhouette_complete(round)
+
+fn round_through_node(round: RoundSilhouette) -> Silhouette => silhouette_by_node(round)
+
+/**
+A node has the fields that its declared struct has. The first radius leaves
+its input not valid, since no declared field has a value. The name makes it
+valid. The last radius is no tick of the input, which stays valid.
+
+Rules:
+    TIME-9, TYPE-3, TST-5
+
+Status:
+    agreed
+*/
+test a_node_has_the_declared_fields_of_an_abstract_struct {
+    let radius = delta<RoundSilhouette>(radius: 2.0)
+    let name = delta<RoundSilhouette>(name: "a")
+    assert eval round_seen_by_node(round: [radius, name, radius]) == [_, true, _]
+    assert eval round_through_node(round: [radius, name, radius]) ==
+        [_, delta<Silhouette>(name: "a"), _]
+}
+
+fn radius_after_node(round: RoundSilhouette) -> f64 => silhouette_radius(silhouette_by_node(round))
+
+fn radius_of_choice(pick: bool, round: RoundSilhouette, square: SquareSilhouette) -> f64 =>
+    silhouette_radius(if pick { round } else { square })
+
+/**
+A node's result is of the struct it declares, and a choice between two structs
+is of neither. A cast of either fails as the graph is built.
+
+Rules:
+    TIME-9, EXPR-34
+
+Status:
+    agreed
+*/
+test a_cast_fails_where_the_struct_is_left_open {
+    let round = RoundSilhouette(name: "a", radius: 2.0)
+    let square = SquareSilhouette(name: "b", side: 3.0)
+    assert raises("struct.unknown") { eval radius_after_node(round: [round]) }
+    assert raises("struct.unknown") {
+        eval radius_of_choice(pick: [true], round: [round], square: [square])
+    }
+}
