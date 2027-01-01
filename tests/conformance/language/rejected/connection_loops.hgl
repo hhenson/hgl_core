@@ -1,0 +1,92 @@
+module conformance.language.rejected part connection_loops
+
+fn consume(value: i64) { when {} }
+fn relay(values: list<i64, unbounded>) -> list<i64, unbounded> => values
+
+/**
+A graph cannot iterate a connection of `list<i64, unbounded>`. The code is proposed.
+
+Rules:
+    CTRL-7, CTRL-15
+
+Status:
+    proposed
+*/
+fn with_a_loop(values: list<i64, unbounded>) -> list<i64, unbounded> {
+    # expect-error(type, "for.sequence")
+    for value in values { consume(value) }
+    return relay(values)
+}
+
+/**
+A graph cannot iterate a connection of `list<f64>`. The code is proposed.
+
+Rules:
+    CTRL-7, CTRL-15
+
+Status:
+    proposed
+*/
+fn price_loop(values: list<f64>) -> list<f64> {
+    # expect-error(type, "for.sequence")
+    for price in values {}
+    return values
+}
+
+/**
+A graph cannot iterate a connection of `dict<str, f64>`. The code is proposed.
+
+Rules:
+    CTRL-7, CTRL-15
+
+Status:
+    proposed
+*/
+fn named_price_loop(values: dict<str, f64>) -> dict<str, f64> {
+    # expect-error(type, "for.sequence")
+    for name, price in values {}
+    return values
+}
+
+/**
+A graph cannot iterate a connection of `set<i64>`. The code is proposed.
+
+Rules:
+    CTRL-7, CTRL-15
+
+Status:
+    proposed
+*/
+fn member_loop(values: set<i64>) -> set<i64> {
+    # expect-error(type, "for.sequence")
+    for value in values {}
+    return values
+}
+
+/**
+A graph cannot iterate a connection of `tuple<f64, f64>`. The code is proposed.
+
+Rules:
+    CTRL-7, CTRL-15
+
+Status:
+    proposed
+*/
+fn tuple_loop(values: tuple<f64, f64>) -> tuple<f64, f64> {
+    # expect-error(type, "for.sequence")
+    for price in values {}
+    return values
+}
+
+# expect-error(type, "for.sequence")
+/**
+A list comprehension has the same restriction on a growing input.
+The code `for.sequence` is proposed.
+
+Rules:
+    CTRL-7, CTRL-15, EXPR-17
+
+Status:
+    proposed
+*/
+fn growing_list(values: list<i64>) -> list<i64, 4> => [for item in values: item]
