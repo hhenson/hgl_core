@@ -1,0 +1,24 @@
+module conformance.runtime part window_choices
+
+# `count_signals` is in the part signal_choices.
+fn hear_window(side: bool, a: rolling_window<i64, 2>, b: rolling_window<i64, 2>) -> i64 {
+    let selected = if side { a } else { b }
+    return count_signals(selected)
+}
+
+/**
+Each input receives 7 at opening. On the next cycle, only a change
+of branch gives a sample. The two windows can share one producer.
+An extra bid exactly at the exclusive end cannot change the count.
+
+Rules:
+    CTRL-2, CTRL-13, TYPE-11, TYPE-12, TIME-3, CRUN-2, CEVAL-2
+
+Status:
+    agreed
+*/
+test a_signal_hears_a_window_sample_even_with_one_shared_producer {
+    assert eval{length: 2us} hear_window([true, false], [7], [7, _, 9]) == [1, 2]
+    assert eval{length: 2us} hear_window([true, true], [7], [7, _, 9]) == [1]
+    assert eval{length: 2us} hear_window([true, false], [7], [7]) == [1, 2]
+}

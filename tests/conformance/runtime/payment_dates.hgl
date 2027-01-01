@@ -1,0 +1,102 @@
+module conformance.runtime part payment_dates
+
+struct PaymentHoliday { day: date }
+
+impl const fn business_day(calendar: PaymentHoliday, day: date) -> bool =>
+    day != calendar.day && business_day(Weekdays(), day)
+
+fn named_term(second: bool, day: date, closed: PaymentHoliday) -> date {
+    let left = day +{calendar: closed} 1Y
+    let right = add_(day, 12M, calendar: closed)
+    return endpoint_tick(pick_endpoint(second, left, right))
+}
+
+/**
+Both spellings bind the same date, twelve months and one calendar.
+The reference keeps its designation.
+
+Rules:
+    FN-3, FN-6, TYPE-17, TEN-5, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test a_year_and_twelve_months_bind_one_payment {
+    assert eval named_term(
+        [false, true, _], [@2026-01-02, _, @2026-01-30], [PaymentHoliday(day: @2026-01-08)],
+    ) == [@2027-01-02, _, @2027-01-30]
+}
+
+fn business_zero(second: bool, day: date) -> date {
+    let left = day + 0B
+    let right = day + (1B - 1B)
+    return endpoint_tick(pick_endpoint(second, left, right))
+}
+
+/**
+A subtraction that gives zero business days binds the same term as
+the literal. Saturday moves to Monday.
+
+Rules:
+    FN-3, FN-6, TYPE-17, TEN-2, TEN-6, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test subtracting_one_business_day_from_itself_preserves_the_form {
+    assert eval business_zero([false, true, _], [@2026-01-02, _, @2026-01-31]) ==
+        [@2026-01-02, _, @2026-02-02]
+}
+
+fn different_zeros(second: bool, day: date) -> date {
+    let left = day + 0D
+    let right = day + 0B
+    return endpoint_tick(pick_endpoint(second, left, right))
+}
+
+fn different_directions(second: bool, day: date) -> date {
+    let left = day + 0B
+    let right = day - 0B
+    return endpoint_tick(pick_endpoint(second, left, right))
+}
+
+/**
+Both moves give the same Friday. Changing the term's form or the
+operation changes the designation. Saturday shows which move won.
+
+Rules:
+    FN-3, FN-6, TYPE-17, TEN-4, TEN-6, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test zero_days_keeps_its_form_and_the_operation_keeps_its_direction {
+    assert eval different_zeros([false, true, _], [@2026-01-02, _, @2026-01-31]) ==
+        [@2026-01-02, @2026-01-02, @2026-02-02]
+    assert eval different_directions([false, true, _], [@2026-01-02, _, @2026-01-31]) ==
+        [@2026-01-02, @2026-01-02, @2026-01-30]
+}
+
+fn different_holidays(second: bool, day: date, closed: PaymentHoliday, other: PaymentHoliday) -> date {
+    let left = day +{calendar: closed} 1B
+    let right = add_(day, 1B, calendar: other)
+    return endpoint_tick(pick_endpoint(second, left, right))
+}
+
+/**
+The calendars initially agree. The reader switches and gets Monday
+again. Only the second calendar closes Monday, moving payment to Tuesday
+while the trade date stays quiet.
+
+Rules:
+    FN-3, FN-6, TEN-5, TEN-6, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test switching_calendars_preserves_the_next_holiday {
+    assert eval different_holidays(
+        [false, true, _], [@2026-01-02], [PaymentHoliday(day: @2026-01-08)],
+        [PaymentHoliday(day: @2026-01-08), _, PaymentHoliday(day: @2026-01-05)],
+    ) == [@2026-01-05, @2026-01-05, @2026-01-06]
+}

@@ -385,7 +385,7 @@ test debug_print_writes_a_line_before_a_duration_is_valid {
     assert eval diagnostic_duration(n: [1, _], d: [_, 90m]) == [1, _]
 }
 
-fn diagnostic_nullable_beat(x: i64?, beat: bool) -> bool {
+fn diagnostic_nullable_beat(beat: bool, x: i64?) -> bool {
     debug_print{trigger: beat}("held {}", x)
     return beat
 }
@@ -403,8 +403,8 @@ Status:
 */
 test debug_print_trigger_writes_a_nullable {
     assert eval diagnostic_nullable_beat(
-        x: [_, null, _, 4],
         beat: [true, _, true, true],
+        x: [_, null, _, 4],
     ) == [true, _, true, true]
 }
 
