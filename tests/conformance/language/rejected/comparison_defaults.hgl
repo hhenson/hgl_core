@@ -11,6 +11,7 @@ impl const fn compare_(lhs: TolerantCode, rhs: TolerantCode, slack: i64 = 0) -> 
 
 struct TemporalOnlyOrder {
     rank: i64
+    missing_order: i64?
 }
 
 impl fn compare_(lhs: TemporalOnlyOrder, rhs: TemporalOnlyOrder) -> CmpResult {
@@ -143,4 +144,40 @@ Status:
 const fn lists_of_two_element_types_have_no_equality(lhs: list<i64>, rhs: list<str>) -> bool {
     # expect-error(operator, "operator.no_candidate")
     return lhs == rhs
+}
+
+struct UnorderedCode {
+    value: i64
+}
+
+impl const fn compare_{ordered: false}(lhs: UnorderedCode, rhs: UnorderedCode) -> CmpResult =>
+    if lhs.value == rhs.value { .equivalent } else { .unordered }
+
+struct HoldsUnorderedCode {
+    rank: i64
+    code: UnorderedCode
+}
+
+/**
+A field with a value comparison and no order leaves the enclosing struct's
+relational operators unavailable.
+
+Rules:
+    OPS-14, GEN-45, GEN-46
+
+Status:
+    proposed
+*/
+const fn struct_with_unordered_field_rejects_relational_operators(
+    lhs: HoldsUnorderedCode,
+    rhs: HoldsUnorderedCode,
+) {
+    # expect-error(operator, "operator.unordered")
+    let below = lhs < rhs
+    # expect-error(operator, "operator.unordered")
+    let at_most = lhs <= rhs
+    # expect-error(operator, "operator.unordered")
+    let above = lhs > rhs
+    # expect-error(operator, "operator.unordered")
+    let at_least = lhs >= rhs
 }

@@ -232,6 +232,17 @@ class Evidence(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_report(sites, bad)
 
+    def test_report_with_diagnostics_and_unsupported_case(self):
+        sites = [Site(Path("a.hgl"), 3, "rejection", "a::flag", "const fn flag"),
+                 Site(Path("a.hgl"), 8, "executable", "a::works")]
+        text = ("warning: name hides declaration\r\n"
+                "passed   rejection   a.hgl:3 const fn flag\r\n"
+                "not run  executable  a::works\r\n"
+                "    a.hgl:8:2: the hgraph target does not write X yet\r\n")
+        check_report(sites, text)
+        with self.assertRaises(ValueError):
+            check_report(sites, text.replace("not run", "FAILED"))
+
     def test_example_identity(self):
         sites = [Site(Path("a.hgl"), 3, "example", "a::fn#example-2")]
         good = "passed executable a::fn#example-2\n"

@@ -19,14 +19,14 @@ sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
 [[git]]
 name = "compiler"
 repo = "hgl-compiler"
-rev = "36af0ccfea0004a263daa5b1cf1cb82cf21df3c1"
+rev = "566d14e88009f1571db4944f7f7310a439af45ce"
 cargo = true
 
 [[git]]
 name = "core"
 repo = "hgl_core"
 # The spec/hgl_core gitlink at the compiler pin above.
-rev = "20456271bc14447424066f2c52e7f1051b0f6174"
+rev = "d627d0d1568537f00041e5099ee625d6ae38f6f9"
 
 [[step]]
 name = "rule-heads"
@@ -83,14 +83,6 @@ cd scripts
 for suite in test_*.py; do
   case "$suite" in
     test_check_rule_heads.py|test_check_conformance.py) continue ;;
-    test_check_case_names.py)
-      # The recorded-heads test reads the checkout's history, but merge-tree
-      # writes new objects. The builder protects the checkout's Git directory.
-      history=$(git rev-parse --path-format=absolute --git-path objects)
-      objects=$(mktemp -d "$HGL_AI_BUILD_DIR/case-objects.XXXXXX")
-      GIT_ALTERNATE_OBJECT_DIRECTORIES="$history" GIT_OBJECT_DIRECTORY="$objects" \
-        python3 -B -m unittest -v "$suite"
-      continue ;;
   esac
   python3 -B -m unittest -v "$suite"
 done

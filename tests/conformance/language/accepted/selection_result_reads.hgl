@@ -22,3 +22,23 @@ test a_candidate_that_reads_fewer_results_outranks_one_that_reads_more {
     let r: result<i64, error> = r1_checked(1)
     assert r1_sum3(r, r, r) == "reads one"
 }
+
+operator k<R, N>(r: R, n: N) -> i64
+impl const fn k<const mode: i64 = 0>(r: i64, n: i64) -> i64 requires mode == 1 => n
+impl const fn k<const mode: i64 = 0>(r: result<i64, error>, n: f64) -> i64 => 0
+
+/**
+R1 keeps the whole result before R3 ranks the literal. The candidate
+that reads the payload loses even when its mode requirement holds.
+
+Rules:
+    GEN-5, ERR-15
+
+Status:
+    agreed
+*/
+test a_whole_result_outranks_an_integer_literal_match {
+    let res: result<i64, error> = r1_checked(7)
+    assert k(res, 1) == 0
+    assert k{mode: 1}(res, 1) == 0
+}

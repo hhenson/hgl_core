@@ -13,7 +13,6 @@ import tomllib
 from pathlib import Path
 
 import check_run_output as streams
-from check_test_selection import parse_case_lines
 from conformance_plan import CORE, STEPS, Plan, compare
 
 
@@ -33,10 +32,12 @@ def check_gaps(text, gaps):
 
 
 def check_report(sites, text):
-    rows = parse_case_lines(text)
+    rows = re.findall(
+        r"(?m)^(passed|FAILED|not run)[ \t]+(rejection|executable)[ \t]+([^\r\n]+)", text
+    )
     if any(outcome == "FAILED" for outcome, _, _ in rows):
         raise ValueError("failed case")
-    actual = [(kind, name) for _, kind, name in rows]
+    actual = [(kind, name.strip()) for _, kind, name in rows]
     expected = []
     for site in sites:
         if site.kind == "output":
