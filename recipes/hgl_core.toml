@@ -96,14 +96,6 @@ cd scripts
 for suite in test_*.py; do
   case "$suite" in
     test_check_rule_heads.py|test_check_conformance.py) continue ;;
-    test_check_case_names.py)
-      # The recorded-heads test reads the checkout's history, but merge-tree
-      # writes new objects. The builder protects the checkout's Git directory.
-      history=$(git rev-parse --path-format=absolute --git-path objects)
-      objects=$(mktemp -d "$HGL_AI_BUILD_DIR/case-objects.XXXXXX")
-      GIT_ALTERNATE_OBJECT_DIRECTORIES="$history" GIT_OBJECT_DIRECTORY="$objects" \
-        python3 -B -m unittest -v "$suite"
-      continue ;;
   esac
   python3 -B -m unittest -v "$suite"
 done
@@ -112,10 +104,8 @@ platforms = ["linux", "macos"]
 paths = [
   "scripts/test_*.py",
   "spec/**",
-  "scripts/check_case_names.py",
   "scripts/check_spec_accepted.py",
   "scripts/spec_accepted_fragments.json",
-  "scripts/check_test_selection.py",
   "recipes/**",
 ]
 cargo_group = "script-tests"
@@ -124,7 +114,7 @@ memory_per_job_mib = 256
 memcap_gb = 2
 time = "10m"
 parser = "lines"
-needs = ["tool:python3", "tool:git"]
+needs = ["tool:python3"]
 
 [[step]]
 name = "compiler"
@@ -297,6 +287,7 @@ gaps=$(sed -n 's/^HGL_UNSUPPORTED_CASES=//p' "$env_file" | head -n 1)
 [ -f "$gaps" ] || { echo "core-conformance-cpp: missing unsupported list at $gaps" >&2; exit 1; }
 export HGL_HGRAPH_SDK="$sdk"
 export PATH="$HGL_SDK_HGRAPH_DEPS/bin:$PATH"
+"$hgl" test hgl tests/hgraph --target hgraph
 out="$HGL_AI_BUILD_DIR/core-conformance-cpp.out"
 set +e
 "$hgl" test hgl tests/core_conformance --target hgraph >"$out" 2>&1
@@ -348,7 +339,7 @@ for name, detail in matched:
 PY
 '''
 platforms = ["linux"]
-paths = ["hgl/**", "native/**", "tests/core_conformance/**/*.hgl", "recipes/**"]
+paths = ["hgl/**", "native/**", "tests/core_conformance/**/*.hgl", "tests/hgraph/**/*.hgl", "recipes/**"]
 env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
 cargo_group = "core-conformance-cpp"
 parallel_safe = true

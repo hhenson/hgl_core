@@ -102,16 +102,16 @@ and set its next evaluation
   outside `start` it is dropped with that warning, as an earlier one is.
   A node is warned of once each time it starts, at its first dropped
   wake, and the warning names the node and the time the wake was asked
-  for; where it had more, their count is logged when the node stops. `on_wall_clock: true` times a wake on the wall
-  clock, `clock.now`, in a run in real time. The time the request is
-  measured from is then the later of the evaluation time and `clock.now`: a
-  `duration` asks for a wake that long after it, and a `datetime` is a time
-  on the wall clock. A wake of the option that is already due where it is
-  asked for, at or before that time, is not dropped: it comes in the next
-  cycle, at the later of that time and the evaluation time plus the
-  engine's smallest step, and in `start` at that time. So a node that asks
-  again and again for a wall-clock time just ahead keeps its wake where
-  the clock passes the target first. In simulation the option changes
+  for; where it had more, their count is logged when the node stops.
+
+  In real time, `on_wall_clock: true` leaves those drops and warnings
+  unchanged (TIME-8). A positive duration counts from the later of the
+  evaluation time and `clock.now`. A datetime names a wall-clock instant.
+  Only a target strictly after the evaluation time and at or before
+  `clock.now` by the end of the cycle counts as already due. It wakes the
+  node in the next cycle, at the later of the wall time then and the
+  evaluation time plus the engine's smallest step.
+  In simulation the option changes
   nothing: the wake is timed on evaluation time, as one asked for without
   it, so that a graph runs the same in either. The failure's code is
   `schedule.non_positive_duration`; the language rejects a duration the
