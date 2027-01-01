@@ -535,19 +535,27 @@ of `T?`.
   Proposed: an `f` that gives no result has no value candidate: value code
   writes a loop.
 - **MAP-12.** The members of one `map` have no order among themselves in a
-  cycle.
+  cycle, except that over lists of a fixed size the ranks of the graph
+  around them order the nodes of the calls (item 1).
 
   1. The order in which its children start, evaluate and stop in a cycle
      is the implementation's. It may change from cycle to cycle, and they
      may run at the same time. That holds over a dictionary, over a set and
      over a growing list. Over lists of a fixed size the nodes of the calls have
      the ranks of the graph around them (MAP-7).
-  2. Where two fail in one cycle, either may be the failure that is
-     reported, or that a capture around the `map` gives (the language's
-     ERR-17). The other members may have run in that cycle or not, and
-     what they completed stands.
+  2. Where two fail in one cycle and no rule orders the two failures,
+     either may be the one that is reported and, where both are failures in
+     evaluation, the one that a capture around the `map` gives (the
+     language's ERR-17). A failure in start or stop escapes every capture
+     (the language's ERR-8). Over lists of a fixed size a failure in
+     evaluation at a lower rank comes before one at a higher rank, and is
+     the one reported or captured. The other members may have run in that
+     cycle or not, and what they completed stands.
   3. Each record that a member logs (CAP-2) and each line that it prints
-     (DBG-7) is whole. The order of those of two members is not said.
+     (DBG-7) is whole. The order of those of two members is not said, but
+     for this: over lists of a fixed size, what a node of a lower rank
+     writes as it evaluates comes before what one of a higher rank does,
+     whichever positions they are of (item 1, the language's TIME-2).
   4. What members see of each other's `put` is as CAP-6 says.
 
   When the run ends a `map` with child graphs stops its members at its own

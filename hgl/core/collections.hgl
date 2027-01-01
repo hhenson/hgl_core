@@ -246,18 +246,9 @@ impl const fn in_<T>(entry: T, values: list<T>) -> bool
     return false
 }
 
-# COLL-11: a member is found by its key, as a dictionary finds one, and not by
-# `==`. It calls no `has`, of which a program may declare a candidate for the
-# set (CORE-11), so it looks at each member until one is found.
-impl const fn in_<T>(entry: T, values: set<T>) -> bool {
-    var sought: dict<T, bool> = {:}
-    sought[entry] = true
-    for member in values {
-        let found: result<bool, error> = _dict_get(sought, member)
-        if is_ok(found) { return true }
-    }
-    return false
-}
+# COLL-11: use the set's key lookup through a closed call (CORE-11).
+impl const fn in_<T>(entry: T, values: set<T>) -> bool =>
+    _set_has(values, entry)
 
 # COLL-2: a key is there exactly where its read is a success, a null included.
 impl const fn in_<K, V>(entry: K, values: dict<K, V>) -> bool {
@@ -368,12 +359,12 @@ impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V> {
 # COLL-8, two sets, and a set and a member. The left operand binds T, so a
 # literal on the right is read as its type: `marks + {,}`. For a member that is
 # a set the third is selected over the second. It is more specific than the
-# first at `lhs`, and the first than it at `rhs`, so `groups + []` and
-# `groups + {,}` for a `set<set<i64>>` are ambiguous (GEN-12a).
+# first at `lhs`, and the first than it at `rhs`, so `groups + {,}` for a
+# `set<set<i64>>` is ambiguous (GEN-12a).
 impl const fn add_<T>(lhs: set<T>, rhs: set<T>) -> set<T> {
-    var held = marked(lhs)
-    for member in rhs { held[member] = true }
-    return _dict_keys(held)
+    var held = lhs
+    for member in rhs { _set_insert(held, member) }
+    return held
 }
 impl const fn add_<T>(lhs: set<T>, rhs: T) -> set<T> =>
     with_member(lhs, rhs)
@@ -394,9 +385,9 @@ impl const fn sub_<T, E>(lhs: set<set<T>>, rhs: E) -> set<set<T>>
     without_member(lhs, same_operand(rhs))
 
 const fn with_member<T>(members: set<T>, member: T) -> set<T> {
-    var held = marked(members)
-    held[member] = true
-    return _dict_keys(held)
+    var held = members
+    _set_insert(held, member)
+    return held
 }
 
 const fn without_member<T>(members: set<T>, member: T) -> set<T> {
