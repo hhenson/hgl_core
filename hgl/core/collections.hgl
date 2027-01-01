@@ -230,8 +230,8 @@ Examples:
 
     ~~~hgl
     fn among(values: list<i64?>, entry: i64?) -> bool => in_(entry, values)
-    assert eval among(values: [[1], _], entry: [_, 1]) == [false, true]
     fn listed_number(values: list<i64?>, entry: i64) -> bool => in_(entry, values)
+    assert eval among(values: [[1], _], entry: [_, 1]) == [false, true]
     assert eval listed_number(values: [[1, null], _], entry: [_, 1]) == [_, true]
     ~~~
 
