@@ -205,14 +205,14 @@ const fn duration_in_text(data: bytes) -> duration? {
         larger = unit
         let next = digits_end + (if unit == 1000 || unit == 1 { 2 } else { 1 })
 
-        # What this part may reach: `total + part` is no less than `least`.
+        # What this unit may take: `total + taken` is no less than `least`.
         let floor = least - total
-        var part: i64 = 0
+        var taken: i64 = 0
         for place in at..<whole_end {
             if !(data[place] == 95) {
                 let share = (data[place] - 48) * unit
-                if below_zero(part - (floor + share + 9) // 10) { return null }
-                part = part * 10 - share
+                if below_zero(taken - (floor + share + 9) // 10) { return null }
+                taken = taken * 10 - share
             }
         }
         if pointed {
@@ -220,11 +220,11 @@ const fn duration_in_text(data: bytes) -> duration? {
             let fraction = fraction_written(data, whole_end + 1, digits_end, unit)
             if below_zero(fraction) { return null }
             if above_zero(fraction) {
-                if below_zero(part - (floor + fraction)) { return null }
-                part = part - fraction
+                if below_zero(taken - (floor + fraction)) { return null }
+                taken = taken - fraction
             }
         }
-        total = total + part
+        total = total + taken
         at = next
     }
     if negative { return 1us * total }

@@ -156,6 +156,7 @@ Whether a collection holds a value: `in_(x, c)`, the call that `x in c` is.
 | `entry` | `values` | True where |
 | --- | --- | --- |
 | `T` | `list<T>` or `list<T, N>` | An entry of the list equals `entry` by `==` |
+| `T` | `list<T?>` or `list<T?, N>` | An entry of the list equals `entry` by the `==` of two `T?`: a null does not, unless the program's own `compare_` of two `T?` says so |
 | `T` | `set<T>` | `entry` is a member of the set |
 | `K` | `dict<K, V>` | The dictionary has `entry` as a key, whatever value it holds |
 | `tuple<K, V>` | `dict<K, V>` | The dictionary has the first item of the tuple as a key, and the value of that key equals the second item by `==` |
@@ -187,10 +188,10 @@ Ticks:
     answer, one equal to the last included.
 
 Validity:
-    Lifted, the call needs both `entry` and `values` valid, but for a list
-    whose entries take null, such as a `list<i64?>`: an `entry` looked for
-    there is a null while it is not valid, so the call does not wait for
-    it. Otherwise nothing is published while `entry` is not valid, whatever
+    Lifted, the call needs both `entry` and `values` valid, but for an
+    `entry` whose own type takes null, such as an `i64?` looked for in a
+    `list<i64?>`: it is a null while it is not valid, so the call does not
+    wait for it. An `i64` looked for there is waited for. Otherwise nothing is published while `entry` is not valid, whatever
     `values` holds. A struct, a tuple, a fixed-size list or a window that
     is valid and not `all_valid`, given or inside what is given, holds the
     call back in every case.
@@ -225,11 +226,13 @@ Examples:
     ) == [true, false, false]
     ~~~
 
-    An entry of a list whose entries take null is a null until it is valid.
+    An `i64?` is a null until it is valid, and an `i64` is waited for.
 
     ~~~hgl
     fn among(values: list<i64?>, entry: i64?) -> bool => in_(entry, values)
+    fn listed_number(values: list<i64?>, entry: i64) -> bool => in_(entry, values)
     assert eval among(values: [[1], _], entry: [_, 1]) == [false, true]
+    assert eval listed_number(values: [[1, null], _], entry: [_, 1]) == [_, true]
     ~~~
 
 Rules:
@@ -242,6 +245,19 @@ impl const fn in_<T>(entry: T, values: list<T>) -> bool
     requires eq_(T, T) -> bool {
     for item in values {
         if item == entry { return true }
+    }
+    return false
+}
+
+# COLL-6, a list whose entries take null. `entry` is a T, so a lifted call waits
+# for it. It is compared as a `T?`: `==` given a T first would read each item as
+# a T, and a null item would fail the read (ERR-12). An `i64?` keeps the candidate
+# above: its `T?` is itself, so this one would take it too, and be selected (GEN-12).
+impl const fn in_<T>(entry: T, values: list<T?>) -> bool
+    requires !nullable_operand(T) -> T && eq_(T?, T?) -> bool {
+    let sought: T? = entry
+    for item in values {
+        if item == sought { return true }
     }
     return false
 }
