@@ -81,15 +81,15 @@ test a_key_that_a_split_set_lacks_is_not_valid {
 }
 
 # A failed check reads a key that the store lacks. A check that passes
-# stores the key of the child that stopped.
+# stores the time of the cycle in which the child of "a" stopped.
 fn check_leaving(key: str, id: str) -> str {
-    inject global_state
+    inject global_state, clock
     when { return id + "!" }
     stop {
         if valid(key) {
             if valid(id) || key != "a" {
                 let bad: i64 = get(global_state, "member still present or another key")
-            } else { put(global_state, "stopped", key) }
+            } else { put(global_state, "stopped", clock.evaluation_time) }
         } else { let bad: i64 = get(global_state, "no key") }
     }
 }
@@ -97,30 +97,30 @@ fn check_leaving(key: str, id: str) -> str {
 fn checked_members(wanted: set<str>) -> dict<str, str> => map(check_leaving, wanted)
 
 # The map's result orders this node after the map. Only a probe wakes it.
-fn read_stopped(members: dict<str, str>, probe: bool) -> str? {
+fn read_stopped(members: dict<str, str>, probe: bool) -> datetime? {
     inject global_state
     when modified(probe) && valid([]) {
         if has(global_state, "stopped") {
-            let stopped: str = get(global_state, "stopped")
+            let stopped: datetime = get(global_state, "stopped")
             return stopped
         }
         return null
     }
 }
 
-fn stopped_member(wanted: set<str>, probe: bool) -> str? =>
+fn time_of_stop(wanted: set<str>, probe: bool) -> datetime? =>
     read_stopped(checked_members(wanted), probe)
 
 /**
 In `stop` after its member has left, a child sees that input as not valid,
 while its `key` keeps the key. The second run finds no stop before the
-member leaves, and finds that of "a" in the cycle after, so a stop that is
-skipped or left until shutdown fails. Two more runs make the check fail:
-one keeps the member until shutdown, and in the other a member with
-another key leaves.
+member leaves at 1us. At 2us it reads the time that the stop of "a" stored,
+which is 1us, so a stop that is skipped or comes in a later cycle fails.
+Two more runs make the check fail: one keeps the member until shutdown, and
+in the other a member with another key leaves.
 
 Rules:
-    MAP-2, MAP-7, MAP-9, TIME-5, CRUN-6, CAP-6
+    MAP-2, MAP-7, MAP-9, TIME-5, CRUN-6, CAP-6, CAP-8
 
 Status:
     agreed
@@ -128,10 +128,11 @@ Status:
 test a_member_that_left_is_not_valid_in_stop {
     assert eval checked_members(wanted: [{"a",}, delta<set<str>>(removed: {"a",})]) ==
         [{"a": "a!"}, delta<dict<str, str>>(removed: {"a",})]
-    assert eval stopped_member(
+    let opening = @2026-01-05T09:30:00Z
+    assert eval{start: opening} time_of_stop(
         wanted: [{"a",}, delta<set<str>>(removed: {"a",}), _],
         probe: [true, _, true]
-    ) == [null, _, "a"]
+    ) == [null, _, opening + 1us]
     assert raises("value.missing_key") { eval checked_members(wanted: [{"a",}]) }
     assert raises("value.missing_key") {
         eval checked_members(wanted: [{"b",}, delta<set<str>>(removed: {"b",})])

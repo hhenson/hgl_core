@@ -327,10 +327,8 @@ test a_set_literal_takes_the_type_of_the_left {
     let all: set<i64> = {1, 2, 3}
     let mine: set<i64> = {1,}
     assert marks + {,} == marks
-    assert marks + [] == marks
     assert marks + {2, 3} == all
     assert marks - {,} == marks
-    assert marks - [] == marks
     assert marks - {2, 3} == mine
 
     let pairs: set<tuple<i64, i64?>> = {(1, 2),}
@@ -359,13 +357,10 @@ test a_set_is_added_to_a_set_of_sets {
 }
 
 /**
-Empty brackets added to a set of lists are the list, and so its member.
-
-A set reading also fits, and the compiler warns of it
-(`operator.sequence_reading`).
+Empty brackets added to a set of lists are a list, and so a member.
 
 Rules:
-    COLL-8, GEN-5
+    COLL-8, EXPR-9
 
 Status:
     agreed
