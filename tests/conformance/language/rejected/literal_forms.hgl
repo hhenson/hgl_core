@@ -143,3 +143,39 @@ Status:
     agreed
 */
 const DURATION_AND_TENOR_UNITS: duration = 1h1D
+
+# expect-error(parse, "syntax.expected_token")
+/**
+The reserved type name `str` cannot be called.
+
+Rules:
+    LEX-10
+
+Status:
+    agreed
+*/
+const fn call_str_type(value: i64) -> str => str(value)
+
+# expect-error(parse, "syntax.expected_token")
+/**
+The reserved type name `bytes` cannot be called.
+
+Rules:
+    LEX-10
+
+Status:
+    agreed
+*/
+const fn call_bytes_type(value: i64) -> bytes => bytes(value)
+
+# expect-error(parse, "syntax.expected_token")
+/**
+The reserved type name `any` cannot be called.
+
+Rules:
+    LEX-10
+
+Status:
+    agreed
+*/
+const fn call_any_type(value: i64) -> any => any(value)

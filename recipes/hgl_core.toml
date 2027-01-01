@@ -2,9 +2,8 @@
 # Linux runs the audits, conformance and native tests. Both platforms
 # run the script regressions selected below.
 #
-# Compiler pin: hgl-compiler main at f9069c4ce8d03b7b0300bc3ea7ed96dd9d2fd611
-# (after release 2026.12.16, HGRAPH_TAG 0.9.41), so Core pull requests are gated against
-# the current compiler. Its Core spec gitlink is the core pin below.
+# Compiler pin: hgl-compiler main at 566d14e88009f1571db4944f7f7310a439af45ce
+# includes the GEN-45 order declaration. Its Core spec gitlink is the core pin below.
 #
 # The compiler step builds hgl with --release (hgl-ai#1723): the rejection
 # cases run about 7x faster than on a debug build, for a few seconds more to
@@ -33,14 +32,14 @@ sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
 [[git]]
 name = "compiler"
 repo = "hgl-compiler"
-rev = "f9069c4ce8d03b7b0300bc3ea7ed96dd9d2fd611"
+rev = "566d14e88009f1571db4944f7f7310a439af45ce"
 cargo = true
 
 [[git]]
 name = "core"
 repo = "hgl_core"
 # The spec/hgl_core gitlink at the compiler pin above.
-rev = "0619f0724f9f4379ccf1c56d793fd91b75f712d6"
+rev = "d627d0d1568537f00041e5099ee625d6ae38f6f9"
 
 [[step]]
 name = "rule-heads"

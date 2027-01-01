@@ -46,8 +46,9 @@ const fn saved_alias() -> str {
 /**
 `+=` on a `str` `var` appends in place: in a loop, in a branch, with a call
 or the text itself on the right, and after an alias was taken, which keeps
-its value. The fixture's `mutating_rhs` assertion is left out: EXPR-18 gives
-`"new!"` where the compiler gives `"old!"` (hgl_core#550).
+its value. The `mutating_rhs() == "new!"` assertion is left out (hgl_core#550).
+For `text += replace_text(text)` the compiler reports "the hgraph target
+does not write a call that assigns a place, inside an expression yet".
 
 Rules:
     TYPE-1, EXPR-3, EXPR-18

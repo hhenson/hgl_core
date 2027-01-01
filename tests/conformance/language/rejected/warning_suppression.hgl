@@ -17,3 +17,18 @@ fn suppressed_with_unknown_name(value: i64) -> i64 {
         return value + undeclared_offset
     }
 }
+
+# expect-error(name, "warning.unknown")
+/**
+The plural spelling names no warning.
+
+Rules:
+    ERR-10
+
+Status:
+    agreed
+*/
+@suppress_warning("node.no_activations")
+fn unknown_warning(value: i64) -> i64 {
+    when modified([]) { return value }
+}
