@@ -40,11 +40,12 @@ const fn bp_rt_saw_one_true(seen: list<tuple<datetime, bool>>) -> bool {
 }
 
 /**
-One `bind` in an integration test holds for each `run` of the test, and each
-run has its own pool (`TIME-13`, condition 3).
-The adaptor receives `BP_RT_FEEDS` as its `BufferPool` option; both runs emit
-one tick at start and observe non-negative counts for `buffer_pool` and
-`BP_RT_FEEDS`.
+One `bind` in an integration test holds for each `run` of the test.
+The adaptor is given `BP_RT_FEEDS` as its `BufferPool` option and does not
+read it. Both runs emit one tick at start and observe non-negative counts for
+`buffer_pool` and `BP_RT_FEEDS`. This does not show that each run has its own
+pool, which ordinary HGL cannot compare (TIME-13). The hgraph target's native
+test of `demo.pools` covers identity (hgl-compiler#2825).
 
 Rules:
     CAP-4, CAP-9, TIME-9, TIME-13, SVC-10, SVC-11, TST-17
@@ -53,7 +54,7 @@ Status:
     agreed
 */
 @timeout(10s)
-integration_test one_bind_gives_each_run_its_own_pool {
+integration_test two_runs_under_one_bind_report_non_negative_counts {
     bind bp_rt_stub{pool: BP_RT_FEEDS}
     let first = run{length: 500ms} bp_rt_entry()
     let second = run{length: 500ms} bp_rt_entry()
