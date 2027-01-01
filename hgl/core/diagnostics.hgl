@@ -92,7 +92,7 @@ impl fn debug_print<...As, ...Ks>{
     requires each k in arg_keys(As) { As[k] in {i64, f64, bool, str} }
           && each k in arg_keys(Ks) { Ks[k] in {i64, f64, bool, str} }
           && (any k in arg_keys(As) { k == k } || any k in arg_keys(Ks) { k == k })
-    expect sample > 0 raises "numeric.out_of_range"
+    expect above_zero(sample) raises "numeric.out_of_range"
 {
     write(
         _format_on_inputs{sample: sample, require_valid: require_valid}(
