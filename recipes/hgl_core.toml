@@ -112,8 +112,10 @@ done
 platforms = ["linux", "macos"]
 paths = [
   "scripts/test_*.py",
+  "spec/**",
   "scripts/check_case_names.py",
   "scripts/check_spec_accepted.py",
+  "scripts/spec_accepted_fragments.json",
   "scripts/check_test_selection.py",
   "recipes/**",
 ]
