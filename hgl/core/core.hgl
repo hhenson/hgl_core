@@ -2743,8 +2743,9 @@ equality. `ne_` is the complement; `compare_` gives the full outcome,
 and a tolerance does not configure it. Of two types that have a value
 candidate of `compare_`, `==` with no option is true where that outcome is
 `equivalent` (OPS-12): a type or pair declares a value `compare_` alone to
-have `==`. For a struct that declares a value `compare_`, `==` reads that
-outcome and not the fields.
+have `==`. For a concrete struct, `==` uses the selected value `compare_`.
+Core compares fields in declaration order, inherited fields first, when
+each field type has a value `compare_`.
 
 | Operands | Equal where |
 | --- | --- |
@@ -2752,7 +2753,7 @@ outcome and not the fields.
 | Two of one type among `str`, `bool`, `bytes`, `date`, `time`, `datetime`, `civil_datetime` and `duration` | They are the same value |
 | Two `tenor` | They are of one form and their counts are equal, however each is written: `1Y` is `12M`, `1M` is not `30D`, `0B` is not `0D` |
 | Two `zoned_datetime` | Their instants and their zone names both are; with `utc: true`, their instants are |
-| Two concrete structs with no declared `compare_` | They are of one struct with the same generic arguments, and each field is equal as `==` of its type has it |
+| Two concrete structs using core equality | They are of one struct with the same generic arguments and each field is equivalent by `<=>`, or equal by `==` when core uses structural equality |
 | Two values typed as one abstract struct with no program-declared `compare_` for it | They hold one concrete struct with the same generic arguments, and core's `compare_` gives `equivalent` for them (OPS-14) |
 | Two lists, or two tuples | They are of one length and each position is equal: by `<=>` where the type of each position has a value `compare_`, by `==` otherwise (OPS-14) |
 | Two dictionaries | They have the same keys and each value is equal |
@@ -3055,7 +3056,6 @@ Examples:
         y: i64
     }
 
-    assert Point(x: 1, y: 5) < Point(x: 2, y: 0)
     let short: list<i64, 1> = [9]
     let long: list<i64, 2> = [1, 1]
     let few: set<i64> = {9,}
@@ -3065,6 +3065,7 @@ Examples:
     let left: dict<str, i64> = {"a": 1, "b": 2}
     let right: dict<str, i64> = {"a": 1, "b": 3}
     assert short < long
+    assert Point(x: 1, y: 5) < Point(x: 2, y: 0)
     assert (1, "b") < (1, "c")
     assert few < low && !(low < high) && !(high < low)
     assert small < left && !(left < right) && !(left < left)
@@ -3385,9 +3386,9 @@ Options:
 Returns:
     `CmpResult.less`, `CmpResult.equivalent` or `CmpResult.greater` as
     `lhs` is below, equal to or above `rhs`, and `CmpResult.unordered`
-    where these two values are none of the three. A type without `<` can
-    still give `less` or `greater`: two `list<zoned_datetime>` of different
-    lengths do (OPS-14).
+    where these two values are none of the three. A concrete struct with
+    a field type that has no order can still give `less` or `greater`
+    when an earlier field decides the outcome (OPS-14).
 
 Ticks:
     As for `lt_`: lifted where a graph gives it a connection, the result
@@ -3400,6 +3401,11 @@ Validity:
 
 Examples:
     ~~~hgl
+    struct Point {
+        x: i64
+        y: i64
+    }
+
     fn order(left: f64, right: f64) -> CmpResult => left <=> right
 
     assert (1 <=> 2) == .less
@@ -3423,6 +3429,7 @@ Examples:
     assert (bids <=> asks) == .less
     let odd: list<f64> = [1.0, nan]
     assert (odd <=> odd) == .unordered
+    assert (Point(x: 1, y: 5) <=> Point(x: 2, y: 0)) == .less
     assert ((1, "b") <=> (1, "c")) == .less
     let one: set<i64> = {9,}
     let first: set<i64> = {1, 2}

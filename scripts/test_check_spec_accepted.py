@@ -100,9 +100,11 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             entries["spec/indexing-and-members.md#3"].diagnostics,
             (check_spec_accepted.ExpectedDiagnostic("name.unknown", 28),),
         )
-        self.assertIsNone(entries["spec/scalar-operators.md#4"].unsupported)
         self.assertEqual(entries["spec/indexing-and-members.md#3"].supported_excludes, (28,))
-        self.assertEqual(entries["spec/scalar-operators.md#4"].supported_excludes, ())
+        point = entries["spec/scalar-operators.md#4"]
+        self.assertIsNone(point.unsupported)
+        self.assertEqual(point.diagnostics, ())
+        self.assertEqual(point.supported_excludes, ())
         self.assertNotIn("spec/scalar-operators.md#5", entries)
         self.assertNotIn("spec/value-function-lifting.md#3", entries)
         self.assertIn("spec/temporal-endpoints.md#1", entries)

@@ -1,8 +1,8 @@
 module core part collection_order
 
-# OPS-14: `<=>` of lists, tuples, structs, sets and dictionaries. That of two values
-# typed as one abstract struct is native. Each body calls functions of core and
-# the operator its `requires` states (CORE-11).
+# OPS-14: `<=>` of lists, tuples, concrete structs, sets and dictionaries.
+# Comparison through an abstract struct is native. Each body calls core
+# functions and the operator its `requires` states (CORE-11).
 
 # A `list<T, N>` too (TYPE-10): length decides first, a fixed one included.
 impl const fn compare_<T>{ordered: requires lt_(T, T) -> bool}(lhs: list<T>, rhs: list<T>) -> CmpResult

@@ -218,27 +218,3 @@ test the_comparisons_read_the_parent_outcome {
     assert low != london && !(low == london)
     assert london == london
 }
-
-struct EmptyOrder {}
-
-/**
-A concrete struct compares inherited fields first, including in a list or
-tuple. An empty struct is equivalent to itself. A NaN field is unordered.
-
-Rules:
-    OPS-14, OPS-12, NUM-5
-
-Status:
-    agreed
-*/
-test concrete_order_reads_inherited_fields_first {
-    let left = Child(id: 1, size: 9)
-    let right = Child(id: 2, size: 0)
-    assert left < right
-    assert [left] < [right]
-    assert (left, 9) < (right, 0)
-    assert Boxed<i64>(value: 1) < Boxed<i64>(value: 2)
-    assert (EmptyOrder() <=> EmptyOrder()) == .equivalent
-    let odd = Fixed(rate: 0.0 /{zero: .nan} 0.0)
-    assert (odd <=> odd) == .unordered
-}

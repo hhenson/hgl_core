@@ -712,8 +712,8 @@ that NaN. A `Tagged<i64>` is no `Tagged<f64>`, so the two are `unordered`
 Executable conformance is planned.
 
 Accepted illustration of the order of values that hold others (OPS-14),
-a fragment with `Point` as above. Lists, tuples, sets and dictionaries are
-covered by `core_conformance`'s part `collection_order`.
+a fragment with `Point` as above. See the `collection_order` and
+`struct_order` parts of `core_conformance`:
 
 ```hgl
 test collection_order {
