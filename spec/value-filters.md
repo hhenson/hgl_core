@@ -17,8 +17,8 @@ These three nodes give a reader the values, or the errors, alone.
 | `not_null<T>(value: T?) -> T` | Each value that is not null |
 
 `ok_value` and `err_value` are functions. `not_null` is an operator, with a
-second candidate for an `atomic<T?>` (FILT-6). All are HGL over the rest of
-core.
+candidate each for a plain T, a `T?` and an `atomic<T?>` (FILT-6). All are
+HGL over the rest of core.
 
 They test nothing: `is_ok(r)`, `is_err(r)` and `p == null` over a
 connection each give a connection of `bool`. They are temporal, so value
@@ -43,8 +43,10 @@ code and a hook do not call them (`call.role`): there
   `error` ticks again, and a set equal to the one held does not.
 - **FILT-5.** `not_null` passes on each change of its input. While `p`
   holds a value that is not null, `not_null(p)` holds the same: a `Quote?`
-  whose `bid` alone is valid gives a `Quote` whose `bid` alone is. So the
-  first change after a null replaces all that the output held. A field, an
+  whose `bid` alone is valid gives a `Quote` whose `bid` alone is. A growing
+  list keeps its size on its first valid tick and on regaining validity,
+  even where a silent resize left vacant positions. The first change
+  after a null replaces all that the output held. A field, an
   entry, a position or a member that `p` does not then hold (the
   language's TYPE-9) is removed from the output in that cycle (END-3).
   A set equal to the one held before the null is no tick, as in FILT-4.

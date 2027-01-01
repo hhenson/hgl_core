@@ -1,0 +1,83 @@
+module conformance.runtime part optional_inputs
+
+fn window_present(bid: f64, prices: rolling_window<f64, 5>?) -> bool {
+    when valid([]) { return valid(prices) }
+}
+
+fn no_prices(bid: f64) -> bool => window_present(bid)
+fn null_prices(bid: f64) -> bool => window_present(bid, prices: null)
+
+fn given_prices(bid: f64, feed: rolling_window<f64, 5>) -> bool =>
+    window_present(bid, prices: feed)
+
+/**
+The two calls leave the window out. Only a bid wakes the reader.
+
+Rules:
+    UNIT-8, TYPE-14, TIME-3
+
+Status:
+    agreed
+*/
+test null_leaves_out_an_optional_window {
+    assert eval no_prices(bid: [_, 1.0, _, 2.0]) == [_, false, _, false]
+    assert eval null_prices(bid: [_, 1.0, _, 2.0]) == [_, false, _, false]
+}
+
+/**
+The first arrival wakes the reader before the window holds five prices.
+The next bid finds the price still there.
+
+Rules:
+    UNIT-8, TYPE-11, TIME-9
+
+Status:
+    agreed
+*/
+test an_optional_window_follows_its_connection {
+    assert eval given_prices(bid: [1.0, _, 2.0], feed: [_, 3.0, _]) == [false, true, true]
+}
+
+fn levels_present(bid: f64, levels: atomic<list<i64>?>?) -> bool {
+    when valid([]) { return valid(levels) }
+}
+
+fn no_levels(bid: f64) -> bool => levels_present(bid)
+fn null_levels(bid: f64) -> bool => levels_present(bid, levels: null)
+
+/**
+Omitting the atomic input or passing null leaves the reader silent
+until the first bid. Neither bid finds a valid atomic input.
+
+Rules:
+    UNIT-8, TYPE-14, TYPE-16, TIME-3
+
+Status:
+    agreed
+*/
+test null_leaves_out_an_optional_atomic_input {
+    assert eval no_levels(bid: [_, 1.0, _, 2.0]) == [_, false, _, false]
+    assert eval null_levels(bid: [_, 1.0, _, 2.0]) == [_, false, _, false]
+}
+
+fn number_present(bid: f64, number: f64?) -> bool {
+    when valid([]) { return valid(number) }
+}
+
+fn no_number(bid: f64) -> bool => number_present(bid)
+fn null_number(bid: f64) -> bool => number_present(bid, number: null)
+
+/**
+A constant null wakes the reader at the start, before the first bid.
+An omitted input leaves the reader waiting for that bid.
+
+Rules:
+    UNIT-8, FN-3, TIME-3
+
+Status:
+    agreed
+*/
+test a_nullable_number_can_start_with_a_constant_null {
+    assert eval no_number(bid: [_, 2.0]) == [_, false]
+    assert eval null_number(bid: [_, 2.0]) == [true, true]
+}
