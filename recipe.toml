@@ -111,7 +111,7 @@ paths = [
   "hgl/**",
   "tests/**",
   "tests.toml",
-  "spec/mapping.md",
+  "spec/**",
   "recipe.toml",
 ]
 cargo_group = "script-tests"
@@ -141,7 +141,7 @@ needs = ["tool:python3", "tool:git"]
 name = "compiler"
 # Builds the pinned hgl and packs what the steps of tests.toml read beyond tests/ and
 # scripts/. It does not run hgl.
-#   hgl.tar  hgl/, the compiler, its list of unsupported cases and wrappers
+#   hgl.tar  hgl/, the compiler, its list of unsupported cases and test helpers
 #   sdk.tar  the hgraph SDK of the compiler's tag
 # v2 keeps the compiler by its pin under $XDG_CACHE_HOME. A v3 step cannot write there,
 # so each build compiles it, as v2's macOS builds do. It needs no `flock`, which v2's step
