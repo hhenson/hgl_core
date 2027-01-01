@@ -499,8 +499,9 @@ of `T?`.
   does (END-10). The entry holds what that endpoint holds, and publishes
   where that endpoint publishes, though the child does not run in that
   cycle. END-3 says which entries have an update in the result's delta.
-  Two children that designate one endpoint both have one where that
-  endpoint's delta names a change.
+  Each entry is judged by what it held itself. Two children that go on
+  designating one endpoint both have an update where that endpoint's delta
+  names a change.
 
   Where a child comes to designate another endpoint that holds a value,
   its entry ticks, and the result with it, whether or not the endpoint
@@ -509,7 +510,9 @@ of `T?`.
   does, is in `updated`, an equal one too. Any other key is in `updated`
   only where that delta names a change or the entry becomes valid. So
   where `"x"` moves between two sets that both hold `{7,}`, the result
-  ticks and its delta does not name `"x"`. Where the endpoint the child
+  ticks and its delta does not name `"x"`. That holds too where the set
+  it moves to comes to hold `{7,}` in that same cycle, though a key that
+  followed that set already is in `updated`. Where the endpoint the child
   now designates holds no value, or the designation is empty, the entry
   is not valid, and its key is in `removed` if it was valid before. A
   repeat of the designation gives nothing.

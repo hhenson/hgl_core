@@ -1060,9 +1060,37 @@ test keyed_map_omits_a_child_moved_to_a_set_with_the_same_members {
     ]
 }
 
-# Where such a move is all that happens in a cycle, the result still ticks,
-# with a delta that names no change (MAP-10, CTRL-13, TYPE-16c, TST-16). The
-# hgraph target gives no tick there yet (hgl_core#1058), so this is not run:
+/**
+A key whose child moves to a set that changes in that cycle to the members
+the key held is not in `updated`, while a key that followed the set is.
+
+Key `"x"` follows `a`, which holds `{7,}`, and `"y"` follows `b`, which
+holds `{8,}`. In cycle 1 `b` loses 8 and gains 7, and `"x"` moves to it.
+
+Rules:
+    MAP-10, END-3, END-10, TIME-10, CTRL-13, TYPE-16
+
+Status:
+    agreed
+*/
+test keyed_map_judges_each_entry_by_what_it_held {
+    assert eval map_set_by_value(
+        ks: [{"x": 0, "y": 1}, delta<dict<str, i64>>(updated: {"x": 1})],
+        a: [{7,}],
+        b: [{8,}, delta<set<i64>>(added: {7,}, removed: {8,})],
+        c: [{9,}],
+    ) == [
+        {"x": {7,}, "y": {8,}},
+        delta<dict<str, set<i64>>>(
+            updated: {"y": delta<set<i64>>(added: {7,}, removed: {8,})},
+        ),
+    ]
+}
+
+# Where a move between two quiet sets with the same members is all that
+# happens in a cycle, the result still ticks, with a delta that names no
+# change (MAP-10, CTRL-13, TYPE-16c, TST-16). The hgraph target gives no tick
+# there yet (hgl_core#1058), so this is not run:
 #
 #     assert eval map_set_by_value(
 #         ks: [{"x": 0}, delta<dict<str, i64>>(updated: {"x": 1})],
