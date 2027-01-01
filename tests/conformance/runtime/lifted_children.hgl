@@ -171,3 +171,33 @@ test optional_fields_in_a_tuple_allow_an_early_call {
         (null, delta<Sides>(bid: 1.0)),
     ]) == [-1.0, 1.0]
 }
+
+const fn add_second(xy: tuple<i64, i64>, xs: list<i64> = [9]) -> i64 => xs[0] + xy[1]
+fn list_first(xs: list<i64>, xy: tuple<i64, i64>) -> i64 => add_second(xs: xs, xy: xy)
+fn pair_first(xs: list<i64>, xy: tuple<i64, i64>) -> i64 => add_second(xy: xy, xs: xs)
+
+/**
+The partial tuple holds back the first call in either argument order, so the
+gap in the list is not read. When the tuple is complete the list holds 7 at
+position zero. Where the tuple starts complete, reading the list with the gap
+fails at once.
+
+Rules:
+    LIFT-11, FN-11, FN-12, TIME-1
+
+Status:
+    agreed
+*/
+test lifting_checks_both_inputs_before_reading_a_defaulted_list {
+    assert eval list_first(
+        xs: [delta<list<i64>>(updated: {1: 6}), delta<list<i64>>(updated: {0: 7})],
+        xy: [(1, null), (null, 3)],
+    ) == [_, 10]
+    assert eval pair_first(
+        xs: [delta<list<i64>>(updated: {1: 6}), delta<list<i64>>(updated: {0: 7})],
+        xy: [(1, null), (null, 3)],
+    ) == [_, 10]
+    assert raises("value.unset_read") {
+        eval list_first(xs: [delta<list<i64>>(updated: {1: 6})], xy: [(1, 3)])
+    }
+}
