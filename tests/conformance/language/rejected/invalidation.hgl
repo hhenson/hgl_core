@@ -1,0 +1,109 @@
+module conformance.language.rejected part invalidation
+
+struct VoidedQuote {
+    bid: i64
+    ask: i64
+}
+
+# A child of an input is read-only, as the input is (END-11, FN-15). Not yet run:
+# the pinned compiler gives phase/endpoint.argument, "`invalidate` takes this
+# node's own `out`" (hgl_core#1007).
+# fn void_input_field(quote: VoidedQuote) {
+#     when valid(quote.bid) {
+#         # expect-error(name, "binding.immutable")
+#         invalidate(quote.bid)
+#     }
+# }
+
+/**
+A node writes the designation of a `ref` result and no part of what it
+designates.
+
+Rules:
+    END-11, END-10, FN-15, FN-16
+
+Status:
+    agreed
+*/
+fn void_ref_result_field(ref quote: VoidedQuote, clear: bool) -> ref VoidedQuote {
+    inject out
+    when modified(clear) {
+        # expect-error(name, "binding.immutable")
+        invalidate(out.bid)
+    }
+}
+
+/**
+`stop` writes no output, and a call that takes `out` as a `var` is a write.
+
+Rules:
+    END-11, FN-15, TIME-7
+
+Status:
+    agreed
+*/
+fn void_out_in_stop(price: i64) -> i64 {
+    inject out
+    when { return price }
+    stop {
+        # expect-error(phase, "out.lifecycle")
+        invalidate(out)
+    }
+}
+
+/**
+A field of an `atomic` result is no endpoint of its own: `out` alone is one.
+END-11 rejects it and names no code. The code asserted is the one the
+language lists for an argument that is no endpoint.
+
+Rules:
+    END-11, TIME-9
+
+Status:
+    proposed
+*/
+fn void_atomic_field(price: i64) -> atomic<VoidedQuote> {
+    inject out
+    when {
+        if price > 0 { return VoidedQuote(bid: price, ask: price) }
+        # expect-error(phase, "endpoint.argument")
+        invalidate(out.bid)
+    }
+}
+
+/**
+Every path to the `return` passes the clearing, and the `return` gives the
+cleared output a value.
+
+Rules:
+    END-4, TIME-7
+
+Status:
+    agreed
+*/
+fn return_after_voiding(price: i64) -> i64 {
+    inject out
+    when {
+        invalidate(out)
+        # expect-error(phase, "out.write_after_invalidate")
+        return price
+    }
+}
+
+/**
+A complete struct gives each of its fields a value, the cleared one among them.
+
+Rules:
+    END-4, END-11, TIME-7
+
+Status:
+    agreed
+*/
+fn whole_after_voided_field(price: i64) -> VoidedQuote {
+    inject out
+    when {
+        invalidate(out.bid)
+        # expect-error(phase, "out.write_after_invalidate")
+        out = VoidedQuote(bid: price, ask: price)
+    }
+}
