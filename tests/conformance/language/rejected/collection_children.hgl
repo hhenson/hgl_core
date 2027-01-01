@@ -121,3 +121,21 @@ fn optional_row_without_its_own_admission(rows: list<BookQuote?, 2>) -> bool {
         return held == null
     }
 }
+
+# TEMPORARY PROBE, to be removed before Ready: TIME-7 accepts this function,
+# which passes `quote` on. It asks whether the pinned compiler rejects it.
+/**
+Probe: whether the compiler rejects an input passed on under the default admission.
+
+Rules:
+    TIME-7
+
+Status:
+    agreed
+*/
+fn probe_quote_passed_on(quote: BookQuote) -> BookQuote {
+    when {
+        # expect-error(phase, "payload.unguarded")
+        return quote
+    }
+}

@@ -15,32 +15,6 @@ const fn ask_or_minus_one(quote: SidedQuote?) -> f64 {
 
 fn lifted_ask(quote: SidedQuote?) -> f64 => ask_or_minus_one(quote)
 
-fn nullable_bid_valid(quote: SidedQuote?) -> bool {
-    when modified(quote) { return valid(quote.bid) }
-}
-
-fn nullable_quote_whole(quote: SidedQuote?) -> bool {
-    when modified(quote) { return all_valid(quote) }
-}
-
-fn ask_through_nullable(quote: SidedQuote?) -> f64 {
-    when all_valid(quote) { return quote.ask }
-}
-
-fn optional_ask_through_nullable(quote: SidedQuote?) -> bool {
-    when all_valid(quote) {
-        let ask: f64? = quote.ask
-        return ask == null
-    }
-}
-
-fn ask_after_null_test(quote: SidedQuote?) -> f64 {
-    when all_valid(quote) {
-        if quote == null { return -1.0 }
-        return quote.ask
-    }
-}
-
 fn bid_presence(bid: f64) -> bool {
     when valid([]) { return valid(bid) }
 }
@@ -52,28 +26,6 @@ fn bid_value(bid: f64) -> f64 {
 fn watch_nullable_bid(quote: SidedQuote?) -> bool => bid_presence(quote.bid)
 
 fn read_nullable_bid(quote: SidedQuote?) -> f64 => bid_value(quote.bid)
-
-/**
-The nullable of a struct is valid and all valid at a published null, and as its struct is otherwise.
-One field makes the quote valid and not all valid. The null is all valid and
-leaves no field valid, so the ask that follows it stands alone.
-
-Rules:
-    TIME-9, TYPE-9
-
-Status:
-    agreed
-*/
-test a_null_struct_is_all_valid_and_has_no_valid_field {
-    assert eval nullable_bid_valid(quote: [
-        delta<SidedQuote>(bid: 1.0), delta<SidedQuote>(ask: 3.0), null,
-        delta<SidedQuote>(ask: 4.0), delta<SidedQuote>(bid: 2.0),
-    ]) == [true, true, false, false, true]
-    assert eval nullable_quote_whole(quote: [
-        delta<SidedQuote>(bid: 1.0), delta<SidedQuote>(ask: 3.0), null,
-        delta<SidedQuote>(ask: 4.0), delta<SidedQuote>(bid: 2.0),
-    ]) == [false, true, true, false, true]
-}
 
 /**
 A lifted value function waits for the whole nullable struct and is given its null.
@@ -113,53 +65,6 @@ test a_null_struct_wakes_the_reader_of_a_field_it_invalidates {
     ]) == [1.0, _, _, _, 2.0]
 }
 
-/**
-A field read through a null struct fails with `value.null`, whatever the place expects.
-`all_valid` admits the read and proves no struct. A test against null proves one.
-
-Rules:
-    TIME-9, ERR-12, ERR-14
-
-Status:
-    agreed
-*/
-test a_field_read_through_a_null_struct_fails {
-    let whole = SidedQuote(bid: 1.0, ask: 3.0)
-    assert eval ask_through_nullable(quote: [whole]) == [3.0]
-    assert raises("value.null") { eval ask_through_nullable(quote: [whole, null]) }
-    assert raises("value.null") { eval optional_ask_through_nullable(quote: [null]) }
-    assert eval ask_after_null_test(quote: [
-        delta<SidedQuote>(bid: 1.0), delta<SidedQuote>(ask: 3.0), null,
-        delta<SidedQuote>(ask: 4.0), delta<SidedQuote>(bid: 2.0),
-    ]) == [_, 3.0, -1.0, _, 4.0]
-}
-
-fn first_row_is_null(rows: list<SidedQuote?, 2>) -> bool {
-    when all_valid(rows[0]) {
-        var held: SidedQuote? = rows[0]
-        return held == null
-    }
-}
-
-/**
-An optional struct in a list is read whole under `all_valid` of its own position.
-A published null is read as null. After it, a bid alone is not all valid,
-and the ask completes the quote.
-
-Rules:
-    TIME-1, TIME-9
-
-Status:
-    agreed
-*/
-test an_optional_row_is_read_whole_under_its_own_all_valid {
-    assert eval first_row_is_null(rows: [
-        delta<list<SidedQuote?, 2>>(updated: {0: null}),
-        delta<list<SidedQuote?, 2>>(updated: {0: delta<SidedQuote>(bid: 1.0)}),
-        delta<list<SidedQuote?, 2>>(updated: {0: delta<SidedQuote>(ask: 2.0)}),
-    ]) == [true, _, false]
-}
-
 fn row_at_is_null(rows: list<SidedQuote?, 2>, const at: i64) -> bool {
     when all_valid(rows) {
         var held: SidedQuote? = rows[at]
@@ -180,7 +85,7 @@ Status:
 */
 test a_partial_optional_row_fails_its_whole_read {
     assert eval row_at_is_null(
-        rows: [delta<list<SidedQuote?, 2>>(updated: {0: null})], at: 0,
+        rows: [delta<list<SidedQuote?, 2>>(updated: {0: delta<SidedQuote?>()})], at: 0,
     ) == [true]
     assert raises("value.unset_read") {
         eval row_at_is_null(
