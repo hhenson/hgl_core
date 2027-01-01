@@ -27,6 +27,12 @@ fn cargo_complete(cargo: Cargo) -> bool {
 
 fn drum_complete(drum: Drum) -> bool => cargo_complete(drum)
 
+fn cargo_presence(cargo: Cargo, probe: bool) -> bool {
+    when modified(probe) && valid([]) { return valid(cargo) }
+}
+
+fn drum_presence(drum: Drum, probe: bool) -> bool => cargo_presence(drum, probe)
+
 # A graph: the cast asks the struct of the connection as the graph is built.
 fn drum_radius(cargo: Cargo) -> f64 {
     let drum: Drum? = cargo as Drum
@@ -52,6 +58,8 @@ test a_graph_result_of_an_abstract_struct_publishes_the_declared_field {
 /**
 A node given a struct for an abstract one observes the declared fields alone.
 The radius neither makes `cargo` valid nor wakes the node. The label does both.
+`drum_presence` is woken by its probe in each cycle, so it shows that `cargo`
+is not valid while the radius alone has a value.
 
 Rules:
     TIME-9, TIME-3
@@ -65,6 +73,10 @@ test a_node_observes_only_the_fields_of_the_abstract_struct {
         delta<Drum>(label: "a"),
         delta<Drum>(radius: 5.0),
     ]) == [_, true, _]
+    assert eval drum_presence(
+        drum:  [delta<Drum>(radius: 2.0), delta<Drum>(label: "a"), delta<Drum>(radius: 5.0)],
+        probe: [true, true, true],
+    ) == [false, true, true]
 }
 
 fn cargo_count(book: dict<str, Cargo>) -> i64 {

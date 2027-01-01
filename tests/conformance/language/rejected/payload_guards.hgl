@@ -215,3 +215,33 @@ fn validity_of_an_expression(value: i64) -> bool {
         return valid(value + 1)
     }
 }
+
+/**
+A list of inputs is no input: `valid` in a header takes the inputs as arguments.
+`valid(a, b)` requires both.
+
+Rules:
+    TIME-3, TIME-9
+
+Status:
+    agreed
+*/
+fn inputs_listed_in_valid(a: f64, b: f64) -> bool {
+    # expect-error(phase, "endpoint.argument")
+    when valid([a, b]) { return true }
+}
+
+/**
+A list of inputs is no input: `modified` in a header takes the inputs as arguments.
+`modified(a, b)` subscribes to both.
+
+Rules:
+    TIME-3, TIME-9
+
+Status:
+    agreed
+*/
+fn inputs_listed_in_modified(a: f64, b: f64) -> bool {
+    # expect-error(phase, "endpoint.argument")
+    when modified([a, b]) { return true }
+}

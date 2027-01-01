@@ -1,6 +1,6 @@
 module conformance.runtime part starting_reads
 
-# TIME-10: what a selection designates as its graph starts.
+# TIME-10: what the readers of a selection observe as it gets its first child.
 fn told_of_price(ref price: f64) -> bool {
     when modified(price) { return valid(price) }
 }
@@ -14,10 +14,12 @@ fn read_price(price: f64) -> f64 {
 fn read_entry(book: dict<str, f64>, key: str) -> f64 => read_price(book[key])
 
 /**
-A selection has its child from the cycle that selects it, and no empty designation before it there.
-The book alone selects no child, so the reader is silent until the key
-publishes. Where both inputs publish at the start, the `ref` reader is woken
-once, by the child.
+An ordinary reader of a selection is silent until a child is selected, and then reads that child.
+The first assertion is of a key that publishes after the book. The other two
+are of both inputs publishing at the start: the `ref` reader publishes once
+there, true, and the ordinary reader the child. No assertion here observes
+the empty designation that a `ref` reader is given at a start where nothing
+is selected: hgl_core#1015 has that case.
 
 Rules:
     TIME-10, FN-16

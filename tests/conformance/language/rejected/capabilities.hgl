@@ -26,6 +26,25 @@ fn clock_in_a_tuple(value: f64) -> f64 {
 }
 
 /**
+A capability is not the value of a `state`.
+The type `Clock` is written where no parameter of a value function stands,
+and the clock is retained: each is a use that rejects.
+
+Rules:
+    TIME-8
+
+Status:
+    agreed
+*/
+fn clock_in_a_state(value: f64) -> f64 {
+    inject clock
+    # expect-error(injectable, "capability.as_value")
+    # expect-error(injectable, "capability.as_value")
+    state kept: Clock = clock
+    when { return value }
+}
+
+/**
 A parameter written as a generic parameter takes no capability.
 
 Rules:
