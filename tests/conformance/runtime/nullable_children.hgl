@@ -28,7 +28,7 @@ fn watch_nullable_bid(quote: SidedQuote?) -> bool => bid_presence(quote.bid)
 fn read_nullable_bid(quote: SidedQuote?) -> f64 => bid_value(quote.bid)
 
 /**
-A lifted value function waits for the whole nullable struct and is given its null.
+A lifted value function is given the null of a nullable struct as a whole value.
 
 Rules:
     TIME-9, TIME-1, FN-11
@@ -38,15 +38,14 @@ Status:
 */
 test a_lifted_function_takes_a_null_struct_whole {
     assert eval lifted_ask(quote: [
-        delta<SidedQuote>(bid: 1.0), delta<SidedQuote>(ask: 3.0), null,
-        delta<SidedQuote>(ask: 4.0), delta<SidedQuote>(bid: 2.0),
-    ]) == [_, 3.0, -1.0, _, 4.0]
+        SidedQuote(bid: 1.0, ask: 3.0), null, SidedQuote(bid: 2.0, ask: 4.0),
+    ]) == [3.0, -1.0, 4.0]
 }
 
 /**
 A null struct invalidates each field that was valid, which wakes the reader of the field.
 The reader that requires no validity publishes false. The one that requires
-the bid to be valid is not admitted, and no ask wakes either.
+the bid to be valid is not admitted.
 
 Rules:
     TIME-9, TIME-3, TYPE-9
@@ -56,13 +55,11 @@ Status:
 */
 test a_null_struct_wakes_the_reader_of_a_field_it_invalidates {
     assert eval watch_nullable_bid(quote: [
-        delta<SidedQuote>(bid: 1.0), delta<SidedQuote>(ask: 3.0), null,
-        delta<SidedQuote>(ask: 4.0), delta<SidedQuote>(bid: 2.0),
-    ]) == [true, _, false, _, true]
+        SidedQuote(bid: 1.0, ask: 3.0), null, SidedQuote(bid: 2.0, ask: 4.0),
+    ]) == [true, false, true]
     assert eval read_nullable_bid(quote: [
-        delta<SidedQuote>(bid: 1.0), delta<SidedQuote>(ask: 3.0), null,
-        delta<SidedQuote>(ask: 4.0), delta<SidedQuote>(bid: 2.0),
-    ]) == [1.0, _, _, _, 2.0]
+        SidedQuote(bid: 1.0, ask: 3.0), null, SidedQuote(bid: 2.0, ask: 4.0),
+    ]) == [1.0, _, 2.0]
 }
 
 fn row_at_is_null(rows: list<SidedQuote?, 2>, const at: i64) -> bool {

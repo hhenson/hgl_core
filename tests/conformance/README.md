@@ -115,7 +115,7 @@ and leave the probe out of its subscriptions.
 | What a node writes to and reads of its own result (TIME-7, TIME-9) | [Traces](runtime/own_result.hgl) and [rejections](language/rejected/own_result.hgl) |
 | A connection given as an abstract struct (TIME-9a) | [Traces](runtime/abstract_connections.hgl) and [rejections](language/rejected/abstract_connections.hgl) |
 | The nullable of a struct and its children | [Traces](runtime/nullable_children.hgl) |
-| The first designation of a selection, and a store set before a run | [Starting reads](runtime/starting_reads.hgl) |
+| The first child of a selection, and a store set before a run | [Starting reads](runtime/starting_reads.hgl) |
 | Where a capability stands | [Rejections](language/rejected/capabilities.hgl) |
 | Fan-in and logical time | [Graph cycles](runtime/graph_cycles.hgl) |
 | Node lifetime and shared state | [Run lifecycle](runtime/run_lifecycle.hgl), [run-wide store](runtime/run_store.hgl) and [store access in wiring and at child start](runtime/selected_child_store.hgl) |

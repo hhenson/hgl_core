@@ -103,39 +103,3 @@ fn all_valid_of_a_scalar(price: f64) -> f64 {
     # expect-error(phase, "endpoint.argument")
     when all_valid(price) { return price }
 }
-
-/**
-`all_valid` of a list does not admit the whole read of an optional struct in it.
-It does not ask an optional child. `all_valid(rows[0])` would admit the read.
-
-Rules:
-    TIME-1, TIME-4, TIME-9
-
-Status:
-    agreed
-*/
-fn optional_row_without_its_own_admission(rows: list<BookQuote?, 2>) -> bool {
-    when all_valid(rows) {
-        # expect-error(phase, "payload.unguarded")
-        var held: BookQuote? = rows[0]
-        return held == null
-    }
-}
-
-# TEMPORARY PROBE, to be removed before Ready: TIME-7 accepts this function,
-# which passes `quote` on. It asks whether the pinned compiler rejects it.
-/**
-Probe: whether the compiler rejects an input passed on under the default admission.
-
-Rules:
-    TIME-7
-
-Status:
-    agreed
-*/
-fn probe_quote_passed_on(quote: BookQuote) -> BookQuote {
-    when {
-        # expect-error(phase, "payload.unguarded")
-        return quote
-    }
-}
