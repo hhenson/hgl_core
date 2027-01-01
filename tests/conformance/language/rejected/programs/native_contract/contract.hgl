@@ -1,0 +1,6 @@
+module conformance.native_contract
+
+native const fn describe(value: i64) -> str
+native const fn injected() -> i64
+native const fn started() -> i64
+const fn larger(value: i64, limit: i64) -> bool => value > limit

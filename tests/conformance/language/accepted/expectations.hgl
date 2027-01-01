@@ -1,0 +1,18 @@
+module conformance.language.accepted part expectations
+
+const fn expect(value: i64) -> i64 => value + 1
+
+/**
+A function and a local can both use the name expect.
+
+Rules:
+    FN-20
+
+Status:
+    agreed
+*/
+test expect_is_a_contextual_name {
+    let incremented = expect(2)
+    let expect = incremented
+    assert expect == 3
+}
