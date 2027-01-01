@@ -123,12 +123,14 @@ test in_of_a_nullable_list_follows_a_declared_comparison {
 }
 
 /**
-Which of the two list candidates a call selects, read from an operator whose
-candidates have the parameter types of those of `in_`, and the same condition
-on a T that takes null. An `i64?` and a list
-whose entries take no null select the one for a `list<T>`. An `i64` or a bare
-literal with a `list<i64?>` selects the one for a `list<T?>`, and so does an
-empty list written in the call, which both take.
+An `i64` or a bare literal selects the candidate for a `list<T>` with a
+`list<i64>`, and the one for a `list<T?>` with a `list<i64?>`.
+
+An `i64?` with a `list<i64?>` selects the candidate for a `list<T>`. An `i64`
+with an empty list written in the call, which both candidates take, selects the
+one for a `list<T?>`. The test reads the selection from an operator of its own,
+whose two candidates have the parameter types of the list candidates of `in_`
+and the same condition on a T that takes null.
 
 Rules:
     COLL-6, GEN-5, GEN-12

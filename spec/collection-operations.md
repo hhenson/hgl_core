@@ -118,7 +118,9 @@ impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
 ```
 
 `list_entry` is a private operator of core, with a candidate for a list
-alone, and `nullable_operand` one that holds for a type that takes null. The
+alone. `nullable_operand` is another, with a candidate for a `T?` that gives a
+`T?`. It takes a plain `T` too, widened, so it is the requirement with its
+result, `nullable_operand(T) -> T`, that holds only for a T that takes null. The
 bodies of `add_` and `sub_` call private functions of core or native
 functions, and no operator a program can declare a candidate of
 ([foundation](foundation.md), CORE-11): a program's own `difference` or

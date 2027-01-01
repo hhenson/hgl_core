@@ -95,6 +95,12 @@ native impl const fn len(values: bytes) -> i64
 native impl const fn has<K, V>(store: dict<K, V>, key: K) -> bool
 native impl const fn has<T>(store: set<T>, key: T) -> bool
 
+# Closed set operations for core bodies (CORE-11).
+native const fn _set_has<T>(store: set<T>, key: T) -> bool
+
+# COLL-8, COLL-11: keep the first representative and preserve earlier values.
+native const fn _set_insert<T>(var values: set<T>, member: T)
+
 /**
 Drop an entry from a dictionary or a member from a set, assigning the place.
 
