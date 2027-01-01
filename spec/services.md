@@ -1837,7 +1837,7 @@ leave 3 at T + 5us, and `keys` would lose it at T + 6us.
 Expected observations (CSVC-29, END-9). Two clients hold key 1
 from 0us. In each case 4 and 5 arrive at 1us and 2us.
 
-- The adaptor assigns `[1: w, 2: other]` with connections `w` and
+- The adaptor assigns `{1: w, 2: other}` with connections `w` and
   `other` of `rolling_window<i64, 3>`. At 0us `other` is valid and
   `w` has never published. Both keys are present (the language's
   EXPR-9). Both clients already follow `w` and get deltas 4 and 5.
