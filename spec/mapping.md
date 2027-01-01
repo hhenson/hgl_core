@@ -878,7 +878,7 @@ Accepted illustration of MAP-2, MAP-5 and SET-2, complete module. Conformance
 planned: no target writes a key by part yet
 ([hgl-compiler#3966](https://github.com/hhenson/hgl-compiler/issues/3966)).
 Nothing declares `union` yet
-([hgl-compiler#370](https://github.com/hhenson/hgl-compiler/issues/370)), so no
+([hgl_core#238](https://github.com/hhenson/hgl_core/issues/238)), so no
 compiler accepts the whole module.
 
 ```hgl

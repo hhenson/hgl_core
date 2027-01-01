@@ -83,7 +83,7 @@
       ]
     },
     "spec/mapping.md#4": {
-      "unsupported": "Core does not declare `union` yet (hgl-compiler#370).",
+      "unsupported": "Core does not declare `union` yet (hgl_core#238).",
       "diagnostics": [
         {
           "code": "name.unknown",

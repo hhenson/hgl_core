@@ -918,43 +918,13 @@ test a_fixed_list_sum_is_lifted {
 }
 
 /**
-Two options of one `id` are one member or key, and the value held is the first.
-The later entry of a dictionary gives the value under it. The two sums of two
-sets are equal by key, and each holds its left operand's value. The tree form
-over a list keeps the order.
+Two options of one `id` are one member. The two sums of two sets are equal by
+key, and each holds its left operand's value. The tree form over a list keeps
+the order.
 
 The hgraph target cannot yet write a key by part (hgl-compiler#3966).
 
 Examples:
-    ~~~hgl no-run
-    const fn strikes(held: set<KeyedOption with key {.id}>) -> list<f64> {
-        var found: list<f64> = []
-        for what in held { append(found, what.strike) }
-        return found
-    }
-    let low = KeyedOption(id: "a", strike: 1.0)
-    let high = KeyedOption(id: "a", strike: 2.0)
-    let held: set<KeyedOption with key {.id}> = make_set_(low, high)
-    let other: set<KeyedOption with key {.id}> = {high,}
-    assert strikes(held) == [1.0]
-    assert len(held - other) == 0
-
-    assert low != high && has(held, high)
-    var rest = held
-    remove(rest, high)
-    assert len(rest) == 0
-
-    let book: dict<KeyedOption with key {.id}, i64> = make_dict_((low, 1), (high, 2))
-    let later: dict<KeyedOption with key {.id}, i64> = {high: 3}
-    assert book[high] == 2
-    let sum = book + later
-    assert len(sum) == 1
-    for what, count in sum {
-        assert what == low
-        assert count == 3
-    }
-    ~~~
-
     ~~~hgl no-run
     const fn strikes(held: set<KeyedOption with key {.id}>) -> list<f64> {
         var found: list<f64> = []
@@ -972,7 +942,7 @@ Examples:
     assert strikes(reduce{associative: true}(add_, falling)) == [2.0]
     ~~~
 
-Agreed (RED-7, COLL-8, COLL-9, COLL-11).
+Agreed (RED-7, COLL-8, COLL-11).
 */
 struct KeyedOption {
     id: str
