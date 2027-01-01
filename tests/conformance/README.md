@@ -217,6 +217,14 @@ hgl test hgl tests/conformance/language --target NAME --test-path tests/conforma
 hgl test hgl tests/conformance/runtime  --target NAME --test-path tests/conformance/runtime
 ```
 
+A case states the agreed code, also where the pinned compiler gives another.
+`scripts/compiler_exceptions.json` lists each such rejection with the code the
+pinned compiler gives and the issue that ends it. The release steps run both
+packs through `scripts/run_conformance.py HGL [OPTIONS]`, which puts the listed
+codes into a temporary copy. An entry that no longer holds fails its case: take
+it off the list. A plain `hgl test` reads no list and reports these cases as
+failed.
+
 ## Real-time tier
 
 `runtime/realtime/` holds the module `conformance.runtime.realtime`. Each case

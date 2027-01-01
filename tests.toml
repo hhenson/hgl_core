@@ -28,11 +28,13 @@ needs = ["tool:tar", "tool:python3"]
 # runs these cases.
 [[step]]
 name = "conformance-rejections"
-run = "tar -xf artifacts/compiler/hgl.tar && toolchain/bin/hgl test hgl tests/conformance --rejections-only"
+run = "tar -xf artifacts/compiler/hgl.tar && toolchain/conformance --rejections-only"
 platforms = ["macos"]
 paths = [
   "hgl/**",
   "tests/conformance/language/rejected/**/*.hgl",
+  "scripts/run_conformance.py",
+  "scripts/compiler_exceptions.json",
   "recipe.toml",
   "tests.toml",
 ]
@@ -43,13 +45,13 @@ memory_per_job_mib = 1024
 memcap_gb = 4
 time = "40m"
 parser = "hgl-test"
-needs = ["tool:tar"]
+needs = ["tool:tar", "tool:python3"]
 
 # The three steps below compile C++ while they test, with the packed SDK and the tester's
 # own hgraph-deps and g++-15.
 [[step]]
 name = "conformance-cpp"
-run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/bin/hgl test hgl tests/conformance --target hgraph"
+run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk toolchain/conformance --target hgraph"
 platforms = ["linux"]
 paths = [
   "hgl/**",
@@ -57,6 +59,8 @@ paths = [
   "tests/conformance/language/accepted/**/*.hgl",
   "tests/conformance/language/rejected/**/*.hgl",
   "tests/conformance/runtime/*.hgl",
+  "scripts/run_conformance.py",
+  "scripts/compiler_exceptions.json",
   "recipe.toml",
   "tests.toml",
 ]
@@ -68,7 +72,7 @@ memory_per_job_mib = 1280
 memcap_gb = 16
 time = "60m"
 parser = "hgl-test"
-needs = ["tool:tar", "sdk:hgraph-deps", "tool:g++-15"]
+needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
 
 # Bound Ninja in each tree (hgl-ai#2035).
 [[step]]

@@ -94,6 +94,9 @@ paths = [
   "spec/**",
   "scripts/check_spec_accepted.py",
   "scripts/spec_accepted_fragments.json",
+  "scripts/run_conformance.py",
+  "scripts/compiler_exceptions.json",
+  "tests/conformance/language/rejected/**/*.hgl",
   "recipe.toml",
 ]
 cargo_group = "script-tests"
@@ -162,6 +165,8 @@ exec "$@"' > "$t/with-sdk"
 printf '%s\n' '#!/bin/sh
 exec python3 -B scripts/check_open_calls.py toolchain/bin/hgl' > "$t/core-bodies"
 printf '%s\n' '#!/bin/sh
+exec python3 -B scripts/run_conformance.py toolchain/bin/hgl "$@"' > "$t/conformance"
+printf '%s\n' '#!/bin/sh
 # Exit 2 of `hgl test` passes only where each case that did not run is in the compiler
 # list of unsupported cases, with that reason.
 set -eu
@@ -216,15 +221,16 @@ for name, detail in matched:
         print(f"core-conformance-cpp: unexpected not-run case {name}: {detail}", file=sys.stderr)
         sys.exit(1)
 PY' > "$t/core-conformance-cpp"
-chmod +x "$t/with-sdk" "$t/core-conformance-cpp" "$t/core-bodies"
+chmod +x "$t/with-sdk" "$t/core-conformance-cpp" "$t/core-bodies" "$t/conformance"
 tar -cf "$HGL_AI_BUILD_DIR/hgl.tar" hgl -C "$pack" \
   toolchain/bin toolchain/unsupported_cases.toml toolchain/with-sdk toolchain/core-conformance-cpp \
-  toolchain/core-bodies
+  toolchain/core-bodies toolchain/conformance
 tar -cf "$HGL_AI_BUILD_DIR/sdk.tar" -C "$pack" toolchain/sdk
 # Check both archives before collection. The builder fails the step if a file
 # exceeds the remaining artifact budget (hgl-ai#3897).
 tar -tf "$HGL_AI_BUILD_DIR/hgl.tar" hgl toolchain/bin/hgl toolchain/unsupported_cases.toml \
-  toolchain/with-sdk toolchain/core-conformance-cpp toolchain/core-bodies >/dev/null
+  toolchain/with-sdk toolchain/core-conformance-cpp toolchain/core-bodies \
+  toolchain/conformance >/dev/null
 tar -tf "$HGL_AI_BUILD_DIR/sdk.tar" toolchain/sdk/hgl-sdk.txt >/dev/null
 rm -rf "$src" "$target" "$pack"
 '''
