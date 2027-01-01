@@ -10,8 +10,8 @@ const fn measure<U>(piece: Tile<U>, ruler: const fn(Tile<U>) -> i64) -> i64 => r
 A conversion authorized by a type membership must be admitted by every listed
 type: `Tile<i64>` does not convert to `Pattern<str>`, so `mold` rejects with
 `type.mismatch` at its result even though the concrete `Tile<str>` caller is valid.
-The mixed membership is deliberate; singleton positive controls remain deferred
-to hgl-compiler#1235.
+The mixed membership is deliberate. The accepted control, with one listed type, is
+`a_singleton_membership_admits_what_its_type_admits`.
 
 Rules:
     GEN-3, GEN-7, EXPR-5
@@ -32,7 +32,7 @@ test mixed_membership_rejects_a_result_conversion_one_listed_type_misses {
 A function-type match authorized by a type membership must be admitted by every
 listed type: `depth_of` does not take `Tile<str>`, so `depth` rejects with
 `type.mismatch` at the callback argument.
-Singleton positive controls remain deferred to hgl-compiler#1235.
+The accepted control is `a_singleton_membership_admits_what_its_type_admits`.
 
 Rules:
     GEN-3, GEN-7, FN-17
