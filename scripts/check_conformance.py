@@ -34,6 +34,7 @@ MODULE_SUITES = {
     "core_conformance.format_value_candidate_text": "core_conformance",
     "core_conformance.keys_always_empty": "core_conformance",
     "core_conformance.logging_names": "core_conformance",
+    "core_conformance.remove_does_nothing": "core_conformance",
     "core_conformance.set_has_always_absent": "core_conformance",
     "core_conformance.store_put_does_nothing": "core_conformance",
 }
