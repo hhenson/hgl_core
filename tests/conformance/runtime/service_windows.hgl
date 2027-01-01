@@ -1,0 +1,87 @@
+module conformance.runtime part service_windows
+
+subscribe svc_history(key: i64) -> rolling_window<i64, 3>
+feed svc_history_keys() -> i64
+
+fn svc_readings() -> i64 {
+    yield 1us: 1
+    yield 1us: 2
+    yield 1us: 3
+    yield 1us: 4
+    yield 1us: 5
+}
+
+adaptor svc_history_book serves svc_history, svc_history_keys {
+    let w = three_samples(svc_readings())
+    svc_history = {1: w, 2: three_samples(10)}
+    svc_history_keys = len(svc_history.keys)
+}
+
+fn svc_history_delta(key: i64) -> i64? => sample_delta(svc_history(key))
+fn svc_history_values(key: i64) -> list<i64> => sample_values(svc_history(key))
+
+fn svc_history_removed(w: rolling_window<i64, 3>) -> str {
+    when modified(w) { return value_or_code(removed_value(w)) }
+}
+
+fn svc_displaced(key: i64) -> str => svc_history_removed(svc_history(key))
+
+/**
+A present key already designates its invalid window. Its first arrival
+and later displacements reach the reader without waiting for key feedback.
+
+Rules:
+    SVC-23, SVC-37, CSVC-29, EXPR-9, TIME-10, END-9
+
+Status:
+    agreed
+*/
+test service_subscription_follows_an_invalid_window {
+    bind svc_history_book
+    assert eval svc_history_delta(key: [1]) == [_, 1, 2, 3, 4, 5]
+    assert eval svc_displaced(key: [1]) ==
+        [_, "value.unset_read", "value.unset_read", "value.unset_read", "1", "2"]
+}
+
+/**
+A client joining with 4 samples the three held values without a delta
+or removal. The arrival of 5 displaces 2 for that client too.
+
+Rules:
+    SVC-37, CSVC-29, END-9
+
+Status:
+    agreed
+*/
+test service_subscription_samples_a_window_on_join {
+    bind svc_history_book
+    assert eval svc_history_delta(key: [_, _, _, _, 1]) == [_, _, _, _, null, 5]
+    assert eval svc_displaced(key: [_, _, _, _, 1]) == [_, _, _, _, "value.unset_read", "2"]
+    assert eval svc_history_values(key: [_, _, _, _, 1]) == [_, _, _, _, [2, 3, 4], [3, 4, 5]]
+}
+
+fn svc_changing_book(step: i64) -> dict<i64, rolling_window<i64, 3>> {
+    when {
+        if step == 3 { return delta<dict<i64, rolling_window<i64, 3>>>(removed: {1,}) }
+        return delta<dict<i64, rolling_window<i64, 3>>>(updated: {1: step})
+    }
+}
+
+adaptor svc_missing_key serves svc_history {
+    svc_history = svc_changing_book(svc_readings())
+}
+
+/**
+The key first appears with 1, leaves at 3 and returns with 4.
+Both appearances sample the new endpoint. Only 2 and 5 are deltas.
+
+Rules:
+    SVC-37, CSVC-29, TIME-10, END-9
+
+Status:
+    agreed
+*/
+test service_subscription_samples_each_new_window_entry {
+    bind svc_missing_key
+    assert eval svc_history_delta(key: [1]) == [_, null, 2, _, null, 5]
+}

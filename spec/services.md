@@ -8,8 +8,7 @@ and name its items, and the note's item SVC-n is the language's rule
 SVC-n. The other agreed rules state the owner's decisions of
 2026-12-13 and of 2026-12-20 (hgl_core#566), which the note lists.
 No rule has the ID CSVC-28, CSVC-37 or CSVC-41. CSVC-9 gives the shape
-of a native adaptor for C++ alone (hgl_core#564). No compiler implements
-the language's forms yet, so no example here is compiled or run.
+of a native adaptor for C++ alone (hgl_core#564).
 
 ## Scope and API
 
@@ -1316,8 +1315,12 @@ The modules are the language's examples of its
 [`examples.services.wire`](https://github.com/hhenson/hgl_spec/blob/main/spec/language/services-and-adaptors.md#simulation-and-tests)
 and
 [`examples.market`](https://github.com/hhenson/hgl_spec/blob/main/spec/language/services-and-adaptors.md#model).
-S is a simulation's start, the earliest start. Conformance is planned
-for each (hgl_core#565).
+S is a simulation's start, the earliest start. Simulation cases cover
+[requests](../tests/conformance/runtime/service_requests.hgl),
+[subscription windows](../tests/conformance/runtime/service_windows.hgl),
+[channels served in HGL](../tests/conformance/runtime/service_channels.hgl)
+and [publication](../tests/conformance/runtime/service_publish.hgl).
+Real-time cases with a scripted native adaptor are planned (hgl_core#565).
 
 The observations that write `Pair` are of this struct:
 
