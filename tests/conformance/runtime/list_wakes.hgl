@@ -1,0 +1,23 @@
+module conformance.runtime part list_wakes
+
+fn wake_for_list(xs: list<i64>) -> bool {
+    when valid([]) { return valid(xs) }
+}
+
+/**
+Losing the last value wakes the reader once. Changing the length
+while every remaining position is vacant leaves the input invalid.
+Only the final shrink to zero publishes a valid empty list.
+
+Rules:
+    TIME-3, TIME-7, END-4
+
+Status:
+    agreed
+*/
+test a_change_of_length_is_silent_while_the_list_stays_invalid {
+    assert eval wake_for_list(xs: [
+        _, delta<list<i64>>(size_modified: 3), [1], delta<list<i64>>(removed: {0,}),
+        delta<list<i64>>(size_modified: 2), delta<list<i64>>(size_modified: -1), [], [],
+    ]) == [_, _, true, false, _, _, true, _]
+}

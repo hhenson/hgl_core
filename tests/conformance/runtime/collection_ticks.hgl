@@ -488,7 +488,8 @@ fn quote_without_admission(quote: MarketQuote) -> MarketQuote {
 /**
 A struct passed on needs no `all_valid` and publishes the change it received.
 The first cell sets the bid alone, so the quote is valid and not all valid.
-Each later cell sets one field, and the result's delta names that field alone.
+The second and fourth cells each set one field, and the result's delta names
+that field alone. The third is silent, and so is the result.
 
 Rules:
     TIME-1, TIME-4, TIME-7
