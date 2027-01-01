@@ -19,7 +19,8 @@ sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
 [[git]]
 name = "compiler"
 repo = "hgl-compiler"
-rev = "566d14e88009f1571db4944f7f7310a439af45ce"
+# hgl-compiler#5162 admits a positive repeat through order requirements (GEN-47).
+rev = "1e7f676aeee72af4feb903ff108109652408b182"
 cargo = true
 
 [[git]]
