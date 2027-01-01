@@ -1,0 +1,43 @@
+module core_conformance part member_effects
+
+fn print_member(value: i64) -> i64 {
+    debug_print("{}", value)
+    return value
+}
+
+fn print_members(values: dict<str, i64>) -> dict<str, i64> => map(print_member, values)
+
+/**
+Each member of a `map` prints a whole line. The order of the two lines is not
+said: the process writes `1` and `2` in either order.
+
+Rules:
+    MAP-12, DBG-7
+
+Status:
+    agreed
+*/
+test members_of_a_map_print_whole_lines {
+    assert eval print_members(values: [{"a": 1, "b": 2}]) == [{"a": 1, "b": 2}]
+}
+
+fn print_step(total: i64, value: i64) -> i64 {
+    debug_print("{}", value)
+    return total + value
+}
+
+fn print_steps(values: list<i64>) -> i64 => reduce{associative: false}(print_step, values, 0)
+
+/**
+An ordered reduction runs each step after the one whose result it takes: the
+process writes `1`, `2` and `3` in that order.
+
+Rules:
+    RED-9, DBG-7
+
+Status:
+    agreed
+*/
+test ordered_steps_print_in_order {
+    assert eval print_steps(values: [[1, 2, 3]]) == [6]
+}

@@ -5,7 +5,7 @@ module core part collection_order
 # functions and the operator its `requires` states (CORE-11).
 
 # A `list<T, N>` too (TYPE-10): length decides first, a fixed one included.
-impl const fn compare_<T>(lhs: list<T>, rhs: list<T>) -> CmpResult
+impl const fn compare_<T>{ordered: requires lt_(T, T) -> bool}(lhs: list<T>, rhs: list<T>) -> CmpResult
     requires compare_(T, T) -> CmpResult {
     let by_size = order_of_sizes(lhs, rhs)
     if !is_equivalent(by_size) { return by_size }
@@ -19,7 +19,10 @@ impl const fn compare_<T>(lhs: list<T>, rhs: list<T>) -> CmpResult
     return .equivalent
 }
 
-impl const fn compare_<...Ts>(lhs: tuple<...Ts>, rhs: tuple<...Ts>) -> CmpResult
+impl const fn compare_<...Ts>{ordered: requires each T in types(Ts) { lt_(T, T) -> bool }}(
+    lhs: tuple<...Ts>,
+    rhs: tuple<...Ts>,
+) -> CmpResult
     requires each T in types(Ts) { compare_(T, T) -> CmpResult } {
     for i in arg_keys(Ts) {
         let outcome = compare_(lhs[i], rhs[i])

@@ -18,7 +18,8 @@ sha256 = "56e05531ee8994124eeb498d0e6a5e1c3b9d4fccbecdf555fe266631368fb55f"
 [[git]]
 name = "compiler"
 repo = "hgl-compiler"
-rev = "1d291ace28329dd716db1cf7ffe2a4521b0b08b8"
+# hgl-compiler#5162 admits a positive repeat through order requirements (GEN-47).
+rev = "1e7f676aeee72af4feb903ff108109652408b182"
 cargo = true
 
 [[git]]
@@ -118,6 +119,12 @@ git_local() {
   GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c protocol.allow=never -c protocol.file.allow=always "$@"
 }
 PIN=$(git_local --git-dir="$HGL_AI_GIT_COMPILER" rev-parse HEAD)
+core_pin=$(git_local --git-dir="$HGL_AI_GIT_CORE" rev-parse HEAD)
+core_link=$(git_local --git-dir="$HGL_AI_GIT_COMPILER" rev-parse "$PIN:spec/hgl_core")
+if [ "$core_pin" != "$core_link" ]; then
+  echo "Compiler $PIN requires core $core_link, recipe pins $core_pin" >&2
+  exit 1
+fi
 src="$HGL_AI_BUILD_DIR/hgl-compiler-src"
 target="$HGL_AI_BUILD_DIR/hgl-compiler-target"
 pack="$HGL_AI_BUILD_DIR/pack"

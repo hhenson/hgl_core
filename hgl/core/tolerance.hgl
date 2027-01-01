@@ -104,7 +104,7 @@ impl const fn parts_within<T, E>(
 
 # Only a struct with no `compare_`. Of one that has it, no requirement says
 # whether it is core's, by fields, or the program's, which takes no tolerance
-# (hgl_core#1010).
+# (hgl-compiler#5378).
 impl const fn parts_within<S>(abs: f64, rel: f64, lhs: S, rhs: S) -> bool
     requires S in struct && !compare_(S, S)
         && each T in field_types(S) { part_within(f64, f64, T, T) -> bool } {
@@ -134,7 +134,7 @@ impl const fn part_within<T>(abs: f64, rel: f64, lhs: T, rhs: T) -> bool
 # compared exactly: a value typed as an abstract struct, an `any`, and a struct
 # whose `compare_` may be core's. A type whose `compare_` is surely the program's
 # is none: one that has it where core's own does not take it. Of any other no
-# requirement says whose is selected (hgl_core#1009, hgl_core#1010).
+# requirement says whose is selected (hgl-compiler#5378).
 operator has_parts<T>(value: T) -> T
 
 impl const fn has_parts<T>(value: T) -> T

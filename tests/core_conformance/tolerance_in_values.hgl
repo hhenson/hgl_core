@@ -49,6 +49,17 @@ struct Badge {
 # A null fails the read. `== null` here would call this candidate again.
 impl const fn compare_(lhs: Badge?, rhs: Badge?) -> CmpResult => lhs.id <=> rhs.id
 
+# A `T?` of a dictionary, which has core's `compare_`. This one goes by the count.
+struct Tag {
+    name: str
+}
+
+impl const fn compare_(lhs: dict<Tag, f64>?, rhs: dict<Tag, f64>?) -> CmpResult {
+    let left: dict<Tag, f64> = lhs
+    let right: dict<Tag, f64> = rhs
+    return len(left) <=> len(right)
+}
+
 fn lists_within(lhs: list<f64>, rhs: list<f64>) -> bool => lhs =={abs: 0.25} rhs
 
 fn lists_apart(lhs: list<f64>, rhs: list<f64>) -> bool => lhs !={abs: 0.25} rhs
@@ -371,7 +382,8 @@ Two results that a program declares a `compare_` for, and that hold a type which
 takes a tolerance, are read for what they hold, and that is compared.
 
 By the program's `compare_` two of one `id` are equal and two of different `id`
-are not. With a tolerance each field decides, `id` and `size` alike.
+are not. With a tolerance each field decides, `id` and `size` alike. A failure
+is raised, where two whole results would differ by their side.
 
 Rules:
     OPS-18, ERR-15
@@ -385,6 +397,34 @@ test results_with_their_own_comparison_are_read_for_a_tolerance {
     let other: result<Lot, error> = ok(Lot(id: 2, size: 1.0, note: null))
     assert seen == resized && seen != other
     assert seen !={abs: 0.25} resized && seen =={abs: 5.0} other
+
+    let failed: result<Lot, error> = err(error(message: "no lot", code: "convert.invalid"))
+    assert raises("convert.invalid") { seen =={abs: 0.25} failed }
+    assert raises("convert.invalid") { failed !={abs: 0.25} seen }
+}
+
+/**
+Two values of a `T?` that a program declares a `compare_` for, where the T takes
+a tolerance, are read for what they hold, and that is compared.
+
+By the program's `compare_` two of one count are equal. With a tolerance the
+numbers decide. A null fails the read, where two whole values would differ.
+
+Rules:
+    OPS-18, ERR-12
+
+Status:
+    agreed
+*/
+test nullables_with_their_own_comparison_are_read_for_a_tolerance {
+    let rated: dict<Tag, f64>? = {Tag(name: "a"): 1.0}
+    let near: dict<Tag, f64>? = {Tag(name: "a"): 1.125}
+    let far: dict<Tag, f64>? = {Tag(name: "a"): 9.0}
+    let missing: dict<Tag, f64>? = null
+    assert rated == near && rated == far
+    assert rated =={abs: 0.25} near && rated !={abs: 0.25} far
+    assert raises("value.null") { rated =={abs: 0.25} missing }
+    assert raises("value.null") { missing !={abs: 0.25} rated }
 }
 
 /**
