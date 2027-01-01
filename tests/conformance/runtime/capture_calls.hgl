@@ -1,0 +1,137 @@
+module conformance.runtime part capture_calls
+
+fn visit_input(x: i64, const tag: i64 = 2) -> i64 {
+    state visits: i64 = 0
+    when {
+        visits += 1
+        if x < 0 {
+            let failure: result<i64, error> = err(error(message: "negative"))
+            return failure
+        }
+        return visits * 100 + x
+    }
+}
+
+fn visit_sum(a: i64, b: i64) -> i64 => visit_input(a) + visit_input(b, 2)
+
+fn visit_event(value: i64, failure: error) -> i64 {
+    when modified(failure) && valid(failure) { return -1 }
+    when modified(value) && valid(value) { return value }
+}
+
+fn same_visits(x: i64) -> i64 {
+    let seen = capture(visit_sum, x, x)
+    return visit_event(seen.value, seen.error)
+}
+
+/**
+Both parameters receive x. The one node advances its count before it
+fails on the second input. Each use sees 308 on the third input.
+
+Rules:
+    FN-3, FN-9, ERR-5, ERR-7, ERR-8
+
+Status:
+    agreed
+*/
+test a_captured_sum_uses_the_same_reader_after_failure {
+    assert eval same_visits([7, -1, 8]) == [214, -1, 616]
+}
+
+fn visit_origin(x: i64) -> str {
+    let a = capture(visit_input, x)
+    let b = capture(visit_input, x)
+    return changed_context(a.error, b.error)
+}
+
+fn one_origin(x: i64) -> str {
+    let a = capture(visit_input, x)
+    return changed_context(a.error, a.error)
+}
+
+/**
+Both captures fail at the same times with equal errors. Only their
+original nodes differ. Two uses of one error keep the same context.
+
+Rules:
+    FN-3, ERR-4, ERR-7, ERR-8
+
+Status:
+    agreed
+*/
+test separate_captures_have_separate_failure_origins {
+    assert eval visit_origin([-1, 7, -1]) == ["node", _, "node"]
+    assert eval one_origin([-1, 7, -1]) == ["same", _, "same"]
+}
+
+fn captured_pair(second: bool, x: i64) -> i64 {
+    let a = capture(visit_input, x)
+    let b = capture(visit_input, x)
+    return endpoint_tick(pick_endpoint(second, a.value, b.value))
+}
+
+fn captured_once(second: bool, x: i64) -> i64 {
+    let a = capture(visit_input, x)
+    return endpoint_tick(pick_endpoint(second, a.value, a.value))
+}
+
+/**
+Both readers hold 107. The switch at 1us sees a different endpoint
+only with two captures. On the next input both counts reach two.
+
+Rules:
+    FN-3, ERR-7, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test reusing_a_capture_keeps_its_value_connection {
+    assert eval captured_pair([false, true, _], [7, _, 8]) == [107, 107, 208]
+    assert eval captured_once([false, true, _], [7, _, 8]) == [107, _, 208]
+}
+
+fn guarded_pair(second: bool, a: i64, b: i64) -> i64 =>
+    endpoint_tick(pick_endpoint(second, configured_copy(a, 2), configured_copy(b, 2)))
+
+fn guarded_head(second: bool, xs: list<i64, 2>, x: i64) -> i64 {
+    let seen = capture(guarded_pair, second, xs[0], x)
+    return seen.value
+}
+
+fn same_head(second: bool, xs: list<i64, 2>) -> i64 {
+    let seen = capture(guarded_head, second, xs, xs[0])
+    return seen.value
+}
+
+fn other_head(second: bool, xs: list<i64, 2>) -> i64 {
+    let seen = capture(guarded_head, second, xs, xs[1])
+    return seen.value
+}
+
+/**
+Selecting position zero before or after the first boundary gives
+the same input to the inner capture. The move at 1us is silent.
+
+Rules:
+    FN-3, ERR-7, GEN-21, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test a_position_keeps_its_identity_across_nested_captures {
+    assert eval same_head([false, true, _], [[7, 7], _, [8, 9]]) == [7, _, 8]
+}
+
+/**
+Two positions of the same input hold 7. The move to the second
+publishes 7 again and the next list gives 9 there.
+
+Rules:
+    FN-3, ERR-7, GEN-21, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test two_positions_stay_distinct_across_nested_captures {
+    assert eval other_head([false, true, _], [[7, 7], _, [8, 9]]) == [7, 7, 9]
+}
