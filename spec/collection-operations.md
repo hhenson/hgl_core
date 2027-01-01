@@ -446,8 +446,9 @@ set written out with two entries that are one constant, where
 (`dict.duplicate_key`), where `make_dict_(("a", 2.0), ("a", 1.0))`
 holds 1.0 under `"a"`.
 
-Accepted illustration of COLL-11, complete module. Its cases are core
-conformance (`collection_arithmetic`):
+Accepted illustration of COLL-11, complete module. Conformance planned: the
+compiler accepts it, and no target writes a key by part yet
+([hgl-compiler#3966](https://github.com/hhenson/hgl-compiler/issues/3966)).
 
 ```hgl
 module examples.keys_by_part

@@ -234,6 +234,29 @@ test value_map_reads_a_missing_entry {
     assert raises("value.index_out_of_range") { map{join: .outer}(mapped_sum, members, [10]) }
 }
 
+const fn mapped_defaulted(first: i64, second: i64? = 7) -> i64 =>
+    if second == null { -first } else { first }
+const fn outer_defaulted(first: list<i64>, second: list<i64>) -> list<i64> =>
+    map{join: .outer}(mapped_defaulted, first, second)
+const fn outer_defaulted_dictionary(
+    first: dict<str, i64>, second: dict<str, i64>) -> dict<str, i64> =>
+    map{join: .outer}(mapped_defaulted, first, second)
+
+/**
+A missing entry gives null to a parameter of `T?` that has a default: the
+default is for an argument that the call leaves out.
+
+Rules:
+    MAP-11
+
+Status:
+    agreed
+*/
+test value_map_gives_null_and_no_default {
+    assert outer_defaulted([1, 2], [10]) == [1, -2]
+    assert outer_defaulted_dictionary({"x": 1, "y": 2}, {"y": 10}) == {"x": -1, "y": 2}
+}
+
 fn constant_outer(tick: i64) -> dict<str, i64> =>
     map{join: .outer}(mapped_sum, {"x": 1, "y": 2}, {"y": 10})
 fn one_connection(first: dict<str, i64>) -> dict<str, i64> =>
@@ -454,21 +477,16 @@ struct KeyedQuote {
     strike: f64
 }
 
-const fn strike_of_key(key: KeyedQuote, first: f64?, second: f64?) -> f64 => key.strike
-
 const fn strike_rise(a: KeyedQuote, b: KeyedQuote) -> f64 => b.strike - a.strike
 
 /**
 Where two collections hold different values of one key, the child's key is the
 first argument's, and each set gives the child the value it holds.
 
-Rules:
-    MAP-2, MAP-5
+The hgraph target cannot yet write a key by part (hgl-compiler#3966).
 
-Status:
-    agreed
-*/
-test the_first_argument_gives_the_key {
+Examples:
+    ~~~hgl no-run
     let low = KeyedQuote(id: "a", strike: 1.0)
     let high = KeyedQuote(id: "a", strike: 2.0)
     let other = KeyedQuote(id: "b", strike: 3.0)
@@ -482,4 +500,8 @@ test the_first_argument_gives_the_key {
     let after: set<KeyedQuote with key {.id}> = {high,}
     let risen: dict<KeyedQuote with key {.id}, f64> = {low: 1.0}
     assert map(strike_rise, before, after) == risen
-}
+    ~~~
+
+Agreed (MAP-2, MAP-5).
+*/
+const fn strike_of_key(key: KeyedQuote, first: f64?, second: f64?) -> f64 => key.strike

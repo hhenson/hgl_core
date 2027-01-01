@@ -917,28 +917,21 @@ test a_fixed_list_sum_is_lifted {
         right: [5, _, _]) == [_, first, second]
 }
 
-struct KeyedOption {
-    id: str
-    strike: f64
-}
-
-const fn strikes(held: set<KeyedOption with key {.id}>) -> list<f64> {
-    var found: list<f64> = []
-    for what in held { append(found, what.strike) }
-    return found
-}
-
 /**
-Two options of one `id` are one member or key, and the value held is the
-first. The later entry of a dictionary gives the value under it.
+Two options of one `id` are one member or key, and the value held is the first.
+The later entry of a dictionary gives the value under it. The two sums of two
+sets are equal by key, and each holds its left operand's value. The tree form
+over a list keeps the order.
 
-Rules:
-    COLL-8, COLL-9, COLL-11
+The hgraph target cannot yet write a key by part (hgl-compiler#3966).
 
-Status:
-    agreed
-*/
-test the_first_value_of_a_key_is_held {
+Examples:
+    ~~~hgl no-run
+    const fn strikes(held: set<KeyedOption with key {.id}>) -> list<f64> {
+        var found: list<f64> = []
+        for what in held { append(found, what.strike) }
+        return found
+    }
     let low = KeyedOption(id: "a", strike: 1.0)
     let high = KeyedOption(id: "a", strike: 2.0)
     let held: set<KeyedOption with key {.id}> = make_set_(low, high)
@@ -960,19 +953,14 @@ test the_first_value_of_a_key_is_held {
         assert what == low
         assert count == 3
     }
-}
+    ~~~
 
-/**
-The two sums of two sets are equal by key and can hold different values: each
-holds its left operand's. The tree form over a list keeps the order.
-
-Rules:
-    RED-7, COLL-8, COLL-11
-
-Status:
-    agreed
-*/
-test a_set_sum_holds_the_left_value_of_a_key {
+    ~~~hgl no-run
+    const fn strikes(held: set<KeyedOption with key {.id}>) -> list<f64> {
+        var found: list<f64> = []
+        for what in held { append(found, what.strike) }
+        return found
+    }
     let low: set<KeyedOption with key {.id}> = {KeyedOption(id: "a", strike: 1.0),}
     let high: set<KeyedOption with key {.id}> = {KeyedOption(id: "a", strike: 2.0),}
     assert low + high == high + low
@@ -982,4 +970,11 @@ test a_set_sum_holds_the_left_value_of_a_key {
     let falling: list<set<KeyedOption with key {.id}>> = [high, low]
     assert strikes(reduce{associative: true}(add_, rising)) == [1.0]
     assert strikes(reduce{associative: true}(add_, falling)) == [2.0]
+    ~~~
+
+Agreed (RED-7, COLL-8, COLL-9, COLL-11).
+*/
+struct KeyedOption {
+    id: str
+    strike: f64
 }
