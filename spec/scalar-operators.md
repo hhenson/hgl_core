@@ -1,7 +1,8 @@
 # Scalar operators and conversion
 
-Status: OPS-12, OPS-13, OPS-14, OPS-16 and OPS-17 are agreed, and OPS-15 but for its
-sentences that begin "Proposed:". `hgl/` declares OPS-15's candidates for
+Status: OPS-12, OPS-13, OPS-14, OPS-16 and OPS-17 are agreed, and OPS-15 and OPS-18 but
+for their sentences that begin "Proposed:". `hgl/` does not declare the conversions that
+OPS-18's second example table lists yet (hgl_core#1046). `hgl/` declares OPS-15's candidates for
 tuples, and none for structs yet (hgl_core#753). It declares OPS-12's
 default candidates and OPS-14's candidates for lists, tuples, sets,
 dictionaries, concrete structs and values typed as one abstract struct.
@@ -133,7 +134,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   an infinity, or outside `i64` once rounded; text that is not what the
   third table reads as the type asked for; bytes that are not well-formed
   UTF-8; bytes converted to `i64` with no octets, more than 8 octets, or 8
-  unsigned octets holding more than an `i64` does; an `i64` converted to
+  unsigned octets holding more than an `i64` does; an `i64` converted to a
+  `datetime` as OPS-18 says; an `i64` converted to
   `bytes` with a `size` outside 1 to 8, a number too large for `size`, or
   one below zero without `signed`. The message of a failed conversion
   between an `i64` and `bytes` says which of these it is, with what is at
@@ -156,7 +158,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   parameters (FN-18): they are written in braces only, never in parentheses
   (`argument.unknown`), and never given a connection
   (`connection.as_constant`). `size` has no default, so
-  `convert<bytes>(258)` rejects with `operator.no_candidate`. A conversion
+  `convert<bytes>(258)` rejects with `operator.no_candidate`. Proposed:
+  `unit`, of an `i64` to a `datetime`, is as `size` is in both (OPS-18). A conversion
   that cannot fail returns T.
 - **OPS-9.** Same-type temporal addition and subtraction may select an
   `invalid: .identity`, a const generic `InvalidInputPolicy` whose member is
@@ -473,6 +476,32 @@ owns symbol syntax, precedence, and phase checking. An instant is a
      (`call.role`), and one in a hook or a value function finds none
      (`operator.no_candidate`).
 
+- **OPS-18.** Dates and times convert to and from text, and to one another.
+  1. **Written.** `convert<str>` of a `date`, a `time`, a `datetime`, a
+     `civil_datetime` or a `duration` gives the text of FMT-5.
+  2. **Read.** Text is read as the literal of the type asked for, without its
+     `@` (the language's LEX-11, LEX-13, LEX-19), and a `duration` after one
+     optional `-`. It is all of the text. So what `convert<str>` writes reads
+     back as the same value. Text that is no such literal fails (OPS-7), as does
+     one whose instant is outside the years 1 to 9999 in UTC.
+  3. **An offset decides.** A date and time with an offset is a `datetime`, one
+     with none a `civil_datetime`. Each fails to read as the other: text with no
+     offset names no instant, and no offset is assumed.
+  4. **A zone** is given by the call and is never the machine's. A conversion
+     that needs one and is given none has no candidate. One from a `datetime`
+     with no zone reads it in UTC, and one from a `zoned_datetime` reads it on
+     its own clock (IDX-8).
+  5. **A local time in a zone** is taken as LEX-12 takes a literal with no
+     offset: the first of two, and one that the clocks skip moves on by the
+     length of the gap.
+  6. Proposed: the zone is an ordinary parameter, `zone: timezone`, and so can be
+     a connection.
+  7. Proposed: an `i64` is a count of `unit`, a `duration`, from the start of
+     1970 in UTC: `convert<datetime>{unit: 1ms}(count)`. Systems count in
+     seconds, milliseconds and microseconds alike, so `unit` has no default. The
+     conversion fails for a `unit` that is not above zero, and for an instant
+     outside the years 1 to 9999.
+
 | Operator | Operands | Result |
 | --- | --- | --- |
 | `+` | `str` and `str` | `str` |
@@ -498,13 +527,16 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 
 | `convert` from | To |
 | --- | --- |
-| `i64` | `f64`, `bool`, `str`, `bytes`, an enum |
+| `i64` | `f64`, `bool`, `str`, `bytes`, an enum, `datetime` (OPS-18) |
 | `f64` | `i64`, `bool`, `str` |
 | `bool` | `i64`, `f64`, `str` |
-| `str` | `i64`, `f64`, `bool`, `bytes` |
+| `str` | `i64`, `f64`, `bool`, `bytes`, `date`, `datetime`, `civil_datetime`, `duration` |
 | `bytes` | `str`, `i64` |
-| `date` | `datetime` |
-| `datetime` | `date` |
+| `date` | `datetime`, `str` |
+| `datetime` | `date`, `str` |
+| `civil_datetime` | `date`, `str` |
+| `zoned_datetime` | `date`, `civil_datetime` |
+| `time`, `duration` | `str` |
 | `tenor` | `str` |
 | `Type` | `str` |
 | `requestor_id`, `request_id` | `str` |
@@ -534,6 +566,11 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `bytes` to `i64` | The number its octets hold, 1 to 8 of them, the highest first unless `order: .little`, and in two's complement where `signed: true` |
 | `date` to `datetime` | The start of that date, in UTC |
 | `datetime` to `date` | The date of the instant, in UTC |
+| `civil_datetime` or `zoned_datetime` to `date` | The date on its own clock |
+| `zoned_datetime` to `civil_datetime` | The date and time on its own clock |
+| A `date`, `time`, `datetime`, `civil_datetime` or `duration` to `str` | Its text with no specifier (FMT-5): `2026-11-22`, `09:30:00`, `2026-11-22T09:30:00Z`, `2026-11-22T09:30:00`, `1h30m` |
+| `str` to `date`, `datetime`, `civil_datetime` or `duration` | The value of the literal it writes, without an `@` (OPS-18): `"2026-11-22"`; `"2026-11-22T09:30Z"`, `"2026-11-22T09:30:00.25+01:00"`; `"2026-11-22T09:30"`; `"1h30m"`, `"-1.5s"` |
+| `i64` to `datetime` | Proposed: the instant so many of `unit` after `@1970-01-01T00:00Z` (OPS-18) |
 | `tenor` to `str` | Its text, in its largest units (TEN-9) |
 | `list<A>` to `list<B>` | The same elements |
 | A connection of V or of `atomic<V>` to `rolling_window<V, Max, Min>` | The window of the values published (OPS-17) |
@@ -554,6 +591,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `rounding` | `f64` to `i64` | `.truncate`, toward zero; `.floor`, toward negative infinity; `.ceiling`, toward positive infinity; `.half_even`, to the nearest, a tie to the even integer; `.half_up`, to the nearest, a tie away from zero; `.half_down`, to the nearest, a tie toward zero | `.truncate` |
 | `nan` | `f64` to `i64` | An `i64?`: the value a NaN converts to. Null leaves a NaN to `invalid` | null |
 | `size` | `i64` to `bytes` | An `i64` from 1 to 8, configuration parameter (in braces only) | None: `convert<bytes>(258)` rejects with `operator.no_candidate` |
+| `unit` | `i64` to `datetime` | Proposed: a `duration` above zero, configuration parameter (in braces only) | None: `convert<datetime>(count)` rejects with `operator.no_candidate` |
 | `order` | `i64` to `bytes`, `bytes` to `i64` | `ByteOrder`, configuration parameter (in braces only): `.big`, most significant octet first; `.little`, least significant octet first | `.big` |
 | `signed` | `i64` to `bytes`, `bytes` to `i64` | A `bool`, configuration parameter (in braces only): two's complement where true | `false` |
 | `invalid` | Every conversion that can fail (OPS-7) | `.error`: the conversion returns `result<T, error>`, and a failure is an Err carrying error code `convert.invalid`. `.fail`: it returns T, and a failure is an escaping HGL error with that code | `.error` |
@@ -863,6 +901,31 @@ An `i64` and its octets convert with configuration parameters in braces
 | `convert<bytes>(258)` | Rejects, `operator.no_candidate` (`size` omitted) |
 | `convert<i64>(data, order: .little)` | Rejects, `argument.unknown` (`order` in parentheses) |
 | `convert<bytes>{size: width}(count)` with `width` a connection | Rejects, `connection.as_constant` |
+
+Text and times (OPS-18), with each conversion under `invalid: .fail`:
+
+| Expression | Result |
+| --- | --- |
+| `convert<datetime>("2026-09-03T09:30+01:00")` | `@2026-09-03T08:30Z` |
+| `convert<datetime>("2026-09-03T09:30")` | Fails: no offset, so no instant |
+| `convert<civil_datetime>("2026-09-03T09:30")` | `@2026-09-03T09:30` |
+| `convert<date>("2026-02-29")`; `convert<date>("20260903")` | Fails |
+| `convert<duration>("-1.5s")` | `-1500ms` |
+| `convert<date>(@2026-09-03T00:30+01:00[Europe/London])` | `@2026-09-03` |
+| `convert<date>(@2026-09-03T00:30+01:00)` | `@2026-09-02`, in UTC |
+| `convert<datetime>{unit: 1s}(1788427800)` | `@2026-09-03T09:30Z` |
+
+The conversions of OPS-18 that `hgl/` does not declare yet (hgl_core#1046):
+
+| From | To | Zone |
+| --- | --- | --- |
+| `str` | `time`, `zoned_datetime`, `timezone` | In the text |
+| `zoned_datetime`, `timezone` | `str` | In the text |
+| `datetime` | `zoned_datetime` | Given |
+| `datetime` | `time`; `date`, `time` and `civil_datetime` in a zone | UTC for `time` with none given |
+| `civil_datetime` | `datetime`, `zoned_datetime` | Given |
+| `civil_datetime`, `zoned_datetime` | `time` | Its own clock |
+| `zoned_datetime` | `datetime` | Its own |
 
 Accepted illustration of OPS-15 for a tuple, a fragment
 (`core_conformance.tuple_arithmetic`):

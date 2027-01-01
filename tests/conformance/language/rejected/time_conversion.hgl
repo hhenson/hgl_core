@@ -1,0 +1,46 @@
+module conformance.language.rejected part time_conversion
+
+/**
+An `i64` gives a `datetime` in a unit that the call writes: leaving `unit`
+out leaves no matching candidate.
+
+Rules:
+    OPS-4, OPS-8, OPS-18
+
+Status:
+    proposed
+*/
+const fn instant_from_int_without_unit() -> datetime {
+    # expect-error(operator, "operator.no_candidate")
+    return convert<datetime>(1788427800, invalid: .fail)
+}
+
+/**
+`unit` is a configuration parameter written in braces only: giving it in
+parentheses rejects with `argument.unknown`.
+
+Rules:
+    OPS-8, OPS-18, FN-18
+
+Status:
+    proposed
+*/
+const fn instant_from_int_unit_in_parentheses(count: i64) -> datetime {
+    # expect-error(name, "argument.unknown")
+    return convert<datetime>(count, unit: 1s, invalid: .fail)
+}
+
+/**
+A `civil_datetime` names no instant, so it converts to no `datetime` unless
+the call gives a zone.
+
+Rules:
+    OPS-4, OPS-18
+
+Status:
+    agreed
+*/
+const fn instant_from_civil_without_zone(local: civil_datetime) -> datetime {
+    # expect-error(operator, "operator.no_candidate")
+    return convert<datetime>(local)
+}

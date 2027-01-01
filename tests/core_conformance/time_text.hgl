@@ -1,0 +1,232 @@
+module core_conformance part time_text
+
+const fn date_again(text: str) -> str => convert<str>(convert<date>(text, invalid: .fail))
+const fn instant_again(text: str) -> str => convert<str>(convert<datetime>(text, invalid: .fail))
+const fn civil_again(text: str) -> str => convert<str>(convert<civil_datetime>(text, invalid: .fail))
+const fn duration_again(text: str) -> str => convert<str>(convert<duration>(text, invalid: .fail))
+
+const fn instant_message(text: str) -> str {
+    let found = convert<datetime>(text)
+    if is_err(found) { return found.error.message }
+    return "ok"
+}
+
+const fn instant_code(found: result<datetime, error>) -> str {
+    if is_err(found) { return found.error.code }
+    return convert<str>(found.value)
+}
+
+fn lifted_instant(text: str) -> str => instant_code(convert<datetime>(text))
+fn lifted_date_text(day: date) -> str => convert<str>(day)
+
+/**
+A date, a time, a datetime, a civil datetime and a duration are written as
+`format` writes them. A civil datetime has no `Z`, since it has no offset.
+
+Rules:
+    OPS-18, FMT-5
+
+Status:
+    agreed
+*/
+test times_are_written {
+    assert convert<str>(@2026-11-22) == "2026-11-22"
+    assert convert<str>(@0001-01-01) == "0001-01-01"
+    assert convert<str>(@09:30) == "09:30:00"
+    assert convert<str>(@09:30:00.25) == "09:30:00.250000"
+    assert convert<str>(@2026-11-22T09:30+01:00) == "2026-11-22T08:30:00Z"
+    assert convert<str>(@2026-11-22T09:30) == "2026-11-22T09:30:00"
+    assert convert<str>(@2026-11-22T09:30:00.000001) == "2026-11-22T09:30:00.000001"
+    assert convert<str>(@0001-01-01T00:00) == "0001-01-01T00:00:00"
+    assert convert<str>(90m) == "1h30m"
+    assert convert<str>(-250ms) == "-250ms"
+    assert format("{}", @2026-11-22T09:30) == "2026-11-22T09:30:00"
+    assert convert<str>([@2026-11-22T09:30]) == "[2026-11-22T09:30:00]"
+}
+
+/**
+The text that `convert<str>` writes reads back as the same value, at both
+ends of each range too.
+
+Rules:
+    OPS-18
+
+Status:
+    agreed
+*/
+test written_times_read_back {
+    for text in ["0001-01-01", "2024-02-29", "2026-11-22", "9999-12-31"] {
+        assert date_again(text) == text
+    }
+    for text in ["0001-01-01T00:00:00", "2026-11-22T09:30:00.250000", "9999-12-31T23:59:59.999999"] {
+        assert civil_again(text) == text
+        assert instant_again(text + "Z") == text + "Z"
+    }
+    for text in ["0s", "1h30m", "-1s500ms", "1d1h1m1s1ms1us",
+        "106751991d4h54s775ms807us", "-106751991d4h54s775ms808us"] {
+        assert duration_again(text) == text
+    }
+}
+
+/**
+Text is a date where it is a date literal without its `@`.
+
+Rules:
+    OPS-7, OPS-8, OPS-18
+
+Status:
+    agreed
+*/
+test text_is_read_as_a_date {
+    assert convert<date>("2026-11-22", invalid: .fail) == @2026-11-22
+    for text in ["", "2026-02-29", "2026-13-01", "2026-00-10", "2026-01-00", "0000-01-01",
+        "20261122", "2026-W47-7", "2026-1-2", "2026/11/22", " 2026-11-22", "2026-11-22 ",
+        "@2026-11-22", "2026-11-22T00:00", "2026-11-2\u{662}"] {
+        assert is_err(convert<date>(text))
+    }
+    assert raises("convert.invalid") { convert<date>("2026-02-29", invalid: .fail) }
+}
+
+/**
+Text with an offset is the instant it names. One that gives an instant
+outside the years 1 to 9999 in UTC fails.
+
+Rules:
+    OPS-7, OPS-8, OPS-18
+
+Status:
+    agreed
+*/
+test text_with_an_offset_is_an_instant {
+    assert convert<datetime>("2026-09-03T09:30Z", invalid: .fail) == @2026-09-03T09:30Z
+    assert convert<datetime>("2026-09-03T09:30:15.25Z", invalid: .fail) == @2026-09-03T09:30:15.25Z
+    assert convert<datetime>("2026-09-03T00:30+01", invalid: .fail) == @2026-09-02T23:30Z
+    assert convert<datetime>("2026-09-03T09:30:00-05:30", invalid: .fail) == @2026-09-03T15:00Z
+    assert convert<datetime>("0001-01-01T01:00+01", invalid: .fail) == @0001-01-01T00:00Z
+    assert convert<datetime>("9999-12-31T22:59:59.999999-01", invalid: .fail) ==
+        @9999-12-31T23:59:59.999999Z
+    for text in ["0001-01-01T00:59:59.999999+01", "9999-12-31T23:00-01", "2026-09-03",
+        "2026-09-03 09:30Z", "2026-09-03T09:30z", "2026-09-03T09Z", "2026-09-03T24:00Z",
+        "2026-09-03T09:60Z", "2026-09-03T09:30:60Z", "2026-09-03T09:30:00,5Z",
+        "2026-09-03T09:30:00.Z", "2026-09-03T09:30:00.1234567Z", "2026-09-03T09:30+24:00",
+        "2026-09-03T09:30+01:60", "2026-09-03T09:30+0100", "2026-09-03T09:30+01:00:30",
+        "2026-09-03T09:30Z ", "2026-09-03T09:30+01:00[Europe/London]"] {
+        assert is_err(convert<datetime>(text))
+    }
+    assert raises("convert.invalid") { convert<datetime>("now", invalid: .fail) }
+}
+
+/**
+A date and time with no offset names no instant. It reads as a
+`civil_datetime`, and one with an offset does not.
+
+Rules:
+    OPS-18, LEX-11
+
+Status:
+    agreed
+*/
+test text_without_an_offset_is_civil {
+    assert convert<civil_datetime>("2026-09-03T09:30", invalid: .fail) == @2026-09-03T09:30
+    assert convert<civil_datetime>("2026-09-03T09:30:15.000001", invalid: .fail) ==
+        @2026-09-03T09:30:15.000001
+    assert is_err(convert<datetime>("2026-09-03T09:30"))
+    assert instant_message("2026-09-03T09:30") ==
+        "\"2026-09-03T09:30\" has no offset from UTC, so it is a `civil_datetime` and no `datetime`"
+    for text in ["2026-09-03T09:30Z", "2026-09-03T09:30+01:00", "2026-09-03", "2026-02-30T09:30"] {
+        assert is_err(convert<civil_datetime>(text))
+    }
+    assert raises("convert.invalid") { convert<civil_datetime>("2026-09-03T09:30Z", invalid: .fail) }
+}
+
+/**
+Text is a duration where it is a duration literal after one optional `-`:
+its units once each and in descending order, a fraction in the last part
+alone, and a whole number of microseconds within the range.
+
+Rules:
+    OPS-7, OPS-8, OPS-18, LEX-13
+
+Status:
+    agreed
+*/
+test text_is_read_as_a_duration {
+    assert convert<duration>("1h30m", invalid: .fail) == 90m
+    assert convert<duration>("90m", invalid: .fail) == 90m
+    assert convert<duration>("-1.5s", invalid: .fail) == -1500ms
+    assert convert<duration>("1m0.25s", invalid: .fail) == 60250ms
+    assert convert<duration>("1_000ms", invalid: .fail) == 1s
+    assert convert<duration>("0.0000125d", invalid: .fail) == 1080ms
+    assert convert<duration>("-9223372036854775808us", invalid: .fail) ==
+        -9223372036854775807us - 1us
+    for text in ["", "-", "1", "s", "1S", "+1s", "--1s", " 1s", "1s ", "1 s", "30m1h", "1s1s",
+        "1.5h30m", ".5s", "1.s", "1__0s", "1_s", "0.5us", "3M", "1:30:00",
+        "9223372036854775808us", "-9223372036854775809us", "106751992d"] {
+        assert is_err(convert<duration>(text))
+    }
+    assert raises("convert.invalid") { convert<duration>("soon", invalid: .fail) }
+}
+
+/**
+A civil and a zoned datetime convert to the date on their own clocks, and a
+zoned one to its civil datetime. Half past midnight in London in summer is
+the day before in UTC.
+
+Rules:
+    OPS-18, IDX-8
+
+Status:
+    agreed
+*/
+test a_datetime_gives_the_date_on_its_clock {
+    assert convert<date>(@2026-09-03T23:59:59.999999) == @2026-09-03
+    assert convert<date>(@0001-01-01T00:00) == @0001-01-01
+    let london = @2026-09-03T00:30:15.000001+01:00[Europe/London]
+    assert convert<date>(london) == @2026-09-03
+    assert convert<civil_datetime>(london) == @2026-09-03T00:30:15.000001
+    assert convert<date>(@2026-09-03T00:30+01:00) == @2026-09-02
+}
+
+/**
+An `i64` is so many units after the start of 1970 in UTC, for a unit that
+the call gives. A unit that is not above zero and an instant outside the
+years 1 to 9999 fail, and no product wraps.
+
+Rules:
+    OPS-7, OPS-8, OPS-18
+
+Status:
+    proposed
+*/
+test a_count_of_units_is_an_instant {
+    assert convert<datetime>{unit: 1s, invalid: .fail}(0) == @1970-01-01T00:00Z
+    assert convert<datetime>{unit: 1s, invalid: .fail}(1788427800) == @2026-09-03T09:30Z
+    assert convert<datetime>{unit: 1ms, invalid: .fail}(1788427800250) == @2026-09-03T09:30:00.25Z
+    assert convert<datetime>{unit: 1d, invalid: .fail}(-1) == @1969-12-31T00:00Z
+    assert convert<datetime>{unit: 1us, invalid: .fail}(-62135596800000000) == @0001-01-01T00:00Z
+    assert convert<datetime>{unit: 1us, invalid: .fail}(253402300799999999) ==
+        @9999-12-31T23:59:59.999999Z
+    assert is_err(convert<datetime>{unit: 1us}(-62135596800000001))
+    assert is_err(convert<datetime>{unit: 1us}(253402300800000000))
+    assert is_err(convert<datetime>{unit: 1s}(1788427800000))
+    assert is_err(convert<datetime>{unit: 1s}(9223372036854775807))
+    assert is_err(convert<datetime>{unit: 1us}(-9223372036854775807 - 1))
+    assert is_err(convert<datetime>{unit: 0s}(1)) && is_err(convert<datetime>{unit: -1s}(1))
+    assert raises("convert.invalid") { convert<datetime>{unit: 0s, invalid: .fail}(1) }
+}
+
+/**
+On a connection each text gives a tick, an Err as ordinary data, and a date
+gives its text.
+
+Rules:
+    OPS-18, OPS-7, FN-6
+
+Status:
+    agreed
+*/
+test lifted_time_text {
+    assert eval lifted_instant(text: ["2026-09-03T09:30Z", _, "2026-09-03T09:30", "2026-09-03T10:30+01"]) ==
+        ["2026-09-03T09:30:00Z", _, "convert.invalid", "2026-09-03T09:30:00Z"]
+    assert eval lifted_date_text(day: [@2026-11-22, _, @2026-11-23]) == ["2026-11-22", _, "2026-11-23"]
+}
