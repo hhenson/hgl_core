@@ -246,7 +246,8 @@ time = "20m"
 parser = "hgl-test"
 needs = ["step:compiler"]
 
-# CONF-1: a run and a result for each pack.
+# CONF-1: a run and a result for each pack. scripts/conformance_pack.sh sets up
+# the compiler, the SDK, hgraph-deps and g++-15 for both.
 [[step]]
 name = "conformance-language-cpp"
 run = "sh scripts/conformance_pack.sh language"
@@ -259,7 +260,7 @@ paths = [
   "recipes/**",
   "scripts/conformance_pack.sh",
 ]
-env = { CXX = "g++-15", CMAKE_BUILD_PARALLEL_LEVEL = "8", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
+env = { CMAKE_BUILD_PARALLEL_LEVEL = "8" }
 cargo_group = "conformance-language-cpp"
 parallel_safe = true
 memory_per_job_mib = 1280
@@ -279,7 +280,7 @@ paths = [
   "recipes/**",
   "scripts/conformance_pack.sh",
 ]
-env = { CXX = "g++-15", CMAKE_BUILD_PARALLEL_LEVEL = "8", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
+env = { CMAKE_BUILD_PARALLEL_LEVEL = "8" }
 cargo_group = "conformance-runtime-cpp"
 parallel_safe = true
 memory_per_job_mib = 1280

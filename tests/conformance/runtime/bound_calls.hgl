@@ -1,0 +1,117 @@
+module conformance.runtime part bound_calls
+
+const fn copy_left(x: i64) -> i64 => x
+const fn copy_right(x: i64) -> i64 => x
+const fn copy_value<T>(x: T) -> T => x
+
+fn skip_function(x: i64, f: const fn(i64) -> i64) -> i64 {
+    when { return x }
+}
+
+fn same_body(x: i64, f: const fn(i64) -> i64) -> i64 =>
+    skip_function(x, copy_left)
+
+fn unused_argument(second: bool, x: i64) -> i64 => endpoint_tick(pick_endpoint(
+    second, skip_function(x, copy_left), skip_function(x, copy_right)))
+
+fn unused_in_graph(second: bool, x: i64) -> i64 => endpoint_tick(pick_endpoint(
+    second, same_body(x, copy_left), same_body(x, copy_right)))
+
+/**
+The function matters at the node, even when unused. In the second
+graph both calls compose the same node with copy_left.
+
+Rules:
+    FN-3, FN-17, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test a_node_compares_even_an_unused_function_argument {
+    assert eval unused_argument([false, true, _], [7, _, 8]) == [7, 7, 8]
+    assert eval unused_in_graph([false, true, _], [7, _, 8]) == [7, _, 8]
+}
+
+const fn apply_copy(x: i64, f: const fn(i64) -> i64) -> i64 => f(x)
+
+fn relay_copy(x: i64, f: const fn(i64) -> i64) -> i64 => apply_copy(x, f)
+
+fn implied_type(second: bool, x: i64) -> i64 => endpoint_tick(pick_endpoint(
+    second, apply_copy(x, copy_value), relay_copy(x, copy_value<i64>)))
+
+/**
+Both paths lift apply_copy with the same instance of copy_value.
+
+Rules:
+    FN-3, FN-6, FN-17, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test passing_on_the_same_function_instance_keeps_the_endpoint {
+    assert eval implied_type([false, true, _], [7, _, 8]) == [7, _, 8]
+}
+
+fn with_marks(x: i64, const marks: list<f64>) -> i64 =>
+    relay_copy(x, fn(v) => if marks[0] == 0.0 { v } else { 1 })
+
+fn held_marks(second: bool, x: i64, const marks: list<f64>) -> i64 =>
+    endpoint_tick(pick_endpoint(second, with_marks(x, [0.0]), with_marks(x, marks)))
+
+/**
+Both signs take the same branch. The list captured by the function
+is part of the configuration of the lifted call.
+
+Rules:
+    FN-3, FN-6, FN-14, FN-17, NUM-2, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test matching_a_function_includes_the_sign_of_a_captured_zero {
+    assert eval held_marks([false, true, _], [7, _, 8], [-0.0]) == [7, 7, 8]
+    assert eval held_marks([false, true, _], [7, _, 8], [0.0]) == [7, _, 8]
+}
+
+fn with_offsets(x: i64, const a: i64, const b: i64) -> i64 =>
+    relay_copy(x, fn(v) => v + a - b)
+
+fn held_offsets(second: bool, x: i64, const a: i64, const b: i64) -> i64 =>
+    endpoint_tick(pick_endpoint(second, with_offsets(x, 2, 1), with_offsets(x, a, b)))
+
+/**
+Changing either capture alone changes the value. Moving both by
+one keeps the value but changes the connection.
+
+Rules:
+    FN-3, FN-6, FN-14, FN-17, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test matching_a_function_includes_each_capture {
+    assert eval held_offsets([false, true, _], [7, _, 8], 3, 1) == [8, 9, 10]
+    assert eval held_offsets([false, true, _], [7, _, 8], 2, 2) == [8, 7, 8]
+    assert eval held_offsets([false, true, _], [7, _, 8], 3, 2) == [8, 8, 9]
+    assert eval held_offsets([false, true, _], [7, _, 8], 2, 1) == [8, _, 9]
+}
+
+fn separate_functions(second: bool, x: i64) -> i64 {
+    let a = skip_function(x, fn(v) => v)
+    let b = skip_function(x, fn(v) => v)
+    return endpoint_tick(pick_endpoint(second, a, b))
+}
+
+/**
+Under FN-24, two separately written anonymous functions differ even
+with identical bodies. The switch repeats 7 while x is quiet.
+
+Rules:
+    FN-3, FN-17, FN-24, TIME-10, END-10
+
+Status:
+    proposed
+*/
+test separate_anonymous_functions_distinguish_calls {
+    assert eval separate_functions([false, true, _], [7, _, 8]) == [7, 7, 8]
+}

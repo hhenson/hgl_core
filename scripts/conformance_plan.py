@@ -93,8 +93,9 @@ def examples(path, text, overloads):
     if "Examples:" not in text:
         return
     module = mapping.module_name(text, path)
-    declarations = mapping.declarations(text, mapping.blank_noncode(text))
-    for start, end, comment in mapping.doc_comments(text):
+    comments = []
+    declarations = mapping.declarations(text, mapping.blank_noncode(text, comments=comments))
+    for start, end, comment in mapping.doc_comments(text, comments):
         indent = None
         number = 0
         qualified = None

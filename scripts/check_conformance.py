@@ -28,23 +28,13 @@ MODULE_SUITES = {
     "conformance.runtime": "runtime",
     "conformance.runtime.realtime": "runtime_realtime",
     "core_conformance": "core_conformance",
-    "core_conformance.business_days_always_less": "core_conformance",
-    "core_conformance.business_days_never_greater": "core_conformance",
-    "core_conformance.cmp_result_always_equal": "core_conformance",
-    "core_conformance.cmp_result_constant_conversion": "core_conformance",
-    "core_conformance.cmp_result_name_conversion": "core_conformance",
-    "core_conformance.cmp_result_ordering": "core_conformance",
     "core_conformance.collection_arithmetic": "core_conformance",
     "core_conformance.tolerance_in_values": "core_conformance",
     "core_conformance.tuple_arithmetic": "core_conformance",
-    "core_conformance.debug_print_format_candidate": "core_conformance",
     "core_conformance.dictionary_get_always_present": "core_conformance",
-    "core_conformance.format_value_candidate_delta_text": "core_conformance",
     "core_conformance.format_value_candidate_text": "core_conformance",
     "core_conformance.keys_always_empty": "core_conformance",
     "core_conformance.logging_names": "core_conformance",
-    "core_conformance.nullable_reduce_never_unequal": "core_conformance",
-    "core_conformance.rolling_always_equal": "core_conformance",
     "core_conformance.remove_does_nothing": "core_conformance",
     "core_conformance.set_has_always_absent": "core_conformance",
     "core_conformance.store_put_does_nothing": "core_conformance",
@@ -210,21 +200,18 @@ def blank_noncode(text, *, mark_string_ends=False, comments=None):
     return "".join(result)
 
 
-def doc_comments(text):
-    """The start, end and content of each documentation comment."""
-    comments = []
-    blank_noncode(text, comments=comments)
+def doc_comments(text, comments):
+    """The start, end and content of each documentation comment of `blank_noncode`'s `comments`."""
     return [(start, end, text[start + 3 : end - 2])
             for kind, start, end in comments if kind == "doc"]
 
 
-def line_comments(text):
+def line_comments(text, comments):
     """The start, end and content of each run of lines that hold only a `#` comment.
 
-    An `expect-error` annotation is in no run.
+    `comments` is the list that `blank_noncode` fills. An `expect-error`
+    annotation is in no run.
     """
-    comments = []
-    blank_noncode(text, comments=comments)
     runs = []
     for kind, start, end in comments:
         line = text.rfind("\n", 0, start) + 1
@@ -393,10 +380,10 @@ def metadata(doc_text):
     return rules, status, None
 
 
-def docs(text, clean, all_declarations):
+def docs(text, clean, all_declarations, comments):
     result = []
-    found = [(*comment, False) for comment in doc_comments(text)]
-    found += [(*comment, True) for comment in line_comments(text)]
+    found = [(*comment, False) for comment in doc_comments(text, comments)]
+    found += [(*comment, True) for comment in line_comments(text, comments)]
     for start, end, content, line_comment in sorted(found):
         rules, status, error = metadata(content)
         if line_comment and not rules and status is None and error is None:
@@ -585,7 +572,8 @@ def read_cases(root, *, sources=None, module_suites=MODULE_SUITES):
             )
             continue
         text = path.read_text(encoding="utf-8")
-        clean = blank_noncode(text)
+        comments = []
+        clean = blank_noncode(text, comments=comments)
         module = module_name(text, relative)
         if sources is not None:
             sources[relative] = (program_root or module, text)
@@ -620,7 +608,7 @@ def read_cases(root, *, sources=None, module_suites=MODULE_SUITES):
         file_owner = module_line_owner(text) if allow_rejected else None
         if file_owner:
             all_declarations.insert(0, file_owner)
-        all_docs = docs(text, clean, all_declarations)
+        all_docs = docs(text, clean, all_declarations, comments)
         by_declaration = {
             doc.declaration.start: doc
             for doc in all_docs

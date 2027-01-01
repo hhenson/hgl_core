@@ -57,9 +57,11 @@ fn bp_observe_alias_pool(value: i64) -> bool {
 }
 
 /**
-A constant pool given the name of another (`const BP_RUN_OTHER: BufferPool =
-BP_RUN_FEEDS`) refers to the same pool in each run; both names pass to a
-`const fn` and report non-negative counts.
+A constant pool can be read through a second name (`const BP_RUN_OTHER:
+BufferPool = BP_RUN_FEEDS`): both names pass to a `const fn` and report
+non-negative counts. This does not show that both name one pool, which
+ordinary HGL cannot compare (TIME-13). The hgraph target's native test of
+`demo.pools` covers identity (hgl-compiler#2825).
 
 Rules:
     CAP-9, TIME-13, UNIT-13
@@ -67,7 +69,7 @@ Rules:
 Status:
     agreed
 */
-test alias_constant_pool_is_same_pool_as_original {
+test both_names_of_a_constant_pool_report_non_negative_counts {
     assert eval bp_observe_alias_pool(value: [1, _, 2]) == [true, _, true]
 }
 
