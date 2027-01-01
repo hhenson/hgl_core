@@ -1,0 +1,44 @@
+module core_conformance.remove_does_nothing
+
+/**
+A program's `remove` of a `set<date>` and of a `dict<date, i64>` that takes
+nothing out does not change `-` or `-=` of those two: core subtracts there
+without `remove`, in value code and lifted. The candidates are declared inside
+this test in its own module so TST-1 isolates them from the rest of
+`core_conformance`.
+
+A set less a member, which COLL-9 proposes, is among them.
+
+Rules:
+    COLL-9, COLL-10, CORE-11, TST-1
+
+Status:
+    proposed
+*/
+test remove_does_nothing_does_not_affect_differences {
+    impl const fn remove(var values: set<date>, key: date) { }
+    impl const fn remove(var values: dict<date, i64>, key: date) { }
+
+    fn days_less(days: set<date>, closed: set<date>) -> set<date> => days - closed
+
+    let days: set<date> = {@2026-12-24, @2026-12-25}
+    let closed: set<date> = {@2026-12-25,}
+    let open: set<date> = {@2026-12-24,}
+    var untouched = days
+    remove(untouched, @2026-12-25)
+    assert untouched == days
+    assert days - closed == open
+    assert days - @2026-12-25 == open
+    var rest = days
+    rest -= closed
+    assert rest == open
+    assert eval days_less(days: [days], closed: [closed]) == [open]
+
+    let counts: dict<date, i64> = {@2026-12-24: 1, @2026-12-25: 2}
+    let dropped: dict<date, i64> = {@2026-12-25: 7}
+    let kept: dict<date, i64> = {@2026-12-24: 1}
+    var all_counts = counts
+    remove(all_counts, @2026-12-25)
+    assert all_counts == counts
+    assert counts - dropped == kept
+}
