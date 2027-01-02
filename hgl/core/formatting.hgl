@@ -7,10 +7,12 @@ const fn _at_least_one(count: i64) -> result<i64, error> {
     return ok(count)
 }
 
-# The one list of the types that the graph candidates of `format` and
-# `debug_print` take. They require this operator and never call it.
-operator graph_formatted<T>(value: T) -> bool
-impl const fn graph_formatted<T>(value: T) -> bool
+# Named only in `requires`: the payload types that the graph and trigger
+# candidates of `format` and of `debug_print` take. One list serves both, so
+# that `debug_print` takes what `format` takes (DBG-9).
+operator graph_format_input<T>(value: T) -> bool
+
+impl const fn graph_format_input<T>(value: T) -> bool
     requires T in {i64, f64, bool, str, duration, i64?, f64?, bool?, str?, duration?} => true
 
 # The public candidates of `format` and `debug_print` constrain the payload
@@ -129,8 +131,8 @@ impl fn format<...As, ...Ks>{
     const ticked: str = "*",
     const sample: i64 = 1,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str
-    requires each k in arg_keys(As) { graph_formatted(As[k]) -> bool }
-          && each k in arg_keys(Ks) { graph_formatted(Ks[k]) -> bool }
+    requires each k in arg_keys(As) { graph_format_input(As[k]) -> bool }
+          && each k in arg_keys(Ks) { graph_format_input(Ks[k]) -> bool }
           && (any k in arg_keys(As) { k == k } || any k in arg_keys(Ks) { k == k })
 {
     return _format_on_inputs{
@@ -267,8 +269,8 @@ impl fn format<...As, ...Ks>{
     const ticked: str = "*",
     const sample: i64 = 1,
 }(const fmt_str: str, args: ...As, kwargs: ...{Ks}) -> str
-    requires each k in arg_keys(As) { graph_formatted(As[k]) -> bool }
-          && each k in arg_keys(Ks) { graph_formatted(Ks[k]) -> bool }
+    requires each k in arg_keys(As) { graph_format_input(As[k]) -> bool }
+          && each k in arg_keys(Ks) { graph_format_input(Ks[k]) -> bool }
 {
     return _format_on_trigger{
         trigger: trigger,
