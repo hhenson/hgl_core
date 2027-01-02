@@ -62,13 +62,12 @@ fn observe_set(step: i64) -> bool => set_wake(set_churn(step))
 
 /**
 A first empty set publication is valid, and once valid, unchanged membership stays silent in both orders.
-The test uses the proposed set delta profile.
 
 Rules:
     TIME-7
 
 Status:
-    proposed
+    agreed
 */
 test set_cancellation_is_silent_after_validity {
     assert eval set_churn(step: [2, 2]) == [{,}, _]
@@ -148,13 +147,12 @@ fn observe_nested_set_restore(step: i64) -> bool => nested_set_wake(nested_set_w
 /**
 Restoring a removed key reports the child's gains and losses in one update.
 Restoring it again with the same set leaves the reader asleep.
-The test uses the proposed set delta profile.
 
 Rules:
     TIME-7, END-3, END-5
 
 Status:
-    proposed
+    agreed
 */
 test nested_withdraw_and_restore_resets_child_members {
     assert eval nested_set_withdraw_restore(step: [1, 2, 3]) == [
@@ -226,13 +224,12 @@ fn see_whole_set(step: i64) -> bool => set_wake(whole_set_assignment(step))
 
 /**
 A whole set assignment restores the original membership before a later write.
-The test uses the proposed set delta profile.
 
 Rules:
     TIME-7, END-5
 
 Status:
-    proposed
+    agreed
 */
 test whole_set_assignment_restores_membership_before_a_later_write {
     assert eval whole_set_assignment(step: [1, 2, 3]) == [
@@ -255,13 +252,12 @@ fn replace_nested_members(step: i64) -> dict<i64, set<i64>> {
 /**
 A whole replacement of a nested collection discards the staged withdrawal, and a later delta applies to the replacement.
 Omitted original keys are still removed, and a new empty child becomes valid.
-The test uses the proposed set delta profile.
 
 Rules:
     TIME-7
 
 Status:
-    proposed
+    agreed
 */
 test whole_nested_assignment_and_later_delta_apply_in_order {
     assert eval replace_nested_members(step: [1, 2]) == [
@@ -360,14 +356,13 @@ fn observe_reverse_set_churn(step: i64) -> bool => set_wake(reverse_set_churn(st
 /**
 Adding and removing an absent key or member in one evaluation of a valid collection gives no tick.
 Nothing is modified, no reader wakes and nothing is traced. The writes are in
-two handlers, in a loop and in reverse order, for a dictionary and a set. The
-test uses the proposed set delta profile.
+two handlers, in a loop and in reverse order, for a dictionary and a set.
 
 Rules:
     TIME-7, END-5
 
 Status:
-    proposed
+    agreed
 */
 test unchanged_evaluations_do_not_tick {
     assert eval two_handler_churn(step: [1, 2]) == [{5: 1}, _]

@@ -1,7 +1,5 @@
 module conformance.runtime part set_endpoints
 
-# END-5 is agreed. Set delta syntax and publication semantics are proposed.
-
 fn change_members(command: i64) -> set<i64> {
     inject out
     when {
@@ -20,13 +18,13 @@ fn observe_set_updates(command: i64) -> set<i64> =>
 
 /**
 Two writes in one evaluation yield one net set delta downstream.
-Adding and removing 2 cancels within the second cycle under the proposed set delta profile.
+Adding and removing 2 cancels within the second cycle.
 
 Rules:
     END-5, TIME-2
 
 Status:
-    proposed
+    agreed
 */
 test set_writes_coalesce {
     assert eval observe_set_updates(command: [1, 2]) == [

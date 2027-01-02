@@ -1,7 +1,6 @@
 # Scalar temporal endpoint observations
 
-Status: END-1 through END-11 are agreed. `hgl/` still declares
-`invalidate` with a plain endpoint (hgl_core#1007).
+Status: END-1 through END-11 are agreed.
 
 ## Scope and API
 
@@ -568,8 +567,8 @@ Without the sink, an unused charge is wired out.
   [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/invalidation.hgl)
   and the
   [hook cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/endpoint_hooks.hgl)
-  check the four rejections. The pinned compiler does not take the `var`
-  mark yet (hgl_core#1007) and gives `endpoint.argument` for an input.
+  check the four rejections. The pinned compiler still gives
+  `endpoint.argument` for an input despite the `var` mark (hgl_core#1096).
   `scripts/compiler_exceptions.json` records that, apart from the cases.
 
 ## Publication and silence

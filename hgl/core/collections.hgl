@@ -156,7 +156,7 @@ Whether a collection holds a value: `in_(x, c)`, the call that `x in c` is.
 | `entry` | `values` | True where |
 | --- | --- | --- |
 | `T` | `list<T>` or `list<T, N>` | An entry of the list equals `entry` by `==` |
-| `T` | `list<T?>` or `list<T?, N>` | An entry of the list equals `entry` by the `==` of two `T?`: a null does not, unless the program's own `compare_` of two `T?` says so |
+| `T`, which takes no null | `list<T?>` or `list<T?, N>` | An entry of the list equals `entry` by the `==` of two `T?`: a null does not, unless the program's own `compare_` of two `T?` says so |
 | `T` | `set<T>` | `entry` is a member of the set |
 | `K` | `dict<K, V>` | The dictionary has `entry` as a key, whatever value it holds |
 | `tuple<K, V>` | `dict<K, V>` | The dictionary has the first item of the tuple as a key, and the value of that key equals the second item by `==` |
