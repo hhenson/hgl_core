@@ -88,8 +88,8 @@ lists whose sizes can change, they may run at the same time.
 
 In value code it maps ordinary collections by the same forms, and `f` is a value
 function that gives a result. A split argument that lacks a key or a position
-gives null to a parameter of `T?`, one with a default included, and fails the
-call at any other.
+gives null to a parameter of `T?`, one with a default included. Proposed
+(MAP-11): at any other it fails the call.
 
 Type Args:
     R: The child's result type.

@@ -701,17 +701,33 @@ struct IdentityPrices {
     prices: list<f64>
 }
 
-# Core does not add a struct field by field under `.identity` yet
-# (hgl_core#747) and asks this candidate. It adds the one field as OPS-9 does,
-# so the expected trace is the rule's with either.
-impl const fn add_(lhs: IdentityPrices, rhs: IdentityPrices) -> IdentityPrices =>
-    IdentityPrices(prices: lhs.prices + rhs.prices)
+# OPS-9 adds a struct field by field and never asks this candidate, which
+# drops the right operand.
+impl const fn add_(lhs: IdentityPrices, rhs: IdentityPrices) -> IdentityPrices => lhs
 
 const fn first_and_last(prices: list<f64>) -> f64 =>
     10.0 * prices[0] + prices[len(prices) - 1]
 
+/**
+Identity addition joins the list field of two structs, also where one list
+has a gap: `[1.0]` with 5.0, a gap and 3.0. Ten times the first entry and the
+last one give 13.0. The struct's own plain `+` would give 11.0.
+
+Core does not add a struct field by field under `.identity` yet
+(hgl_core#747): it asks that `+`.
+
+Examples:
+    ~~~hgl no-run
+    assert eval prices_sum(
+        lhs: [IdentityPrices(prices: [1.0]), _],
+        rhs: [_, delta<IdentityPrices>(prices: delta<list<f64>>(updated: {0: 5.0, 2: 3.0}))]) ==
+        [11.0, 13.0]
+    ~~~
+
+Agreed (OPS-9, COLL-8, TIME-1).
+*/
 fn prices_sum(lhs: IdentityPrices, rhs: IdentityPrices) -> f64 {
-    let combined = identity_sum(lhs, rhs)
+    let combined = lhs +{invalid: .identity} rhs
     return first_and_last(combined.prices)
 }
 
@@ -724,9 +740,9 @@ fn list_prices_sum(lhs: list<f64>, rhs: list<f64>) -> f64 {
 A gap in a growing list of `f64` reads as NaN, so identity addition takes the
 list, and a struct that holds it, as an operand with a value.
 
-The operand with a gap goes first in the list sum. In the struct sum it goes
-last: `[1.0]` is joined with 5.0, a gap and 3.0. Ten times the first entry and
-the last one give 13.0.
+The operand with a gap goes first in the list sum. The struct that holds one
+is the only operand with a value, so it is the sum: ten times its first entry
+and its last one give 53.0.
 
 Rules:
     OPS-9, COLL-8, TIME-1
@@ -739,9 +755,8 @@ test identity_arithmetic_reads_a_gap_in_a_list_of_floats {
         lhs: [[1.0], _],
         rhs: [_, delta<list<f64>>(updated: {0: 5.0, 2: 3.0})]) == [1.0, 5.0]
     assert eval prices_sum(
-        lhs: [IdentityPrices(prices: [1.0]), _],
-        rhs: [_, delta<IdentityPrices>(prices: delta<list<f64>>(updated: {0: 5.0, 2: 3.0}))]) ==
-        [11.0, 13.0]
+        lhs: [_],
+        rhs: [delta<IdentityPrices>(prices: delta<list<f64>>(updated: {0: 5.0, 2: 3.0}))]) == [53.0]
 }
 
 /**

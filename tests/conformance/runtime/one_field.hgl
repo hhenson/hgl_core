@@ -60,7 +60,8 @@ test replay_keeps_two_nodes_and_two_failure_times {
 /**
 Two calls of one declaration take different inputs and fail at the
 same time. Record their errors in separate cycles and replay both
-together. Only the original node differs.
+together. Only the original node differs. Each replayed time is that of
+the first run, which starts at `opening`.
 
 Rules:
     ERR-4, ERR-7, ERR-8, TST-16, CEVAL-1, CEVAL-2
@@ -69,8 +70,11 @@ Status:
     agreed
 */
 test replay_keeps_two_nodes_failing_at_one_time {
-    let pair = eval two_errors([false, true], [1, _], [2, _])
+    let opening = @2026-01-05T09:30:00Z
+    let pair = eval{start: opening} two_errors([false, true], [1, _], [2, _])
     assert eval changed_context([event_at(pair, 0)], [event_at(pair, 1)]) == ["node"]
+    assert eval failure_time([event_at(pair, 0)]) == [opening]
+    assert eval failure_time([event_at(pair, 1)]) == [opening]
 }
 
 /**
