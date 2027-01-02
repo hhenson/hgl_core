@@ -22,7 +22,7 @@ source is `hgl/`.
 | `collection_work` | Growing collections over 64 steps. `scripts/check_collection_work.py` counts visits and key writes in a temporary copy of core. |
 | `struct_order` | Inherited fields, generic and empty structs, list and unordered fields, and program-defined comparisons in collections |
 | `collection_order` | `<=>` and the comparisons OPS-12 derives from it for lists of any size, tuples, concrete structs, sets and dictionaries: written operands, NaN, parts with an order of their own, dictionary values that count by `==`, parts with no order, and lifted |
-| `identity_arithmetic` | Addition and subtraction under the identity policy, overflow when negating the minimum `i64`, null operands, `atomic` operands, ordinary lifting and generic candidates |
+| `identity_arithmetic` | Addition and subtraction under the identity policy, overflow when negating the minimum `i64`, null operands, `atomic` operands, ordinary lifting and generic candidates. The compiler checks the graph that adds two structs with a list field. It neither checks nor runs its `no-run` trace (hgl_core#747). |
 | `lists` | Append, extend, independence of an earlier list value, and an index outside a list |
 | `slices` | `slice` of a `str`, a `bytes`, a list and a program's type: against Python's slices, ends and steps at the limits of an `i64`, a step of 0, each `closed`, joined `bytes`, and what the lifted call waits for and publishes |
 | `collection_operations` | `len` of lists, fixed lists, sets, dictionaries, `str` and `bytes`, `has` of dictionaries and sets, `remove` on places and node `state`, and lifted `has` and `len` |
@@ -52,7 +52,7 @@ source is `hgl/`.
 | `tenors` | Tenor arithmetic, text, calendar extension and rolling rules |
 | `month_ends` | `end_of_month` of a date and of both types with a time in it, both ends of the range, and lifted |
 | `weekdays` | `day_of_week` of a date and of the three types with a time in it, the numbers of `DayOfWeek`, lifted, and for a program's type |
-| `format_value_candidate_text` | Isolated module (`core_conformance.format_value_candidate_text`) checking collection text and value diagnostics with a competing `format` candidate for a `Marked` argument containing a program-owned type |
+| `format_value_candidate_text` | Isolated module (`core_conformance.format_value_candidate_text`) checking collection text, delta text and value diagnostics with competing `format` candidates for a program-owned type: one for a `Marked` argument that contains it and one for its delta |
 | `dictionary_get_always_present` | Isolated module (`core_conformance.dictionary_get_always_present`) checking a dictionary's read with a fallback with a test-scoped two-argument `get(dict<BookKey, i64>, BookKey)` giving 99 for every key |
 | `keys_always_empty` | Isolated module (`core_conformance.keys_always_empty`) checking `make_set_`, by name and lifted, with a test-scoped `keys(dict<Quote, bool>)` giving the empty set |
 | `set_has_always_absent` | Isolated module (`core_conformance.set_has_always_absent`) checking `in_` of a set, by name and lifted, with a test-scoped `has(set<TradingDay>, TradingDay)` returning false |

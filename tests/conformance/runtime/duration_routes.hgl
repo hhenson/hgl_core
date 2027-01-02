@@ -25,6 +25,8 @@ fn inspect_bids(
     original: rolling_window<i64, 1us, 0s>,
 ) -> list<i64, 4> {
     when modified(final_book) && valid([]) {
+        # The guard hides a wake by another input, so ask for the subscriptions.
+        if is_active(branch) || is_active(original) { return [-1000, -1000, -1000, -1000] }
         var bids = 0
         if all_valid(final_book) { bids = pack_bids(final_book) }
         if !valid(final_book) { bids = -100 }
@@ -46,14 +48,14 @@ fn route_bids(price: i64, side: bool, via: bool) -> list<i64, 4> {
 /**
 A change of side samples the bids as 7 expires.
 Only the final book can wake the reader. The other two inputs are
-passive. The first three columns describe the final book, the branch
-and the original window. Tens give a departure and units an arrival.
+passive, and a row of -1000 says that one is not. The first three columns
+describe the final book, the branch and the original window. Tens give a departure and units an arrival.
 Zero means a sample and -1 means no tick. The last column gives the
 held bids in order, zero for a valid empty window. Following the branch
 hides the departure. Bypassing it keeps the departure.
 
 Rules:
-    CTRL-2, CTRL-13, TYPE-11, TIME-3, TIME-9, ERR-14, END-9
+    CTRL-2, CTRL-13, TYPE-11, TIME-3, TIME-9, ERR-14, END-5, END-9
 
 Status:
     agreed

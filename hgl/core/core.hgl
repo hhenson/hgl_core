@@ -3833,11 +3833,14 @@ export operator convert<T, V, O>(value: V) -> O
 /**
 Whether both of two bools are true: the operator that `a && b` selects.
 
-The operands are bools: a number or a text has no truth value, and
-`1 && true` is rejected where it is written. Written `a && b`, in value
-and runtime contexts the left operand is evaluated first and the right
-only where the left is true, so `items != [] && items[0] > 0` reads no
-element of an empty list. Called by name, `and_(a, b)` evaluates both
+Core's candidate takes two bools and no options: a number or a text has no
+truth value, and `1 && true` is rejected where it is written. Written
+`a && b`, in value and runtime contexts the left operand is evaluated first
+and the right only where the left is true, so `items != [] && items[0] > 0`
+reads no element of an empty list. A link with a configuration,
+`a &&{option: value} b`, takes two bools too, evaluates both and joins no
+chain. Only core can declare an option for it, and declares none, so no
+such link has a candidate. Called by name, `and_(a, b)` evaluates both
 arguments, once each, in written order, as any call does: it
 short-circuits nothing. Where a graph gives it connections, both are
 inputs and both must be valid. A chain of three or more joined by `&&`
@@ -3845,8 +3848,8 @@ alone without intervening parentheses is `all_`.
 
 Args:
     lhs: The left operand.
-    rhs: The right operand: under `&&`, evaluated only where `lhs` is
-        true.
+    rhs: The right operand: under `&&` without a configuration, evaluated
+        only where `lhs` is true.
 
 Returns:
     True where both are true.
@@ -3874,17 +3877,20 @@ Examples:
     ~~~
 
 Rules:
-    OPS-5, EXPR-2, EXPR-6, EXPR-13, FN-6, FN-11
+    OPS-5, EXPR-2, EXPR-6, EXPR-13, EXPR-20, FN-6, FN-11
 */
 export operator and_(lhs: bool, rhs: bool) -> bool
 
 /**
 Whether either of two bools is true: the operator that `a || b` selects.
 
-The operands are bools, as for `and_`. Written `a || b`, in value and
-runtime contexts the left operand is evaluated first and the right only
-where the left is false, so `items == [] || items[0] > 0` reads no
-element of an empty list. Called by name, `or_(a, b)` evaluates both
+Core's candidate takes two bools and no options, as for `and_`. Written
+`a || b`, in value and runtime contexts the left operand is evaluated first
+and the right only where the left is false, so `items == [] || items[0] > 0`
+reads no element of an empty list. A link with a configuration,
+`a ||{option: value} b`, takes two bools too, evaluates both and joins no
+chain. Only core can declare an option for it, and declares none, so no
+such link has a candidate. Called by name, `or_(a, b)` evaluates both
 arguments, once each, in written order, as any call does: it
 short-circuits nothing. Where a graph gives it connections, both are
 inputs and both must be valid. A chain of three or more joined by `||`
@@ -3892,8 +3898,8 @@ alone without intervening parentheses is `any_`.
 
 Args:
     lhs: The left operand.
-    rhs: The right operand: under `||`, evaluated only where `lhs` is
-        false.
+    rhs: The right operand: under `||` without a configuration, evaluated
+        only where `lhs` is false.
 
 Returns:
     True where either is true.
@@ -3921,7 +3927,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-5, EXPR-2, EXPR-6, EXPR-13, FN-6, FN-11
+    OPS-5, EXPR-2, EXPR-6, EXPR-13, EXPR-20, FN-6, FN-11
 */
 export operator or_(lhs: bool, rhs: bool) -> bool
 

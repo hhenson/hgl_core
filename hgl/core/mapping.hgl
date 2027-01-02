@@ -159,12 +159,13 @@ Examples:
     ~~~
 
     A set alone is the key set. Here a book has a price for each name that
-    is wanted, and drops it when the name leaves. The hgraph target does not
-    yet write a map over a set in a graph.
+    is wanted, and drops it when the name leaves.
 
-    ~~~hgl no-run
-    subscribe price(id: str) -> f64
+    ~~~hgl
+    fn price(id: str) -> f64 { when { return convert<f64>(len(id)) } }
     fn book(wanted: set<str>) -> dict<str, f64> => map(price, wanted)
+    assert eval book(wanted: [{"west", "east"}, {"west",}]) ==
+        [{"west": 4.0, "east": 4.0}, delta<dict<str, f64>>(removed: {"east",})]
     ~~~
 
     A function that takes a member as nullable is given null at a

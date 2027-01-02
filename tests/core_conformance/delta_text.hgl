@@ -60,9 +60,6 @@ test delta_dictionary_constructor_text {
 
 struct DeltaTextEntry { number: i64 }
 impl const fn convert(value: delta<DeltaTextEntry>) -> str => format("entry {}", value.number)
-impl const fn format<...Ks>(
-    const fmt_str: str, args: ...delta<DeltaTextEntry>{1}, kwargs: ...{Ks},
-) -> str => "redirected"
 enum DeltaTextSide { left, right }
 
 /**
@@ -82,23 +79,6 @@ test delta_nested_and_custom_text {
     assert convert<str>(mapped) == "delta<dict<str, list<i64>>>(updated: {\"x\": delta<list<i64>>(size_modified: 0)})"
     let custom = delta<list<DeltaTextEntry>>(updated: {0: delta<DeltaTextEntry>(number: 4)})
     assert convert<str>(custom) == "delta<list<DeltaTextEntry>>(updated: {0: entry 4})"
-}
-
-/**
-A program's format candidate for its own member delta is selected directly.
-Collection delta rendering still uses the member's text conversion.
-
-Rules:
-    FMT-5, TYPE-16, CORE-11
-
-Status:
-    proposed
-*/
-test delta_text_uses_conversion_with_an_eligible_format_candidate {
-    let entry = delta<DeltaTextEntry>(number: 4)
-    assert format("{}", entry) == "redirected"
-    let changes = delta<list<DeltaTextEntry>>(updated: {0: entry})
-    assert convert<str>(changes) == "delta<list<DeltaTextEntry>>(updated: {0: entry 4})"
 }
 
 /**

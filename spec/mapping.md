@@ -11,8 +11,7 @@ The temporal candidates for nullable combiners over growing lists await
 hgl-compiler#3672. In a graph a lifted value candidate reads the growing
 list whole (FN-12). A gap in a list of `i64` fails the read and one in
 a list of `f64` gives NaN instead of the null RED-2 calls for.
-The other candidates declare native implementation obligations. The hgraph
-target writes no `map` over a set in a graph yet (hgl-compiler#3895). `hgl/`
+The other candidates declare native implementation obligations. `hgl/`
 declares `keys`, and not yet `union`, `intersection` or `difference`. The
 properties of `add_` and `mul_` are declared under RED-7. The fixed-size
 bodies follow RED-2 for invalid positions and nullable combiners, but that
