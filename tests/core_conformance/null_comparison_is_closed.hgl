@@ -15,7 +15,6 @@ impl const fn compare_(lhs: NullClosedEquivalent?, rhs: NullClosedEquivalent?) -
 impl const fn compare_(lhs: dict<NullClosedEquivalent, bool>?, rhs: dict<NullClosedEquivalent, bool>?) -> CmpResult =>
     .equivalent
 impl const fn convert(value: NullClosedEquivalent) -> str => convert<str>(value.id)
-impl const fn convert(value: delta<NullClosedEquivalent>) -> str => convert<str>(value.id)
 impl const fn add_(lhs: NullClosedEquivalent, rhs: NullClosedEquivalent) -> NullClosedEquivalent =>
     NullClosedEquivalent(id: lhs.id + rhs.id)
 
@@ -117,8 +116,9 @@ test live_reduce_ignores_custom_nullable_zero_comparison {
 }
 
 /**
-Nullable delta text asks presence, not the nullable type's own comparison,
-which calls null and a present value equivalent here.
+The text of the delta of an atomic that holds a nullable asks presence of the
+nullable it published, not that type's own comparison, which calls null and a
+present value equivalent here.
 
 Rules:
     CORE-11, OPS-12, FMT-5, TYPE-16, GEN-43
@@ -126,10 +126,10 @@ Rules:
 Status:
     proposed
 */
-test nullable_delta_text_ignores_custom_comparison {
-    assert convert<str>(delta<NullClosedEquivalent?>(value: delta<NullClosedEquivalent>(id: 0))) ==
-        "delta<NullClosedEquivalent?>(value: 0)"
-    assert convert<str>(delta<NullClosedEquivalent?>()) == "delta<NullClosedEquivalent?>()"
+test atomic_nullable_delta_text_ignores_custom_comparison {
+    assert convert<str>(delta<atomic<NullClosedEquivalent?>>(value: NullClosedEquivalent(id: 0))) ==
+        "delta<atomic<NullClosedEquivalent?>>(value: 0)"
+    assert convert<str>(delta<atomic<NullClosedEquivalent?>>()) == "delta<atomic<NullClosedEquivalent?>>()"
 }
 
 const fn null_closed_either(first: i64?, second: i64?) -> i64 {
