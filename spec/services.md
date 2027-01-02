@@ -185,7 +185,8 @@ flowchart LR
      arrival may stand for several that were offered (CSVC-20, items
      5 and 6). An arrival that an HGL adaptor makes is the delta of
      its tick, or the removals of a loss that is no tick (the
-     language's SVC-16e), and collapses with none (CSVC-12). A take merges
+     language's SVC-16e), with the sizes of lists that CSVC-20, item 2,
+     gives, and collapses with none (CSVC-12). A take merges
      nothing. Under `conflate` the arrivals merge as they are made.
      The take resolves the pending composition (CSVC-11).
      The plain call takes one arrival in a
@@ -656,6 +657,8 @@ owner's.
      serves the channel: an HGL adaptor's arrival is the delta of its
      tick, or the removals of a loss that is no tick (CSVC-20, items 2
      and 4; the language's SVC-16e), and brings no whole value again.
+     The sizes of lists in it count from the arrivals made before it,
+     and a child that starts again changes nothing in that.
      `burst`
      publishes its list there, an atomic, and keeps no value of the
      result type before the child starts again or after (CSVC-3, item
@@ -694,13 +697,47 @@ owner's.
      It makes one too in a cycle in which what it assigns goes from
      valid to not valid and held a part, though that loss is no tick
      (TIME-7, the language's SVC-16e). The delta names as removed each
-     key, member, field or position that was held, and for a list the
-     new size where the size changed. It is held, taken, given to
+     key, member, field or position that was held, and has the size of a
+     list as said below. It is held, taken, given to
      `burst` and merged under `conflate` as any other arrival of an
      HGL adaptor (CSVC-3, CSVC-11, CSVC-12). What publishes whole, as
      a scalar or an `atomic<V>`, has no part to remove, and its loss
      makes none. Nor does a loss in an instance that no call names
      (CSVC-39).
+
+     Each arrival that an HGL adaptor makes gives the size of a
+     `list<V>` that it sets or changes where that differs from the size
+     that the earlier arrivals leave, and nowhere else. That excepts
+     END-5, by which a delta gives a size that changed in its cycle. A
+     list that is not valid can change its size with no tick, so with
+     no arrival (TIME-7), and the next one that sets the list then gives
+     the size. So does one that sets a list which the other end has
+     dropped, though the list's own size never moved. Where the sizes
+     agree `size_modified` is null, also where the tick itself brought
+     the size back.
+
+     The earlier arrivals are all that the adaptor has made, taken or
+     not. The size that they leave counts from zero where none gave the
+     list, and again after one that names as removed a key, a field or a
+     position that holds the list. One that removes the list's own
+     positions and gives no size leaves the size as it was; one that
+     gives a size leaves that size, also where it is the arrival of a
+     loss. Let a list of two positions have a value at position 1 alone.
+     Shortened to one position it stops being valid, and the arrival is
+     `delta<list<i64>>(removed: {1,}, size_modified: 1)`, which leaves
+     one position. Where the list is now shorter than the size left
+     before, `removed` names the positions dropped from it, as for any
+     shrink (END-3). All this holds for a list at any depth of what is
+     assigned. Where these rules call an arrival the delta of its tick,
+     it is that delta with these sizes. A native adaptor's arrival has no
+     size added or taken away: it says what was offered.
+
+     Nothing else has this gap. A fixed list keeps its size. A struct
+     and a tuple have only their parts, and a set has nothing while it
+     is not valid. A dictionary can gain or lose a key whose entry holds
+     no value, and no delta names that key, the dictionary valid or not:
+     the other end has the entry from when it holds a value. Whatever
+     becomes valid in any of them is named in that cycle.
   3. A tick of the argument that item 1 does not send sends nothing,
      a tick while the call is not live among them. It is no failure, and nothing
      waits on its account: the next tick that leaves the argument
@@ -727,7 +764,8 @@ owner's.
 
      An arrival that an HGL adaptor makes (item 2) is the delta of
      its tick, as the language's TIME-7 has that tick, or the removals
-     of a loss that is no tick (the language's SVC-16e). So its
+     of a loss that is no tick (the language's SVC-16e), with the sizes
+     of lists that item 2 gives. So its
      removals cross, that of the last valid part included. A dictionary that gains `"a"` in one cycle and
      `"b"` in a later one makes two arrivals, each of which sets its
      key. One that is published whole as `{"a": 1}` and then as
@@ -1851,6 +1889,40 @@ after. The second leaves its `Pair` not valid, and is no tick.
 
 Where the call becomes live with the three pending, `burst(wire())`
 gives one list of those three deltas, in that order.
+
+Expected observation (CSVC-20, item 2; CSVC-3), for
+`channel wire() -> list<f64>`, which an HGL adaptor serves. Each row is
+one cycle of the adaptor.
+
+| The adaptor's list | The arrival | The result of `wire()` once it has taken it |
+| --- | --- | --- |
+| Published as `[1.0, 2.0]` | `delta<list<f64>>(updated: {0: 1.0, 1: 2.0}, size_modified: 2)` | `[1.0, 2.0]` |
+| Loses both values | `delta<list<f64>>(removed: {0, 1})` | Not valid, with two positions |
+| Shortened to one position | None: the list stays not valid | As it was |
+| Position 0 set to 9.0 | `delta<list<f64>>(updated: {0: 9.0}, removed: {1,}, size_modified: 1)` | `[9.0]` |
+
+The list's size did not change in the last cycle. The arrival gives it
+since the earlier arrivals leave two positions. Were the third cycle left
+out, the last arrival would be `delta<list<f64>>(updated: {0: 9.0})`,
+and the result would keep a second position with no value.
+
+For `channel wire() -> dict<str, list<i64>>`, served by an HGL adaptor,
+`"b"` is valid throughout and the size of the list at `"a"` never
+changes.
+
+| The adaptor's `"a"` | What the arrival says of `"a"` | `"a"` in the result of `wire()` |
+| --- | --- | --- |
+| Published as `[10, 20]` | `updated: {"a": delta<list<i64>>(updated: {0: 10, 1: 20}, size_modified: 2)}` | `[10, 20]` |
+| Loses both values | `removed: {"a",}` | No entry |
+| Position 0 set to 7 | `updated: {"a": delta<list<i64>>(updated: {0: 7}, size_modified: 2)}` | Two positions, 7 and one with no value |
+
+The second arrival drops the key, so the size counts from zero. A list in
+a field of a struct that stays valid is given in the same way.
+
+Conformance is planned for the `Pair` and for the list alone, each under
+the plain call and under `burst` (hgl_core#1081), and for the list in a
+dictionary and in a struct (hgl_core#1085): the compiler does not give
+these arrivals yet.
 
 ### Fed-back keys and requests
 
