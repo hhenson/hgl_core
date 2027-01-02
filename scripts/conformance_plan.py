@@ -14,6 +14,45 @@ CPP = "conformance-cpp"
 CORE = "core-conformance-cpp"
 STEPS = (REJECT, CPP, CORE)
 HGRAPH = Path("tests/hgraph")
+# EXPR-18 to EXPR-20: an operator token calls its identity without naming it.
+# A default compound assignment is the plain operator. `-`, `in`, `[`, `.` and
+# `{` need context, which `sign_calls` reads.
+OPERATORS = {
+    "+": ("add_",), "*": ("mul_",), "/": ("div_",), "//": ("floordiv_",), "%": ("mod_",),
+    "+=": ("iadd_", "add_"), "-=": ("isub_", "sub_"), "*=": ("imul_", "mul_"),
+    "/=": ("idiv_", "div_"), "//=": ("ifloordiv_", "floordiv_"), "%=": ("imod_", "mod_"),
+    "==": ("eq_",), "!=": ("ne_",), "<": ("lt_",), "<=": ("le_",), ">": ("gt_",), ">=": ("ge_",),
+    "<=>": ("compare_",), "&&": ("and_", "all_"), "||": ("or_", "any_"), "!": ("not_",),
+}
+# Longest first. `..<` is a range and no comparison.
+OPERATOR = re.compile(r"\.\.<|" + "|".join(map(re.escape, sorted(OPERATORS, key=len, reverse=True))))
+# The tokens that `open_generics` reads. `>=` is one token and closes nothing (GEN-14c).
+BRACKET = re.compile(r"\.\.<|<=>|<=|>=|[][(){}<>]")
+# The names that take generic arguments (GEN-14): types of the language, and declarations.
+GENERIC_TYPES = frozenset(("atomic", "delta", "dict", "endpoint", "list", "properties", "result",
+                           "rolling_window", "set", "tuple"))
+GENERIC = re.compile(r"\b(?:fn|struct|operator|type|feed|subscribe|request|publish|channel|adaptor)"
+                     r"\s+([A-Za-z_]\w*)<")
+# A name that stands alone, as where it is bound or read as a value. An application,
+# a call and a configuration touch their bracket.
+BARE = re.compile(r"(?<![\w.])(?<!::)[A-Za-z_]\w*(?![\w<({]|\s*::)")
+# A name that a `<` touches, with its import alias. What follows the dot of a member is
+# none, and `...` is no such dot.
+OWN_NAME = re.compile(r"(?:(?<![\w.])|(?<=\.\.\.))(?:[A-Za-z_]\w*\s*::\s*)?[A-Za-z_]\w*(?=<)")
+# UNIT-2: a selective import, or one under an alias.
+IMPORT = re.compile(r"(?m)^[ \t]*use\s+(\w+(?:\s*\.\s*\w+)*)\s*(?:::\s*\{([^}]*)\}|\bas\s+(\w+))")
+# The `{1:*}` of `...Ts{1:*}`, whose `*` is no operator.
+CARDINALITY = re.compile(r"(?<=[\w>])\{\s*(?:\d+|\d+\s*:\s*\w+|\w+\s*:\s*\*)\s*\}")
+# What stands before a `:` in a block, and never in a dictionary's key: the word
+# of a declaration, or a line break where one statement ends and another begins.
+STATEMENT = re.compile(
+    r"^(?:let|var|const|state|cache)\b"
+    r"|(?:[)\]}?]|(?<!\w)(?!(?:in|is|as|if|else)\b)\w+)[ \t]*\n\s*(?!(?:in|is|as|else)\b)[\w(\[!{]")
+# LEX-10: `in` and `case` may also be names, and the others are reserved.
+BEFORE_EXPRESSION = re.compile(
+    r"(?<![\w.])(?:(in|case)|return|if|else|switch|when|while|yield|assert|eval|run)\s*$")
+ASSIGNMENT = re.compile(r"(?<![=!<>])(?://|[-+*/%])?=(?!=)")
+MEMBER = re.compile(r"[\w)\]}?](?:\s*\n\s*)?\.\s*[A-Za-z_]")
 
 
 class Site(NamedTuple):
@@ -45,6 +84,162 @@ def rejection_owner(case):
     kind = {"impl const fn": "impl fn", "native impl fn": "native fn",
             "native impl const fn": "native const fn", "abstract struct": "struct"}
     return f"{kind.get(decl.kind, decl.kind)} {decl.name}"
+
+
+def definitions(body):
+    # Preserve a terminal literal in the original slice even though the
+    # declaration scanner must ignore braces and keywords inside strings.
+    clean = mapping.blank_noncode(body, mark_string_ends=True)
+    return Counter((d.name, body[d.start:d.end]) for d in mapping.declarations(body, clean))
+
+
+def joined_code(text, **options):
+    """The code of a source, with its continued lines joined (LEX-26)."""
+    return mapping.LINE_CONTINUATION.sub(" ", mapping.blank_noncode(text, **options))
+
+
+def open_generics(code, generics):
+    """Write the brackets of generics as parentheses. What is left of `<` and `>` compares.
+    A generic's `<` touches its name (LEX-27). At its own level the next `>` closes it
+    (GEN-14c), so a `>` inside parentheses compares. After what is not known to be a generic's
+    name, or also stands alone here, both signs are left and count as comparisons."""
+    generics = (GENERIC_TYPES | generics | set(GENERIC.findall(code))) - set(BARE.findall(code))
+    opens = {name.end() for name in OWN_NAME.finditer(code) if "".join(name[0].split()) in generics}
+    signs, stack = list(code), []
+    for token in BRACKET.finditer(code):
+        sign, at = token[0], token.start()
+        if sign in ("(", "[", "{") or sign == "<" and at in opens:
+            stack.append((sign, at))
+        elif sign in (")", "]", "}"):
+            while stack and stack.pop()[0] == "<":
+                pass  # A `<` that nothing closed compares, as in `(a<b)`.
+        elif sign == ">" and stack and stack[-1][0] == "<":
+            apart = re.search(r"\S[ \t]+$", code[:at]) and code[at + 1:at + 2].isspace()
+            if not apart and not re.match(r"\w", code[at + 1:]):
+                signs[stack.pop()[1]], signs[at] = "(", ")"
+    return "".join(signs)
+
+
+def without_requirements(code):
+    """Blank each `requires` clause: its signs are constraints and call nothing (GEN-3).
+    `sign_calls` has written `=>` as `⇒` and the brackets of generics as parentheses."""
+    result, kept = [], 0
+    for clause in re.finditer(r"\brequires\b", code):
+        if clause.start() < kept:
+            continue
+        depth, quantified, before, end = 0, False, "requires", len(code)
+        for token in re.compile(r"\n|\w+|&&|\|\||\S").finditer(code, clause.end()):
+            sign = token[0]
+            if depth == 0:
+                if sign == "\n":
+                    if (before in ("requires", "&&", "||", "!")
+                            or code[token.end():].lstrip().startswith(("&&", "||", "⇒", "{"))):
+                        continue
+                    end = token.start()
+                    break
+                # A brace is the clause's own after `in` or a quantifier, and else the body.
+                if sign in ("⇒", ",", ")", "]", "}") or sign == "{" and before != "in" and not quantified:
+                    end = token.start()
+                    break
+                if re.match(r"(?:each|any)\s+\w+\s+in\b", code[token.start():]):
+                    quantified = True
+                elif sign == "{":
+                    quantified = False
+            if sign in "([{":
+                depth += 1
+            elif sign in ")]}":
+                depth -= 1
+            if sign != "\n":
+                before = sign
+        result += [code[kept:clause.start()], " "]
+        kept = end
+    return "".join(result) + code[kept:]
+
+
+def collection_calls(code):
+    """EXPR-9, EXPR-33: the literals among the braces. Blocks and configuration are none."""
+    for brace in re.finditer(r"\{", code):
+        before = code[:brace.start()]
+        sign = re.search(r"(?:[=⇒(\[,{+*/%<>&|!-]|(?<!:):|\b(?:return|in|eval))\s*$", before)
+        if not sign and before.rpartition("\n")[2].strip():
+            continue
+        body = code[brace.end():mapping.matching_brace(code, brace.start()) - 1]
+        # An operator's named entries are its configuration (EXPR-10).
+        if re.search(r"(?:[-+*/%<>&|!]|[-+*/%=!<>]=)\s*$", before) and re.match(r"\s*\w+\s*:", body):
+            continue
+        inner = None
+        while inner != body:
+            inner, body = body, re.sub(r"\([^()]*\)|\[[^\[\]]*\]|\{[^{}]*\}",
+                                       lambda part: "x" if re.search("[A-Za-z_]", part[0]) else "0", body)
+        # Only an entry of a set or a key of a dictionary that is a connection
+        # makes a call, and a connection has a name.
+        keys = [entry.partition(":")[0].strip() for entry in body.split(",") if ":" in entry]
+        if ":" not in body:
+            if "," in body and re.search(r"[A-Za-z_]", body):
+                yield "make_set_"
+        elif any(re.search(r"[A-Za-z_]", key) and not STATEMENT.search(key) for key in keys):
+            yield "make_dict_"
+
+
+def place_writes(code):
+    """GEN-20, GEN-21: an assignment writes back each level of its place."""
+    for sign in ASSIGNMENT.finditer(code):
+        place, names = code[:sign.start()].rstrip(), set()
+        while True:
+            if member := re.search(r"\.\s*[A-Za-z_]\w*$", place):
+                place = place[:member.start()].rstrip()
+                names.add("setattr_")
+            elif place.endswith("]"):
+                depth, start = 1, len(place) - 1
+                while depth and start:
+                    start -= 1
+                    depth += {"]": 1, "[": -1}.get(place[start], 0)
+                if not re.search(r"[\w)\]}?]$", place[:start]):
+                    break  # A list, and no index (LEX-27).
+                place = place[:start]
+                names.add("setitem_")
+            else:
+                break
+        # In `let x: a.T = v` the type is no place.
+        if not re.search(r"(?<!:):\s*\w+$", place):
+            yield from names
+
+
+def sign_calls(text, generics=frozenset(), *, connections=True):
+    """The identities that the signs of code may call. Where only a type would
+    tell, as for `Side.buy` and `quote.bid`, the sign counts as a call. `generics`
+    holds the generic names in scope that the code itself does not declare."""
+    code = joined_code(text, mark_string_ends=True)
+    code = re.sub(r"(?<!<)=>", "⇒", code).replace("->", "→")
+    code = re.sub(r"(?m)^[ \t]*(?:export[ \t]+)?(?:module|use)\b[^\n{]*(?:\{[^}]*\}.*)?", "", code)
+    # Generic arguments may be expressions, as in `f<N + 1>()` (GEN-13).
+    code = without_requirements(open_generics(CARDINALITY.sub("", code), generics))
+    names = {name for sign in OPERATOR.finditer(code) for name in OPERATORS.get(sign[0], ())}
+    for minus in re.finditer(r"-(?!=)", code):
+        before = code[:minus.start()]
+        word = BEFORE_EXPRESSION.search(before)
+        operand = re.search(r"[\w)\]}?]\s*$", before)
+        if operand and (not word or word[1]):
+            names.add("sub_")
+        if not operand or word:
+            names.add("neg_")
+    # The `in` of a loop, and that before `arg_keys`, are no membership (EXPR-21).
+    if re.search(r"\bin\b(?!\s+arg_keys\b)", re.sub(r"\bfor\s+[\w\s,()]+?\s+in\b", " ", code)):
+        names.add("in_")
+    if re.search(r"[\w)\]}?]\[", code):
+        names.add("getitem_")
+    if MEMBER.search(code):
+        names.add("getattr_")
+    names.update(place_writes(code))
+    if connections:
+        names.update(collection_calls(code))
+    return names
+
+
+def references(text, generics=frozenset(), *, connections=True):
+    """The names that code uses, with the identities its signs call."""
+    words = set(re.findall(r"\w+", mapping.blank_noncode(text)))
+    return words | sign_calls(text, generics, connections=connections)
 
 
 def examples(path, text, overloads):
@@ -129,7 +324,15 @@ class Plan:
                 if decl.kind == "test":  # TST-17 leaves integration tests opt-in.
                     self.sites.append(Site(relative, decl.line, "executable", f"{module}::{decl.name}"))
 
+        self.modules = {}  # The generic names and the constants of each module.
+        for path, (_, text) in self.sources.items():
+            generics, constants = self.modules.setdefault(mapping.module_name(text, path), (set(), set()))
+            generics.update(GENERIC.findall(joined_code(text)))
+            constants.update(d.name for d in mapping.declarations(text, mapping.blank_noncode(text))
+                             if d.kind == "const")
+
         file_owners = {c.path for c in cases if c.declaration.kind == "module"}
+        self.example_names = {}
         overloads = Counter()
 
         def part(item):
@@ -138,8 +341,10 @@ class Plan:
         for path, (_, text) in sorted(self.sources.items(), key=part):
             if path in file_owners:  # TST-18: the whole file is one rejection.
                 continue
-            for site, _ in examples(path, text, overloads):
+            for site, body in examples(path, text, overloads):
                 self.sites.append(site)
+                self.example_names.setdefault(path, set()).update(
+                    references(body, self.generics(path, body)))
 
         self.outputs = streams.load_expectations(root / streams.EXPECTATIONS)
         wanted = {case.name for case in self.outputs}
@@ -162,6 +367,26 @@ class Plan:
             self.steps[step].add(path)
         compare(self.sites, [s for paths in self.steps.values() for s in self.rows(paths)])
 
+    def generics(self, path, example=""):
+        """The generic names in scope in a source (UNIT-10): those of its module, its imports
+        and the prelude. A constant or an import hides one of the prelude."""
+        text = self.sources[path][1]
+
+        def declared(module):
+            generics, constants = self.modules.get(module, (set(), set()))
+            return generics - constants, constants
+
+        names = set(declared("core")[0])
+        for module, selected, alias in IMPORT.findall(joined_code(text) + "\n" + joined_code(example)):
+            exported = declared("".join(module.split()))[0]
+            if alias:
+                names |= {f"{alias}::{name}" for name in exported}
+            else:
+                selected = set(re.findall(r"\w+", selected))
+                names = names - selected | selected & exported
+        own, constants = declared(mapping.module_name(text, path))
+        return names - constants | own
+
     def unit(self, path):
         group = self.sources[path][0]
         return path if group == "conformance.language.rejected" else group
@@ -172,8 +397,20 @@ class Plan:
     def expand(self, groups):
         return {p for p, (group, _) in self.sources.items() if group in groups}
 
+    def core_users(self, names):
+        """Add each core declaration that uses one of the names, directly or through others."""
+        names = set(names)
+        # Value code holds no connection, so its literals call no constructor (EXPR-33).
+        uses = [(name, references(body, self.generics(path),
+                                  connections=not re.match(r"(?:\w+\s+)*const\s+fn\b", body)))
+                for path, (group, text) in self.sources.items() if group == "core"
+                for name, body in definitions(text)]
+        while found := {name for name, used in uses if name not in names and not names.isdisjoint(used)}:
+            names |= found
+        return names
+
     def select(self, changes):
-        """A/M paths with old text for stream inputs. Core or unknown input selects full."""
+        """A/M paths with old text for modified core and stream inputs. None means full."""
         if changes is None:
             return set(self.sources)
         groups = set()
@@ -192,12 +429,28 @@ class Plan:
                 groups.update(self.sources[s.path][0] for s in self.sites
                               if s.kind == "output" and s.name in names)
             elif path in self.sources:
-                group, _ = self.sources[path]
-                if group == "core":
-                    # Tests reach core through private helpers, operator syntax,
-                    # eval wiring and calls made by other portable modules.
-                    return set(self.sources)
+                group, text = self.sources[path]
                 groups.add(group)
+                if group == "core":
+                    if status == "M" and not old:
+                        return set(self.sources)
+                    groups.update(self.sources[s.path][0] for s in self.sites
+                                  if s.kind == "rejection")
+                    # Compare overloads as a multiset, including removed names.
+                    # A reference anywhere in a companion selects its group, also
+                    # one to a core declaration that uses a changed one.
+                    before, after = definitions(old or ""), definitions(text)
+                    names = self.core_users(name for name, _ in (before - after) + (after - before))
+                    if not names.isdisjoint({"record", "replay"}):
+                        # Eval wires these without naming them in test source.
+                        return set(self.sources)
+                    names.add("core")
+                    for source, (candidate, body) in self.sources.items():
+                        if candidate in groups:
+                            continue
+                        if (not names.isdisjoint(self.example_names.get(source, ()))
+                                or not names.isdisjoint(references(body, self.generics(source)))):
+                            groups.add(candidate)
             else:
                 return set(self.sources)
         selected = self.expand(groups)

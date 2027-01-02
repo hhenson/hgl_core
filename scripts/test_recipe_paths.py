@@ -1,4 +1,4 @@
-"""A change to a file selects each build or test step that reads it."""
+"""A change to a file selects each step that reads it."""
 
 import unittest
 from fnmatch import fnmatchcase
@@ -36,7 +36,7 @@ class RecipePathsTest(unittest.TestCase):
                 with self.subTest(step=name, path=path):
                     self.assertTrue(covers(producer, path))
 
-    def test_collection_work_step_covers_its_script(self):
+    def test_one_step_measures_collection_work(self):
         script = "scripts/check_collection_work.py"
         runners = [step for step in steps("tests.toml").values() if script in step["run"]]
         self.assertEqual(len(runners), 1)
@@ -46,7 +46,7 @@ class RecipePathsTest(unittest.TestCase):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("scripts/check_open_calls.py toolchain/bin/hgl", readme)
 
-    def test_script_tests_run_on_what_they_read(self):
+    def test_the_script_tests_run_on_what_they_read(self):
         step = steps("recipe.toml")["script-tests"]
         for path in ("hgl/core/core.hgl", "spec/mapping.md", "recipe.toml", "tests.toml", "README.md"):
             with self.subTest(path=path):
