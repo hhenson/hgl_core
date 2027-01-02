@@ -838,14 +838,9 @@ Examples:
     ~~~
 
 Rules:
-    END-4, END-7, END-8, END-11, TIME-3, TIME-5, TIME-7
+    END-4, END-7, END-8, END-11, FN-15, TIME-3, TIME-5, TIME-7
 */
-export native const fn invalidate<T>(input: endpoint<T>)
-
-# The declaration above omits the `var` of END-11 (hgl_core#1007): the pinned
-# compiler refuses it with `function-kind/parameter.var` (hgl-compiler#1051).
-# Without it an input gives `phase/endpoint.argument`, which
-# scripts/compiler_exceptions.json records.
+export native const fn invalidate<T>(var input: endpoint<T>)
 
 /**
 Whether an input of the node is active: whether its ticks wake the node.
