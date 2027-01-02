@@ -34,6 +34,7 @@ source is `hgl/`.
 | `join` | Separator configuration in the list and positional-pack forms |
 | `mapping` | Fixed-size and keyed mapping, callback arguments and lifetimes, fixed-size reduction and growing ordered folds |
 | `member_effects` | The lines that the members of a `map` and the steps of an ordered `reduce` print, in `run_output.json` |
+| `key_sets` | `keys` of ordinary dictionaries and connections, including membership ticks and switched references; `difference` of ordinary sets and connections, including constants beside a connection, first publication, invalid and withdrawn inputs, and simultaneous changes. The compiler checks the key-by-part retention fixtures and neither checks nor runs their `no-run` traces until core's compiler pin includes key-by-part hgraph support (hgl-compiler#4573) and SET-3 codegen (hgl-compiler#1338). |
 | `value_mapping` | `map` in value code: each collection, whole arguments, the key or position, each join, given `keys`, null members, a function that fails, and the graph form beside it |
 | `reduction_members` | Composite tree zeros with and without positions. The compiler checks the graph fixtures for partial members and growing-list gaps. It neither checks nor runs their `no-run` traces (hgl-compiler#1605 and #2587). |
 | `value_reduction` | `reduce` in value code: each collection and form, no member with and without `zero`, the laws given, sets united, and a combiner that fails |

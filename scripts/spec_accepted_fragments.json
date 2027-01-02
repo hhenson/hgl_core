@@ -1,14 +1,5 @@
 {
   "fragments": {
-    "spec/collection-operations.md#1": {
-      "unsupported": "Core does not declare `difference` yet (hgl_core#282).",
-      "diagnostics": [
-        {
-          "code": "name.unknown",
-          "line": 10
-        }
-      ]
-    },
     "spec/compound-assignment.md#1": {
       "unsupported": "The compound identities and their candidates are hgl_core#187; configured compound parsing and binding are hgl-compiler#1051.",
       "diagnostics": [

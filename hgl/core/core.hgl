@@ -350,21 +350,21 @@ Examples:
     ~~~hgl
     fn sum(left: i64, right: i64) -> i64 => left +{invalid: .identity} right
     fn plain_sum(left: i64, right: i64) -> i64 => left + right
-    fn difference(left: i64, right: i64) -> i64 => left -{invalid: .identity} right
+    fn net(left: i64, right: i64) -> i64 => left -{invalid: .identity} right
 
     assert eval sum(left: [7, _, 9], right: [_, 2, _]) == [7, 9, 11]
     assert eval plain_sum(left: [7, _, 9], right: [_, 2, _]) == [_, 9, 11]
-    assert eval difference(left: [_, 7], right: [2, _]) == [-2, 5]
+    assert eval net(left: [_, 7], right: [2, _]) == [-2, 5]
     ~~~
 
     A null gives way as an operand that is not valid does. Two give null.
 
     ~~~hgl
     fn sum(left: i64?, right: i64?) -> i64? => left +{invalid: .identity} right
-    fn difference(left: i64?, right: i64?) -> i64? => left -{invalid: .identity} right
+    fn net(left: i64?, right: i64?) -> i64? => left -{invalid: .identity} right
 
     assert eval sum(left: [null, 1, null], right: [5, _, null]) == [5, 6, null]
-    assert eval difference(left: [null, 1, null], right: [5, _, null]) == [-5, -4, null]
+    assert eval net(left: [null, 1, null], right: [5, _, null]) == [-5, -4, null]
     ~~~
 
     A null command invalidates a producer's output. Where neither operand
@@ -1896,16 +1896,16 @@ Examples:
         when valid([]) { return [valid(plain), valid(identity)] }
     }
 
-    fn difference(left: i64?, right: i64?) -> i64 =>
+    fn plain_difference(left: i64?, right: i64?) -> i64 =>
         produce(left) - produce(right)
 
     fn identity_difference(left: i64?, right: i64?) -> i64 =>
         produce(left) -{invalid: .identity} produce(right)
 
     fn differences_held(probe: bool, left: i64?, right: i64?) -> list<bool> =>
-        held(difference(left, right), identity_difference(left, right), probe)
+        held(plain_difference(left, right), identity_difference(left, right), probe)
 
-    assert eval difference(left: [7, _, null, 9], right: [_, 2, _, _]) ==
+    assert eval plain_difference(left: [7, _, null, 9], right: [_, 2, _, _]) ==
         [_, 5, _, 7]
     assert eval identity_difference(left: [7, _, null, _], right: [_, 2, _, null]) ==
         [7, 5, -2, _]
@@ -2731,8 +2731,9 @@ export operator sqrt<T>(value: T) -> f64
 Whether two values are equal: `a == b` is `eq_(a, b)`.
 
 Core's built-in candidates compare two values of one type, an `i64` with
-an `f64` in either order, and two lists of one element type that has a
-`compare_` and of different sizes; any other pair needs a value candidate
+an `f64` in either order, and two lists of one element type and of
+different sizes, where that type has a `compare_` or a tolerance is given
+(OPS-18); any other pair needs a value candidate
 of `compare_`, which a program can declare where at least one of the two
 types is its own, and is otherwise rejected where it is written
 (`operator.no_candidate`). Only core declares candidates of `eq_` (OPS-12). A
@@ -2758,7 +2759,7 @@ each field type has a value `compare_`.
 | Two lists, or two tuples | They are of one length and each position is equal: by `<=>` where the type of each position has a value `compare_`, by `==` otherwise (OPS-14) |
 | Two dictionaries | They have the same keys and each value is equal |
 | Two sets | They have the same members |
-| Two `result<T, error>` | Their tags are equal, and then their payloads; neither is raised |
+| Two `result<T, error>` | Their tags are equal, and then their payloads; neither is raised, except where a tolerance has two that stand alone read for what they hold, as said below |
 | Two values of any other one type: an enum's, a `timezone`, a `zoned_time`, a `T?` and null | They compare as `==` compares two values of one type |
 | Any pair with a program-declared value `compare_` | It gives `CmpResult.equivalent` (OPS-12) |
 
@@ -2826,6 +2827,21 @@ Returns:
 
 Raises:
     - `numeric.invalid_tolerance`: `abs` or `rel` is negative or non-finite.
+    - `value.null`: with a tolerance, a null operand that is read for what it
+      holds. That is so for two values of one `T?` type that stand alone and
+      are no connections, where the type's `compare_` is the program's and T
+      takes a tolerance.
+
+    Two values of one `result` type are read under the same conditions, and an
+    operand that is an Err is then raised with its own code.
+
+    What a program's `compare_` raises is raised here with its own code,
+    wherever `==` calls it: for the two operands, two whole sets with a
+    tolerance among them, and for two of their parts. The positions of a list
+    or a tuple and the fields of a struct are compared in order, and none
+    after the first that differs. A part that is an Err or a null is not
+    raised for what it is. It is compared, by the program's `compare_` where
+    its type has one, and that can fail.
 
 Ticks:
     - With values, the call is evaluated directly, with no timing of its
@@ -2927,8 +2943,9 @@ export operator eq_<L, R>(lhs: L, rhs: R) -> bool
 Whether two values differ: `a != b` is `ne_(a, b)`.
 
 Core's built-in equality covers two values of one type, an `i64` and an
-`f64` in either order, or two lists of one element type that has a
-`compare_` and of different sizes. A program declares a value candidate of
+`f64` in either order, or two lists of one element type and of different
+sizes, where that type has a `compare_` or a tolerance is given (OPS-18).
+A program declares a value candidate of
 `compare_` to have `==` and `!=` of any other pair, at least one of whose
 types is its own, and no candidate of `ne_` (OPS-12): `a != b` is
 `!(a == b)` wherever `==` has a value candidate. A temporal-only `compare_`
@@ -2963,6 +2980,11 @@ Returns:
 
 Raises:
     - `numeric.invalid_tolerance`: `abs` or `rel` is negative or non-finite.
+    - `value.null`: with a tolerance, a null operand that is read for what it
+      holds, under the conditions that `eq_` gives.
+
+    An Err that is so read, and what a program's `compare_` raises, are raised
+    with their own codes, as for `eq_`.
 
 Ticks:
     As for `eq_`: lifted where a graph gives it a connection, the result
