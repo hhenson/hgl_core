@@ -133,10 +133,13 @@ integration_test opt_in { assert true }
         "f({a: b})": {"make_dict_"},
     }
 
+    # What the sources around these fragments would declare.
+    GENERICS = frozenset(("f", "g", "inner", "outer"))
+
     def test_sign_forms(self):
         for code, names in self.SIGN_FORMS.items():
             with self.subTest(code):
-                self.assertEqual(sign_calls(code), names)
+                self.assertEqual(sign_calls(code, self.GENERICS), names)
         for code, names in {
             "a /{zero: .nan} b": {"div_"}, "a +={mode: .fast} b": {"iadd_", "add_"},
             "a == {abs: b} c": {"eq_"}, "a == ({b: c})": {"eq_", "make_dict_"},
@@ -146,7 +149,12 @@ integration_test opt_in { assert true }
             "f<(N >= 2)>()": {"ge_"}, "f<N >= 2>()": {"ge_"}, "f<(N > 2)>()": {"gt_"}, "f<(N < 2)>()": {"lt_"},
             "f<N <= 2>()": {"le_"}, "f<(a <=> b)>()": {"compare_"}, "f<(a<b)>()": {"lt_"}, "f<N == 2>()": {"eq_"},
             "f<N != 2>()": {"ne_"}, "f<a && !b>()": {"and_", "all_", "not_"}, "f<g<(N > 2)>()>()": {"gt_"},
-            "a<b && c > d": {"lt_", "and_", "all_", "gt_"}, "(a<b) == (c>d)": {"lt_", "eq_", "gt_"},
+            "a<b && c > d": {"lt_", "and_", "all_", "gt_"}, "1<2 || 3>(0)": {"lt_", "or_", "any_", "gt_"},
+            "a<2 || 3>(0)": {"lt_", "or_", "any_", "gt_"}, "g(a<b, c>(d))": {"lt_", "gt_"},
+            "x.list<2 || 3>(0)": {"getattr_", "lt_", "or_", "any_", "gt_"},
+            "let f = 1\nf<2 || 3>(0)": {"lt_", "or_", "any_", "gt_"},
+            "for f, a in b { g(f<2, 3>(0)) }": {"lt_", "gt_"}, "f<a || b>()": {"or_", "any_"},
+            "f<g<=2>()": {"le_"}, "(a<b) == (c>d)": {"lt_", "eq_", "gt_"},
             "f<N + 1>()": {"add_"}, "fn f<const N: i64 = M * 2>() -> list<list<i64, N - 1>, N>": {"mul_", "sub_"},
             "f<-1>()": {"neg_"}, "inner<outer<N // 2>>()": {"floordiv_"},
             "next.rows[0].qty = 1": {"getattr_", "getitem_", "setattr_", "setitem_"},
@@ -164,7 +172,7 @@ integration_test opt_in { assert true }
             "native fn f<T>(x: T) requires T == i64\nfn g(x: i64) -> i64 => x / 2": {"div_"},
         }.items():
             with self.subTest(code):
-                self.assertEqual(sign_calls(code), names)
+                self.assertEqual(sign_calls(code, self.GENERICS), names)
 
     def test_syntax_calls_nothing(self):
         for code in ("fn f<T, const N: i64>(x: list<list<T>, N>) -> set<T> {\n    return x\n}",
@@ -178,7 +186,7 @@ integration_test opt_in { assert true }
                      "fn f<T>(x: T) -> T requires T != i64 && !(T in {str, bool}) => x",
                      'label("a + b") # c - d'):
             with self.subTest(code):
-                self.assertEqual(sign_calls(code), set())
+                self.assertEqual(sign_calls(code, self.GENERICS), set())
         self.assertEqual(references('label("a + b") # c - d'), {"label"})
 
     def test_every_core_sign_is_known(self):

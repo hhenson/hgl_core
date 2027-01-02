@@ -28,6 +28,15 @@ OPERATORS = {
 OPERATOR = re.compile(r"\.\.<|" + "|".join(map(re.escape, sorted(OPERATORS, key=len, reverse=True))))
 # The tokens that `open_generics` reads. `>=` is one token and closes nothing (GEN-14c).
 BRACKET = re.compile(r"\.\.<|<=>|<=|>=|[][(){}<>]")
+# The names that take generic arguments (GEN-14): types of the language, and declarations.
+GENERIC_TYPES = frozenset(("atomic", "delta", "dict", "endpoint", "list", "properties", "result",
+                           "rolling_window", "set", "tuple"))
+GENERIC = re.compile(r"\b(?:fn|struct|operator|type|feed|subscribe|request|publish|channel|adaptor)"
+                     r"\s+([A-Za-z_]\w*)<")
+# What binds a name to a value: a declaration, a parameter, a loop or a lambda.
+BINDING = re.compile(r"[A-Za-z_]\w*(?=\s*(?::(?!:)|=(?!=)|⇒))|\bfor\s+[\w\s,()]+?\s+in\b|\([\w\s,]+\)(?=\s*⇒)")
+# A name that a `<` touches. What follows the dot of a member is none, and `...` is no such dot.
+OWN_NAME = re.compile(r"(?:(?<![\w.])|(?<=\.\.\.))[A-Za-z_]\w*(?=<)")
 # The `{1:*}` of `...Ts{1:*}`, whose `*` is no operator.
 CARDINALITY = re.compile(r"(?<=[\w>])\{\s*(?:\d+|\d+\s*:\s*\w+|\w+\s*:\s*\*)\s*\}")
 # What stands before a `:` in a block, and never in a dictionary's key: the word
@@ -80,14 +89,18 @@ def definitions(body):
     return Counter((d.name, body[d.start:d.end]) for d in mapping.declarations(body, clean))
 
 
-def open_generics(code):
+def open_generics(code, generics):
     """Write the brackets of generics as parentheses. What is left of `<` and `>` compares.
     A generic's `<` touches its name (LEX-27). At its own level the next `>` closes it
-    (GEN-14c), so a `>` inside parentheses compares."""
+    (GEN-14c), so a `>` inside parentheses compares. After what is not known to be a generic's
+    name, or is also a value's here, both signs are left and count as comparisons."""
+    values = {name for binding in BINDING.finditer(code) for name in re.findall(r"\w+", binding[0])}
+    generics = (GENERIC_TYPES | generics | set(GENERIC.findall(code))) - values
+    opens = {name.end() for name in OWN_NAME.finditer(code) if name[0] in generics}
     signs, stack = list(code), []
     for token in BRACKET.finditer(code):
         sign, at = token[0], token.start()
-        if sign in ("(", "[", "{") or sign == "<" and re.match(r"\w", code[at - 1:at]):
+        if sign in ("(", "[", "{") or sign == "<" and at in opens:
             stack.append((sign, at))
         elif sign in (")", "]", "}"):
             while stack and stack.pop()[0] == "<":
@@ -184,14 +197,15 @@ def place_writes(code):
             yield from names
 
 
-def sign_calls(text, *, connections=True):
+def sign_calls(text, generics=frozenset(), *, connections=True):
     """The identities that the signs of code may call. Where only a type would
-    tell, as for `Side.buy` and `quote.bid`, the sign counts as a call."""
+    tell, as for `Side.buy` and `quote.bid`, the sign counts as a call. `generics`
+    holds the generic names that other sources declare."""
     code = mapping.LINE_CONTINUATION.sub(" ", mapping.blank_noncode(text, mark_string_ends=True))
     code = re.sub(r"(?<!<)=>", "⇒", code).replace("->", "→")
     code = re.sub(r"(?m)^[ \t]*(?:export[ \t]+)?(?:module|use)\b.*", "", code)
     # Generic arguments may be expressions, as in `f<N + 1>()` (GEN-13).
-    code = without_requirements(open_generics(CARDINALITY.sub("", code)))
+    code = without_requirements(open_generics(CARDINALITY.sub("", code), generics))
     names = {name for sign in OPERATOR.finditer(code) for name in OPERATORS.get(sign[0], ())}
     for minus in re.finditer(r"-(?!=)", code):
         before = code[:minus.start()]
@@ -214,9 +228,10 @@ def sign_calls(text, *, connections=True):
     return names
 
 
-def references(text, *, connections=True):
+def references(text, generics=frozenset(), *, connections=True):
     """The names that code uses, with the identities its signs call."""
-    return set(re.findall(r"\w+", mapping.blank_noncode(text))) | sign_calls(text, connections=connections)
+    words = set(re.findall(r"\w+", mapping.blank_noncode(text)))
+    return words | sign_calls(text, generics, connections=connections)
 
 
 def examples(path, text, overloads):
@@ -286,6 +301,10 @@ class Plan:
         for path in sorted((root / "hgl").rglob("*.hgl")):
             self.sources[path.relative_to(root)] = ("core", path.read_text(encoding="utf-8"))
 
+        codes = [mapping.blank_noncode(text) for _, text in self.sources.values()]
+        self.generics = ({name for code in codes for name in GENERIC.findall(code)}
+                         - {name for code in codes for name in re.findall(r"\bconst\s+(\w+)\s*[:=]", code)})
+
         self.sites = [
             Site(c.path, c.declaration.line,
                  "rejection" if c.suite == "language_rejected" else "executable", c.name, rejection_owner(c))
@@ -314,7 +333,7 @@ class Plan:
                 continue
             for site, body in examples(path, text, overloads):
                 self.sites.append(site)
-                self.example_names.setdefault(path, set()).update(references(body))
+                self.example_names.setdefault(path, set()).update(references(body, self.generics))
 
         self.outputs = streams.load_expectations(root / streams.EXPECTATIONS)
         wanted = {case.name for case in self.outputs}
@@ -351,7 +370,8 @@ class Plan:
         """Add each core declaration that uses one of the names, directly or through others."""
         names = set(names)
         # Value code holds no connection, so its literals call no constructor (EXPR-33).
-        uses = [(name, references(body, connections=not re.match(r"(?:\w+\s+)*const\s+fn\b", body)))
+        uses = [(name, references(body, self.generics,
+                                  connections=not re.match(r"(?:\w+\s+)*const\s+fn\b", body)))
                 for group, text in self.sources.values() if group == "core"
                 for name, body in definitions(text)]
         while found := {name for name, used in uses if name not in names and not names.isdisjoint(used)}:
@@ -395,7 +415,7 @@ class Plan:
                         if candidate in groups:
                             continue
                         if (not names.isdisjoint(self.example_names.get(source, ()))
-                                or not names.isdisjoint(references(body))):
+                                or not names.isdisjoint(references(body, self.generics))):
                             groups.add(candidate)
             else:
                 return set(self.sources)

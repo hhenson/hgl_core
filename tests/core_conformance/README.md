@@ -10,7 +10,7 @@ source is `hgl/`.
 | Part | What it checks |
 | --- | --- |
 | `scalar_operator_wrappers` | Operand order, numeric precision, tolerance options, special values, text repeated a count and `bytes` joined |
-| `bytes_in_blocks` | `contiguous`, `is_contiguous`, `+=` of a `bytes` on `var` and `state`, and equality, ordering, dictionary keys and set members for multi-piece `bytes` |
+| `bytes_in_blocks` | `contiguous`, `is_contiguous`, also read in wiring, `+=` of a `bytes` on `var` and `state`, and equality, ordering, dictionary keys and set members for multi-piece `bytes` |
 | `tolerance_in_values` | Module of its own (`core_conformance.tolerance_in_values`), with structs of its own: `==` and `!=` with `abs` or `rel` of lists, tuples, sets, dictionaries, structs, `T?` and `result`, nested, with a part that has its own `compare_`, a tolerance that is refused, and lifted |
 | `absolute_value` | `abs` of the three types, their least values, signed zero, NaN and infinity, beside the option `abs`, lifted, and for a program's type |
 | `square_root` | `sqrt` of numbers, rounding, special values, repeated ticks and a program's candidate |
@@ -41,6 +41,7 @@ source is `hgl/`.
 | `record_eval` | Empty recordings and retention of earlier recorded deltas |
 | `conversions` | Rounding, scalar text and number conversions, enum names and numbers, and conversion failures |
 | `number_bytes` | Conversions between `i64` and `bytes` for sizes 1 to 8, byte orders, signedness, multi-piece `bytes`, lifted calls, `ByteOrder` conversions and failure messages |
+| `time_text` | Dates, datetimes, civil datetimes and durations to text and back, text that is none, a civil or zoned datetime to its date, a count of units to a `datetime`, and lifted calls |
 | `type_values` | Canonical type text, identity, cold defaults and ordinary Type fields |
 | `formatting` | Direct formatting and the formatting reference examples |
 | `structural_conversion` | Collection text, component conversions and iteration order |
