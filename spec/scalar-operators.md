@@ -594,6 +594,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `list<A>` where struct `A` inherits from abstract struct `B` | `list<B>` |
 | A connection of V or of `atomic<V>` | `rolling_window<V, Max, Min>` (OPS-17) |
 | A list, set, dictionary or nonempty tuple delta | `str` |
+| `delta<T?>` where `delta<T>` has text as a part of a collection, or `delta<atomic<T?>>` where `T` has it (FMT-5) | `str` |
 | A nullable whose payload's type has `str` | `str` |
 | `error` | `str` |
 | A `result` whose value and error types have text | `str` |

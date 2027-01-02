@@ -2,8 +2,10 @@ module conformance.runtime part leaving_by_key
 
 # The expected price comes from a separate input. Zero checks absence,
 # a positive amount checks a tick, and a negative amount checks a quiet
-# price sampled by this child at 1us. A failed check reads an absent key.
-fn tally(key: i64, a: i64, want: i64) -> i64 {
+# price sampled by this child at 1us. `runs` is the number of visits `stop`
+# expects. A failed check reads an absent key. Once the checks pass, `stop`
+# adds its cycle in microseconds to the store.
+fn tally(key: i64, a: i64, want: i64, runs: i64) -> i64 {
     inject clock, global_state
     state visits: i64 = 0
     when valid([]) {
@@ -12,6 +14,9 @@ fn tally(key: i64, a: i64, want: i64) -> i64 {
     }
     stop {
         if is_active(a) { let bad: i64 = get(global_state, "price active at stop") }
+        if valid(runs) {
+            if visits != runs { let bad: i64 = get(global_state, "wrong visits") }
+        } else { let bad: i64 = get(global_state, "missed count") }
         if valid(want) {
             if want == 0 {
                 if valid(a) || modified(a) || last_modified(a) != null {
@@ -31,35 +36,56 @@ fn tally(key: i64, a: i64, want: i64) -> i64 {
                 }
             } else { let bad: i64 = get(global_state, "missed price") }
         } else { let bad: i64 = get(global_state, "missed check") }
+        var total: i64 = (clock.evaluation_time - earliest_start) // 1us
+        if has(global_state, "stop cycle") {
+            let before: i64 = get(global_state, "stop cycle")
+            total += before
+        }
+        put(global_state, "stop cycle", total)
     }
 }
 
-fn watch_entry(live: set<i64>, prices: dict<i64, i64>, want: i64) -> i64 =>
-    map{keys: live}(tally, prices, want)[1]
+fn watch_entry(live: set<i64>, prices: dict<i64, i64>, want: i64, runs: i64) -> i64 =>
+    map{keys: live}(tally, prices, want, runs)[1]
+
+# The probe reads the cycles at which `stop` ran, added up.
+fn close_entry(live: set<i64>, prices: dict<i64, i64>, want: i64, runs: i64, probe: bool) -> i64 =>
+    with_close(watch_entry(live, prices, want, runs), probe)
 
 /**
 The key leaves as the first price arrives, the only price leaves,
-a new price replaces the old one or the book stays empty.
+a new price replaces the old one or the book stays empty. Each child
+stops after one visit. At 2us a probe finds that `stop` ran at 1us.
+A check for the wrong price must fail.
 
 Rules:
-    MAP-2, MAP-5, MAP-7, MAP-8, TIME-5, END-2, END-3, END-4, END-6
+    MAP-2, MAP-5, MAP-7, MAP-8, TIME-5, END-2, END-3, END-4, END-6, CAP-6
 
 Status:
     agreed
 */
 test price_and_key_change_together {
-    assert eval watch_entry(live: [{1,}, delta<set<i64>>(removed: {1,})],
-        prices: [{:}, {1: 9}], want: [_, 9]) == [1]
-    assert eval watch_entry(live: [{1,}, delta<set<i64>>(removed: {1,})],
-        prices: [{1: 7}, delta<dict<i64, i64>>(removed: {1,})], want: [_, 0]) == [1]
-    assert eval watch_entry(live: [{1,}, delta<set<i64>>(removed: {1,})],
-        prices: [{1: 7}, {1: 9}], want: [_, 9]) == [1]
-    assert eval watch_entry(live: [{1,}, delta<set<i64>>(removed: {1,})],
-        prices: [{:}, _], want: [_, 0]) == [1]
+    assert eval close_entry(live: [{1,}, delta<set<i64>>(removed: {1,})],
+        prices: [{:}, {1: 9}], want: [_, 9], runs: [1],
+        probe: [_, _, true]) == [1, _, 1]
+    assert raises("value.missing_key") {
+        eval watch_entry(live: [{1,}, delta<set<i64>>(removed: {1,})],
+            prices: [{:}, {1: 9}], want: [_, 8], runs: [1])
+    }
+    assert eval close_entry(live: [{1,}, delta<set<i64>>(removed: {1,})],
+        prices: [{1: 7}, delta<dict<i64, i64>>(removed: {1,})], want: [_, 0], runs: [1],
+        probe: [_, _, true]) == [1, _, 1]
+    assert eval close_entry(live: [{1,}, delta<set<i64>>(removed: {1,})],
+        prices: [{1: 7}, {1: 9}], want: [_, 9], runs: [1],
+        probe: [_, _, true]) == [1, _, 1]
+    assert eval close_entry(live: [{1,}, delta<set<i64>>(removed: {1,})],
+        prices: [{:}, _], want: [_, 0], runs: [1],
+        probe: [_, _, true]) == [1, _, 1]
 }
 
 /**
-The same changes wake a child that stays selected.
+The same changes wake a child that stays selected. The expected price
+is given at entry, so only the price can wake the child again.
 
 Rules:
     MAP-2, MAP-5, MAP-7, MAP-8, TIME-5, END-2, END-3, END-4, END-6
@@ -68,45 +94,50 @@ Status:
     agreed
 */
 test a_change_with_the_key_still_selected {
-    assert eval watch_entry(live: [{1,}], prices: [{:}, {1: 9}], want: [_, 9]) == [1, 2]
+    assert eval watch_entry(live: [{1,}], prices: [{:}, {1: 9}], want: [9], runs: [2]) == [1, 2]
     assert eval watch_entry(live: [{1,}], prices: [{1: 7}, delta<dict<i64, i64>>(removed: {1,})],
-        want: [_, 0]) == [1, 2]
+        want: [0], runs: [2]) == [1, 2]
 }
 
 /**
-The producer publishes at 0us. The child samples at 1us. Check
-shutdown at entry, removal and shutdown after a quiet cycle, and
-a repeat of the same amount during removal.
+The producer publishes at 0us, when the key set is empty. The child
+samples at 1us. Check shutdown at entry, removal and shutdown after
+a quiet cycle, and a repeat of the same amount during removal. At 3us
+a probe finds that a departing child stopped at 2us.
 
 Rules:
-    MAP-2, MAP-5, MAP-7, MAP-8, TIME-5, END-2, END-3, END-6, CTRL-2
+    MAP-2, MAP-5, MAP-7, MAP-8, TIME-5, END-2, END-3, END-6, CTRL-2, CAP-6
 
 Status:
     agreed
 */
 test the_price_keeps_its_sample_time {
-    assert eval watch_entry(live: [_, {1,}], prices: [{1: 7}], want: [_, 7]) == [_, 1]
-    assert eval watch_entry(live: [_, {1,}, delta<set<i64>>(removed: {1,})],
-        prices: [{1: 7}], want: [_, _, -7]) == [_, 1]
-    assert eval watch_entry(live: [_, {1,}], prices: [{1: 7}], want: [_, _, -7]) == [_, 1, 2]
-    assert eval watch_entry(live: [_, {1,}, delta<set<i64>>(removed: {1,})],
-        prices: [{1: 7}, _, {1: 7}], want: [_, _, 7]) == [_, 1]
+    assert eval watch_entry(live: [{,}, {1,}], prices: [{1: 7}], want: [_, 7], runs: [1]) == [_, 1]
+    assert eval close_entry(live: [{,}, {1,}, delta<set<i64>>(removed: {1,})],
+        prices: [{1: 7}], want: [_, _, -7], runs: [1],
+        probe: [_, _, _, true]) == [_, 1, _, 2]
+    assert eval watch_entry(live: [{,}, {1,}], prices: [{1: 7}], want: [_, _, -7], runs: [2]) == [_, 1, 2]
+    assert eval close_entry(live: [{,}, {1,}, delta<set<i64>>(removed: {1,})],
+        prices: [{1: 7}, _, {1: 7}], want: [_, _, 7], runs: [1],
+        probe: [_, _, _, true]) == [_, 1, _, 2]
 }
 
 /**
 The count restarts on re-entry. Check the new child at shutdown
-and when a first price arrives during its own removal.
+and when a first price arrives during its own removal. Two children
+stop at 1us and 3us, so the probe at 4us reads 4.
 
 Rules:
-    MAP-2, MAP-5, MAP-7, MAP-8, TIME-5, END-2, END-3, END-4, END-6
+    MAP-2, MAP-5, MAP-7, MAP-8, TIME-5, END-2, END-3, END-4, END-6, CAP-6
 
 Status:
     agreed
 */
 test a_returning_key_starts_afresh {
     assert eval watch_entry(live: [{1,}, delta<set<i64>>(removed: {1,}), {1,}],
-        prices: [{1: 7}, delta<dict<i64, i64>>(removed: {1,}), {1: 8}], want: [_, 0, 8]) == [1, _, 1]
-    assert eval watch_entry(live: [{1,}, delta<set<i64>>(removed: {1,}), {1,}, delta<set<i64>>(removed: {1,})],
+        prices: [{1: 7}, delta<dict<i64, i64>>(removed: {1,}), {1: 8}], want: [_, 0, 8], runs: [1]) == [1, _, 1]
+    assert eval close_entry(live: [{1,}, delta<set<i64>>(removed: {1,}), {1,}, delta<set<i64>>(removed: {1,})],
         prices: [{1: 7}, {1: 8}, delta<dict<i64, i64>>(removed: {1,}), {1: 9}],
-        want: [_, 8, _, 9]) == [1, _, 1]
+        want: [_, 8, _, 9], runs: [1],
+        probe: [_, _, _, _, true]) == [1, _, 1, _, 4]
 }
