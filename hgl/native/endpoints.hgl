@@ -842,6 +842,10 @@ Rules:
 */
 export native const fn invalidate<T>(var input: endpoint<T>)
 
+# The pinned compiler still reports `phase/endpoint.argument` for an input
+# given to `invalidate` despite the `var` mark (hgl_core#1096), which
+# scripts/compiler_exceptions.json records.
+
 /**
 Whether an input of the node is active: whether its ticks wake the node.
 
