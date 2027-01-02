@@ -11,8 +11,7 @@ The temporal candidates for nullable combiners over growing lists await
 hgl-compiler#3672. In a graph a lifted value candidate reads the growing
 list whole (FN-12). A gap in a list of `i64` fails the read and one in
 a list of `f64` gives NaN instead of the null RED-2 calls for.
-The other candidates declare native implementation obligations. The hgraph
-target writes no `map` over a set in a graph yet (hgl-compiler#3895). `hgl/`
+The other candidates declare native implementation obligations. `hgl/`
 declares `keys`, and not yet `union`, `intersection` or `difference`. The
 properties of `add_` and `mul_` are declared under RED-7. The fixed-size
 bodies follow RED-2 for invalid positions and nullable combiners, but that
@@ -657,8 +656,10 @@ of `T?`.
   Over `f64` the grouping the tree form chooses can change the last digits
   of a result. The declaration is a contract (GEN-9). A caller that needs
   one grouping asks for the ordered form. `+` of two lists, two sets or two
-  dictionaries (COLL-8) is associative, and of two sets commutative.
-  It is not commutative
+  dictionaries (COLL-8) is associative. Of two sets it is commutative by `==`,
+  which compares keys. Where the two hold different values of one key, the
+  sum holds the left's (COLL-11), so a reduction given `commutative: true`
+  may hold either. It is not commutative
   of two dictionaries, where the right side's value is kept. Core declares
   none of these laws, since a property clause names no generic type (the
   language's GEN-9a). So `reduce(add_, rows, [])` over a `list<list<i64>>`,
@@ -885,8 +886,11 @@ test reduced_in_value_code {
 ```
 
 Accepted illustration of MAP-2, MAP-5 and SET-2, complete module. Conformance
-planned: no compiler reads `with key` yet
-([hgl-compiler#3884](https://github.com/hhenson/hgl-compiler/issues/3884)).
+planned: no target writes a key by part yet
+([hgl-compiler#3966](https://github.com/hhenson/hgl-compiler/issues/3966)).
+Nothing declares `union` yet
+([hgl_core#238](https://github.com/hhenson/hgl_core/issues/238)), so no
+compiler accepts the whole module.
 
 ```hgl
 module examples.keys_from_two_inputs

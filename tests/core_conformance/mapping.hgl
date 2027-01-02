@@ -455,7 +455,7 @@ fn map_publishing_members(items: dict<i64, i64>, selected: set<i64>) -> dict<i64
 fn map_result_keys(items: dict<i64, i64>, selected: set<i64>) -> set<i64> =>
     keys(map_publishing_members(items, selected))
 
-fn map_result_wakes(book: dict<i64, i64>) -> bool {
+fn map_result_wakes<K, V>(book: dict<K, V>) -> bool {
     when valid([]) { return valid(book) }
 }
 
@@ -1012,15 +1012,19 @@ test keyed_map_follows_a_child_reference_designation {
 fn map_ref_keys_by_value(ks: dict<str, i64>, a: f64, b: f64) -> set<str> =>
     keys(map_ref_by_value(ks, a, b))
 
+fn map_ref_wakes_by_value(ks: dict<str, i64>, a: f64, b: f64) -> bool =>
+    map_result_wakes(map_ref_by_value(ks, a, b))
+
 /**
 A map whose last valid entry moves to an endpoint with no value is invalid
 and gives no delta, so nothing names the key in `removed`.
 
 Key `"x"` is the only one. In cycle 1 it switches from `a`, which holds 7.0,
-to `b`, which holds nothing until cycle 2. The key stays in `keys`.
+to `b`, which holds nothing until cycle 2. The key stays in `keys`. A reader
+wakes in cycle 1 and finds the map invalid, which silence alone would not show.
 
 Rules:
-    MAP-10, END-3, END-4, END-10
+    MAP-10, END-3, END-4, END-10, CEVAL-4
 
 Status:
     agreed
@@ -1036,6 +1040,11 @@ test keyed_map_gives_no_removal_for_its_last_valid_entry {
         a: [7.0],
         b: [_, _, 8.0],
     ) == [{"x",}, _, _]
+    assert eval map_ref_wakes_by_value(
+        ks: [{"x": 1}, delta<dict<str, i64>>(updated: {"x": 0})],
+        a: [7.0],
+        b: [_, _, 8.0],
+    ) == [true, false, true]
 }
 
 fn pick_mapped_set(

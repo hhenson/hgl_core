@@ -126,10 +126,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   a single link. A call by name evaluates every argument in written
   order (EXPR-2, EXPR-6, EXPR-20). A link that carries a configuration
   is a call of its own: it joins no chain, and evaluates both its
-  operands (EXPR-20). Core's Boolean candidates have no options. A
-  configured link takes the operand types of the selected candidate
-  (GEN-5). For these core operators the implementing library or project
-  must declare a type named by the candidate (hgl_spec#708).
+  operands (EXPR-20). Its operands are bools too (EXPR-6), so only core
+  can give a link an option (EXPR-20, hgl_spec#708). Core's Boolean
+  candidates have none.
 - **OPS-6.** Core's conversions yield what the third table below says.
   The text of a number is all of the text: nothing stands before or
   after it, a space among them. The text a number converts to converts back
