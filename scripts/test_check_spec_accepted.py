@@ -93,7 +93,7 @@ class AcceptedSpecCheckTest(unittest.TestCase):
             set(entries),
         )
         self.assertEqual(check_spec_accepted.manifest_errors(fragments, entries), [])
-        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 6)
+        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 5)
         self.assertEqual(sum(entry.scope is not None for entry in entries.values()), 7)
         self.assertIn("hgl_core#185", entries["spec/indexing-and-members.md#3"].unsupported)
         self.assertEqual(
@@ -110,17 +110,22 @@ class AcceptedSpecCheckTest(unittest.TestCase):
         self.assertNotIn("spec/diagnostics.md#1", entries)
         self.assertIn("spec/temporal-endpoints.md#1", entries)
         for location, links in {
-            "spec/collection-operations.md#1": ("hgl_core#282", "hgl-compiler#1339"),
+            "spec/collection-operations.md#1": ("hgl_core#282",),
             "spec/compound-assignment.md#1": ("hgl_core#187", "hgl-compiler#1051"),
         }.items():
             for link in links:
                 self.assertIn(link, entries[location].unsupported)
-        self.assertEqual(len(entries["spec/collection-operations.md#1"].diagnostics), 17)
         self.assertEqual(len(entries["spec/compound-assignment.md#1"].diagnostics), 9)
-        self.assertIn(
-            check_spec_accepted.ExpectedDiagnostic("syntax.expected_token", 68),
-            entries["spec/collection-operations.md#1"].diagnostics,
-        )
+        # The pinned compiler reads `with key` and `in`: a name core lacks is all that is left.
+        self.assertNotIn("spec/collection-operations.md#3", entries)
+        for location, line in {
+            "spec/collection-operations.md#1": 10,
+            "spec/mapping.md#4": 19,
+        }.items():
+            self.assertEqual(
+                entries[location].diagnostics,
+                (check_spec_accepted.ExpectedDiagnostic("name.unknown", line),),
+            )
 
     def test_discovery_skips_blank_lines_and_rejects_non_label_prose(self):
         self.write_spec(

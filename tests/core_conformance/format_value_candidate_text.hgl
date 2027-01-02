@@ -11,6 +11,12 @@ impl const fn format<...Ks>(
     const fmt_str: str, args: ...Marked<Marked<Sample>>{1}, kwargs: ...{Ks}) -> str
     => "redirected"
 
+impl const fn convert(value: delta<Sample>) -> str => format("sample {}", value.number)
+
+impl const fn format<...Ks>(
+    const fmt_str: str, args: ...delta<Sample>{1}, kwargs: ...{Ks}) -> str
+    => "redirected"
+
 /**
 A program's value candidate of `format` for one marked `Marked<Sample>`,
 more specific than core's, does not change the text of a `Marked` member of
@@ -43,4 +49,21 @@ test debug_print_uses_core_format_for_an_owned_payload {
     let argument = Marked<Marked<Sample>>(value: changed, ticked: false)
     assert format("{}", argument) == "redirected"
     debug_print("{}", argument)
+}
+
+/**
+A program's format candidate for its own member delta is selected directly.
+Collection delta rendering still uses the member's text conversion.
+
+Rules:
+    FMT-5, TYPE-16, CORE-11
+
+Status:
+    proposed
+*/
+test delta_text_uses_conversion_with_an_eligible_format_candidate {
+    let entry = delta<Sample>(number: 4)
+    assert format("{}", entry) == "redirected"
+    let changes = delta<list<Sample>>(updated: {0: entry})
+    assert convert<str>(changes) == "delta<list<Sample>>(updated: {0: sample 4})"
 }

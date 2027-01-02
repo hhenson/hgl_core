@@ -1,0 +1,27 @@
+module conformance.runtime part dropped_wakes
+
+# A file of its own: check_run_output.py builds only the files with listed cases.
+
+fn wall_clock_wake_now(value: i64) -> bool {
+    inject scheduler, clock
+    when scheduled() { return true }
+    when modified(value) {
+        schedule(scheduler, clock.evaluation_time, on_wall_clock: true)
+        return false
+    }
+}
+
+/**
+A wall-clock wake asked for at the evaluation time is dropped, and the run's
+log has a warning that names the node and that time. A case cannot read the
+log: `tests/core_conformance/run_output.json` has what the line must hold.
+
+Rules:
+    CAP-4, TIME-8
+
+Status:
+    agreed
+*/
+test a_wall_clock_wake_at_evaluation_time_is_warned_of {
+    assert eval wall_clock_wake_now(value: [7]) == [false]
+}
