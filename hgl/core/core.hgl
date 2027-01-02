@@ -4404,6 +4404,13 @@ impl const fn of_two<L, R, O>(op: FloorQuotientOfParts, lhs: L, rhs: R) -> O
 impl const fn of_two<L, R, O>(op: RemainderOfParts, lhs: L, rhs: R) -> O
     requires mod_(L, R) -> O => mod_(lhs, rhs)
 
+# A nullable's presence. `value is T` is the language's own and false for a null
+# (EXPR-34), where `value == null` calls a `compare_` that a program declares for
+# its `T?` (OPS-12). `is` needs a whole value: a node's hook asks `== null`,
+# which a struct that is not all valid admits (GEN-7q).
+const fn _is_present<T>(value: T?) -> bool => value is T
+const fn _is_null<T>(value: T?) -> bool => !(value is T)
+
 # A part of type `T?` takes the operation of `T`, which is never given a null. The
 # part is last in each, since a parameter of type `T?` may be omitted (UNIT-8).
 operator of_parts<Op, T>(op: Op, lhs: T, rhs: T) -> T
@@ -4819,8 +4826,8 @@ fn sum_of_whole<T>(
     when valid([]) {
         let left_held: result<T, error> = left[position]
         let right_held: result<T, error> = right[position]
-        let left_whole = whole_operand(valid(lhs) && _is_null_at(lhs), left_held)
-        let right_whole = whole_operand(valid(rhs) && _is_null_at(rhs), right_held)
+        let left_whole = whole_operand(valid(lhs) && lhs == null, left_held)
+        let right_whole = whole_operand(valid(rhs) && rhs == null, right_held)
         let outcome = sum_of_checked(left_whole, right_whole)
         if is_ok(outcome) { return outcome.value }
         invalidate(out)
@@ -4902,8 +4909,8 @@ fn difference_of_whole<T>(
     when valid([]) {
         let left_held: result<T, error> = left[position]
         let right_held: result<T, error> = right[position]
-        let left_whole = whole_operand(valid(lhs) && _is_null_at(lhs), left_held)
-        let right_whole = whole_operand(valid(rhs) && _is_null_at(rhs), right_held)
+        let left_whole = whole_operand(valid(lhs) && lhs == null, left_held)
+        let right_whole = whole_operand(valid(rhs) && rhs == null, right_held)
         let outcome = difference_of_checked(left_whole, right_whole)
         if is_ok(outcome) { return outcome.value }
         invalidate(out)

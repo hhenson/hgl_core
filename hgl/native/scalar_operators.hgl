@@ -287,13 +287,6 @@ export native const fn contiguous(data: bytes) -> bytes
 
 # The parts core's own candidates are written with. None is exported.
 
-# A nullable's presence, with no equality candidate asked.
-native const fn _is_null<T>(value: T?) -> bool
-native const fn _is_present<T>(value: T?) -> bool
-native const fn _is_null_at<T>(value: endpoint<T?>) -> bool
-native const fn _is_present_at<T>(value: endpoint<T?>) -> bool
-native const fn _is_present_atomic<T>(value: endpoint<atomic<T?>>) -> bool
-
 # OPS-3, OPS-12: a `CmpResult` member's number.
 native const fn cmp_outcome_number(value: CmpResult) -> i64
 

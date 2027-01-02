@@ -113,11 +113,23 @@ Returns:
     child leaves the map. A map gives no result when its child gives none.
 
 Ticks:
-    An entry ticks when its child publishes. Its key belongs to `keys` of
-    the result from the cycle the child starts until it stops, even if the
-    child never publishes. When a child's result loses its value and another
-    entry keeps one, the result's delta names the key in `removed`, and
-    `keys` stays silent.
+    Where the child gives a value, its entry ticks when the child publishes.
+    Where the child gives a reference, its entry ticks when the endpoint it
+    designates publishes, and when the child designates another endpoint that
+    holds a value. After such a move the result's delta names the key where
+    the value publishes whole, as a scalar does, even an equal one. Any other
+    key is named only where the entry's delta names a change or the entry
+    became valid: a move between two sets that both hold `{7,}` ticks the
+    result without naming the key. Giving the same designation again is no move and
+    of itself ticks nothing.
+
+    A child's key belongs to `keys` of the result from the cycle the child
+    starts until it stops, even if the child never publishes. When a child's
+    result loses its value and another entry has one at the end of the cycle,
+    the result's delta names the key in `removed`. Where none has, the result
+    becomes invalid, with no tick. Losing or regaining a value does not itself
+    tick `keys`.
+
     When its key or position leaves, the child stops without another
     evaluation. Its `stop` sees each input in that cycle. A split input
     whose entry has gone is invalid even under `.inner`.
@@ -654,7 +666,7 @@ fn tree_reduction_has_member(has_member: bool, zero: signal) -> bool {
 # A lifted null test waits for a partial tuple and reads a gapped list
 # whole (FN-11, FN-12). A node asks for presence alone.
 fn tree_zero_is_present<V>(zero: V?) -> bool {
-    when valid([]) { return valid(zero) && _is_present_at(zero) }
+    when valid([]) { return valid(zero) && zero != null }
 }
 
 # Starting with its branch, the node first has all the zero holds, with
@@ -666,7 +678,7 @@ impl fn tree_zero_changes<V>(zero: V?) -> V
     requires same_operand(V) -> V
 {
     when modified(zero) {
-        if _is_present_at(zero) {
+        if zero != null {
             let change = delta_value(zero)
             let update: delta<V> = change.value
             return update
@@ -683,7 +695,6 @@ impl fn tree_reduction_zero<V>(zero: V?) -> V
 impl fn tree_reduction_zero<V>(zero: V?) -> V
     requires !tree_zero_changes(V?) -> V
 => if tree_zero_is_present(zero) { zero }
-
 
 # A fixed-size tree keeps the first valid member and combines the rest.
 impl fn reduce<V, N, const associative: bool = associative(f)>(
@@ -953,11 +964,16 @@ const fn list_length<T>(items: list<T>, limit: i64 = -1) -> i64 {
     return length
 }
 
-# A join's number, by comparisons closed over core's `Join`.
+# A join's number. A `switch` calls no operator, so its choice is closed (CORE-11).
 const fn join_number(join: Join) -> i64 {
-    if join == Join.inner { return 0 }
-    if join == Join.outer { return 1 }
-    return 2
+    switch join {
+    case Join.inner:
+        return 0
+    case Join.outer:
+        return 1
+    case Join.left:
+        return 2
+    }
 }
 
 # MAP-6: the length of the split lists so far, joined with the next one's.

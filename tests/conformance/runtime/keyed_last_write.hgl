@@ -172,13 +172,12 @@ test scalar_valid_empty_publishes_once_and_cancels_silently {
 
 /**
 A set member added again after its removal appears in the final delta.
-The test uses the proposed set delta profile.
 
 Rules:
     TIME-7
 
 Status:
-    proposed
+    agreed
 */
 test set_control_publishes_the_last_addition {
     assert eval set_control(step: [1, 2]) == [{1,}, delta<set<i64>>(added: {7,})]
@@ -232,13 +231,13 @@ fn wake_nested_set_restore(step: i64) -> bool => wake_nested_set(nested_set_rest
 /**
 Withdrawing and restoring a nested set drops its old members and publishes the net change.
 An unchanged delta or whole restore is silent. The handler also stages
-alongside `invalidate(out)`. The test uses the proposed set delta profile.
+alongside `invalidate(out)`.
 
 Rules:
     TIME-7
 
 Status:
-    proposed
+    agreed
 */
 test nested_set_withdraw_and_restore_publishes_net_change {
     assert eval nested_set_restore(step: [1, 2, 3, 4, 5, 6]) == [
@@ -397,13 +396,13 @@ fn observe_direct_nested_whole(step: i64) -> bool =>
 /**
 A direct nested whole write keeps unchanged nested entries silent.
 A single write that removes an absent inner key validates the absent inner
-dictionary. The test uses the proposed set delta profile.
+dictionary.
 
 Rules:
     TIME-7, TYPE-16
 
 Status:
-    proposed
+    agreed
 */
 test direct_nested_whole_and_unset_inner_removal_controls {
     assert eval direct_nested_whole_controls(step: [1, 2, 3]) == [

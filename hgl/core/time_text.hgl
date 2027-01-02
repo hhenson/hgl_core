@@ -314,15 +314,8 @@ impl const fn convert(value: civil_datetime) -> str {
 }
 
 # The date as the value's own clock has it (IDX-8).
-impl const fn convert(value: civil_datetime) -> date {
-    let first: civil_datetime = @0001-01-01T00:00
-    return moved(@0001-01-01, ((value - first) // 24h) * 1D)
-}
-impl const fn convert(value: zoned_datetime) -> date {
-    let months: tenor = ((value.year - 1) * 12 + value.month - 1) * 1M
-    let days: tenor = (value.day - 1) * 1D
-    return moved(@0001-01-01, months + days)
-}
+impl const fn convert(value: civil_datetime) -> date => date_of_civil(value)
+impl const fn convert(value: zoned_datetime) -> date => date_of_zoned(value)
 impl const fn convert(value: zoned_datetime) -> civil_datetime {
     let on: date = convert<date>(value)
     let clock: duration = 1h * value.hour + 1m * value.minute + 1s * value.second

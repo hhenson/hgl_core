@@ -10,14 +10,13 @@ import signal
 import subprocess
 import sys
 import tempfile
-import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import compiler_exceptions
 import run_conformance
-from conformance_plan import CPP, REJECT, Plan
+from conformance_plan import LANGUAGE, REJECT, Plan
 
 ROOT = Path(__file__).resolve().parents[1]
 ENTRY = {
@@ -84,9 +83,7 @@ class CompilerExceptions(unittest.TestCase):
         source.write_text(CASE.format(name="bad") + CASE.format(name="bad_too"), encoding="utf-8")
         return root
 
-    def test_the_recipe_steps_count_the_known_exceptions_that_passed(self):
-        recipe = tomllib.loads((ROOT / "recipes/hgl_core.toml").read_text(encoding="utf-8"))
-        runs = {step["name"]: step["run"] for step in recipe["step"]}
+    def test_a_command_counts_the_known_exceptions_that_passed(self):
         entries = [
             {**ENTRY, "file": "tests/a.hgl", "function": "bad"},
             {**ENTRY, "file": "tests/a.hgl", "function": "bad_too"},
@@ -100,33 +97,29 @@ class CompilerExceptions(unittest.TestCase):
             (entries, [rows[0].replace("passed", "FAILED", 1), *rows[1:]], 1, 1),
             ([], [], 0, 0),
         ]
-        for step in (REJECT, CPP):
-            for listed_entries, listed_rows, code, known in scenarios:
-                with (self.subTest(step=step, entries=len(listed_entries), code=code),
-                      tempfile.TemporaryDirectory() as scratch):
-                    root = Path(scratch)
-                    repo = self.synthetic_repo(root / "repo", listed_entries)
-                    build = root / "build"
-                    build.mkdir()
-                    (build / "hgl-sdk.txt").touch()
-                    (build / "rows").write_text("\n".join(others + listed_rows) + "\n")
-                    hgl = build / "hgl"
-                    hgl.write_text('#!/bin/sh\necho "ran in $PWD: $*"\n'
-                                   f'cat "$HGL_AI_BUILD_DIR/rows"\nexit {code}\n')
-                    hgl.chmod(0o755)
-                    (build / "hgl-core-compiler.env").write_text(
-                        f"HGL_BIN={hgl}\nHGL_HGRAPH_SDK={build}\n")
-                    done = subprocess.run(
-                        ["/bin/sh", "-c", runs[step]], cwd=repo, text=True,
-                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                        env={**os.environ, "HGL_AI_BUILD_DIR": str(build),
-                             "HGL_SDK_HGRAPH_DEPS": str(build)})
-                    self.assertEqual(done.returncode, code, done.stdout)
-                    self.assertRegex(done.stdout,
-                                     rf"(?m)^ran in .*/{step}: test hgl tests/conformance ")
-                    self.assertEqual(
-                        done.stdout.splitlines()[-1],
-                        f"{step}: {known + 2} passed, of them {known} known exceptions")
+        for listed_entries, listed_rows, code, known in scenarios:
+            with (self.subTest(entries=len(listed_entries), code=code),
+                  tempfile.TemporaryDirectory() as scratch):
+                root = Path(scratch)
+                repo = self.synthetic_repo(root / "repo", listed_entries)
+                build = root / "build"
+                build.mkdir()
+                (build / "rows").write_text("\n".join(others + listed_rows) + "\n")
+                hgl = build / "hgl"
+                hgl.write_text('#!/bin/sh\necho "ran in $PWD: $*"\n'
+                               f'cat "$HGL_AI_BUILD_DIR/rows"\nexit {code}\n')
+                hgl.chmod(0o755)
+                done = subprocess.run(
+                    [sys.executable, "-B", "scripts/compiler_exceptions.py", str(build / "tree"),
+                     str(hgl), "test", "hgl", "tests/conformance"], cwd=repo, text=True,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                    env={**os.environ, "HGL_AI_BUILD_DIR": str(build)})
+                self.assertEqual(done.returncode, code, done.stdout)
+                self.assertRegex(done.stdout,
+                                 r"(?m)^ran in .*/tree: test hgl tests/conformance$")
+                self.assertEqual(
+                    done.stdout.splitlines()[-1],
+                    f"tree: {known + 2} passed, of them {known} known exceptions")
 
     def test_a_signalled_compiler_reports_the_shell_signal_status(self):
         with tempfile.TemporaryDirectory() as scratch:
@@ -212,7 +205,7 @@ class CompilerExceptions(unittest.TestCase):
         """Run the step over `checkout` with a compiler that passes each case."""
         plan = Plan(root)
         rows = [f"passed rejection {s.path}:{s.line} {s.owner}" if s.owner else
-                f"passed executable {s.name}" for s in plan.rows(plan.steps[CPP])]
+                f"passed executable {s.name}" for s in plan.rows(plan.steps[LANGUAGE])]
         seen = []
 
         def driver(command, *, cwd, **_):
@@ -225,7 +218,7 @@ class CompilerExceptions(unittest.TestCase):
               patch.object(compiler_exceptions, "load", return_value=entries),
               patch.object(run_conformance.subprocess, "run", side_effect=driver),
               contextlib.redirect_stdout(io.StringIO()) as out):
-            run_conformance.run(argparse.Namespace(selection=None, step=CPP, hgl="hgl"))
+            run_conformance.run(argparse.Namespace(selection=None, step=LANGUAGE, hgl="hgl"))
         self.assertEqual(len(seen), 1)
         return *seen[0], out.getvalue()
 
@@ -239,7 +232,7 @@ class CompilerExceptions(unittest.TestCase):
             self.assertIsNotNone(cwd)
             self.assertEqual(text, before.replace(ENTRY["agreed"], ENTRY["pinned"], 1))
             self.assertEqual(source.read_text(), before)
-            self.assertIn(f"{CPP}: 3 passed, of them 1 known exceptions\n", out)
+            self.assertIn(f"{LANGUAGE}: 3 passed, of them 1 known exceptions\n", out)
 
     def test_an_empty_list_runs_the_checkout_itself(self):
         with tempfile.TemporaryDirectory() as scratch:
@@ -247,7 +240,7 @@ class CompilerExceptions(unittest.TestCase):
             _, cwd, text, out = self.conformance(Path(scratch), [], scratch)
             self.assertIsNone(cwd)
             self.assertEqual(text, source.read_text())
-            self.assertIn(f"{CPP}: 3 passed, of them 0 known exceptions\n", out)
+            self.assertIn(f"{LANGUAGE}: 3 passed, of them 0 known exceptions\n", out)
 
     def test_a_relative_build_directory_is_one_folder_for_all(self):
         with tempfile.TemporaryDirectory() as scratch:

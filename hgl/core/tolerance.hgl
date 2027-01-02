@@ -84,8 +84,8 @@ impl const fn parts_within<K, V>(
 
 impl const fn parts_within<T>(abs: f64, rel: f64, lhs: T?, rhs: T?) -> bool
     requires part_within(f64, f64, T, T) -> bool {
-    if _is_null(lhs) { return _is_null(rhs) }
-    if _is_null(rhs) { return false }
+    if lhs == null { return rhs == null }
+    if rhs == null { return false }
     let left: T = lhs
     let right: T = rhs
     return part_within(abs, rel, left, right)

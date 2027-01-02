@@ -49,21 +49,66 @@ test nullable_text_and_tuple_parts_ignore_custom_comparison {
     assert convert<str>(absent_sum[1]) == "null"
 }
 
+const fn null_closed_id(value: NullClosedEquivalent) -> i64 => value.id
+
+fn null_closed_present(value: NullClosedEquivalent?) -> i64 => null_closed_id(not_null(value))
+
+fn null_closed_atomic(value: atomic<NullClosedEquivalent?>) -> i64 => null_closed_id(not_null(value))
+
 /**
-Tolerance comparison of two nullable values asks presence, not the nullable
-type's own comparison, which calls null and a present value equivalent here.
+`not_null` passes each present value and drops each null, whatever the nullable
+type's own comparison says, which calls a present value and null equivalent here.
 
 Rules:
-    CORE-11, OPS-12, OPS-18, GEN-43
+    CORE-11, OPS-12, GEN-43
 
 Status:
     proposed
 */
-test nullable_tolerance_ignores_custom_comparison {
-    let present: list<NullClosedEquivalent?> = [NullClosedEquivalent(id: 0)]
-    let absent: list<NullClosedEquivalent?> = [null]
-    assert present !={abs: 0.25} absent
-    assert present =={abs: 0.25} present
+test not_null_ignores_custom_comparison {
+    assert eval null_closed_present(
+        value: [NullClosedEquivalent(id: 3), null, NullClosedEquivalent(id: 4)],
+    ) == [3, _, 4]
+    assert eval null_closed_atomic(
+        value: [NullClosedEquivalent(id: 3), null, NullClosedEquivalent(id: 4)],
+    ) == [3, _, 4]
+}
+
+fn null_closed_sum(lhs: NullClosedEquivalent?, rhs: NullClosedEquivalent?) -> i64 =>
+    null_closed_id(not_null(lhs +{invalid: .identity} rhs))
+
+/**
+A sum under `invalid: .identity` adds two present nullable values and takes a
+null for none, whatever the nullable type's own comparison says.
+
+Rules:
+    CORE-11, OPS-9, OPS-12, GEN-43
+
+Status:
+    proposed
+*/
+test identity_sum_ignores_custom_comparison {
+    assert eval null_closed_sum(
+        lhs: [NullClosedEquivalent(id: 1), _, _],
+        rhs: [_, NullClosedEquivalent(id: 2), null],
+    ) == [1, 3, 1]
+}
+
+fn null_closed_zero(items: list<NullClosedEquivalent, 2>, zero: NullClosedEquivalent?) -> i64 =>
+    null_closed_id(reduce{associative: true}(add_, items, zero))
+
+/**
+A reduction with no valid member gives its present zero, whatever the nullable
+type's own comparison says.
+
+Rules:
+    CORE-11, OPS-12, RED-2, GEN-43
+
+Status:
+    proposed
+*/
+test live_reduce_ignores_custom_nullable_zero_comparison {
+    assert eval null_closed_zero(items: [_], zero: [NullClosedEquivalent(id: 7)]) == [7]
 }
 
 /**
