@@ -108,8 +108,9 @@ impl fn format<...As, ...Ks>{
   lists. That library's locale flag, `L`, is not admitted, so that a
   text does not depend on where the program runs. `%j` writes a
   `duration`'s whole days. A fill, an alignment and a width stand
-  before the directives, `{:>12%H:%M}`, and pad what they write; with
-  no directive they pad the text FMT-5 gives, `{:>12}` of the time half
+  before the directives, `{:>12%H:%M}`, and pad what they write.
+  Such a width counts characters, as that of a `str` does. With no
+  directive they pad the text FMT-5 gives, `{:>12}` of the time half
   past nine being `"    09:30:00"`. A sign, `#`, `0` or a type letter
   there rejects (`format.specifier`).
 - **FMT-5.** With no specifier a `str` is written as its characters, with
@@ -130,7 +131,14 @@ impl fn format<...As, ...Ks>{
   A nullable argument is written as its value's text when it has a
   value and as `null` when it has none. A list, set or dictionary delta
   is written as its constructor (TYPE-16), omitting empty or null
-  properties. For a tuple with positions, `convert<str>` writes its
+  properties. `delta<T?>`, where `delta<T>` has text as a part of a
+  collection, and `delta<atomic<T?>>`, where `T` has it, are written as
+  their constructors wherever they stand: `delta<i64?>()` for a published
+  null, `delta<i64?>(value: 7)` for a published value and
+  `delta<atomic<list<i64>?>>(value: [1, 2])`. A `str` has such text, and
+  so has each type with a `convert<str>`. Without it the two deltas have
+  no conversion.
+  For a tuple with positions, `convert<str>` writes its
   delta as its constructor too. It omits `updated` where every position
   is null and `removed` where empty. The delta of `tuple<>` is still
   written `()`. Core gives no text for a struct's delta.
@@ -323,6 +331,7 @@ Of a `duration`, `%H` is the hours left after its whole days, and
 | A list delta | Its TYPE-16 constructor, omitting empty or null properties | `delta<list<i64>>(updated: {0: 4})` |
 | A set delta | The same | `delta<set<i64>>(added: {1, 2}, removed: {3,})` |
 | A dictionary delta | The same | `delta<dict<str, i64>>(updated: {"a": 1}, removed: {"b",})` |
+| `delta<T?>` where `delta<T>` has text as a part, or `delta<atomic<T?>>` where `T` has it | Its TYPE-16 constructor, omitting `value` for a published null | `delta<i64?>()`, `delta<atomic<list<i64>?>>(value: [1, 2])` |
 | A nonempty tuple's delta | Its TYPE-16 constructor, omitting an all-null `updated` and an empty `removed` | `delta<tuple<f64, i64>>(updated: (1.0, null), removed: {1,})` |
 | A `Marked<T>` that holds none | The `not_valid` text, with the prefix for a marked place where it ticked | `<not valid>`, `*<not valid>` |
 | Any other type | What `convert<str>` of it gives; the call rejects where the type has none | `1W6D` for a `tenor` |

@@ -19,13 +19,60 @@ const fn delta_text_nullable<T>(prefix: str, value: T?) -> str
 impl const fn delta_text_member<T>(value: T) -> str
     requires !(T in {str, date, time, datetime, duration}) && convert(T) -> str =>
     convert<str>(value)
-impl const fn delta_text_member<T>(value: delta<T?>) -> str
+
+/**
+Write a nullable's delta as its TYPE-16 constructor.
+
+The published value's delta uses its FMT-5 member text, with strings
+quoted and escaped.
+
+Type Args:
+    T: The nullable's payload type, inferred from the value.
+
+Args:
+    value: The published null or change to the payload.
+
+Returns:
+    Constructor text with `value` omitted for a published null.
+
+Examples:
+    ~~~hgl
+    assert convert<str>(delta<i64?>()) == "delta<i64?>()"
+    assert convert<str>(delta<i64?>(value: 7)) == "delta<i64?>(value: 7)"
+    ~~~
+
+Rules:
+    FMT-5, TYPE-16, TYPE-18
+*/
+impl const fn convert<T>(value: delta<T?>) -> str
     requires delta_text_member(delta<T>) -> str =>
     delta_text_nullable(convert<str>(type(value)), value.value)
-# FMT-5, TYPE-16: the delta of an atomic that holds a nullable composite is
-# an optional of its own, whose `value` is the whole `T?`, so it is written
-# as its constructor, as a delta of a nullable member is.
-impl const fn delta_text_member<T>(value: delta<atomic<T?>>) -> str
+
+/**
+Write the delta of an atomic holding a nullable as its TYPE-16 constructor.
+
+The whole published value uses its FMT-5 member text, with strings
+quoted and escaped.
+
+Type Args:
+    T: The nullable's payload type, inferred from the value.
+
+Args:
+    value: The published null or whole payload.
+
+Returns:
+    Constructor text with `value` omitted for a published null.
+
+Examples:
+    ~~~hgl
+    assert convert<str>(delta<atomic<list<i64>?>>()) == "delta<atomic<list<i64>?>>()"
+    assert convert<str>(delta<atomic<list<i64>?>>(value: [1, 2])) == "delta<atomic<list<i64>?>>(value: [1, 2])"
+    ~~~
+
+Rules:
+    FMT-5, TYPE-16, TYPE-18
+*/
+impl const fn convert<T>(value: delta<atomic<T?>>) -> str
     requires delta_text_member(T) -> str =>
     delta_text_nullable(convert<str>(type(value)), value.value)
 
