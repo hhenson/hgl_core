@@ -105,9 +105,10 @@ paths = [
   "scripts/**",
   "hgl/**",
   "tests/**",
-  "tests.toml",
   "spec/**",
   "recipe.toml",
+  "tests.toml",
+  "recipes/**",
 ]
 cargo_group = "script-tests"
 parallel_safe = true

@@ -104,9 +104,12 @@ done
 platforms = ["linux", "macos"]
 paths = [
   "scripts/test_*.py",
+  "hgl/core/core.hgl",
   "spec/**",
   "scripts/check_spec_accepted.py",
   "scripts/spec_accepted_fragments.json",
+  "recipe.toml",
+  "tests.toml",
   "scripts/compiler_exceptions.py",
   "scripts/compiler_exceptions.json",
   "tests/conformance/language/rejected/**/*.hgl",
@@ -175,7 +178,7 @@ sdk="$HGL_SDK_HGRAPH_SDKS/hgraph-sdk-$tag"
 } > "$HGL_AI_BUILD_DIR/hgl-core-compiler.env"
 '''
 platforms = ["linux", "macos"]
-paths = ["hgl/**", "native/**", "tests/**/*.hgl", "scripts/check_open_calls.py", "recipes/**"]
+paths = ["hgl/**", "native/**", "tests/**/*.hgl", "scripts/check_open_calls.py", "scripts/check_collection_work.py", "recipes/**"]
 cargo_group = "compiler"
 parallel_safe = true
 memory_per_job_mib = 512
@@ -386,6 +389,7 @@ export HGL_HGRAPH_SDK="$sdk"
 export PATH="$HGL_SDK_HGRAPH_DEPS/bin:$PATH"
 python3 -B scripts/test_check_run_output.py
 python3 -B scripts/check_run_output.py --hgl "$hgl" --keep "$HGL_AI_BUILD_DIR/core-run-output"
+python3 -B scripts/check_collection_work.py "$hgl"
 '''
 platforms = ["linux"]
 paths = [
@@ -396,6 +400,7 @@ paths = [
   "tests/conformance/runtime/*.hgl",
   "scripts/check_conformance.py",
   "scripts/check_run_output.py",
+  "scripts/check_collection_work.py",
   "recipes/**",
 ]
 env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }

@@ -1,4 +1,8 @@
 {
+  "conformance.runtime::a_wall_clock_wake_at_evaluation_time_is_warned_of": {
+    "stdout": [{"holds": ["[warning] Dropped wake requested by conformance.runtime::wall_clock_wake_now", " for 1970-01-01T00:00:00.000001Z at or before the evaluation time"]}],
+    "stderr": []
+  },
   "conformance.runtime::unused_charge_is_wired_out": {
     "stdout": [],
     "stderr": []

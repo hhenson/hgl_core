@@ -28,7 +28,7 @@ source is `hgl/`.
 | `collection_operations` | `len` of lists, fixed lists, sets, dictionaries, `str` and `bytes`, `has` of dictionaries and sets, `remove` on places and node `state`, and lifted `has` and `len` |
 | `collection_membership` | `in_` of a list, a set, a dictionary by key and by entry: hits, misses, empty collections, signed zero and NaN, a tuple as an entry or a key, null values, a value that takes no null in a list whose entries do, and lifted |
 | `collection_construction` | `make_set_` and `make_dict_` called by name with values and lifted over connections |
-| `collection_arithmetic` | Collection arithmetic in its own module: `+` of lists, of a list and an entry, of sets, of a set and a member and of dictionaries, `-` of sets, of a set and a member and of dictionaries, their compound forms, lifted, under `.identity` (including when one operand loses its value), and in a reduction |
+| `collection_arithmetic` | Collection arithmetic in its own module: `+` of lists, of a list and an entry, of sets, of a set and a member and of dictionaries, `-` of sets, of a set and a member and of dictionaries, their compound forms, lifted, under `.identity` (including when one operand loses its value), and in a reduction. Which value a sum of sets holds for a key by part is in `examples.keys_by_part` of [the specification](../../spec/collection-operations.md), not run yet (hgl-compiler#3966). |
 | `tuple_arithmetic` | Module of its own (`core_conformance.tuple_arithmetic`), with test-scoped operators for its own structs: `+`, `-`, `*`, `/`, `//`, `%` and unary `-` of a tuple part by part, one value for every part, nested tuples, collection and null parts, a program's own candidates, compound forms, and lifted |
 | `join` | Separator configuration in the list and positional-pack forms |
 | `mapping` | Fixed-size and keyed mapping, callback arguments and lifetimes, fixed-size reduction and growing ordered folds |
@@ -74,7 +74,10 @@ and diagnostic cases observes the publications. Their lines are compared
 outside the program: [`run_output.json`](run_output.json) maps a case's full
 name to the exact lines it writes to stdout and to stderr, in order, and an
 empty list to no output. It also covers runtime cases. A pair of lines in
-an inner list may appear in either order within that cycle. With the hgraph
+an inner list may appear in either order within that cycle, and
+`{"holds": [...]}` is one line that holds each text, for a log record. There
+a list is one text joined from its items, in which `{"line": N}` is the
+stream's earlier line N, counted from 1. With the hgraph
 SDK set as for `hgl test`, run
 
 ```sh
@@ -82,7 +85,8 @@ python3 -B scripts/check_run_output.py --hgl HGL
 ```
 
 It builds the listed cases, runs each alone through the target's test
-executable and compares its streams byte for byte. Its own tests are
-`python3 -B scripts/test_check_run_output.py`. A line that differs by run,
-such as `debug_print_uses_explicit_marks_and_wall_time`'s wall-clock year,
-has no entry.
+executable and compares its streams: an exact line byte for byte, a `holds`
+line by its texts. Its own tests are
+`python3 -B scripts/test_check_run_output.py`. A line that differs by run has
+an entry only where `holds` can check it. The wall-clock year of
+`debug_print_uses_explicit_marks_and_wall_time` has none.
