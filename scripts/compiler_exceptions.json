@@ -4,20 +4,20 @@
     "function": "invalidate_value_input",
     "agreed": "name, \"binding.immutable\"",
     "pinned": "phase, \"endpoint.argument\"",
-    "issue": "hgl_core#1007"
+    "issue": "hgl_core#1096"
   },
   {
     "file": "tests/conformance/language/rejected/endpoint_hooks.hgl",
     "function": "invalidate_ref_input",
     "agreed": "name, \"binding.immutable\"",
     "pinned": "phase, \"endpoint.argument\"",
-    "issue": "hgl_core#1007"
+    "issue": "hgl_core#1096"
   },
   {
     "file": "tests/conformance/language/rejected/invalidation.hgl",
     "function": "void_input_field",
     "agreed": "name, \"binding.immutable\"",
     "pinned": "phase, \"endpoint.argument\"",
-    "issue": "hgl_core#1007"
+    "issue": "hgl_core#1096"
   }
 ]
