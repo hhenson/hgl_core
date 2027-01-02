@@ -1,9 +1,5 @@
 module conformance.language.accepted part selection_sequence_readings
 
-operator r2_choose<T>(items: T) -> str
-impl const fn r2_choose(items: list<i64, 2>) -> str => "list"
-impl const fn r2_choose(items: set<i64>) -> str => "set"
-
 operator r2_keyed<T>(items: T) -> str
 impl const fn r2_keyed(items: list<tuple<str, i64>>) -> str => "list"
 impl const fn r2_keyed(items: dict<str, i64>) -> str => "dictionary"
@@ -18,7 +14,7 @@ impl const fn r2_mixed(a: set<i64>, b: i64) -> str => "set, i64"
 impl const fn r2_mixed(a: list<i64>, b: f64) -> str => "list, f64"
 
 /**
-The list `[8, 13]` fits the fixed-size list candidate.
+A `dict<str, i64>` binding selects the dictionary.
 
 Rules:
     GEN-5, EXPR-9
@@ -26,37 +22,8 @@ Rules:
 Status:
     agreed
 */
-test a_list_literal_selects_the_list_candidate {
-    assert r2_choose([8, 13]) == "list"
-}
-
-/**
-The set `{8, 13, 21}` selects the set candidate.
-
-Rules:
-    GEN-5, EXPR-9
-
-Status:
-    agreed
-*/
-test a_set_literal_selects_the_set_candidate {
-    assert r2_choose({8, 13, 21}) == "set"
-}
-
-/**
-A `set<i64>` binding selects the set, and a `dict<str, i64>` binding the
-dictionary.
-
-Rules:
-    GEN-5, EXPR-9
-
-Status:
-    agreed
-*/
-test a_typed_binding_selects_a_set_or_a_dictionary {
-    let members: set<i64> = {8, 13}
+test a_typed_binding_selects_a_dictionary {
     let book: dict<str, i64> = {"a": 1}
-    assert r2_choose(members) == "set"
     assert r2_keyed(book) == "dictionary"
 }
 

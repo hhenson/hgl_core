@@ -1,7 +1,7 @@
 # Diagnostics
 
-Status: DBG-1 through DBG-9 are agreed, but for DBG-9's sentence that
-begins "Proposed:". The operator and its value, input,
+Status: DBG-1 through DBG-9 are agreed, but for DBG-9's sentences that
+begin "Proposed:". The operator and its value, input,
 trigger and start candidates are declared in `hgl/core/diagnostics.hgl`.
 The graph declaration below describes the three temporal candidates
 together. Core does not declare the option `print_delta` (DBG-4) yet.
@@ -114,8 +114,8 @@ impl const fn debug_print<...As, ...Ks>(
   `sample` itself as the graph starts, and formats, writes and flushes the
   line there, with no text that ticks and even if no cycle runs.
   Proposed: the graph and trigger candidates share core's temporal
-  formatting functions. The value candidate uses core's formatter even
-  where a program supplies `format` for a type it declares (CORE-11).
+  formatting functions. Proposed: the value candidate uses core's formatter
+  even where a program supplies `format` for a type it declares (CORE-11).
 
 ## Examples
 
@@ -131,9 +131,9 @@ fn mid(bid: f64, ask: f64) -> f64 {
     return value
 }
 
-fn watched(book: dict<str, f64>, beat: signal) -> dict<str, f64> {
-    debug_print{trigger: beat, print_delta: false}("book {}", book)
-    return book
+fn watched(price: f64, beat: signal) -> f64 {
+    debug_print{trigger: beat}("price {:.2f}", price)
+    return price
 }
 
 fn counted(value: i64) -> i64 {
@@ -151,7 +151,7 @@ In `mid`, the first call writes a line whenever `bid` or `ask` ticks: with
 (DBG-2, DBG-5). The second writes `value` once both are valid, with the
 evaluation time before it and a `*` where it ticked (DBG-4, DBG-6). In
 `watched` a line is written when `beat` ticks and at no other time, with
-the book whole as it stands then (DBG-8). In `counted` the call is in a
+the price as it stands then (DBG-8). In `counted` the call is in a
 handler, and writes its line each time the handler runs it (DBG-3). The
 value-code cases describe the expected stream bytes for the target's
 external harness. Their trace assertions observe the publications.

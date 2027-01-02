@@ -33,10 +33,14 @@ GENERIC_TYPES = frozenset(("atomic", "delta", "dict", "endpoint", "list", "prope
                            "rolling_window", "set", "tuple"))
 GENERIC = re.compile(r"\b(?:fn|struct|operator|type|feed|subscribe|request|publish|channel|adaptor)"
                      r"\s+([A-Za-z_]\w*)<")
-# What binds a name to a value: a declaration, a parameter, a loop or a lambda.
-BINDING = re.compile(r"[A-Za-z_]\w*(?=\s*(?::(?!:)|=(?!=)|⇒))|\bfor\s+[\w\s,()]+?\s+in\b|\([\w\s,]+\)(?=\s*⇒)")
-# A name that a `<` touches. What follows the dot of a member is none, and `...` is no such dot.
-OWN_NAME = re.compile(r"(?:(?<![\w.])|(?<=\.\.\.))[A-Za-z_]\w*(?=<)")
+# A name that stands alone, as where it is bound or read as a value. An application,
+# a call and a configuration touch their bracket.
+BARE = re.compile(r"(?<![\w.])(?<!::)[A-Za-z_]\w*(?![\w<({]|\s*::)")
+# A name that a `<` touches, with its import alias. What follows the dot of a member is
+# none, and `...` is no such dot.
+OWN_NAME = re.compile(r"(?:(?<![\w.])|(?<=\.\.\.))(?:[A-Za-z_]\w*\s*::\s*)?[A-Za-z_]\w*(?=<)")
+# UNIT-2: a selective import, or one under an alias.
+IMPORT = re.compile(r"(?m)^[ \t]*use\s+(\w+(?:\s*\.\s*\w+)*)\s*(?:::\s*\{([^}]*)\}|\bas\s+(\w+))")
 # The `{1:*}` of `...Ts{1:*}`, whose `*` is no operator.
 CARDINALITY = re.compile(r"(?<=[\w>])\{\s*(?:\d+|\d+\s*:\s*\w+|\w+\s*:\s*\*)\s*\}")
 # What stands before a `:` in a block, and never in a dictionary's key: the word
@@ -89,14 +93,18 @@ def definitions(body):
     return Counter((d.name, body[d.start:d.end]) for d in mapping.declarations(body, clean))
 
 
+def joined_code(text, **options):
+    """The code of a source, with its continued lines joined (LEX-26)."""
+    return mapping.LINE_CONTINUATION.sub(" ", mapping.blank_noncode(text, **options))
+
+
 def open_generics(code, generics):
     """Write the brackets of generics as parentheses. What is left of `<` and `>` compares.
     A generic's `<` touches its name (LEX-27). At its own level the next `>` closes it
     (GEN-14c), so a `>` inside parentheses compares. After what is not known to be a generic's
-    name, or is also a value's here, both signs are left and count as comparisons."""
-    values = {name for binding in BINDING.finditer(code) for name in re.findall(r"\w+", binding[0])}
-    generics = (GENERIC_TYPES | generics | set(GENERIC.findall(code))) - values
-    opens = {name.end() for name in OWN_NAME.finditer(code) if name[0] in generics}
+    name, or also stands alone here, both signs are left and count as comparisons."""
+    generics = (GENERIC_TYPES | generics | set(GENERIC.findall(code))) - set(BARE.findall(code))
+    opens = {name.end() for name in OWN_NAME.finditer(code) if "".join(name[0].split()) in generics}
     signs, stack = list(code), []
     for token in BRACKET.finditer(code):
         sign, at = token[0], token.start()
@@ -200,10 +208,10 @@ def place_writes(code):
 def sign_calls(text, generics=frozenset(), *, connections=True):
     """The identities that the signs of code may call. Where only a type would
     tell, as for `Side.buy` and `quote.bid`, the sign counts as a call. `generics`
-    holds the generic names that other sources declare."""
-    code = mapping.LINE_CONTINUATION.sub(" ", mapping.blank_noncode(text, mark_string_ends=True))
+    holds the generic names in scope that the code itself does not declare."""
+    code = joined_code(text, mark_string_ends=True)
     code = re.sub(r"(?<!<)=>", "⇒", code).replace("->", "→")
-    code = re.sub(r"(?m)^[ \t]*(?:export[ \t]+)?(?:module|use)\b.*", "", code)
+    code = re.sub(r"(?m)^[ \t]*(?:export[ \t]+)?(?:module|use)\b[^\n{]*(?:\{[^}]*\}.*)?", "", code)
     # Generic arguments may be expressions, as in `f<N + 1>()` (GEN-13).
     code = without_requirements(open_generics(CARDINALITY.sub("", code), generics))
     names = {name for sign in OPERATOR.finditer(code) for name in OPERATORS.get(sign[0], ())}
@@ -301,10 +309,6 @@ class Plan:
         for path in sorted((root / "hgl").rglob("*.hgl")):
             self.sources[path.relative_to(root)] = ("core", path.read_text(encoding="utf-8"))
 
-        codes = [mapping.blank_noncode(text) for _, text in self.sources.values()]
-        self.generics = ({name for code in codes for name in GENERIC.findall(code)}
-                         - {name for code in codes for name in re.findall(r"\bconst\s+(\w+)\s*[:=]", code)})
-
         self.sites = [
             Site(c.path, c.declaration.line,
                  "rejection" if c.suite == "language_rejected" else "executable", c.name, rejection_owner(c))
@@ -320,6 +324,13 @@ class Plan:
                 if decl.kind == "test":  # TST-17 leaves integration tests opt-in.
                     self.sites.append(Site(relative, decl.line, "executable", f"{module}::{decl.name}"))
 
+        self.modules = {}  # The generic names and the constants of each module.
+        for path, (_, text) in self.sources.items():
+            generics, constants = self.modules.setdefault(mapping.module_name(text, path), (set(), set()))
+            generics.update(GENERIC.findall(joined_code(text)))
+            constants.update(d.name for d in mapping.declarations(text, mapping.blank_noncode(text))
+                             if d.kind == "const")
+
         file_owners = {c.path for c in cases if c.declaration.kind == "module"}
         self.example_names = {}
         overloads = Counter()
@@ -333,7 +344,8 @@ class Plan:
                 continue
             for site, body in examples(path, text, overloads):
                 self.sites.append(site)
-                self.example_names.setdefault(path, set()).update(references(body, self.generics))
+                self.example_names.setdefault(path, set()).update(
+                    references(body, self.generics(path, body)))
 
         self.outputs = streams.load_expectations(root / streams.EXPECTATIONS)
         wanted = {case.name for case in self.outputs}
@@ -356,6 +368,26 @@ class Plan:
             self.steps[step].add(path)
         compare(self.sites, [s for paths in self.steps.values() for s in self.rows(paths)])
 
+    def generics(self, path, example=""):
+        """The generic names in scope in a source (UNIT-10): those of its module, its imports
+        and the prelude. A constant or an import hides one of the prelude."""
+        text = self.sources[path][1]
+
+        def declared(module):
+            generics, constants = self.modules.get(module, (set(), set()))
+            return generics - constants, constants
+
+        names = set(declared("core")[0])
+        for module, selected, alias in IMPORT.findall(joined_code(text) + "\n" + joined_code(example)):
+            exported = declared("".join(module.split()))[0]
+            if alias:
+                names |= {f"{alias}::{name}" for name in exported}
+            else:
+                selected = set(re.findall(r"\w+", selected))
+                names = names - selected | selected & exported
+        own, constants = declared(mapping.module_name(text, path))
+        return names - constants | own
+
     def unit(self, path):
         group = self.sources[path][0]
         return path if group == "conformance.language.rejected" else group
@@ -370,9 +402,9 @@ class Plan:
         """Add each core declaration that uses one of the names, directly or through others."""
         names = set(names)
         # Value code holds no connection, so its literals call no constructor (EXPR-33).
-        uses = [(name, references(body, self.generics,
+        uses = [(name, references(body, self.generics(path),
                                   connections=not re.match(r"(?:\w+\s+)*const\s+fn\b", body)))
-                for group, text in self.sources.values() if group == "core"
+                for path, (group, text) in self.sources.items() if group == "core"
                 for name, body in definitions(text)]
         while found := {name for name, used in uses if name not in names and not names.isdisjoint(used)}:
             names |= found
@@ -415,7 +447,7 @@ class Plan:
                         if candidate in groups:
                             continue
                         if (not names.isdisjoint(self.example_names.get(source, ()))
-                                or not names.isdisjoint(references(body, self.generics))):
+                                or not names.isdisjoint(references(body, self.generics(source)))):
                             groups.add(candidate)
             else:
                 return set(self.sources)

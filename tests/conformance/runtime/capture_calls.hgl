@@ -24,22 +24,23 @@ fn same_visits(x: i64) -> i64 {
     return visit_event(seen.value, seen.error)
 }
 
-fn select_visit(second: bool, x: i64, const tag: i64) -> i64 {
+fn select_visit(second: bool, x: i64, y: i64, const tag: i64) -> i64 {
     let a = visit_input(x)
-    let b = visit_input(x, tag)
+    let b = visit_input(y, tag)
     return endpoint_tick(pick_endpoint(second, a, b))
 }
 
 fn captured_visits(second: bool, x: i64, const tag: i64) -> i64 {
-    let seen = capture(select_visit, second, x, tag)
+    let seen = capture(select_visit, second, x, x, tag)
     return visit_event(seen.value, seen.error)
 }
 
 /**
 Equal calls share one reader within each captured lifetime. The failure
 ends the first lifetime. The next input starts a fresh reader, so both
-uses see 108 on its first visit. Switching readers while x is quiet
-repeats 108 only when the second tag differs from the default.
+uses see 108 on its first visit. The selector's two inputs are both given x.
+Switching between their readers while x is quiet repeats 108 only when
+the second tag differs from the default.
 
 Rules:
     FN-3, FN-9, ERR-5, ERR-7, ERR-8, TIME-10, END-10
@@ -105,11 +106,8 @@ test reusing_a_capture_keeps_its_value_connection {
     assert eval captured_once([false, true, _], [7, _, 8]) == [107, _, 208]
 }
 
-fn guarded_pair(second: bool, a: i64, b: i64) -> i64 =>
-    endpoint_tick(pick_endpoint(second, configured_copy(a, 2), configured_copy(b, 2)))
-
 fn guarded_head(second: bool, xs: list<i64, 2>, x: i64) -> i64 {
-    let seen = capture(guarded_pair, second, xs[0], x)
+    let seen = capture(choose_copies, second, xs[0], x)
     return seen.value
 }
 

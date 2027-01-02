@@ -107,7 +107,7 @@ integration_test opt_in { assert true }
         p = self.plan
         for source, old, new, test in [
             ("hgl/native/indexing.hgl", "container: bytes", "container: str", "tests/hgraph/byte_index.hgl"),
-            ("hgl/core/collections.hgl", "held[member] = false\n    return", "return",
+            ("hgl/core/collections.hgl", "members_without(members, dropped)", "members",
              "tests/core_conformance/collection_arithmetic.hgl"),
             ("hgl/core/formatting.hgl", "given = given + 1", "given = given + 2",
              "tests/core_conformance/format_value_candidate_text.hgl"),
@@ -259,6 +259,45 @@ Examples:
 const value: i64 = 1
 """)
             return Plan(root).select([("M", "hgl/core/label.hgl", old)]), cases
+
+    def test_generic_names_follow_modules_and_imports(self):
+        """Programs that compare with `<` use `lt_`. Those that apply a generic do not."""
+        constant = "export const limit \\\n    : i64 = 1\n"
+        generic = "export const fn limit<T>(x: T) -> bool => true\n"
+        compares = "const fn probe() -> bool => {}limit<2 || 3>(0)\n"
+        applies = "const fn probe() -> bool => {}limit<i64>(0)\n"
+        programs = {  # The provider, what the consumer writes, and whether that compares.
+            "constant": (constant, "use order.provider::{limit}\n" + compares.format(""), True),
+            "constant_alias": (constant, "use order.provider as dep\n" + compares.format("dep::"), True),
+            "continued": (constant, "use order.provider:: \\\n  {\n    limit\n}\n" + compares.format(""), True),
+            "unknown": ("", "use order.elsewhere::{limit}\n" + compares.format(""), True),
+            "hidden_prelude": ("export const ranked: i64 = 1\n", "use order.provider::{ranked}\n"
+                               + compares.format("").replace("limit", "ranked"), True),
+            "generic": (generic, "use order.provider::{limit}\n" + applies.format(""), False),
+            "generic_alias": (generic, "use order.provider as dep\n" + applies.format("dep::"), False),
+            "own": ("", generic + applies.format(""), False),
+            "prelude": ("", applies.format("").replace("limit", "ranked"), False),
+        }
+        core = "module core part order\nexport operator lt_<T>(a: T, b: T) -> bool\nconst fn label() -> str => "
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            (root / "hgl/core").mkdir(parents=True)
+            (root / "hgl/core/order.hgl").write_text(core + '"b"\n')
+            (root / "hgl/core/ranked.hgl").write_text(
+                "module core part ranked\nexport const fn ranked<T>(x: T) -> bool => true\n")
+            self.add_stream_case(root)
+            cases = {}
+            for name, (provider, consumer, _) in programs.items():
+                cases[name] = Path("tests/conformance/language/accepted/programs", name, "consumer.hgl")
+                (root / cases[name]).parent.mkdir(parents=True)
+                (root / cases[name]).write_text(
+                    f"module {name}.consumer\n" + consumer.replace("order.", f"{name}."))
+                (root / cases[name].with_name("provider.hgl")).write_text(
+                    f"module {name}.provider\n" + provider)
+            selected = Plan(root).select([("M", "hgl/core/order.hgl", core.replace("b: T", "other: T") + '"a"\n')])
+        for name, (_, _, expected) in programs.items():
+            with self.subTest(name):
+                self.assertEqual(cases[name] in selected, expected)
 
     def test_literal_edit_and_code_references(self):
         for quote in ('"', '"""'):
