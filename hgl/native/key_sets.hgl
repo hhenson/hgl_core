@@ -100,14 +100,18 @@ Args:
 
 Returns:
     The members of `a` that `b` has not, as a set of T. Each is the value
-    that `a` holds as the member enters the result.
+    that `a` holds as the member enters the result, including when it enters
+    because `b` has lost its key. That value stays while the result has the
+    key, including across a switch of `a` to a set with the same keys and
+    different values.
 
 Ticks:
     Either connection wakes the call. The first wake publishes the result,
     even when it is empty. After that the call publishes only when a member
     enters or leaves the result, once in a cycle, with both sets as that
-    cycle leaves them. Two ordinary sets give an ordinary set, in a graph
-    too.
+    cycle leaves them; a switch of `a` to a set with the same keys and
+    different values is silent. Two ordinary sets give an ordinary set, in a
+    graph too.
 
 Validity:
     The call needs neither set valid. One that is not valid is taken as a

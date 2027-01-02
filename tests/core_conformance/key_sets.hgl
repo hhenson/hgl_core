@@ -50,6 +50,7 @@ test dictionary_keys_tick_with_membership {
         delta<set<str>>(removed: {"b", "c"})
     ]
 }
+
 fn pick_collection<T>(flag: bool, ref a: T, ref b: T) -> ref T {
     when modified(flag) {
         if flag { return b }
@@ -365,3 +366,68 @@ test difference_follows_a_withdrawn_set {
         delta<set<i64>>(added: {1,})
     ]
 }
+
+struct KeySetEntry {
+    id: str
+    tag: i64
+}
+
+const fn entry_tag(held: set<KeySetEntry with key {.id}>) -> i64 {
+    for entry in held { return entry.tag }
+    return 0
+}
+
+fn sample_entry_tag(held: set<KeySetEntry with key {.id}>, sample: bool) -> i64 {
+    when modified(sample) && valid(held) { return entry_tag(held) }
+}
+
+fn sampled_keyed_difference_tag(
+    flag: bool,
+    first: set<KeySetEntry with key {.id}>,
+    second: set<KeySetEntry with key {.id}>,
+    b: set<KeySetEntry with key {.id}>,
+    sample: bool,
+) -> i64 => sample_entry_tag(difference(pick_collection(flag, first, second), b), sample)
+
+/**
+A member entering a difference takes the value `a` holds then, also when it
+enters because `b` loses its key, and keeps that value while the key stays.
+
+Switching `a` to another set with the same key and another `tag` leaves the
+difference silent and keeps the retained `tag`, checked independently by
+`sampled_keyed_difference_tag`. Re-entering after `b` takes the key back and
+drops it again adopts `a`'s current value.
+
+No target writes a key by part yet (hgl-compiler#3966).
+
+Examples:
+    ~~~hgl no-run
+    let a1 = KeySetEntry(id: "a", tag: 1)
+    let a2 = KeySetEntry(id: "a", tag: 2)
+    let b9 = KeySetEntry(id: "a", tag: 9)
+    let left: set<KeySetEntry with key {.id}> = {a1,}
+    let right: set<KeySetEntry with key {.id}> = {b9,}
+    let none: set<KeySetEntry with key {.id}> = {,}
+    assert entry_tag(difference(left, right)) == 0
+    assert entry_tag(difference(left, none)) == 1
+    assert eval keyed_difference_tag(
+        flag: [false, true, _, false, _, _],
+        first: [{a1,}],
+        second: [{a2,}],
+        b: [{b9,}, _, {,}, _, {b9,}, {,}]) == [0, _, 2, _, 0, 1]
+    assert eval sampled_keyed_difference_tag(
+        flag: [false, true, _, false, _, _],
+        first: [{a1,}],
+        second: [{a2,}],
+        b: [{b9,}, _, {,}, _, {b9,}, {,}],
+        sample: [true, true, true, true, true, true]) == [0, 0, 2, 2, 0, 1]
+    ~~~
+
+Agreed (SET-3, SET-2, COLL-11, TIME-7, TIME-10).
+*/
+fn keyed_difference_tag(
+    flag: bool,
+    first: set<KeySetEntry with key {.id}>,
+    second: set<KeySetEntry with key {.id}>,
+    b: set<KeySetEntry with key {.id}>,
+) -> i64 => entry_tag(difference(pick_collection(flag, first, second), b))
