@@ -681,11 +681,8 @@ impl fn tree_reduction_zero<V>(zero: V?) -> V
     requires tree_zero_changes(V?) -> V
 => if tree_zero_is_present(zero) { tree_zero_changes(zero) }
 impl fn tree_reduction_zero<V>(zero: V?) -> V
-    requires !tree_zero_changes(V?) -> V {
-    when modified(zero) {
-        if _is_present_at(zero) { return zero }
-    }
-}
+    requires !tree_zero_changes(V?) -> V
+=> if tree_zero_is_present(zero) { zero }
 
 
 # A fixed-size tree keeps the first valid member and combines the rest.
