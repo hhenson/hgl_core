@@ -1,7 +1,8 @@
 # Core testing and eval
 
-Status: CONF-1 through CONF-4 and CEVAL-1 through CEVAL-6 are agreed. The
-examples write traces as the language's TST-5 to TST-9 say.
+Status: CONF-1 through CONF-4 and CEVAL-1 through CEVAL-6 are agreed, but
+for CEVAL-2's sentence that begins "Proposed:". The examples write traces
+as the language's TST-5 to TST-9 say.
 
 ## Agreed
 
@@ -55,8 +56,8 @@ examples write traces as the language's TST-5 to TST-9 say.
   holds the absolute evaluation time and the publication's delta. Times
   strictly increase within a list and are not before the run's start.
   An absolute input time before the start fails when `eval` executes,
-  even for a literal key and start (TST-7). The proposed execution code
-  is `trace.before_start`.
+  even for a literal key and start (TST-7).
+  Proposed: the execution code is `trace.before_start`.
   Eval derives all times from the run's start, and reads a dense trace's
   positions and placeholders as the language's TST-6 does (its steps are
   CRUN-3's). A placeholder adds no replay entry, so no scheduled event and

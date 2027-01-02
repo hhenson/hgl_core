@@ -491,7 +491,7 @@ The second and fourth cells each set one field, and the result's delta names
 that field alone. The third is silent, and so is the result.
 
 Rules:
-    TIME-1, TIME-4, TIME-7
+    TIME-1, TIME-4, TIME-7, END-8
 
 Status:
     agreed

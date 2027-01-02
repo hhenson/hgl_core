@@ -126,10 +126,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   a single link. A call by name evaluates every argument in written
   order (EXPR-2, EXPR-6, EXPR-20). A link that carries a configuration
   is a call of its own: it joins no chain, and evaluates both its
-  operands (EXPR-20). Core's Boolean candidates have no options. A
-  configured link takes the operand types of the selected candidate
-  (GEN-5). For these core operators the implementing library or project
-  must declare a type named by the candidate (hgl_spec#708).
+  operands (EXPR-20). Its operands are bools too (EXPR-6), so only core
+  can give a link an option (EXPR-20, hgl_spec#708). Core's Boolean
+  candidates have none.
 - **OPS-6.** Core's conversions yield what the third table below says.
   The text of a number is all of the text: nothing stands before or
   after it, a space among them. The text a number converts to converts back
@@ -533,9 +532,11 @@ owns symbol syntax, precedence, and phase checking. An instant is a
      language's TYPE-2). It is checked against the zone as any written offset
      is. So what `convert<str>` writes reads back as the same value, for every
      type here.
-  3. **An offset decides.** A date and time with an offset is a `datetime`, one
-     with none a `civil_datetime`. Each fails to read as the other: text with no
-     offset names no instant, and no offset is assumed.
+  3. **An offset decides** where the text names no zone. A date and time with an
+     offset is then a `datetime`, one with none a `civil_datetime`. Each fails to
+     read as the other: text with no offset names no instant, and no offset is
+     assumed. A date and time with a zone name is a `zoned_datetime`, with an
+     offset or without one (the language's LEX-11), and fails to read as either.
   4. **A zone** is given by the call and is never the machine's. A conversion
      that needs one and is given none has no candidate. One from a `datetime`
      with no zone reads it in UTC, and one from a `zoned_datetime` reads it on
@@ -546,10 +547,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   6. Proposed: the zone is an ordinary parameter, `zone: timezone`, and so can be
      a connection.
   7. Proposed: an `i64` is a count of `unit`, a `duration`, from the start of
-     1970 in UTC: `convert<datetime>{unit: 1ms}(count)`. Systems count in
-     seconds, milliseconds and microseconds alike, so `unit` has no default. The
-     conversion fails for a `unit` that is not above zero, and for an instant
-     outside the years 1 to 9999.
+     1970 in UTC: `convert<datetime>{unit: 1ms}(count)`. Proposed: `unit` has no
+     default, since systems count in seconds, milliseconds and microseconds
+     alike. Proposed: the conversion fails for a `unit` that is not above zero,
+     and for an instant outside the years 1 to 9999.
 
 | Operator | Operands | Result |
 | --- | --- | --- |
@@ -594,6 +595,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `list<A>` where struct `A` inherits from abstract struct `B` | `list<B>` |
 | A connection of V or of `atomic<V>` | `rolling_window<V, Max, Min>` (OPS-17) |
 | A list, set, dictionary or nonempty tuple delta | `str` |
+| `delta<T?>` where `delta<T>` has text as a part of a collection, or `delta<atomic<T?>>` where `T` has it (FMT-5) | `str` |
 | A nullable whose payload's type has `str` | `str` |
 | `error` | `str` |
 | A `result` whose value and error types have text | `str` |
@@ -630,6 +632,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `i64` to an enum | The member of that number |
 | A list, a set, a dictionary, a tuple or a struct to `str` | The value as a program writes it, a `str` among its parts in quotes: `[1, 2]`, `{1, 2}`, `{"a": 1}`, `(1, "a")`, `Point(x: 1.0, y: 2.0)` ([formatting](formatting.md), FMT-5) |
 | A list, set or dictionary delta to `str` | Its TYPE-16 constructor, omitting empty or null properties (FMT-5) |
+| `delta<T?>` to `str` where `delta<T>` has text as a part of a collection, or `delta<atomic<T?>>` to `str` where `T` has it | Its TYPE-16 constructor, with no argument for a published null and `value` for a published value (FMT-5) |
 | A nonempty tuple's delta to `str` | Its TYPE-16 constructor, omitting an all-null `updated` and an empty `removed` (FMT-5) |
 | A nullable to `str` | The payload's text, or `null` where the value has none |
 | `error` to `str` | Its constructor, a null `code` left out: `error(message: "bad")`, `error(message: "bad", code: "convert.invalid")` |
@@ -948,7 +951,7 @@ An `i64` and its octets convert with configuration parameters in braces
 | `convert<i64>(data, order: .little)` | Rejects, `argument.unknown` (`order` in parentheses) |
 | `convert<bytes>{size: width}(count)` with `width` a connection | Rejects, `connection.as_constant` |
 
-Text and times (OPS-19), with each conversion under `invalid: .fail`:
+Text and times (OPS-19), with each conversion that can fail under `invalid: .fail`:
 
 | Expression | Result |
 | --- | --- |

@@ -113,11 +113,23 @@ Returns:
     child leaves the map. A map gives no result when its child gives none.
 
 Ticks:
-    An entry ticks when its child publishes. Its key belongs to `keys` of
-    the result from the cycle the child starts until it stops, even if the
-    child never publishes. When a child's result loses its value and another
-    entry keeps one, the result's delta names the key in `removed`, and
-    `keys` stays silent.
+    Where the child gives a value, its entry ticks when the child publishes.
+    Where the child gives a reference, its entry ticks when the endpoint it
+    designates publishes, and when the child designates another endpoint that
+    holds a value. After such a move the result's delta names the key where
+    the value publishes whole, as a scalar does, even an equal one. Any other
+    key is named only where the entry's delta names a change or the entry
+    became valid: a move between two sets that both hold `{7,}` ticks the
+    result without naming the key. Giving the same designation again is no move and
+    of itself ticks nothing.
+
+    A child's key belongs to `keys` of the result from the cycle the child
+    starts until it stops, even if the child never publishes. When a child's
+    result loses its value and another entry has one at the end of the cycle,
+    the result's delta names the key in `removed`. Where none has, the result
+    becomes invalid, with no tick. Losing or regaining a value does not itself
+    tick `keys`.
+
     When its key or position leaves, the child stops without another
     evaluation. Its `stop` sees each input in that cycle. A split input
     whose entry has gone is invalid even under `.inner`.
@@ -159,12 +171,13 @@ Examples:
     ~~~
 
     A set alone is the key set. Here a book has a price for each name that
-    is wanted, and drops it when the name leaves. The hgraph target does not
-    yet write a map over a set in a graph.
+    is wanted, and drops it when the name leaves.
 
-    ~~~hgl no-run
-    subscribe price(id: str) -> f64
+    ~~~hgl
+    fn price(id: str) -> f64 { when { return convert<f64>(len(id)) } }
     fn book(wanted: set<str>) -> dict<str, f64> => map(price, wanted)
+    assert eval book(wanted: [{"west", "east"}, {"west",}]) ==
+        [{"west": 4.0, "east": 4.0}, delta<dict<str, f64>>(removed: {"east",})]
     ~~~
 
     A function that takes a member as nullable is given null at a

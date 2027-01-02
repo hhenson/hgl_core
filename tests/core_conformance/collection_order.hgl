@@ -358,7 +358,7 @@ test one_entry_orders_collections_of_any_size {
     var more: list<i64> = [0]
     var some: dict<i64, i64> = {:}
     var others: dict<i64, i64> = {0: 0}
-    for i in 1..<70 {
+    for i in 1..<71 {
         assert (fewer <=> more) == .less && (more <=> fewer) == .greater
         assert (more <=> more) == .equivalent
         assert (some <=> others) == .less && (others <=> some) == .greater

@@ -967,7 +967,7 @@ def main(argv):
     parser.add_argument(
         "--check",
         action="store_true",
-        help="validate only, which is also the default; CI and the recipes pass it",
+        help="validate only, which is also the default; the recipe passes it",
     )
     parser.add_argument(
         "--map",

@@ -1,4 +1,8 @@
 {
+  "conformance.runtime::a_wall_clock_wake_at_evaluation_time_is_warned_of": {
+    "stdout": [{"holds": ["[warning] Dropped wake requested by conformance.runtime::wall_clock_wake_now", " for 1970-01-01T00:00:00.000001Z at or before the evaluation time"]}],
+    "stderr": []
+  },
   "conformance.runtime::unused_charge_is_wired_out": {
     "stdout": [],
     "stderr": []
@@ -97,6 +101,18 @@
   },
   "core_conformance::debug_print_trigger_writes_invalid_marker_then_held_value": {
     "stdout": ["ungated <not valid>", "ungated 7"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_writes_a_line_before_a_duration_is_valid": {
+    "stdout": ["1 <not valid>", "1 01:30"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_trigger_writes_a_nullable": {
+    "stdout": ["held <not valid>", "held null", "held 4"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_trigger_writes_a_duration": {
+    "stdout": ["<not valid>", "01:30"],
     "stderr": []
   },
   "core_conformance::debug_print_sample_below_one_fails_at_start": {
