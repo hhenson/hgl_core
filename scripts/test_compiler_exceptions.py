@@ -97,30 +97,29 @@ class CompilerExceptions(unittest.TestCase):
             (entries, [rows[0].replace("passed", "FAILED", 1), *rows[1:]], 1, 1),
             ([], [], 0, 0),
         ]
-        for step in (REJECT, CPP):
-            for listed_entries, listed_rows, code, known in scenarios:
-                with (self.subTest(step=step, entries=len(listed_entries), code=code),
-                      tempfile.TemporaryDirectory() as scratch):
-                    root = Path(scratch)
-                    repo = self.synthetic_repo(root / "repo", listed_entries)
-                    build = root / "build"
-                    build.mkdir()
-                    (build / "rows").write_text("\n".join(others + listed_rows) + "\n")
-                    hgl = build / "hgl"
-                    hgl.write_text('#!/bin/sh\necho "ran in $PWD: $*"\n'
-                                   f'cat "$HGL_AI_BUILD_DIR/rows"\nexit {code}\n')
-                    hgl.chmod(0o755)
-                    done = subprocess.run(
-                        [sys.executable, "-B", "scripts/compiler_exceptions.py", str(build / step),
-                         str(hgl), "test", "hgl", "tests/conformance"], cwd=repo, text=True,
-                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                        env={**os.environ, "HGL_AI_BUILD_DIR": str(build)})
-                    self.assertEqual(done.returncode, code, done.stdout)
-                    self.assertRegex(done.stdout,
-                                     rf"(?m)^ran in .*/{step}: test hgl tests/conformance$")
-                    self.assertEqual(
-                        done.stdout.splitlines()[-1],
-                        f"{step}: {known + 2} passed, of them {known} known exceptions")
+        for listed_entries, listed_rows, code, known in scenarios:
+            with (self.subTest(entries=len(listed_entries), code=code),
+                  tempfile.TemporaryDirectory() as scratch):
+                root = Path(scratch)
+                repo = self.synthetic_repo(root / "repo", listed_entries)
+                build = root / "build"
+                build.mkdir()
+                (build / "rows").write_text("\n".join(others + listed_rows) + "\n")
+                hgl = build / "hgl"
+                hgl.write_text('#!/bin/sh\necho "ran in $PWD: $*"\n'
+                               f'cat "$HGL_AI_BUILD_DIR/rows"\nexit {code}\n')
+                hgl.chmod(0o755)
+                done = subprocess.run(
+                    [sys.executable, "-B", "scripts/compiler_exceptions.py", str(build / "tree"),
+                     str(hgl), "test", "hgl", "tests/conformance"], cwd=repo, text=True,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                    env={**os.environ, "HGL_AI_BUILD_DIR": str(build)})
+                self.assertEqual(done.returncode, code, done.stdout)
+                self.assertRegex(done.stdout,
+                                 r"(?m)^ran in .*/tree: test hgl tests/conformance$")
+                self.assertEqual(
+                    done.stdout.splitlines()[-1],
+                    f"tree: {known + 2} passed, of them {known} known exceptions")
 
     def test_a_signalled_compiler_reports_the_shell_signal_status(self):
         with tempfile.TemporaryDirectory() as scratch:
