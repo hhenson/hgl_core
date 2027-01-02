@@ -321,6 +321,19 @@ const fn empty_literal_after_written_rows() {
 An empty set added to a set of sets is a set to join and a member to add, so it
 is ambiguous.
 
+Brackets are always a list, so neither sum below has a candidate
+(`operator.no_candidate`; COLL-8, EXPR-9). The pinned compiler still reads
+them as a set: it calls the first ambiguous and accepts the second
+(hgl-compiler#4064).
+
+Examples:
+    ~~~hgl no-run
+    let groups: set<set<i64>> = {{1,},}
+    let marks: set<i64> = {1,}
+    let more_groups = groups + []
+    let more_marks = marks + [2]
+    ~~~
+
 Rules:
     COLL-8, GEN-12
 

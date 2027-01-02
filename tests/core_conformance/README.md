@@ -19,20 +19,21 @@ source is `hgl/`.
 | `duration_remainder` | Remainder of two durations, signs, identity, least duration and `zero` policies |
 | `scalar_ordering` | Unsigned octet order, text code points, Boolean order, signed durations and OPS-12 comparison defaults |
 | `parent_order` | Field order, different structs and generic arguments, nested parents, a program's comparison for the parent, OPS-12's defaults for abstract structs, and equality by fieldwise comparison for concrete structs |
-| `collection_work` | Growing collections over 64 steps. `scripts/check_collection_work.py` counts visits and marking writes in a temporary copy of core. |
+| `collection_work` | Growing collections over 64 steps. `scripts/check_collection_work.py` counts visits and key writes in a temporary copy of core. |
 | `struct_order` | Inherited fields, generic and empty structs, list and unordered fields, and program-defined comparisons in collections |
 | `collection_order` | `<=>` and the comparisons OPS-12 derives from it for lists of any size, tuples, concrete structs, sets and dictionaries: written operands, NaN, parts with an order of their own, dictionary values that count by `==`, parts with no order, and lifted |
-| `identity_arithmetic` | Addition and subtraction under the identity policy, overflow when negating the minimum `i64`, null operands, `atomic` operands, ordinary lifting and generic candidates |
+| `identity_arithmetic` | Addition and subtraction under the identity policy, overflow when negating the minimum `i64`, null operands, `atomic` operands, ordinary lifting and generic candidates. The compiler checks the graph that adds two structs with a list field. It neither checks nor runs its `no-run` trace (hgl_core#747). |
 | `lists` | Append, extend, independence of an earlier list value, and an index outside a list |
 | `slices` | `slice` of a `str`, a `bytes`, a list and a program's type: against Python's slices, ends and steps at the limits of an `i64`, a step of 0, each `closed`, joined `bytes`, and what the lifted call waits for and publishes |
 | `collection_operations` | `len` of lists, fixed lists, sets, dictionaries, `str` and `bytes`, `has` of dictionaries and sets, `remove` on places and node `state`, and lifted `has` and `len` |
 | `collection_membership` | `in_` of a list, a set, a dictionary by key and by entry: hits, misses, empty collections, signed zero and NaN, a tuple as an entry or a key, null values, a value that takes no null in a list whose entries do, and lifted |
 | `collection_construction` | `make_set_` and `make_dict_` called by name with values and lifted over connections |
-| `collection_arithmetic` | Collection arithmetic in its own module: `+` of lists, of a list and an entry, of sets, of a set and a member and of dictionaries, `-` of sets, of a set and a member and of dictionaries, their compound forms, lifted, under `.identity` (including when one operand loses its value), and in a reduction |
+| `collection_arithmetic` | Collection arithmetic in its own module: `+` of lists, of a list and an entry, of sets, of a set and a member and of dictionaries, `-` of sets, of a set and a member and of dictionaries, their compound forms, lifted, under `.identity` (including when one operand loses its value), and in a reduction. Which value a sum of sets holds for a key by part is in `examples.keys_by_part` of [the specification](../../spec/collection-operations.md), not run yet (hgl-compiler#3966). |
 | `tuple_arithmetic` | Module of its own (`core_conformance.tuple_arithmetic`), with test-scoped operators for its own structs: `+`, `-`, `*`, `/`, `//`, `%` and unary `-` of a tuple part by part, one value for every part, nested tuples, collection and null parts, a program's own candidates, compound forms, and lifted |
 | `join` | Separator configuration in the list and positional-pack forms |
 | `mapping` | Fixed-size and keyed mapping, callback arguments and lifetimes, fixed-size reduction and growing ordered folds |
 | `member_effects` | The lines that the members of a `map` and the steps of an ordered `reduce` print, in `run_output.json` |
+| `key_sets` | `keys` of ordinary dictionaries and connections, including membership ticks and switched references; `difference` of ordinary sets and connections, including constants beside a connection, first publication, invalid and withdrawn inputs, and simultaneous changes. The compiler checks the key-by-part retention fixtures and neither checks nor runs their `no-run` traces until core's compiler pin includes key-by-part hgraph support (hgl-compiler#4573) and SET-3 codegen (hgl-compiler#1338). |
 | `value_mapping` | `map` in value code: each collection, whole arguments, the key or position, each join, given `keys`, null members, a function that fails, and the graph form beside it |
 | `reduction_members` | Composite tree zeros with and without positions. The compiler checks the graph fixtures for partial members and growing-list gaps. It neither checks nor runs their `no-run` traces (hgl-compiler#1605 and #2587). |
 | `value_reduction` | `reduce` in value code: each collection and form, no member with and without `zero`, the laws given, sets united, and a combiner that fails |
@@ -52,7 +53,7 @@ source is `hgl/`.
 | `tenors` | Tenor arithmetic, text, calendar extension and rolling rules |
 | `month_ends` | `end_of_month` of a date and of both types with a time in it, both ends of the range, and lifted |
 | `weekdays` | `day_of_week` of a date and of the three types with a time in it, the numbers of `DayOfWeek`, lifted, and for a program's type |
-| `format_value_candidate_text` | Isolated module (`core_conformance.format_value_candidate_text`) checking collection text and value diagnostics with a competing `format` candidate for a `Marked` argument containing a program-owned type |
+| `format_value_candidate_text` | Isolated module (`core_conformance.format_value_candidate_text`) checking collection text, delta text and value diagnostics with competing `format` candidates for a program-owned type: one for a `Marked` argument that contains it and one for its delta |
 | `dictionary_get_always_present` | Isolated module (`core_conformance.dictionary_get_always_present`) checking a dictionary's read with a fallback with a test-scoped two-argument `get(dict<BookKey, i64>, BookKey)` giving 99 for every key |
 | `keys_always_empty` | Isolated module (`core_conformance.keys_always_empty`) checking `make_set_`, by name and lifted, with a test-scoped `keys(dict<Quote, bool>)` giving the empty set |
 | `set_has_always_absent` | Isolated module (`core_conformance.set_has_always_absent`) checking `in_` of a set, by name and lifted, with a test-scoped `has(set<TradingDay>, TradingDay)` returning false |
@@ -74,7 +75,10 @@ and diagnostic cases observes the publications. Their lines are compared
 outside the program: [`run_output.json`](run_output.json) maps a case's full
 name to the exact lines it writes to stdout and to stderr, in order, and an
 empty list to no output. It also covers runtime cases. A pair of lines in
-an inner list may appear in either order within that cycle. With the hgraph
+an inner list may appear in either order within that cycle, and
+`{"holds": [...]}` is one line that holds each text, for a log record. There
+a list is one text joined from its items, in which `{"line": N}` is the
+stream's earlier line N, counted from 1. With the hgraph
 SDK set as for `hgl test`, run
 
 ```sh
@@ -82,7 +86,8 @@ python3 -B scripts/check_run_output.py --hgl HGL
 ```
 
 It builds the listed cases, runs each alone through the target's test
-executable and compares its streams byte for byte. Its own tests are
-`python3 -B scripts/test_check_run_output.py`. A line that differs by run,
-such as `debug_print_uses_explicit_marks_and_wall_time`'s wall-clock year,
-has no entry.
+executable and compares its streams: an exact line byte for byte, a `holds`
+line by its texts. Its own tests are
+`python3 -B scripts/test_check_run_output.py`. A line that differs by run has
+an entry only where `holds` can check it. The wall-clock year of
+`debug_print_uses_explicit_marks_and_wall_time` has none.

@@ -88,6 +88,54 @@ test nullable_convert_writes_the_payload_or_null {
 }
 
 /**
+A nullable date, time, datetime or duration converts as its payload's text,
+and a null as `null`, directly and through a conversion requirement. It is
+not written as the delta of a nullable.
+
+Rules:
+    OPS-4, OPS-19, FMT-5, GEN-5, GEN-16, TYPE-16
+
+Status:
+    agreed
+*/
+test nullable_times_write_the_payload_or_null {
+    const fn date_direct(value: date?) -> str => convert<str>(value)
+    const fn date_required(value: date?) -> str => text(value)
+    const fn time_direct(value: time?) -> str => convert<str>(value)
+    const fn time_required(value: time?) -> str => text(value)
+    const fn datetime_direct(value: datetime?) -> str => convert<str>(value)
+    const fn datetime_required(value: datetime?) -> str => text(value)
+    const fn duration_direct(value: duration?) -> str => convert<str>(value)
+    const fn duration_required(value: duration?) -> str => text(value)
+
+    assert date_direct(@2026-11-22) == "2026-11-22"
+    assert date_direct(null) == "null"
+    assert date_required(@2026-11-22) == "2026-11-22"
+    assert date_required(null) == "null"
+    assert time_direct(@09:30:00) == "09:30:00"
+    assert time_direct(null) == "null"
+    assert time_required(@09:30:00) == "09:30:00"
+    assert time_required(null) == "null"
+    assert datetime_direct(@2026-11-22T09:30:00Z) == "2026-11-22T09:30:00Z"
+    assert datetime_direct(null) == "null"
+    assert datetime_required(@2026-11-22T09:30:00Z) == "2026-11-22T09:30:00Z"
+    assert datetime_required(null) == "null"
+    assert duration_direct(90m) == "1h30m"
+    assert duration_direct(null) == "null"
+    assert duration_required(90m) == "1h30m"
+    assert duration_required(null) == "null"
+
+    assert eval date_direct(value: [@2026-11-22, null]) == ["2026-11-22", "null"]
+    assert eval date_required(value: [@2026-11-22, null]) == ["2026-11-22", "null"]
+    assert eval time_direct(value: [@09:30:00, null]) == ["09:30:00", "null"]
+    assert eval time_required(value: [@09:30:00, null]) == ["09:30:00", "null"]
+    assert eval datetime_direct(value: [@2026-11-22T09:30:00Z, null]) == ["2026-11-22T09:30:00Z", "null"]
+    assert eval datetime_required(value: [@2026-11-22T09:30:00Z, null]) == ["2026-11-22T09:30:00Z", "null"]
+    assert eval duration_direct(value: [90m, null]) == ["1h30m", "null"]
+    assert eval duration_required(value: [90m, null]) == ["1h30m", "null"]
+}
+
+/**
 Result and nullable parts compose inside collections, tuples and
 dictionaries, using each member's own conversion.
 

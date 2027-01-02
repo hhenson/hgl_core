@@ -23,13 +23,14 @@ time = "10m"
 parser = "lines"
 needs = ["tool:tar", "tool:python3"]
 
-# All three partitions consume the same plan. Keep paths unrestricted so
+# All four partitions consume the same plan. Keep paths unrestricted so
 # deletions, moves and unknown inputs can widen to full coverage. Each native
 # partition also checks its own run_output.json entries in the kept binaries.
 # macOS has only this step, so it includes mixed programs' rejections too.
 [[step]]
 name = "conformance-rejections"
-run = "tar -xf artifacts/compiler/hgl.tar && scripts/conformance.sh conformance-rejections"
+on = ["main", "nightly", "release", "workflow-dispatch"]
+run = "scripts/conformance.sh conformance-rejections"
 platforms = ["linux", "macos"]
 cargo_group = "conformance-rejections"
 parallel_safe = true
@@ -40,15 +41,32 @@ time = "40m"
 parser = "hgl-test"
 needs = ["tool:tar", "tool:python3"]
 
-# The two steps below compile C++ while they test, with the packed SDK and the tester's
-# own hgraph-deps and g++-15.
+# The three steps below compile C++ while they test, with the packed SDK and the tester's
+# own hgraph-deps and g++-15, which scripts/conformance.sh sets up. The language and
+# runtime packs each have a step, so that each has its own run and result (CONF-1).
 [[step]]
-name = "conformance-cpp"
-run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk scripts/conformance.sh conformance-cpp"
+name = "conformance-language-cpp"
+on = ["main", "nightly", "release", "workflow-dispatch"]
+run = "scripts/conformance.sh conformance-language-cpp"
 platforms = ["linux"]
 # Seven concurrent links exceeded the 16 GiB cap on the full pack.
-env = { CXX = "g++-15", CMAKE_BUILD_PARALLEL_LEVEL = "3", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
-cargo_group = "conformance-cpp"
+env = { CMAKE_BUILD_PARALLEL_LEVEL = "3" }
+cargo_group = "conformance-language-cpp"
+parallel_safe = true
+memory_per_job_mib = 1280
+memcap_gb = 16
+time = "60m"
+parser = "hgl-test"
+needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
+
+[[step]]
+name = "conformance-runtime-cpp"
+on = ["main", "nightly", "release", "workflow-dispatch"]
+run = "scripts/conformance.sh conformance-runtime-cpp"
+platforms = ["linux"]
+# Seven concurrent links exceeded the 16 GiB cap on the full pack.
+env = { CMAKE_BUILD_PARALLEL_LEVEL = "3" }
+cargo_group = "conformance-runtime-cpp"
 parallel_safe = true
 memory_per_job_mib = 1280
 memcap_gb = 16
@@ -60,9 +78,9 @@ needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
 # Bound Ninja in each tree (hgl-ai#2035).
 [[step]]
 name = "core-conformance-cpp"
-run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk scripts/conformance.sh core-conformance-cpp"
+on = ["main", "nightly", "release", "workflow-dispatch"]
+run = "scripts/conformance.sh core-conformance-cpp"
 platforms = ["linux"]
-env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
 cargo_group = "core-conformance-cpp"
 parallel_safe = true
 memory_per_job_mib = 1280
@@ -76,6 +94,7 @@ needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
 # The ordinary suite binaries omit those counters.
 [[step]]
 name = "core-collection-work"
+on = ["main", "nightly", "release", "workflow-dispatch"]
 run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk python3 -B scripts/check_collection_work.py toolchain/bin/hgl"
 platforms = ["linux"]
 paths = [
@@ -88,6 +107,29 @@ paths = [
 ]
 env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
 cargo_group = "core-collection-work"
+parallel_safe = true
+memory_per_job_mib = 1280
+job_budget_mib = 15360
+memcap_gb = 20
+time = "30m"
+parser = "lines"
+needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
+
+# The real-time tier (TST-17) waits on the host clock, so only a change to it or to what
+# checks it selects this step. `--test NAME` selects each integration test listed.
+[[step]]
+name = "conformance-realtime"
+run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk python3 -B scripts/check_run_output.py --hgl toolchain/bin/hgl --expectations tests/conformance/runtime/realtime/run_output.json"
+platforms = ["linux"]
+paths = [
+  "tests/conformance/runtime/realtime/**",
+  "scripts/check_run_output.py",
+  "scripts/check_conformance.py",
+  "recipe.toml",
+  "tests.toml",
+]
+env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
+cargo_group = "conformance-realtime"
 parallel_safe = true
 memory_per_job_mib = 1280
 job_budget_mib = 15360

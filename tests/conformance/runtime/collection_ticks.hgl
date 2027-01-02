@@ -31,13 +31,12 @@ test a_whole_set_replaces_the_previous_members {
 /**
 A lifted helper reads all current set members after an addition or removal.
 Adding 5 to {2, 3} keeps both old members. Removing 2 leaves {3, 5}.
-The replay uses the proposed set-delta publication profile.
 
 Rules:
     TYPE-9, TYPE-16, CEVAL-3, FN-12
 
 Status:
-    proposed
+    agreed
 */
 test a_set_delta_changes_only_the_named_members {
     assert eval sum_members(members: [
@@ -294,14 +293,14 @@ fn write_quote_fields(bid: i64, ask: i64) -> MarketQuote {
 
 /**
 Writing several struct fields in one evaluation produces one completed delta.
-The proposed struct publication behavior keeps the ask from the middle
-write and the final bid. The temporary bid of zero stays inside the producer.
+The delta keeps the ask from the middle write and the final bid. The
+temporary bid of zero stays inside the producer.
 
 Rules:
     TIME-2, TIME-7, TYPE-16, END-5
 
 Status:
-    proposed
+    agreed
 */
 test a_struct_delta_keeps_the_final_write_to_each_field {
     assert eval write_quote_fields(
@@ -492,7 +491,7 @@ The second and fourth cells each set one field, and the result's delta names
 that field alone. The third is silent, and so is the result.
 
 Rules:
-    TIME-1, TIME-4, TIME-7
+    TIME-1, TIME-4, TIME-7, END-8
 
 Status:
     agreed

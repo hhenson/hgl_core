@@ -82,6 +82,83 @@ export operator keys<K, V>(dictionary: dict<K, V>) -> set<K>
 native impl const fn keys<K, V>(dictionary: dict<K, V>) -> set<K>
 native impl fn keys<K, V>(dictionary: dict<K, V>) -> set<K>
 
+/**
+The members the first set has and the second has not.
+
+`difference(a, b)` takes two sets of one type and changes neither. A member
+of `b` that `a` has not takes nothing away. For two sets in value code
+`a - b` gives the same members. Over connections the two differ: `a - b` is
+lifted and waits for both sets, and `difference` does not.
+
+Type Args:
+    T: The type of the members. It is inferred.
+
+Args:
+    a: The set whose members are kept, as a value or a connection.
+    b: The set whose members are left out, as a value or a connection. An
+        ordinary set beside a connection is a constant.
+
+Returns:
+    The members of `a` that `b` has not, as a set of T. Each is the value
+    that `a` holds as the member enters the result, including when it enters
+    because `b` has lost its key. That value stays while the result has the
+    key, including across a switch of `a` to a set with the same keys and
+    different values.
+
+Ticks:
+    Either connection wakes the call. The first wake publishes the result,
+    even when it is empty. After that the call publishes only when a member
+    enters or leaves the result, once in a cycle, with both sets as that
+    cycle leaves them; a switch of `a` to a set with the same keys and
+    different values is silent. Two ordinary sets give an ordinary set, in a
+    graph too.
+
+Validity:
+    The call needs neither set valid. One that is not valid is taken as a
+    set with no members: without `a` the result is empty, and without `b`
+    it has the members of `a`. The result is valid from the first wake.
+
+Examples:
+    ~~~hgl
+    let days: set<str> = {"mon", "sat"}
+    let closed: set<str> = {"sat", "sun"}
+    let open: set<str> = {"mon",}
+    let none: set<str> = {,}
+    assert difference(days, closed) == open
+    assert difference(days, none) == days
+    assert difference(days, days) == none
+    ~~~
+
+    The days are a constant beside a connection. They are published before
+    `closed` has a value. Closing Sunday, which is no member, is silent.
+
+    ~~~hgl
+    fn open_days(closed: set<str>) -> set<str> => difference({"mon", "sat"}, closed)
+    assert eval open_days(closed: [_, {"sat",}, {"sat", "sun"}]) == [
+        {"mon", "sat"},
+        delta<set<str>>(removed: {"sat",}),
+        _
+    ]
+    ~~~
+
+    Where `b` comes first the result is published empty, and is valid.
+
+    ~~~hgl
+    fn left_open(days: set<str>, closed: set<str>) -> set<str> => difference(days, closed)
+    assert eval left_open(days: [_, {"mon", "sat"}], closed: [{"sat",}, _]) == [
+        delta<set<str>>(),
+        delta<set<str>>(added: {"mon",})
+    ]
+    ~~~
+
+Rules:
+    SET-3, SET-2, COLL-11, GEN-5, FN-3, TIME-7
+*/
+export operator difference<T>(a: set<T>, b: set<T>) -> set<T>
+
+native impl const fn difference<T>(a: set<T>, b: set<T>) -> set<T>
+native impl fn difference<T>(a: set<T>, b: set<T>) -> set<T>
+
 # The value candidate of `keys` under a private name, with its contract.
 # `make_set_` (hgl/core/collections.hgl) calls it, so no program's `keys`
 # answers there (CORE-11).

@@ -45,7 +45,7 @@ fn produce(command: i64?) -> i64 {
 fn sum(left: i64?, right: i64?) -> i64 =>
     produce(left) +{invalid: .identity} produce(right)
 
-fn difference(left: i64?, right: i64?) -> i64 =>
+fn net(left: i64?, right: i64?) -> i64 =>
     produce(left) -{invalid: .identity} produce(right)
 
 fn watch(value: i64) -> bool {
@@ -59,7 +59,7 @@ test identity_arithmetic {
         left:  [7, _, null, _, 9, _, _, 0, _],
         right: [_, 2, _, null, _, _, 3, _, null]) ==
         [7, 9, 2, _, 9, _, 12, 3, 0]
-    assert eval difference(
+    assert eval net(
         left:  [7, _, null, _, 9, _, _, 0, _],
         right: [_, 2, _, null, _, _, 3, _, null]) ==
         [7, 5, -2, _, 9, _, 6, -3, 0]

@@ -8,6 +8,7 @@ candidates shown), `remove` (its operator without `var` until
 hgl-compiler#1052 and hgl_core#187; each candidate marks `var`),
 `in_`, `make_set_` and `make_dict_` with the candidates shown, and `add_`
 for lists, sets and dictionaries and `sub_` for sets and dictionaries.
+`difference`, which an example here calls, is declared too (SET-3).
 
 ## Scope and API
 
@@ -293,9 +294,9 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
 
 Accepted illustration, complete module. Its `len`, `has` and `remove` calls
 and traces are core conformance (`collection_operations`), and so are its
-rows of COLL-6, called as `in_(entry, values)` (`collection_membership`).
-Nothing declares `difference` yet, and no compiler parses `in` yet, so no
-compiler accepts the whole module, and no execution is claimed:
+rows of COLL-6, called as `in_(entry, values)` (`collection_membership`),
+and those of SET-3 (`key_sets`). `hgl/` declares every name it calls; no
+execution is claimed:
 
 ```hgl
 module examples.collections
@@ -390,8 +391,6 @@ selects the key candidate alone (COLL-6).
 dictionary. Brackets are always a list (EXPR-9): `len([1, 2, 3])` counts a
 list's entries, and `has([1, 2, 3], n)` has no candidate
 (`operator.no_candidate`, COLL-3).
-The `in` examples wait for
-[hgl-compiler#1339](https://github.com/hhenson/hgl-compiler/issues/1339).
 
 Deliberate source rejections: `has(values, 1)` for a `list<i64>`, which
 has no candidate (`operator.no_candidate`, COLL-3); `in_(n, 7)`, as an `i64`
@@ -447,9 +446,9 @@ set written out with two entries that are one constant, where
 (`dict.duplicate_key`), where `make_dict_(("a", 2.0), ("a", 1.0))`
 holds 1.0 under `"a"`.
 
-Accepted illustration of COLL-11, complete module. Conformance planned: no
-compiler reads `with key` yet
-([hgl-compiler#3884](https://github.com/hhenson/hgl-compiler/issues/3884)).
+Accepted illustration of COLL-11 and RED-7, complete module. Conformance
+planned: the compiler accepts it, and no target writes a key by part yet
+([hgl-compiler#3966](https://github.com/hhenson/hgl-compiler/issues/3966)).
 
 ```hgl
 module examples.keys_by_part
@@ -474,6 +473,12 @@ test the_first_value_is_held {
     assert strikes(held + other) == [1.0]
     assert strikes(other + held) == [2.0]
     assert len(held - other) == 0
+
+    assert held + other == other + held
+    let rising: list<set<Option with key {.id}>> = [held, other]
+    let falling: list<set<Option with key {.id}>> = [other, held]
+    assert strikes(reduce{associative: true}(add_, rising)) == [1.0]
+    assert strikes(reduce{associative: true}(add_, falling)) == [2.0]
 
     assert low != high && has(held, high)
     var rest = held

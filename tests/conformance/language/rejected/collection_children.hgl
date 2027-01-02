@@ -103,3 +103,19 @@ fn all_valid_of_a_scalar(price: f64) -> f64 {
     # expect-error(phase, "endpoint.argument")
     when all_valid(price) { return price }
 }
+
+/**
+A set has no child, and the nullable of a set has none either, so `all_valid` takes neither.
+
+Rules:
+    TIME-9, END-7
+
+Status:
+    agreed
+*/
+fn all_valid_of_a_nullable_set(names: set<str>?) -> bool {
+    when modified(names) {
+        # expect-error(phase, "endpoint.argument")
+        return all_valid(names)
+    }
+}

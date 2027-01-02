@@ -8,6 +8,12 @@ them byte for byte with `tests/core_conformance/run_output.json`, which maps a
 case's full name to the lines it writes to stdout and to stderr, each line
 ended by one newline. An empty list asserts that nothing is written.
 A pair of lines in an inner list may appear in either order.
+`{"holds": [TEXT, ...]}` stands for one line that holds each text, for a log
+record whose form is the target's. A list in place of a TEXT is one
+text joined from its items, where `{"line": N}` is the stream's Nth line, counted
+from 1, which has to come before: a case prints an instant that no file can know
+and the record has to name it there. The real-time tier has a file of its own,
+`tests/conformance/runtime/realtime/run_output.json`, given by `--expectations`.
 
 The harness builds the listed cases with `hgl test --target hgraph --keep DIR`
 and then runs each case alone in its own process through the target's test
@@ -35,6 +41,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 EXPECTATIONS = Path("tests/core_conformance/run_output.json")
 TEST_ROOT = Path("tests/core_conformance")
 RUNTIME_ROOT = Path("tests/conformance/runtime")
+REALTIME_ROOT = RUNTIME_ROOT / "realtime"
+REALTIME_EXPECTATIONS = REALTIME_ROOT / "run_output.json"
 STREAMS = ("stdout", "stderr")
 CASE_TIMEOUT = 120
 
@@ -51,9 +59,36 @@ class Case:
     stderr: list
 
 
+@dataclass
+class Holds:
+    parts: list
+
+
+def held_part(part, before):
+    """The pieces of one text: bytes, or the number of one of the `before` earlier lines."""
+    pieces = []
+    for item in part if isinstance(part, list) and part else [part]:
+        number = item.get("line") if isinstance(item, dict) and set(item) == {"line"} else None
+        if isinstance(item, str) and item and "\n" not in item:
+            pieces.append(item.encode("utf-8"))
+        elif isinstance(part, list) and type(number) is int and 1 <= number <= before:
+            pieces.append(number)
+        else:
+            raise ExpectationError('expected a text, or a list of texts and {"line": N}')
+    return pieces
+
+
 def stream_groups(lines):
     groups = []
+    before = 0
     for item in lines:
+        if isinstance(item, dict):
+            parts = item.get("holds")
+            if set(item) != {"holds"} or not isinstance(parts, list) or not parts:
+                raise ExpectationError('expected {"holds": [text, ...]}')
+            groups.append(Holds([held_part(part, before) for part in parts]))
+            before += 1
+            continue
         if isinstance(item, str):
             item = [item]
         elif not isinstance(item, list) or len(item) != 2:
@@ -64,18 +99,34 @@ def stream_groups(lines):
         ):
             raise ExpectationError("expected single lines")
         groups.append([(line + "\n").encode("utf-8") for line in item])
+        before += len(item)
     return groups
 
 
-def expected_bytes(groups, actual):
+def compare(groups, actual):
+    """Return whether `actual` conforms, and the bytes to show as expected in a diff."""
     # Match a pair in its observed order only at its own position.
     expected = bytearray()
+    held = True
     for group in groups:
-        if len(group) == 2 and actual.startswith(group[1] + group[0], len(expected)):
+        if isinstance(group, Holds):
+            line, end, _ = actual[len(expected):].partition(b"\n")
+            earlier = expected.split(b"\n")
+            pieces = [
+                [earlier[p - 1] if isinstance(p, int) else p for p in part] for part in group.parts
+            ]
+            parts = [b"".join(part) for part in pieces]
+            # An empty earlier line names nothing that a record could hold.
+            if end and all(map(all, pieces)) and all(part in line for part in parts):
+                expected.extend(line + end)
+            else:
+                held = False
+                expected.extend(b"<a line that holds " + b", ".join(parts) + b">\n")
+        elif len(group) == 2 and actual.startswith(group[1] + group[0], len(expected)):
             expected.extend(group[1] + group[0])
         else:
             expected.extend(b"".join(group))
-    return bytes(expected)
+    return held and expected == actual, bytes(expected)
 
 
 def unique_keys(pairs):
@@ -120,12 +171,12 @@ def test_sources(cases):
     """Only link modules that own a listed test, including named parts."""
     wanted = {case.name for case in cases}
     sources = []
-    for root in (TEST_ROOT, RUNTIME_ROOT):
+    for root in (TEST_ROOT, RUNTIME_ROOT, REALTIME_ROOT):
         for path in sorted((REPO_ROOT / root).glob("*.hgl")):
             text = path.read_text(encoding="utf-8")
             module = module_name(text, path)
             if any(
-                item.kind == "test" and f"{module}::{item.name}" in wanted
+                item.kind in {"test", "integration_test"} and f"{module}::{item.name}" in wanted
                 for item in declarations(text, blank_noncode(text))
             ):
                 sources.append(path.relative_to(REPO_ROOT))
@@ -186,9 +237,12 @@ def run_case(keep, case, scratch):
         ("stdout", case.stdout, done.stdout),
         ("stderr", case.stderr, done.stderr),
     ):
-        expected = expected_bytes(groups, actual)
-        if expected != actual:
-            problems.append(diff(stream, expected, actual).rstrip("\n"))
+        conforms, expected = compare(groups, actual)
+        if not conforms:
+            problems.append(
+                diff(stream, expected, actual).rstrip("\n")
+                or f"{stream} has a line without a text that it has to hold"
+            )
     return problems
 
 

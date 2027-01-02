@@ -1,0 +1,21 @@
+{
+  "conformance.runtime.realtime::two_runs_under_one_bind_report_non_negative_counts": {
+    "stdout": [],
+    "stderr": []
+  },
+  "conformance.runtime.realtime::a_run_publishes_what_the_simulation_does_no_sooner_than_scheduled": {
+    "stdout": [],
+    "stderr": []
+  },
+  "conformance.runtime.realtime::a_run_stops_at_its_configurations_end": {
+    "stdout": [],
+    "stderr": []
+  },
+  "conformance.runtime.realtime::a_wall_clock_wake_at_evaluation_time_is_dropped": {
+    "stdout": [
+      {"holds": ["-", "T", ":", ".", "Z"]},
+      {"holds": ["[warning] Dropped wake requested by conformance.runtime.realtime::again", [" for ", {"line": 1}, " at or before the evaluation time"]]}
+    ],
+    "stderr": []
+  }
+}

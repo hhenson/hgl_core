@@ -124,7 +124,7 @@ and leave the probe out of its subscriptions.
 | Window readiness, a value leaving a window of a duration, what arrived and what left, and a window recorded and replayed | [Window ticks](runtime/window_ticks.hgl) |
 | Branch selection and failure propagation | [Conditional graphs](runtime/conditional_graphs.hgl) and [captured failures](runtime/captured_failures.hgl) |
 | Unused results and sinks | [Graph membership](runtime/unused_nodes.hgl) and [process stream checks](../core_conformance/README.md) |
-| Wakes and source suspension | [Scheduling](runtime/scheduled_wakes.hgl) and [source timing](runtime/source_timing.hgl) |
+| Wakes and source suspension | [Scheduling](runtime/scheduled_wakes.hgl), [the warning of a dropped wake](runtime/dropped_wakes.hgl) and [source timing](runtime/source_timing.hgl) |
 | What a reader of a reference observes, and what wakes a node holding one | [References](runtime/reference_ticks.hgl) |
 | Text and octet reads | [Positions and bounds](language/accepted/element_reads.hgl), [ticks and joins](runtime/element_reads.hgl) |
 | Date and clock properties | [Values](language/accepted/date_properties.hgl), [ticks](runtime/date_properties.hgl) and [rejections](language/rejected/date_properties.hgl) |
@@ -210,6 +210,11 @@ The runtime pack's check includes the real-time tier's files. Its normal test
 command runs every `eval` case and none of the tier's integration tests
 (TST-17), so the normal check never waits on the host clock.
 
+The release tests keep the packs apart too: the steps
+`conformance-rejections` and `conformance-language-cpp` run the language pack
+and `conformance-runtime-cpp` the runtime pack, whose compiler input includes
+the real-time tier's files.
+
 To run one runtime case, pass only the runtime pack's root and add
 `--test conformance.runtime::a_diamond_settles_before_its_join_runs`.
 
@@ -227,9 +232,11 @@ A case states the agreed code, also where the pinned compiler gives another.
 `scripts/compiler_exceptions.json` lists each such rejection with the code the
 pinned compiler gives and the issue that ends it. The release steps put the
 listed codes into a copy of `hgl/` and `tests/` and run the packs there, as
-`python3 -B scripts/compiler_exceptions.py DIR` writes it to a new directory. An
-entry that no longer holds fails its case: take it off the list. A plain
-`hgl test` in the checkout reads no list and reports these cases as failed.
+`python3 -B scripts/compiler_exceptions.py DIR` writes it to a new directory. A
+command after `DIR` runs in the copy. Each step's last count says how many of
+its passes are known exceptions. An entry that no longer holds fails its case:
+take it off the list. A plain `hgl test` in the checkout reads no list and
+reports these cases as failed.
 
 ## Real-time tier
 
@@ -239,12 +246,18 @@ case of either pack is an integration test, and no ordinary `test` belongs to
 this tier. What a simulation can show stays in the runtime pack; the tier is
 only for a rule that speaks of the host clock, outside events or an adaptor.
 
-Run the tier only when asked for, through its path-gated integration step or
-directly:
+Run the tier only when asked for, through its path-gated integration step
+(`conformance-realtime` in `tests.toml`) or directly:
 
 ```sh
 hgl test tests/conformance/runtime/realtime --target NAME --integration-only
 ```
+
+The step also compares what each case writes with
+[`run_output.json`](runtime/realtime/run_output.json), such as the warning of a
+dropped wake, which a case cannot read. Every case of the tier is listed there.
+To do the same by hand, run `scripts/check_run_output.py` with
+`--expectations tests/conformance/runtime/realtime/run_output.json`.
 
 A case asserts only what holds on a slow host:
 
