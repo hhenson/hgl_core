@@ -1,0 +1,117 @@
+module core_conformance part null_comparison_is_closed
+
+struct Badge {
+    id: i64
+}
+
+impl const fn compare_(lhs: Badge?, rhs: Badge?) -> CmpResult => lhs.id <=> rhs.id
+impl const fn convert(value: Badge) -> str => convert<str>(value.id)
+
+struct Equivalent {
+    id: i64
+}
+
+impl const fn compare_(lhs: Equivalent?, rhs: Equivalent?) -> CmpResult => .equivalent
+impl const fn compare_(lhs: dict<Equivalent, bool>?, rhs: dict<Equivalent, bool>?) -> CmpResult =>
+    .equivalent
+impl const fn convert(value: Equivalent) -> str => convert<str>(value.id)
+impl const fn add_(lhs: Equivalent, rhs: Equivalent) -> Equivalent =>
+    Equivalent(id: lhs.id + rhs.id)
+
+/**
+Core's nullable text conversion and tuple arithmetic ask presence, not the
+nullable type's own comparison. One comparison fails on a null read; the other
+calls every pair equivalent.
+
+Rules:
+    CORE-11, OPS-12, OPS-15, OPS-4, GEN-43
+
+Status:
+    proposed
+*/
+test nullable_text_and_tuple_parts_ignore_custom_comparison {
+    let absent: Badge? = null
+    assert convert<str>(absent) == "null"
+
+    let zero: Equivalent? = Equivalent(id: 0)
+    let missing: Equivalent? = null
+    assert convert<str>(zero) == "0"
+    assert convert<str>(missing) == "null"
+
+    let left: tuple<i64, Equivalent?> = (1, Equivalent(id: 0))
+    let right: tuple<i64, Equivalent?> = (1, Equivalent(id: 5))
+    let summed = left + right
+    assert summed[0] == 2
+    let held: Equivalent = summed[1]
+    assert held.id == 5
+    let absent_sum = left + (1, null)
+    assert convert<str>(absent_sum[1]) == "null"
+}
+
+/**
+Tolerance comparison of two nullable values asks presence, not the nullable
+type's own comparison, which calls null and a present value equivalent here.
+
+Rules:
+    CORE-11, OPS-12, OPS-18, GEN-43
+
+Status:
+    proposed
+*/
+test nullable_tolerance_ignores_custom_comparison {
+    let present: list<Equivalent?> = [Equivalent(id: 0)]
+    let absent: list<Equivalent?> = [null]
+    assert present !={abs: 0.25} absent
+    assert present =={abs: 0.25} present
+}
+
+/**
+Nullable delta text asks presence, not the nullable type's own comparison,
+which calls null and a present value equivalent here.
+
+Rules:
+    CORE-11, OPS-12, FMT-5, TYPE-16, GEN-43
+
+Status:
+    proposed
+*/
+test nullable_delta_text_ignores_custom_comparison {
+    assert convert<str>(delta<Equivalent?>(value: Equivalent(id: 0))) ==
+        "delta<Equivalent?>(value: 0)"
+    assert convert<str>(delta<Equivalent?>()) == "delta<Equivalent?>()"
+}
+
+/**
+A value map joins the keys of both dictionaries, not the result of a custom
+comparison of a nullable dictionary, which calls every pair equivalent here.
+
+Rules:
+    CORE-11, OPS-12, MAP-11, MAP-5, GEN-43
+
+Status:
+    proposed
+*/
+test value_map_ignores_custom_nullable_dictionary_comparison {
+    let first: dict<Equivalent, i64> = {Equivalent(id: 1): 1}
+    let second: dict<Equivalent, i64> = {Equivalent(id: 2): 2}
+    let mapped = map{join: .outer}(add_, first, second)
+    assert len(mapped) == 2
+    assert mapped[Equivalent(id: 1)] == 1
+    assert mapped[Equivalent(id: 2)] == 2
+}
+
+/**
+A value reduction returns a present zero for an empty input, not the result of
+a custom comparison of that nullable zero, which calls it null here.
+
+Rules:
+    CORE-11, OPS-12, RED-8, GEN-43
+
+Status:
+    proposed
+*/
+test value_reduce_ignores_custom_nullable_zero_comparison {
+    let empty: list<Equivalent> = []
+    let reduced = reduce{associative: true}(add_, empty, Equivalent(id: 7))
+    assert reduced.id == 7
+}

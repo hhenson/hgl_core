@@ -610,14 +610,9 @@ impl const fn day_of_week(day: civil_datetime) -> DayOfWeek {
     let first: civil_datetime = @0001-01-01T00:00
     return DayOfWeek(((day - first) // 24h) % 7 + 1)
 }
-# A `zoned_datetime` is read in its own zone (IDX-8): its date is so many
-# months, and then days, after 1 January of year 1.
-impl const fn day_of_week(day: zoned_datetime) -> DayOfWeek {
-    let months: tenor = ((day.year - 1) * 12 + day.month - 1) * 1M
-    let days: tenor = (day.day - 1) * 1D
-    let on: date = moved(@0001-01-01, months + days)
-    return day_of_week(on)
-}
+# A `zoned_datetime` is read in its own zone (IDX-8).
+impl const fn day_of_week(day: zoned_datetime) -> DayOfWeek =>
+    day_of_week(convert<date>(day))
 
 /**
 The last date of the month that a date falls in.
@@ -698,14 +693,13 @@ impl const fn end_of_month(day: date) -> date =>
 # The whole days between the date and the last of its month, added to the value,
 # keep its time of day.
 impl const fn end_of_month(day: datetime) -> datetime {
-    let on: date = moved(@0001-01-01, ((day - @0001-01-01T00:00Z) // 24h) * 1D)
+    let on: date = convert<date>(day)
     let last: date = end_of_month(on)
     let by: duration = last - on
     return day + by
 }
 impl const fn end_of_month(day: civil_datetime) -> civil_datetime {
-    let first: civil_datetime = @0001-01-01T00:00
-    let on: date = moved(@0001-01-01, ((day - first) // 24h) * 1D)
+    let on: date = convert<date>(day)
     let last: date = end_of_month(on)
     let by: duration = last - on
     return day + by

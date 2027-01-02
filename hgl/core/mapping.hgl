@@ -654,7 +654,7 @@ fn tree_reduction_has_member(has_member: bool, zero: signal) -> bool {
 # A lifted null test waits for a partial tuple and reads a gapped list
 # whole (FN-11, FN-12). A node asks for presence alone.
 fn tree_zero_is_present<V>(zero: V?) -> bool {
-    when valid([]) { return valid(zero) && zero != null }
+    when valid([]) { return valid(zero) && !_is_null(zero) }
 }
 
 # Starting with its branch, the node first has all the zero holds, with
@@ -666,7 +666,7 @@ impl fn tree_zero_changes<V>(zero: V?) -> V
     requires same_operand(V) -> V
 {
     when modified(zero) {
-        if zero != null {
+        if !_is_null(zero) {
             let change = delta_value(zero)
             let update: delta<V> = change.value
             return update
@@ -682,7 +682,7 @@ impl fn tree_reduction_zero<V>(zero: V?) -> V
 => if tree_zero_is_present(zero) { tree_zero_changes(zero) }
 impl fn tree_reduction_zero<V>(zero: V?) -> V
     requires !tree_zero_changes(V?) -> V
-=> if zero != null { zero }
+=> if !_is_null(zero) { zero }
 
 # A fixed-size tree keeps the first valid member and combines the rest.
 impl fn reduce<V, N, const associative: bool = associative(f)>(
@@ -822,7 +822,7 @@ impl fn reduce<V, N, const associative: bool = associative(f)>(
 const fn reduce_values<V>(f: const fn(V, V) -> V, members: list<V>, zero: V?) -> V {
     var has_member = false
     for member in members { has_member = true }
-    if !has_member && zero != null { return zero }
+    if !has_member && !_is_null(zero) { return zero }
     var accumulated = members[0]
     var first = true
     for member in members {
@@ -899,7 +899,7 @@ impl const fn reduce<V, C, const associative: bool = associative(f)>(
 {
     let members: list<V> = same_operand(items)
     let count = list_length(members)
-    if count == 0 && zero != null { return zero }
+    if count == 0 && !_is_null(zero) { return zero }
     var accumulated: V? = members[0]
     for i in 1..<count { accumulated = f(accumulated, members[i]) }
     return accumulated
@@ -952,12 +952,8 @@ const fn list_length<T>(items: list<T>, limit: i64 = -1) -> i64 {
     return length
 }
 
-# A join's number, read under its key, so that no program's `==` or `convert` of
-# a `Join` changes a map (GEN-5).
-const fn join_number(join: Join) -> i64 {
-    let numbers: dict<Join, i64> = {Join.inner: 0, Join.outer: 1, Join.left: 2}
-    return numbers[join]
-}
+# A join's number, by core's closed enum conversion.
+const fn join_number(join: Join) -> i64 => convert<i64>(join)
 
 # MAP-6: the length of the split lists so far, joined with the next one's.
 const fn joined_length(join: Join, length: i64?, next: i64?) -> i64? {
@@ -1059,8 +1055,8 @@ const fn dictionary_keys<K, V>(dictionary: dict<K, V>) -> dict<K, bool> {
 
 # MAP-5: the keys of the split dictionaries so far, joined with the next one's.
 const fn joined_keys<K>(join: Join, keys: dict<K, bool>?, next: dict<K, bool>?) -> dict<K, bool>? {
-    if keys == null { return next }
-    if next == null { return keys }
+    if _is_null(keys) { return next }
+    if _is_null(next) { return keys }
     let rule = join_number(join)
     if rule == join_number(Join.left) { return keys }
     var joined: dict<K, bool> = {:}
@@ -1107,7 +1103,7 @@ const fn map_joined_keys<K, R, ...Ps, ...As, const key: str>(
             joined = joined_keys(join, joined, split_keys(args[arg], none_like<Ps[arg]>(), none))
         }
     }
-    return if joined == null { {:} } else { joined }
+    return if _is_null(joined) { {:} } else { joined }
 }
 
 const fn map_under<K, R, ...Ps, ...As, const key: str>(
@@ -1128,7 +1124,7 @@ const fn map_under<K, R, ...Ps, ...As, const key: str>(
 const fn map_keyed<K, R, ...Ps, ...As, const key: str>{keys: set<K>? = null}(
     join: Join, f: const fn(...{Ps}) -> R, args: ...{As for f without key}
 ) -> dict<K, R> {
-    if keys == null {
+    if _is_null(keys) {
         return map_under{key: key}(
             map_joined_keys{key: key}(join, none_like<K>(), f, ...args), f, ...args)
     }

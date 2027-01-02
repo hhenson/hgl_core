@@ -167,7 +167,7 @@ impl fn not_null<T>(value: atomic<T?>) -> atomic<T> {
     inject out
     when valid([]) {
         if !valid(value) { invalidate(out) }
-        else if value != null { return value }
+        else if !_is_null(value) { return value }
     }
 }
 
@@ -184,7 +184,7 @@ fn last_not_null<T>(value: T?) -> list<T, 1> {
             after_null = false
             invalidate(out)
         }
-        else if value == null { after_null = true }
+        else if _is_null(value) { after_null = true }
         else if modified(value) {
             if after_null { out = delta<list<T, 1>>(removed: {0,}) }
             after_null = false

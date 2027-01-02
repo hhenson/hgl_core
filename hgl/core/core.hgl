@@ -4413,7 +4413,7 @@ impl const fn of_parts<Op, T>(op: Op, lhs: T, rhs: T) -> T
     of_two(op, lhs, rhs)
 impl const fn of_parts<Op, T>(op: Op, lhs: T?, rhs: T?) -> T?
     requires of_two(Op, T, T) -> T {
-    if lhs == null || rhs == null { return null }
+    if _is_null(lhs) || _is_null(rhs) { return null }
     let left: T = lhs
     let right: T = rhs
     let out: T = of_two(op, left, right)
@@ -4427,7 +4427,7 @@ impl const fn of_right_and_part<Op, R, T>(op: Op, rhs: R, lhs: T) -> T
     of_two(op, lhs, rhs)
 impl const fn of_right_and_part<Op, R, T>(op: Op, rhs: R, lhs: T?) -> T?
     requires of_two(Op, T, R) -> T {
-    if lhs == null { return null }
+    if _is_null(lhs) { return null }
     let left: T = lhs
     let out: T = of_two(op, left, rhs)
     return out
@@ -4440,7 +4440,7 @@ impl const fn of_left_and_part<Op, L, T>(op: Op, lhs: L, rhs: T) -> T
     of_two(op, lhs, rhs)
 impl const fn of_left_and_part<Op, L, T>(op: Op, lhs: L, rhs: T?) -> T?
     requires of_two(Op, L, T) -> T {
-    if rhs == null { return null }
+    if _is_null(rhs) { return null }
     let right: T = rhs
     let out: T = of_two(op, lhs, right)
     return out
@@ -4453,7 +4453,7 @@ impl const fn negated_part<T>(value: T) -> T
     neg_(value)
 impl const fn negated_part<T>(value: T?) -> T?
     requires neg_(T) -> T {
-    if value == null { return null }
+    if _is_null(value) { return null }
     let present: T = value
     return neg_(present)
 }
@@ -4648,8 +4648,8 @@ impl const fn sum_unless_null<T>(lhs: T, rhs: T) -> T
     add_(lhs, rhs)
 impl const fn sum_unless_null<T>(lhs: T?, rhs: T?) -> T?
     requires add_(T, T) -> T {
-    if lhs == null { return rhs }
-    if rhs == null { return lhs }
+    if _is_null(lhs) { return rhs }
+    if _is_null(rhs) { return lhs }
     let left: T = lhs
     let right: T = rhs
     return add_(left, right)
@@ -4662,9 +4662,9 @@ impl const fn difference_unless_null<T>(lhs: T, rhs: T) -> T
     sub_(lhs, rhs)
 impl const fn difference_unless_null<T>(lhs: T?, rhs: T?) -> T?
     requires sub_(T, T) -> T && neg_(T) -> T {
-    if rhs == null { return lhs }
+    if _is_null(rhs) { return lhs }
     let right: T = rhs
-    if lhs == null { return neg_(right) }
+    if _is_null(lhs) { return neg_(right) }
     let left: T = lhs
     return sub_(left, right)
 }
@@ -4676,7 +4676,7 @@ impl const fn negation_unless_null<T>(value: T) -> T
     neg_(value)
 impl const fn negation_unless_null<T>(value: T?) -> T?
     requires neg_(T) -> T {
-    if value == null { return null }
+    if _is_null(value) { return null }
     let present: T = value
     return neg_(present)
 }
@@ -4819,8 +4819,8 @@ fn sum_of_whole<T>(
     when valid([]) {
         let left_held: result<T, error> = left[position]
         let right_held: result<T, error> = right[position]
-        let left_whole = whole_operand(valid(lhs) && lhs == null, left_held)
-        let right_whole = whole_operand(valid(rhs) && rhs == null, right_held)
+        let left_whole = whole_operand(valid(lhs) && _is_null(lhs), left_held)
+        let right_whole = whole_operand(valid(rhs) && _is_null(rhs), right_held)
         let outcome = sum_of_checked(left_whole, right_whole)
         if is_ok(outcome) { return outcome.value }
         invalidate(out)
@@ -4902,8 +4902,8 @@ fn difference_of_whole<T>(
     when valid([]) {
         let left_held: result<T, error> = left[position]
         let right_held: result<T, error> = right[position]
-        let left_whole = whole_operand(valid(lhs) && lhs == null, left_held)
-        let right_whole = whole_operand(valid(rhs) && rhs == null, right_held)
+        let left_whole = whole_operand(valid(lhs) && _is_null(lhs), left_held)
+        let right_whole = whole_operand(valid(rhs) && _is_null(rhs), right_held)
         let outcome = difference_of_checked(left_whole, right_whole)
         if is_ok(outcome) { return outcome.value }
         invalidate(out)

@@ -13,21 +13,21 @@ impl const fn collection_text_part<T>(value: Marked<T>) -> str =>
 impl const fn collection_text_part<T>(value: T) -> str => _format_value("{}", value)
 
 const fn collection_text_nullable<T>(value: T?) -> str {
-    if value != null { return collection_text_part(value) }
+    if !_is_null(value) { return collection_text_part(value) }
     return "null"
 }
 
 # FMT-5: render one collection part, quoting a str and giving a Marked part
 # the whole-value conversion FMT-7 selects. Both candidates require the
-# payload's text, so a nullable part is taken whole (GEN-16) and the listed
-# scalar types need no conversion. Lists, fixed lists, sets, dictionaries
-# and tuples require this operation for each part.
+# payload's text, so a nullable part is taken whole (GEN-16) and only str
+# needs no conversion. Lists, fixed lists, sets, dictionaries and tuples
+# require this operation for each part.
 operator collection_text_member<T>(value: T) -> str
 impl const fn collection_text_member<T>(value: T) -> str
-    requires T in {str, date, time, datetime, duration} || convert(T) -> str
+    requires T in {str} || convert(T) -> str
     => collection_text_part(value)
 impl const fn collection_text_member<T>(value: T?) -> str
-    requires T in {str, date, time, datetime, duration} || convert(T) -> str
+    requires T in {str} || convert(T) -> str
     => collection_text_nullable(value)
 
 impl const fn convert<T>(value: list<T>) -> str
@@ -73,8 +73,7 @@ impl const fn convert<K, V>(value: dict<K, V>) -> str
 impl const fn convert(value: tuple<>) -> str => "()"
 
 # Each tuple requires the operation that renders its member, which admits
-# the listed scalar types, their nullable forms, and a payload with its own
-# text conversion.
+# str, its nullable form, and a payload with its own text conversion.
 # FMT-5, EXPR-8: the singleton keeps the comma of its tuple literal.
 impl const fn convert<T>(value: tuple<T>) -> str
     requires collection_text_member(T) -> str {
@@ -122,7 +121,7 @@ Rules:
 */
 impl const fn convert<T>(value: T?) -> str
     requires convert(T) -> str {
-    if value != null { return convert<str>(value) }
+    if !_is_null(value) { return convert<str>(value) }
     return "null"
 }
 
