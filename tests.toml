@@ -29,6 +29,7 @@ needs = ["tool:tar", "tool:python3"]
 # macOS has only this step, so it includes mixed programs' rejections too.
 [[step]]
 name = "conformance-rejections"
+on = ["main", "nightly", "release", "workflow-dispatch"]
 run = "tar -xf artifacts/compiler/hgl.tar && scripts/conformance.sh conformance-rejections"
 platforms = ["linux", "macos"]
 cargo_group = "conformance-rejections"
@@ -44,6 +45,7 @@ needs = ["tool:tar", "tool:python3"]
 # own hgraph-deps and g++-15.
 [[step]]
 name = "conformance-cpp"
+on = ["main", "nightly", "release", "workflow-dispatch"]
 run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk scripts/conformance.sh conformance-cpp"
 platforms = ["linux"]
 # Seven concurrent links exceeded the 16 GiB cap on the full pack.
@@ -60,6 +62,7 @@ needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
 # Bound Ninja in each tree (hgl-ai#2035).
 [[step]]
 name = "core-conformance-cpp"
+on = ["main", "nightly", "release", "workflow-dispatch"]
 run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk scripts/conformance.sh core-conformance-cpp"
 platforms = ["linux"]
 env = { CXX = "g++-15", HGL_HGRAPH_DEPS = "$HGL_SDK_HGRAPH_DEPS", LD_LIBRARY_PATH = "$HGL_SDK_HGRAPH_DEPS/lib" }
@@ -76,6 +79,7 @@ needs = ["tool:tar", "tool:python3", "sdk:hgraph-deps", "tool:g++-15"]
 # The ordinary suite binaries omit those counters.
 [[step]]
 name = "core-collection-work"
+on = ["main", "nightly", "release", "workflow-dispatch"]
 run = "tar -xf artifacts/compiler/hgl.tar && tar -xf artifacts/compiler/sdk.tar && toolchain/with-sdk python3 -B scripts/check_collection_work.py toolchain/bin/hgl"
 platforms = ["linux"]
 paths = [
