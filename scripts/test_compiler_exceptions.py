@@ -4,7 +4,9 @@ import argparse
 import contextlib
 import io
 import os
+import subprocess
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -46,6 +48,56 @@ class CompilerExceptions(unittest.TestCase):
         for text in ("", CASE.format(name="bad").replace("name,", "phase,")):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 compiler_exceptions.substitute(text, ENTRY)
+
+    def test_only_a_line_comment_is_an_annotation(self):
+        agreed = f"# expect-error({ENTRY['agreed']})"
+        pinned = f"# expect-error({ENTRY['pinned']})"
+        for other in (f'    let t = """\n    {agreed}\n    """\n',
+                      f"    /*\n    {agreed}\n    */\n",
+                      f"    # as in {agreed}\n"):
+            with self.subTest(other=other):
+                start = "fn bad() {\n" + other
+                with self.assertRaises(ValueError):
+                    compiler_exceptions.substitute(start + "}\n", ENTRY)
+                text = start + f"    {agreed}\n    f()\n}}\n"
+                self.assertEqual(compiler_exceptions.substitute(text, ENTRY),
+                                 start + f"    {pinned}\n    f()\n}}\n")
+
+    def test_the_recipe_steps_count_the_known_exceptions_that_passed(self):
+        recipe = tomllib.loads((ROOT / "recipes/hgl_core.toml").read_text(encoding="utf-8"))
+        runs = {step["name"]: step["run"] for step in recipe["step"]}
+        entries = compiler_exceptions.load()
+        rows = [f"passed   rejection   {e['file']}:{n} fn {e['function']}"
+                for n, e in enumerate(entries, 1)]
+        others = ["passed   rejection   a.hgl:1 fn bad", "passed   executable   m::works"]
+        outcomes = [(rows, 0)]
+        if rows:
+            # A listed case that fails is no pass.
+            outcomes.append(([rows[0].replace("passed", "FAILED", 1), *rows[1:]], 1))
+        for step in (REJECT, CPP):
+            for listed, code in outcomes:
+                with self.subTest(step=step, code=code), tempfile.TemporaryDirectory() as scratch:
+                    build = Path(scratch)
+                    (build / "hgl-sdk.txt").touch()
+                    (build / "rows").write_text("\n".join(others + listed) + "\n")
+                    hgl = build / "hgl"
+                    hgl.write_text('#!/bin/sh\necho "ran in $PWD: $*"\n'
+                                   f'cat "$HGL_AI_BUILD_DIR/rows"\nexit {code}\n')
+                    hgl.chmod(0o755)
+                    (build / "hgl-core-compiler.env").write_text(
+                        f"HGL_BIN={hgl}\nHGL_HGRAPH_SDK={build}\n")
+                    done = subprocess.run(
+                        ["/bin/sh", "-c", runs[step]], cwd=ROOT, text=True,
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                        env={**os.environ, "HGL_AI_BUILD_DIR": scratch,
+                             "HGL_SDK_HGRAPH_DEPS": scratch})
+                    self.assertEqual(done.returncode, code, done.stdout)
+                    self.assertRegex(done.stdout,
+                                     rf"(?m)^ran in .*/{step}: test hgl tests/conformance ")
+                    known = len(entries) - code
+                    self.assertEqual(
+                        done.stdout.splitlines()[-1],
+                        f"{step}: {known + 2} passed, of them {known} known exceptions")
 
     def test_every_entry_names_an_issue(self):
         for entry in compiler_exceptions.load():

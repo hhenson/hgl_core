@@ -216,9 +216,7 @@ hgl=$(sed -n 's/^HGL_BIN=//p' "$env_file" | head -n 1)
 [ -x "$hgl" ] || { echo "conformance-rejections: missing hgl at $hgl" >&2; exit 1; }
 tree="$HGL_AI_BUILD_DIR/conformance-rejections"
 rm -rf "$tree"
-python3 -B scripts/compiler_exceptions.py "$tree"
-cd "$tree"
-"$hgl" test hgl tests/conformance --rejections-only
+python3 -B scripts/compiler_exceptions.py "$tree" "$hgl" test hgl tests/conformance --rejections-only
 '''
 platforms = ["linux"]
 paths = [
@@ -271,9 +269,7 @@ export HGL_HGRAPH_SDK="$sdk"
 export PATH="$HGL_SDK_HGRAPH_DEPS/bin:$PATH"
 tree="$HGL_AI_BUILD_DIR/conformance-cpp"
 rm -rf "$tree"
-python3 -B scripts/compiler_exceptions.py "$tree"
-cd "$tree"
-"$hgl" test hgl tests/conformance --target hgraph
+python3 -B scripts/compiler_exceptions.py "$tree" "$hgl" test hgl tests/conformance --target hgraph
 '''
 platforms = ["linux"]
 paths = [

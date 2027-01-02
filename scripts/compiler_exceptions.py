@@ -1,12 +1,16 @@
 """Copy hgl/ and tests/ to a new DIR with the codes that the pinned compiler is known to give.
 
+With a COMMAND, run it in the copy and count its passes, the known exceptions apart.
+
 The cases state the agreed codes. compiler_exceptions.json lists the rejections for
 which the pinned compiler gives another. In the copy an entry that no longer holds
 fails its case.
 """
 
 import json
+import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -28,10 +32,13 @@ def substitute(text, entry):
         raise ValueError(f"{entry['file']}: {len(bodies)} functions `{name}`, expected one")
     agreed = f"# expect-error({entry['agreed']})"
     start, end = bodies[0].start, bodies[0].end
-    body = text[start:end]
-    if body.count(agreed) != 1:
+    # The same text in a string or in another comment is no annotation.
+    found = [m for m in re.finditer(re.escape(agreed), text[start:end])
+             if mapping.blank_noncode(text[start:start + m.start()] + "x").endswith("x")]
+    if len(found) != 1:
         raise ValueError(f"{entry['file']}: `{name}` does not hold `{agreed}` once")
-    return text[:start] + body.replace(agreed, f"# expect-error({entry['pinned']})") + text[end:]
+    return (text[:start + found[0].start()] + f"# expect-error({entry['pinned']})"
+            + text[start + found[0].end():])
 
 
 def overlay(root, tree):
@@ -50,8 +57,31 @@ def overlay(root, tree):
               f"agreed ({entry['agreed']}): {entry['issue']}", flush=True)
 
 
+def summary(step, text):
+    """Tell the passes that rest on the list from the others in the compiler's output."""
+    passed = re.findall(r"(?m)^passed[ \t]+(?:rejection|executable)[ \t]+([^\r\n]+)", text)
+    # A rejected function is reported as `path:line kind name`.
+    owners = [re.fullmatch(r"(.+?):\d+ .*\bfn (\w+)\s*", name) for name in passed]
+    listed = {(e["file"], e["function"]) for e in load()}
+    known = sum(m is not None and m.groups() in listed for m in owners)
+    return f"{step}: {len(passed)} passed, of them {known} known exceptions"
+
+
+def main(tree, command):
+    overlay(ROOT, tree)
+    if not command:
+        return 0
+    lines = []
+    with subprocess.Popen(command, cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          encoding="utf-8", errors="replace") as run:
+        for line in run.stdout:
+            print(line, end="", flush=True)
+            lines.append(line)
+    print(summary(tree.name, "".join(lines)), flush=True)
+    return run.returncode
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("usage: compiler_exceptions.py DIR")
-    overlay(ROOT, Path(sys.argv[1]))
-    print(f"known exceptions counted as passes in a whole run of this copy: {len(load())}")
+    if len(sys.argv) < 2:
+        sys.exit("usage: compiler_exceptions.py DIR [COMMAND...]")
+    sys.exit(main(Path(sys.argv[1]), sys.argv[2:]))
