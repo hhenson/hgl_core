@@ -141,7 +141,7 @@ fn result_read_in_start(value: i64) -> i64 {
 `modified` is not asked of a node's own result, which has no tick until the evaluation ends.
 
 Rules:
-    TIME-9
+    END-3, TIME-9
 
 Status:
     agreed
@@ -159,7 +159,7 @@ fn own_result_asked_modified(step: i64) -> dict<i64, i64> {
 `delta_value` is not read of a node's own result.
 
 Rules:
-    TIME-9
+    END-3, TIME-9
 
 Status:
     agreed
@@ -183,7 +183,7 @@ struct OwnPrices {
 The `result` place admits the read of any other window.
 
 Rules:
-    TIME-9, TYPE-11
+    END-3, TIME-9, TYPE-11
 
 Status:
     agreed
