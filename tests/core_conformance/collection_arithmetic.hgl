@@ -937,35 +937,3 @@ test a_fixed_list_sum_is_lifted {
         left: [delta<list<i64, 2>>(updated: {0: 1}), delta<list<i64, 2>>(updated: {1: 2}), delta<list<i64, 2>>(updated: {0: 3})],
         right: [5, _, _]) == [_, first, second]
 }
-
-/**
-Two options of one `id` are one member. The two sums of two sets are equal by
-key, and each holds its left operand's value. The tree form over a list keeps
-the order.
-
-The hgraph target cannot yet write a key by part (hgl-compiler#3966).
-
-Examples:
-    ~~~hgl no-run
-    const fn strikes(held: set<KeyedOption with key {.id}>) -> list<f64> {
-        var found: list<f64> = []
-        for what in held { append(found, what.strike) }
-        return found
-    }
-    let low: set<KeyedOption with key {.id}> = {KeyedOption(id: "a", strike: 1.0),}
-    let high: set<KeyedOption with key {.id}> = {KeyedOption(id: "a", strike: 2.0),}
-    assert low + high == high + low
-    assert strikes(low + high) == [1.0]
-    assert strikes(high + low) == [2.0]
-    let rising: list<set<KeyedOption with key {.id}>> = [low, high]
-    let falling: list<set<KeyedOption with key {.id}>> = [high, low]
-    assert strikes(reduce{associative: true}(add_, rising)) == [1.0]
-    assert strikes(reduce{associative: true}(add_, falling)) == [2.0]
-    ~~~
-
-Agreed (RED-7, COLL-8, COLL-11).
-*/
-struct KeyedOption {
-    id: str
-    strike: f64
-}

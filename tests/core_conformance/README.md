@@ -19,7 +19,7 @@ source is `hgl/`.
 | `duration_remainder` | Remainder of two durations, signs, identity, least duration and `zero` policies |
 | `scalar_ordering` | Unsigned octet order, text code points, Boolean order, signed durations and OPS-12 comparison defaults |
 | `parent_order` | Field order, different structs and generic arguments, nested parents, a program's comparison for the parent, OPS-12's defaults for abstract structs, and equality by fieldwise comparison for concrete structs |
-| `collection_work` | Growing collections over 64 steps. `scripts/check_collection_work.py` counts visits and marking writes in a temporary copy of core. |
+| `collection_work` | Growing collections over 64 steps. `scripts/check_collection_work.py` counts visits and key writes in a temporary copy of core. |
 | `struct_order` | Inherited fields, generic and empty structs, list and unordered fields, and program-defined comparisons in collections |
 | `collection_order` | `<=>` and the comparisons OPS-12 derives from it for lists of any size, tuples, concrete structs, sets and dictionaries: written operands, NaN, parts with an order of their own, dictionary values that count by `==`, parts with no order, and lifted |
 | `identity_arithmetic` | Addition and subtraction under the identity policy, overflow when negating the minimum `i64`, null operands, `atomic` operands, ordinary lifting and generic candidates |
@@ -28,7 +28,7 @@ source is `hgl/`.
 | `collection_operations` | `len` of lists, fixed lists, sets, dictionaries, `str` and `bytes`, `has` of dictionaries and sets, `remove` on places and node `state`, and lifted `has` and `len` |
 | `collection_membership` | `in_` of a list, a set, a dictionary by key and by entry: hits, misses, empty collections, signed zero and NaN, a tuple as an entry or a key, null values, a value that takes no null in a list whose entries do, and lifted |
 | `collection_construction` | `make_set_` and `make_dict_` called by name with values and lifted over connections |
-| `collection_arithmetic` | Collection arithmetic in its own module: `+` of lists, of a list and an entry, of sets, of a set and a member and of dictionaries, `-` of sets, of a set and a member and of dictionaries, their compound forms, lifted, under `.identity` (including when one operand loses its value), and in a reduction. Which value a sum of sets holds for a key by part is a `no-run` example (hgl-compiler#3966). |
+| `collection_arithmetic` | Collection arithmetic in its own module: `+` of lists, of a list and an entry, of sets, of a set and a member and of dictionaries, `-` of sets, of a set and a member and of dictionaries, their compound forms, lifted, under `.identity` (including when one operand loses its value), and in a reduction. Which value a sum of sets holds for a key by part is in `examples.keys_by_part` of [the specification](../../spec/collection-operations.md), not run yet (hgl-compiler#3966). |
 | `tuple_arithmetic` | Module of its own (`core_conformance.tuple_arithmetic`), with test-scoped operators for its own structs: `+`, `-`, `*`, `/`, `//`, `%` and unary `-` of a tuple part by part, one value for every part, nested tuples, collection and null parts, a program's own candidates, compound forms, and lifted |
 | `join` | Separator configuration in the list and positional-pack forms |
 | `mapping` | Fixed-size and keyed mapping, callback arguments and lifetimes, fixed-size reduction and growing ordered folds |
@@ -85,7 +85,8 @@ python3 -B scripts/check_run_output.py --hgl HGL
 ```
 
 It builds the listed cases, runs each alone through the target's test
-executable and compares its streams byte for byte. Its own tests are
-`python3 -B scripts/test_check_run_output.py`. A line that differs by run,
-such as `debug_print_uses_explicit_marks_and_wall_time`'s wall-clock year,
-has no entry.
+executable and compares its streams: an exact line byte for byte, a `holds`
+line by its texts. Its own tests are
+`python3 -B scripts/test_check_run_output.py`. A line that differs by run has
+an entry only where `holds` can check it. The wall-clock year of
+`debug_print_uses_explicit_marks_and_wall_time` has none.

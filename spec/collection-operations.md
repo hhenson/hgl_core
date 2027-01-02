@@ -445,8 +445,8 @@ set written out with two entries that are one constant, where
 (`dict.duplicate_key`), where `make_dict_(("a", 2.0), ("a", 1.0))`
 holds 1.0 under `"a"`.
 
-Accepted illustration of COLL-11, complete module. Conformance planned: the
-compiler accepts it, and no target writes a key by part yet
+Accepted illustration of COLL-11 and RED-7, complete module. Conformance
+planned: the compiler accepts it, and no target writes a key by part yet
 ([hgl-compiler#3966](https://github.com/hhenson/hgl-compiler/issues/3966)).
 
 ```hgl
@@ -472,6 +472,12 @@ test the_first_value_is_held {
     assert strikes(held + other) == [1.0]
     assert strikes(other + held) == [2.0]
     assert len(held - other) == 0
+
+    assert held + other == other + held
+    let rising: list<set<Option with key {.id}>> = [held, other]
+    let falling: list<set<Option with key {.id}>> = [other, held]
+    assert strikes(reduce{associative: true}(add_, rising)) == [1.0]
+    assert strikes(reduce{associative: true}(add_, falling)) == [2.0]
 
     assert low != high && has(held, high)
     var rest = held
