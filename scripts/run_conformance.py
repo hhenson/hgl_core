@@ -33,6 +33,10 @@ def check_gaps(text, gaps):
             raise ValueError(f"unexpected not-run case {name}: {detail}")
 
 
+def identity(site):
+    return site.name if site.owner is None else f"{site.path}:{site.line} {site.owner}"
+
+
 def check_report(sites, text):
     rows = re.findall(
         r"(?m)^(passed|FAILED|not run)[ \t]+(rejection|executable)[ \t]+([^\r\n]+)", text
@@ -45,10 +49,7 @@ def check_report(sites, text):
         if site.kind == "output":
             continue
         kind = "executable" if site.kind == "example" else site.kind
-        identity = site.name
-        if site.owner is not None:
-            identity = f"{site.path}:{site.line} {site.owner}"
-        expected.append((kind, identity))
+        expected.append((kind, identity(site)))
     compare(expected, actual)
 
 
@@ -75,7 +76,9 @@ def run(args):
             raise ValueError(f"{step}: empty full selection")
         print(f"{step}: no work in this partition")
         return
-    with tempfile.TemporaryDirectory(dir=os.environ["HGL_AI_BUILD_DIR"]) as scratch:
+    # The compiler may run in the copy, where a relative path names another directory.
+    build = Path(os.environ["HGL_AI_BUILD_DIR"]).absolute()
+    with tempfile.TemporaryDirectory(dir=build) as scratch:
         keep = Path(scratch) / "kept"
         command = plan.command(step, paths, keep)
         command[0] = args.hgl
@@ -98,6 +101,7 @@ def run(args):
         elif re.search(r"(?m)^not run +", done.stdout):
             raise ValueError("unexpected not-run cases")
         check_report(sites, done.stdout)
+        print(compiler_exceptions.summary(step, done.stdout), flush=True)
         wanted = {s.name for s in sites if s.kind == "output"}
         if wanted and streams.check(keep, [c for c in plan.outputs if c.name in wanted]):
             raise SystemExit(1)
