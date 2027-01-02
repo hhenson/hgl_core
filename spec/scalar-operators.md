@@ -521,9 +521,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   6. `!=` is the complement of `==` with the same options. A call with neither
      option is OPS-12's.
   7. Under tolerances that NUM-4 takes, a failure passes on from the read in
-     item 4, and from every `==` that the comparison calls: that of a part
-     (items 3 and 4), and that of two whole sets, which stand alone or are
-     parts. Each is the program's `compare_` where it gives one, and what that
+     item 4, and from every `==` that the comparison calls for a part (items 3
+     and 4). Each is the program's `compare_` where it gives one, and what that
      raises is raised here. A part that is an Err or a null is not read, and so
      is not raised for what it is: it is compared by item 1 or, where its type
      has a `compare_` of the program's, given to that, which can itself fail.

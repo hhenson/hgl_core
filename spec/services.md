@@ -763,9 +763,9 @@ owner's.
      a call sends and is made of no offer (CSVC-3, item 7).
 
      An arrival that an HGL adaptor makes (item 2) is the delta of
-     its tick, as the language's TIME-7 has that tick, with the sizes
-     of lists that item 2 gives, or the removals
-     of a loss that is no tick (the language's SVC-16e). So its
+     its tick, as the language's TIME-7 has that tick, or the removals
+     of a loss that is no tick (the language's SVC-16e), with the sizes
+     of lists that item 2 gives. So its
      removals cross, that of the last valid part included. A dictionary that gains `"a"` in one cycle and
      `"b"` in a later one makes two arrivals, each of which sets its
      key. One that is published whole as `{"a": 1}` and then as
