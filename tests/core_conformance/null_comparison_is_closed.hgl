@@ -171,21 +171,3 @@ test value_reduce_ignores_custom_nullable_zero_comparison {
     let reduced = reduce{associative: true}(add_, empty, NullClosedEquivalent(id: 7))
     assert reduced.id == 7
 }
-
-const fn null_closed_probe<T>(value: T?) -> bool => value == null
-
-/**
-Temporary: a generic `== null` calls a program's comparison of the nullable type.
-
-Rules:
-    OPS-12
-
-Status:
-    proposed
-*/
-test null_closed_probe_of_the_fault {
-    let zero: NullClosedEquivalent? = NullClosedEquivalent(id: 0)
-    assert null_closed_probe(zero)
-    let absent: NullClosedBadge? = null
-    assert raises("value.null") { null_closed_probe(absent) }
-}

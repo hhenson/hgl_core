@@ -4404,13 +4404,6 @@ impl const fn of_two<L, R, O>(op: FloorQuotientOfParts, lhs: L, rhs: R) -> O
 impl const fn of_two<L, R, O>(op: RemainderOfParts, lhs: L, rhs: R) -> O
     requires mod_(L, R) -> O => mod_(lhs, rhs)
 
-# A nullable's presence. `value is T` is the language's own and false for a null
-# (EXPR-34), where `value == null` calls a `compare_` that a program declares for
-# its `T?` (OPS-12). `is` needs a whole value: a node's hook asks `== null`,
-# which a struct that is not all valid admits (GEN-7q).
-const fn _is_present<T>(value: T?) -> bool => value is T
-const fn _is_null<T>(value: T?) -> bool => !(value is T)
-
 # A part of type `T?` takes the operation of `T`, which is never given a null. The
 # part is last in each, since a parameter of type `T?` may be omitted (UNIT-8).
 operator of_parts<Op, T>(op: Op, lhs: T, rhs: T) -> T
@@ -4420,7 +4413,7 @@ impl const fn of_parts<Op, T>(op: Op, lhs: T, rhs: T) -> T
     of_two(op, lhs, rhs)
 impl const fn of_parts<Op, T>(op: Op, lhs: T?, rhs: T?) -> T?
     requires of_two(Op, T, T) -> T {
-    if _is_null(lhs) || _is_null(rhs) { return null }
+    if lhs == null || rhs == null { return null }
     let left: T = lhs
     let right: T = rhs
     let out: T = of_two(op, left, right)
@@ -4434,7 +4427,7 @@ impl const fn of_right_and_part<Op, R, T>(op: Op, rhs: R, lhs: T) -> T
     of_two(op, lhs, rhs)
 impl const fn of_right_and_part<Op, R, T>(op: Op, rhs: R, lhs: T?) -> T?
     requires of_two(Op, T, R) -> T {
-    if _is_null(lhs) { return null }
+    if lhs == null { return null }
     let left: T = lhs
     let out: T = of_two(op, left, rhs)
     return out
@@ -4447,7 +4440,7 @@ impl const fn of_left_and_part<Op, L, T>(op: Op, lhs: L, rhs: T) -> T
     of_two(op, lhs, rhs)
 impl const fn of_left_and_part<Op, L, T>(op: Op, lhs: L, rhs: T?) -> T?
     requires of_two(Op, L, T) -> T {
-    if _is_null(rhs) { return null }
+    if rhs == null { return null }
     let right: T = rhs
     let out: T = of_two(op, lhs, right)
     return out
@@ -4460,7 +4453,7 @@ impl const fn negated_part<T>(value: T) -> T
     neg_(value)
 impl const fn negated_part<T>(value: T?) -> T?
     requires neg_(T) -> T {
-    if _is_null(value) { return null }
+    if value == null { return null }
     let present: T = value
     return neg_(present)
 }
@@ -4655,8 +4648,8 @@ impl const fn sum_unless_null<T>(lhs: T, rhs: T) -> T
     add_(lhs, rhs)
 impl const fn sum_unless_null<T>(lhs: T?, rhs: T?) -> T?
     requires add_(T, T) -> T {
-    if _is_null(lhs) { return rhs }
-    if _is_null(rhs) { return lhs }
+    if lhs == null { return rhs }
+    if rhs == null { return lhs }
     let left: T = lhs
     let right: T = rhs
     return add_(left, right)
@@ -4669,9 +4662,9 @@ impl const fn difference_unless_null<T>(lhs: T, rhs: T) -> T
     sub_(lhs, rhs)
 impl const fn difference_unless_null<T>(lhs: T?, rhs: T?) -> T?
     requires sub_(T, T) -> T && neg_(T) -> T {
-    if _is_null(rhs) { return lhs }
+    if rhs == null { return lhs }
     let right: T = rhs
-    if _is_null(lhs) { return neg_(right) }
+    if lhs == null { return neg_(right) }
     let left: T = lhs
     return sub_(left, right)
 }
@@ -4683,7 +4676,7 @@ impl const fn negation_unless_null<T>(value: T) -> T
     neg_(value)
 impl const fn negation_unless_null<T>(value: T?) -> T?
     requires neg_(T) -> T {
-    if _is_null(value) { return null }
+    if value == null { return null }
     let present: T = value
     return neg_(present)
 }

@@ -8,9 +8,8 @@ impl const fn delta_text_member<T>(value: T) -> str
     requires T in {str} || convert(T) -> str => collection_text_part(value)
 const fn delta_text_nullable<T>(prefix: str, value: T?) -> str
     requires delta_text_member(T) -> str {
-    if _is_present(value) {
-        let present: T = value
-        let member = delta_text_member(present)
+    if value != null {
+        let member = delta_text_member(value)
         return prefix + "(value: " + member + ")"
     }
     return prefix + "()"
@@ -244,10 +243,7 @@ impl const fn convert<T>(value: delta<set<T>>) -> str
 # has no update.
 const fn delta_text_position<T>(value: T?) -> str
     requires delta_text_member(T) -> str {
-    if _is_present(value) {
-        let present: T = value
-        return delta_text_member(present)
-    }
+    if value != null { return delta_text_member(value) }
     return "null"
 }
 
@@ -293,7 +289,7 @@ impl const fn convert<...Ts{1:*}>(value: delta<tuple<...Ts>>) -> str
     var positions: list<str> = []
     var changed = false
     for index in arg_keys(Ts) {
-        if _is_present(value.updated[index]) { changed = true }
+        if value.updated[index] != null { changed = true }
         append(positions, delta_text_position(value.updated[index]))
     }
     var fields: list<str> = []
