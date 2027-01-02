@@ -47,17 +47,6 @@ def rejection_owner(case):
     return f"{kind.get(decl.kind, decl.kind)} {decl.name}"
 
 
-def definitions(body):
-    # Preserve a terminal literal in the original slice even though the
-    # declaration scanner must ignore braces and keywords inside strings.
-    clean = mapping.blank_noncode(body, mark_string_ends=True)
-    return Counter((d.name, body[d.start:d.end]) for d in mapping.declarations(body, clean))
-
-
-def identifiers(text):
-    return set(re.findall(r"\w+", mapping.blank_noncode(text)))
-
-
 def examples(path, text, overloads):
     """SDOC-9. Yield each runnable fence and the code it contributes."""
     if "Examples:" not in text:
@@ -141,7 +130,6 @@ class Plan:
                     self.sites.append(Site(relative, decl.line, "executable", f"{module}::{decl.name}"))
 
         file_owners = {c.path for c in cases if c.declaration.kind == "module"}
-        self.example_names = {}
         overloads = Counter()
 
         def part(item):
@@ -150,9 +138,8 @@ class Plan:
         for path, (_, text) in sorted(self.sources.items(), key=part):
             if path in file_owners:  # TST-18: the whole file is one rejection.
                 continue
-            for site, body in examples(path, text, overloads):
+            for site, _ in examples(path, text, overloads):
                 self.sites.append(site)
-                self.example_names.setdefault(path, set()).update(identifiers(body))
 
         self.outputs = streams.load_expectations(root / streams.EXPECTATIONS)
         wanted = {case.name for case in self.outputs}
@@ -186,7 +173,7 @@ class Plan:
         return {p for p, (group, _) in self.sources.items() if group in groups}
 
     def select(self, changes):
-        """A/M paths with old text for modified core and stream inputs. None means full."""
+        """A/M paths with old text for stream inputs. Core or unknown input selects full."""
         if changes is None:
             return set(self.sources)
         groups = set()
@@ -205,29 +192,12 @@ class Plan:
                 groups.update(self.sources[s.path][0] for s in self.sites
                               if s.kind == "output" and s.name in names)
             elif path in self.sources:
-                group, text = self.sources[path]
-                groups.add(group)
+                group, _ = self.sources[path]
                 if group == "core":
-                    if status == "M" and not old:
-                        return set(self.sources)
-                    # Core tests reach private helpers, operators and eval wiring
-                    # without naming the changed declaration in their source.
-                    groups.update(candidate for source, (candidate, _) in self.sources.items()
-                                  if source.is_relative_to(streams.TEST_ROOT)
-                                  or source.is_relative_to(HGRAPH))
-                    groups.update(self.sources[s.path][0] for s in self.sites
-                                  if s.kind == "rejection")
-                    # Compare overloads as a multiset, including removed names.
-                    # A reference anywhere in a companion selects its group.
-                    before, after = definitions(old or ""), definitions(text)
-                    names = {"core"}
-                    names.update(name for name, _ in (before - after) + (after - before))
-                    for source, (candidate, body) in self.sources.items():
-                        if candidate in groups:
-                            continue
-                        if (not names.isdisjoint(self.example_names.get(source, ()))
-                                or not names.isdisjoint(identifiers(body))):
-                            groups.add(candidate)
+                    # Tests reach core through private helpers, operator syntax,
+                    # eval wiring and calls made by other portable modules.
+                    return set(self.sources)
+                groups.add(group)
             else:
                 return set(self.sources)
         selected = self.expand(groups)

@@ -48,7 +48,7 @@ class RecipePathsTest(unittest.TestCase):
 
     def test_script_tests_run_on_what_they_read(self):
         step = steps("recipe.toml")["script-tests"]
-        for path in ("hgl/core/core.hgl", "spec/mapping.md", "recipe.toml", "tests.toml"):
+        for path in ("hgl/core/core.hgl", "spec/mapping.md", "recipe.toml", "tests.toml", "README.md"):
             with self.subTest(path=path):
                 self.assertTrue(covers(step, path))
 

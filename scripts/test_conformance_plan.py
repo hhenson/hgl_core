@@ -12,7 +12,7 @@ from pathlib import Path
 import check_run_output as streams
 import plan_changes
 import run_conformance
-from conformance_plan import CORE, CPP, REJECT, STEPS, Plan, Site, compare, definitions
+from conformance_plan import CORE, CPP, REJECT, STEPS, Plan, Site, compare
 from run_conformance import check_gaps, check_report
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -94,15 +94,12 @@ integration_test opt_in { assert true }
         self.assertEqual(p.select([("M", streams.EXPECTATIONS, json.dumps(old))]), expected)
         self.assertTrue(any(s.kind == "output" for s in p.rows(expected)))
 
-    def test_refusals_and_core_references(self):
-        p = self.plan
-        selected = p.select([("M", "hgl/core/null_sink.hgl", "module core part null_sink\n")])
-        self.assertTrue(all(s.path in selected for s in p.sites if s.kind == "rejection"))
-        self.assertIn(Path("tests/conformance/runtime/unused_nodes.hgl"), selected)
-        self.assertTrue(p.expand({"core"}) <= selected)
-        self.assertFalse(p.expand({"conformance.language.accepted"}) & selected)
+    def test_core_edit_selects_full_inventory(self):
+        selected = self.plan.select([("M", "hgl/core/null_sink.hgl", "module core part null_sink\n")])
+        self.assertEqual(selected, set(self.plan.sources))
 
-    def test_core_edits_select_syntax_and_eval_users(self):
+    def test_core_edits_select_implicit_users(self):
+        imported = "tests/conformance/language/accepted/programs/imported_codes"
         cases = (
             ("hgl/core/collections.hgl", "impl const fn sub_",
              "tests/core_conformance/remove_does_nothing.hgl"),
@@ -112,6 +109,10 @@ integration_test opt_in { assert true }
              "tests/core_conformance/tolerance_in_values.hgl"),
             ("hgl/core/core.hgl", "fn record",
              "tests/core_conformance/store_put_does_nothing.hgl"),
+            ("hgl/core/core.hgl", "fn replay",
+             "tests/conformance/runtime/eval_entry.hgl"),
+            ("hgl/native/scalar_operators.hgl", "native impl const fn mod_",
+             imported + "/orders.hgl"),
         )
         for filename, declaration, test in cases:
             with self.subTest(declaration=declaration):
@@ -120,8 +121,7 @@ integration_test opt_in { assert true }
                 changed = old.replace(declaration, declaration + " ", 1)
                 selected = self.plan.select([("M", filename, changed)])
                 self.assertIn(Path(test), selected)
-                core_tests = {p for p in self.plan.sources if p.is_relative_to(streams.TEST_ROOT)}
-                self.assertTrue(core_tests <= selected)
+                self.assertEqual(selected, set(self.plan.sources))
 
     def test_historical_modules(self):
         source = 'MODULE_SUITES = {"retired": "core_conformance"}\nraise AssertionError'
@@ -140,40 +140,6 @@ integration_test opt_in { assert true }
 #     agreed
 test watch { assert label() == "b" }
 """)
-
-    def test_literal_edit_and_code_references(self):
-        for quote in ('"', '"""'):
-            old = f'const fn label() -> str => {quote}a{quote}'
-            self.assertNotEqual(definitions(old), definitions(old.replace("a"+quote, "b"+quote)))
-        with tempfile.TemporaryDirectory() as scratch:
-            root = Path(scratch)
-            core = root / "hgl/core/label.hgl"
-            core.parent.mkdir(parents=True)
-            old = 'module core part labels\nconst fn label() -> str => "a"\n'
-            core.write_text(old.replace('"a"', '"b"'))
-            self.add_stream_case(root)
-            base = root / "tests/conformance/language/accepted/programs"
-            for group, call in [("example", "label()"), ("prose", '"core label"')]:
-                folder = base / group
-                folder.mkdir(parents=True)
-                (folder / "case.hgl").write_text(f"""module sample.{group}
-/**
-Mention core and label in prose.
-Examples:
-    ~~~hgl no-run
-    assert label() == "b"
-    ~~~
-    ~~~hgl
-    assert {call} == "core label"
-    ~~~
-*/
-const value: i64 = 1
-""")
-            p = Plan(root)
-            selected = p.select([("M", "hgl/core/label.hgl", old)])
-            self.assertIn(streams.TEST_ROOT / "watch.hgl", selected)
-            self.assertIn((base / "example/case.hgl").relative_to(root), selected)
-            self.assertNotIn((base / "prose/case.hgl").relative_to(root), selected)
 
     def test_module_owner_absorbs_examples(self):
         with tempfile.TemporaryDirectory() as scratch:

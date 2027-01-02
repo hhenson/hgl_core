@@ -106,6 +106,7 @@ paths = [
   "spec/**",
   "recipe.toml",
   "tests.toml",
+  "README.md",
 ]
 cargo_group = "script-tests"
 parallel_safe = true

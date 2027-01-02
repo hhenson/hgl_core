@@ -513,8 +513,10 @@ of `T?`.
   it moves to comes to hold `{7,}` in that same cycle, though a key that
   followed that set already is in `updated`. Where the endpoint the child
   now designates holds no value, or the designation is empty, the entry
-  is not valid, and its key is in `removed` if it was valid before. A
-  repeat of the designation gives nothing.
+  is not valid. If it was valid before, its key is in `removed` where
+  another entry is valid at the end of the cycle. Where none is, the
+  dictionary is invalid and has no delta (END-4). A repeat of the
+  designation gives nothing.
 
   A whole read omits invalid entries (TIME-1). When a price clears and
   another remains, the dictionary's delta names the first key in
