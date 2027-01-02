@@ -9,7 +9,8 @@ impl const fn delta_text_member<T>(value: T) -> str
 const fn delta_text_nullable<T>(prefix: str, value: T?) -> str
     requires delta_text_member(T) -> str {
     if !_is_null(value) {
-        let member = delta_text_member(value)
+        let present: T = value
+        let member = delta_text_member(present)
         return prefix + "(value: " + member + ")"
     }
     return prefix + "()"
@@ -243,7 +244,10 @@ impl const fn convert<T>(value: delta<set<T>>) -> str
 # has no update.
 const fn delta_text_position<T>(value: T?) -> str
     requires delta_text_member(T) -> str {
-    if !_is_null(value) { return delta_text_member(value) }
+    if !_is_null(value) {
+        let present: T = value
+        return delta_text_member(present)
+    }
     return "null"
 }
 

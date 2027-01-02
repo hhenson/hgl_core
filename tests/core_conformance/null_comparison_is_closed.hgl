@@ -1,22 +1,22 @@
 module core_conformance part null_comparison_is_closed
 
-struct Badge {
+struct NullClosedBadge {
     id: i64
 }
 
-impl const fn compare_(lhs: Badge?, rhs: Badge?) -> CmpResult => lhs.id <=> rhs.id
-impl const fn convert(value: Badge) -> str => convert<str>(value.id)
+impl const fn compare_(lhs: NullClosedBadge?, rhs: NullClosedBadge?) -> CmpResult => lhs.id <=> rhs.id
+impl const fn convert(value: NullClosedBadge) -> str => convert<str>(value.id)
 
-struct Equivalent {
+struct NullClosedEquivalent {
     id: i64
 }
 
-impl const fn compare_(lhs: Equivalent?, rhs: Equivalent?) -> CmpResult => .equivalent
-impl const fn compare_(lhs: dict<Equivalent, bool>?, rhs: dict<Equivalent, bool>?) -> CmpResult =>
+impl const fn compare_(lhs: NullClosedEquivalent?, rhs: NullClosedEquivalent?) -> CmpResult => .equivalent
+impl const fn compare_(lhs: dict<NullClosedEquivalent, bool>?, rhs: dict<NullClosedEquivalent, bool>?) -> CmpResult =>
     .equivalent
-impl const fn convert(value: Equivalent) -> str => convert<str>(value.id)
-impl const fn add_(lhs: Equivalent, rhs: Equivalent) -> Equivalent =>
-    Equivalent(id: lhs.id + rhs.id)
+impl const fn convert(value: NullClosedEquivalent) -> str => convert<str>(value.id)
+impl const fn add_(lhs: NullClosedEquivalent, rhs: NullClosedEquivalent) -> NullClosedEquivalent =>
+    NullClosedEquivalent(id: lhs.id + rhs.id)
 
 /**
 Core's nullable text conversion and tuple arithmetic ask presence, not the
@@ -30,19 +30,19 @@ Status:
     proposed
 */
 test nullable_text_and_tuple_parts_ignore_custom_comparison {
-    let absent: Badge? = null
+    let absent: NullClosedBadge? = null
     assert convert<str>(absent) == "null"
 
-    let zero: Equivalent? = Equivalent(id: 0)
-    let missing: Equivalent? = null
+    let zero: NullClosedEquivalent? = NullClosedEquivalent(id: 0)
+    let missing: NullClosedEquivalent? = null
     assert convert<str>(zero) == "0"
     assert convert<str>(missing) == "null"
 
-    let left: tuple<i64, Equivalent?> = (1, Equivalent(id: 0))
-    let right: tuple<i64, Equivalent?> = (1, Equivalent(id: 5))
+    let left: tuple<i64, NullClosedEquivalent?> = (1, NullClosedEquivalent(id: 0))
+    let right: tuple<i64, NullClosedEquivalent?> = (1, NullClosedEquivalent(id: 5))
     let summed = left + right
     assert summed[0] == 2
-    let held: Equivalent = summed[1]
+    let held: NullClosedEquivalent = summed[1]
     assert held.id == 5
     let absent_sum = left + (1, null)
     assert convert<str>(absent_sum[1]) == "null"
@@ -59,8 +59,8 @@ Status:
     proposed
 */
 test nullable_tolerance_ignores_custom_comparison {
-    let present: list<Equivalent?> = [Equivalent(id: 0)]
-    let absent: list<Equivalent?> = [null]
+    let present: list<NullClosedEquivalent?> = [NullClosedEquivalent(id: 0)]
+    let absent: list<NullClosedEquivalent?> = [null]
     assert present !={abs: 0.25} absent
     assert present =={abs: 0.25} present
 }
@@ -76,9 +76,9 @@ Status:
     proposed
 */
 test nullable_delta_text_ignores_custom_comparison {
-    assert convert<str>(delta<Equivalent?>(value: Equivalent(id: 0))) ==
-        "delta<Equivalent?>(value: 0)"
-    assert convert<str>(delta<Equivalent?>()) == "delta<Equivalent?>()"
+    assert convert<str>(delta<NullClosedEquivalent?>(value: NullClosedEquivalent(id: 0))) ==
+        "delta<NullClosedEquivalent?>(value: 0)"
+    assert convert<str>(delta<NullClosedEquivalent?>()) == "delta<NullClosedEquivalent?>()"
 }
 
 /**
@@ -92,12 +92,12 @@ Status:
     proposed
 */
 test value_map_ignores_custom_nullable_dictionary_comparison {
-    let first: dict<Equivalent, i64> = {Equivalent(id: 1): 1}
-    let second: dict<Equivalent, i64> = {Equivalent(id: 2): 2}
+    let first: dict<NullClosedEquivalent, i64> = {NullClosedEquivalent(id: 1): 1}
+    let second: dict<NullClosedEquivalent, i64> = {NullClosedEquivalent(id: 2): 2}
     let mapped = map{join: .outer}(add_, first, second)
     assert len(mapped) == 2
-    assert mapped[Equivalent(id: 1)] == 1
-    assert mapped[Equivalent(id: 2)] == 2
+    assert mapped[NullClosedEquivalent(id: 1)] == 1
+    assert mapped[NullClosedEquivalent(id: 2)] == 2
 }
 
 /**
@@ -111,7 +111,7 @@ Status:
     proposed
 */
 test value_reduce_ignores_custom_nullable_zero_comparison {
-    let empty: list<Equivalent> = []
-    let reduced = reduce{associative: true}(add_, empty, Equivalent(id: 7))
+    let empty: list<NullClosedEquivalent> = []
+    let reduced = reduce{associative: true}(add_, empty, NullClosedEquivalent(id: 7))
     assert reduced.id == 7
 }

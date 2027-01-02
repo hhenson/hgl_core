@@ -13,7 +13,10 @@ impl const fn collection_text_part<T>(value: Marked<T>) -> str =>
 impl const fn collection_text_part<T>(value: T) -> str => _format_value("{}", value)
 
 const fn collection_text_nullable<T>(value: T?) -> str {
-    if !_is_null(value) { return collection_text_part(value) }
+    if !_is_null(value) {
+        let present: T = value
+        return collection_text_part(present)
+    }
     return "null"
 }
 
@@ -121,7 +124,10 @@ Rules:
 */
 impl const fn convert<T>(value: T?) -> str
     requires convert(T) -> str {
-    if !_is_null(value) { return convert<str>(value) }
+    if !_is_null(value) {
+        let present: T = value
+        return convert<str>(present)
+    }
     return "null"
 }
 

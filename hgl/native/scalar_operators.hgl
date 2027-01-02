@@ -289,6 +289,7 @@ export native const fn contiguous(data: bytes) -> bytes
 
 # A nullable's presence, with no equality candidate asked.
 native const fn _is_null<T>(value: T?) -> bool
+native fn _is_null<T>(value: T?) -> bool
 
 # OPS-3, OPS-12: a `CmpResult` member's number.
 native const fn cmp_outcome_number(value: CmpResult) -> i64
