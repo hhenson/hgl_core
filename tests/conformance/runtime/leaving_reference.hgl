@@ -7,14 +7,24 @@ fn closing_book(which: bool, ref a: dict<i64, i64>, ref b: dict<i64, i64>) -> re
     }
 }
 
-# Read the same split input as a price and as a reference. `runs` is the
-# number of visits `stop` expects. Once the checks pass, `stop` stores its
+# Read the same split input as a price and as a reference. The first visit
+# checks that the price samples `entry`. `runs` is the number of visits
+# `stop` expects. Once the checks pass, `stop` stores its
 # cycle in microseconds, under a key for each value of `switched`.
-fn check_quote(key: i64, price: i64, ref path: i64, want: i64, switched: bool, runs: i64) -> i64 {
+fn check_quote(key: i64, price: i64, ref path: i64, want: i64, switched: bool, runs: i64,
+    const entry: i64) -> i64 {
     inject clock, global_state
     state visits: i64 = 0
     when valid([]) {
         visits += 1
+        if visits == 1 {
+            if valid(price) {
+                let first: i64? = delta_value(price)
+                if price != entry || first != entry || !modified(price) {
+                    let bad: i64 = get(global_state, "wrong price at entry")
+                }
+            } else { let bad: i64 = get(global_state, "no price at entry") }
+        }
         return visits
     }
     stop {
@@ -42,7 +52,7 @@ fn check_quote(key: i64, price: i64, ref path: i64, want: i64, switched: bool, r
 }
 
 fn paired_quote(key: i64, p: i64, want: i64, switched: bool, runs: i64) -> i64 =>
-    check_quote(key, p, p, want, switched, runs)
+    check_quote(key, p, p, want, switched, runs, 7)
 fn departing_quote(live: set<i64>, flag: bool, a: dict<i64, i64>, b: dict<i64, i64>, want: i64,
     switched: bool, runs: i64) -> i64 =>
     map{keys: live}(paired_quote, closing_book(flag, a, b), want, switched, runs)[1]
@@ -128,9 +138,10 @@ test a_departing_child_keeps_the_same_quote {
         probe: [_, _, _, true]) == [_, 1, _, 2]
 }
 
-# Each reader takes one price and the other side's reference.
+# Each reader takes one price and the other side's reference. At entry the
+# prices are 7 and 9.
 fn crossed_quotes(key: i64, x: i64, y: i64, want: i64, runs: i64) -> i64 =>
-    check_quote(key, x, y, want, false, runs) + check_quote(key, y, x, want, true, runs)
+    check_quote(key, x, y, want, false, runs, 7) + check_quote(key, y, x, want, true, runs, 9)
 
 fn meet_at_close(live: set<i64>, flag: bool, a: dict<i64, i64>, b: dict<i64, i64>, want: i64,
     runs: i64) -> i64 =>

@@ -532,9 +532,11 @@ owns symbol syntax, precedence, and phase checking. An instant is a
      language's TYPE-2). It is checked against the zone as any written offset
      is. So what `convert<str>` writes reads back as the same value, for every
      type here.
-  3. **An offset decides.** A date and time with an offset is a `datetime`, one
-     with none a `civil_datetime`. Each fails to read as the other: text with no
-     offset names no instant, and no offset is assumed.
+  3. **An offset decides** where the text names no zone. A date and time with an
+     offset is then a `datetime`, one with none a `civil_datetime`. Each fails to
+     read as the other: text with no offset names no instant, and no offset is
+     assumed. A date and time with a zone name is a `zoned_datetime`, with an
+     offset or without one (the language's LEX-11), and fails to read as either.
   4. **A zone** is given by the call and is never the machine's. A conversion
      that needs one and is given none has no candidate. One from a `datetime`
      with no zone reads it in UTC, and one from a `zoned_datetime` reads it on
@@ -545,10 +547,10 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   6. Proposed: the zone is an ordinary parameter, `zone: timezone`, and so can be
      a connection.
   7. Proposed: an `i64` is a count of `unit`, a `duration`, from the start of
-     1970 in UTC: `convert<datetime>{unit: 1ms}(count)`. Systems count in
-     seconds, milliseconds and microseconds alike, so `unit` has no default. The
-     conversion fails for a `unit` that is not above zero, and for an instant
-     outside the years 1 to 9999.
+     1970 in UTC: `convert<datetime>{unit: 1ms}(count)`. Proposed: `unit` has no
+     default, since systems count in seconds, milliseconds and microseconds
+     alike. Proposed: the conversion fails for a `unit` that is not above zero,
+     and for an instant outside the years 1 to 9999.
 
 | Operator | Operands | Result |
 | --- | --- | --- |
@@ -949,7 +951,7 @@ An `i64` and its octets convert with configuration parameters in braces
 | `convert<i64>(data, order: .little)` | Rejects, `argument.unknown` (`order` in parentheses) |
 | `convert<bytes>{size: width}(count)` with `width` a connection | Rejects, `connection.as_constant` |
 
-Text and times (OPS-19), with each conversion under `invalid: .fail`:
+Text and times (OPS-19), with each conversion that can fail under `invalid: .fail`:
 
 | Expression | Result |
 | --- | --- |
