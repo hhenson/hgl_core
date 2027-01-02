@@ -53,7 +53,12 @@ const fn null_closed_id(value: NullClosedEquivalent) -> i64 => value.id
 
 fn null_closed_present(value: NullClosedEquivalent?) -> i64 => null_closed_id(not_null(value))
 
-fn null_closed_atomic(value: atomic<NullClosedEquivalent?>) -> i64 => null_closed_id(not_null(value))
+fn null_closed_atomic_id(value: atomic<NullClosedEquivalent>) -> i64 {
+    when { return value.id }
+}
+
+fn null_closed_atomic(value: atomic<NullClosedEquivalent?>) -> i64 =>
+    null_closed_atomic_id(not_null(value))
 
 /**
 `not_null` passes each present value and drops each null, whatever the nullable
