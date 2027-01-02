@@ -495,7 +495,9 @@ FN-16). Of any other result, `delta_value` of `out` or of a place in it
 rejects with `out.tick_read` in a handler's condition or body and in `stop`.
 
 A struct's delta names in `removed` the fields that lost their value, and a
-tuple's the positions. In a delta that a program writes, a constant name
+tuple's the positions. Where a struct has a field named `removed`, that
+name in the delta is the field's update, and the set of removals cannot be
+written or read by name. In a delta that a program writes, a constant name
 that is no field rejects with `member.unknown`, and a constant position
 outside the tuple with `delta.index_bounds`. One made as the program runs
 fails the write that publishes the delta, with `value.no_field` or

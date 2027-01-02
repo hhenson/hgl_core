@@ -33,7 +33,9 @@ Raises:
     - `value.missing_key`: `values` is an entry of a dictionary,
       `counts[key]`, for a key the dictionary has not.
     - `value.index_out_of_range`: locating `values` indexes a list outside
-      its range, such as `rows[3]` of a list of two.
+      its range, such as `rows[3]` of a `list<list<i64>>` that holds two
+      lists. Of a `list<list<i64>, 2>` the constant index 3 rejects where
+      compiled.
     - `value.null`: locating `values` goes through a nullable place that
       holds `null`.
 
@@ -60,7 +62,7 @@ Examples:
     ~~~
 
 Rules:
-    LIST-1, LIST-3, FN-6, FN-15
+    LIST-1, LIST-3, IDX-3, IDX-7, FN-6, FN-15
 */
 export native const fn append<V>(var values: list<V>, item: V)
 
@@ -93,7 +95,9 @@ Raises:
     - `value.missing_key`: `values` is an entry of a dictionary,
       `counts[key]`, for a key the dictionary has not.
     - `value.index_out_of_range`: locating `values` indexes a list outside
-      its range, such as `rows[3]` of a list of two.
+      its range, such as `rows[3]` of a `list<list<i64>>` that holds two
+      lists. Of a `list<list<i64>, 2>` the constant index 3 rejects where
+      compiled.
     - `value.null`: locating `values` goes through a nullable place that
       holds `null`.
 
@@ -115,6 +119,6 @@ Examples:
     ~~~
 
 Rules:
-    LIST-2, LIST-3, FN-6, FN-15
+    LIST-2, LIST-3, IDX-3, IDX-7, FN-6, FN-15
 */
 export native const fn extend<V>(var values: list<V>, items: list<V>)
