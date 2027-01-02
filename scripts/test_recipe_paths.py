@@ -42,9 +42,13 @@ class RecipePathsTest(unittest.TestCase):
         self.assertEqual(len(runners), 1)
         self.assertTrue(covers(runners[0], script))
 
+    def test_open_call_gate_names_the_built_compiler(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("scripts/check_open_calls.py toolchain/bin/hgl", readme)
+
     def test_the_script_tests_run_on_what_they_read(self):
         step = steps("recipe.toml")["script-tests"]
-        for path in ("hgl/core/core.hgl", "spec/mapping.md", "recipe.toml", "tests.toml"):
+        for path in ("hgl/core/core.hgl", "spec/mapping.md", "recipe.toml", "tests.toml", "README.md"):
             with self.subTest(path=path):
                 self.assertTrue(covers(step, path))
 

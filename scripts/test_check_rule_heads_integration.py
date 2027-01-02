@@ -6,6 +6,7 @@ nested repository handling, and the live repository specification. In-process
 unit tests live in scripts/test_check_rule_heads.py.
 """
 
+import hashlib
 import re
 import subprocess
 import sys
@@ -171,6 +172,15 @@ class CheckRuleHeadsIntegrationTest(unittest.TestCase):
             result = self._run_checker(spec_dir)
             self.assertEqual(result.returncode, 1)
             self.assertIn("rule ID DUP-1 has 2 heads:", result.stdout)
+
+    def test_readme_records_the_current_rule_head_copies(self):
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        for name in ("check_rule_heads.py", "test_check_rule_heads.py"):
+            with self.subTest(script=name):
+                copied = (SCRIPTS / name).read_bytes()
+                source = REPO_ROOT / "spec/hgl_spec/scripts" / name
+                self.assertEqual(copied, source.read_bytes())
+                self.assertIn(hashlib.sha256(copied).hexdigest(), readme)
 
     def test_nested_repo_without_spec_directory_is_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:

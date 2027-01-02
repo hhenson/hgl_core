@@ -15,7 +15,7 @@ from pathlib import Path
 
 import check_run_output as streams
 import compiler_exceptions
-from conformance_plan import CORE, STEPS, Plan, compare
+from conformance_plan import CORE, REJECT, STEPS, Plan, compare
 
 
 def check_gaps(text, gaps):
@@ -66,11 +66,11 @@ def run(args):
     step = args.step
     paths = plan.steps[step] & selected
     mac = sys.platform == "darwin"
-    if mac:
+    if mac and step == REJECT:
         # The Mac has no C++ step to pick up mixed programs.
         paths = plan.expand({plan.sources[s.path][0] for s in plan.rows(selected)
                              if s.kind == "rejection"})
-    sites = [s for s in plan.rows(paths) if not mac or s.kind == "rejection"]
+    sites = [s for s in plan.rows(paths) if not mac or step != REJECT or s.kind == "rejection"]
     if not sites:
         if selected == plan.sources.keys():
             raise ValueError(f"{step}: empty full selection")

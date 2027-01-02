@@ -103,6 +103,31 @@ integration_test opt_in { assert true }
         self.assertTrue(p.expand({"core"}) <= selected)
         self.assertFalse(p.expand({"conformance.language.accepted"}) & selected)
 
+    def test_core_edits_select_implicit_users(self):
+        imported = "tests/conformance/language/accepted/programs/imported_codes"
+        cases = (
+            ("hgl/core/collections.hgl", "impl const fn sub_",
+             "tests/core_conformance/remove_does_nothing.hgl"),
+            ("hgl/core/collections.hgl", "const fn without_member",
+             "tests/core_conformance/remove_does_nothing.hgl"),
+            ("hgl/core/tolerance.hgl", "impl const fn parts_within",
+             "tests/core_conformance/tolerance_in_values.hgl"),
+            ("hgl/core/core.hgl", "fn record",
+             "tests/core_conformance/store_put_does_nothing.hgl"),
+            ("hgl/core/core.hgl", "fn replay",
+             "tests/conformance/runtime/eval_entry.hgl"),
+            ("hgl/native/scalar_operators.hgl", "native impl const fn mod_",
+             imported + "/orders.hgl"),
+        )
+        for filename, declaration, test in cases:
+            with self.subTest(declaration=declaration):
+                old = (ROOT / filename).read_text(encoding="utf-8")
+                self.assertIn(declaration, old)
+                changed = old.replace(declaration, declaration + " ", 1)
+                selected = self.plan.select([("M", filename, changed)])
+                self.assertIn(Path(test), selected)
+
+
     def select_edit(self, filename, old, new):
         """Select for a core file whose text on main had `old` where it now has `new`."""
         text = (ROOT / filename).read_text()
@@ -444,6 +469,48 @@ const fn helper() -> i64 => 1
             self.assertEqual([s.owner for s in p.rows({path})], ["module cold.shared_part part curves"])
             self.assertIn(path, p.steps[REJECT])
 
+    def test_malformed_use_has_an_owner(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            path = Path("tests/conformance/language/rejected/malformed_use.hgl")
+            (root / path).parent.mkdir(parents=True)
+            (root / path).write_text("""module conformance.language.rejected
+# expect-error(parse, "test.rejection")
+# Rules:
+#     TST-1
+# Status:
+#     agreed
+use @invalid
+""")
+            self.add_stream_case(root)
+            p = Plan(root)
+            self.assertEqual([s.owner for s in p.rows({path})], ["use"])
+
+    def test_examples_order_overloads_by_any_modules_part_name(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            program = Path("tests/conformance/language/accepted/programs/overloads")
+            for filename, header in (("a.hgl", "module cold.shared part zebra"),
+                                     ("z.hgl", "module cold /* header */ . shared part alpha")):
+                path = root / program / filename
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(f"""{header}
+/**
+Examples:
+    ~~~hgl
+    assert helper() == 1
+    ~~~
+*/
+const fn helper() -> i64 => 1
+""")
+            self.add_stream_case(root)
+            p = Plan(root)
+            examples = [(s.path, s.name) for s in p.sites if s.kind == "example"]
+            self.assertEqual(examples, [
+                (program / "z.hgl", "cold.shared::helper#example-1"),
+                (program / "a.hgl", "cold.shared::helper~2#example-1"),
+            ])
+
     def test_shared_rejections_and_example(self):
         p = self.plan
         paths = p.expand({"conformance.language.rejected"})
@@ -503,6 +570,33 @@ const fn helper() -> i64 => 1
                         [case.name for case in cases])
             self.assertEqual(driver.call_count, 2)
             self.assertEqual(check.call_count, 2)
+
+    def test_macos_only_expands_the_rejection_partition(self):
+        with tempfile.TemporaryDirectory() as scratch, patch.dict(os.environ, HGL_AI_BUILD_DIR=scratch), \
+                patch.object(run_conformance, "Plan", return_value=self.plan), \
+                patch.object(run_conformance, "check_report") as report, \
+                patch.object(run_conformance.sys, "platform", "darwin"), \
+                patch.object(run_conformance.subprocess, "run") as driver, \
+                patch.object(streams, "check") as check:
+            driver.return_value.returncode = 0
+            driver.return_value.stdout = ""
+            check.return_value = 0
+            for step in STEPS:
+                with self.subTest(step=step):
+                    run_conformance.run(argparse.Namespace(selection=None, step=step, hgl="pin"))
+                    command = driver.call_args.args[0]
+                    sites = report.call_args.args[0]
+                    if step == REJECT:
+                        self.assertIn("--rejections-only", command)
+                        self.assertNotIn("--target", command)
+                        self.assertTrue(sites)
+                        self.assertTrue(all(s.kind == "rejection" for s in sites))
+                    else:
+                        self.assertNotIn("--rejections-only", command)
+                        self.assertIn("--target", command)
+                        self.assertEqual(sites, self.plan.rows(self.plan.steps[step]))
+                    driver.reset_mock()
+                    report.reset_mock()
 
     def test_broad_and_empty(self):
         for status, name in [("M", "recipe.toml"), ("M", "scripts/new.py"), ("M", "unknown"),
