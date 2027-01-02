@@ -1,7 +1,8 @@
 # Core testing and eval
 
-Status: CONF-1 through CONF-4 and CEVAL-1 through CEVAL-6 are agreed. The
-examples write traces as the language's TST-5 to TST-9 say.
+Status: CONF-1 through CONF-4 and CEVAL-1 through CEVAL-6 are agreed, but
+for CEVAL-2's sentence that begins "Proposed:". The examples write traces
+as the language's TST-5 to TST-9 say.
 
 ## Agreed
 
@@ -42,11 +43,22 @@ examples write traces as the language's TST-5 to TST-9 say.
   configuration (the language's TST-8). Where it leaves out every field,
   the run is from the earliest start until nothing is scheduled (CRUN-2).
   Imports and overloads cannot replace `replay` or `record`.
+  FN-3 applies to `replay`. Calls of the same type share an endpoint
+  when their entire lists of timed deltas are identical, including
+  any recorded error context (ERR-4).
+  The [replay cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/one_field.hgl)
+  compare errors from separate captures in one run. The original
+  nodes differ, and the failures can occur at the same time or at
+  different times. Two errors of one capture keep their original times,
+  whether or not they name the same node.
 - **CEVAL-2.** Each temporal input of type T has a replay list, a
   `list<tuple<datetime, delta<T>>>` of its present publications. Each tuple
   holds the absolute evaluation time and the publication's delta. Times
-  strictly increase within a list and are not before the run's start. Eval
-  derives all times from the run's start, and reads a dense trace's
+  strictly increase within a list and are not before the run's start.
+  An absolute input time before the start fails when `eval` executes,
+  even for a literal key and start (TST-7).
+  Proposed: the execution code is `trace.before_start`.
+  Eval derives all times from the run's start, and reads a dense trace's
   positions and placeholders as the language's TST-6 does (its steps are
   CRUN-3's). A placeholder adds no replay entry, so no scheduled event and
   no run bound (CRUN-2). An empty replay schedules no work. A `signal` input has no delta for a tuple to hold (the

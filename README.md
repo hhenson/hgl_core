@@ -39,6 +39,7 @@ conformance.
 | `native/<target>/` | Target source only where a native implementation requires it |
 | `tests/conformance/` | Shared language and runtime packs, fixtures, and expected results |
 | `tests/core_conformance/` | Tests that core's own code conforms to core's contract; test code only |
+| `tests/hgraph/` | Target checks of byte-block layout and indexing, run by `core-conformance-cpp` |
 | `scripts/` | Core validation checks, baselines, and self-tests; not part of core |
 
 [The conformance package](tests/conformance/README.md) has a language pack for
@@ -62,8 +63,9 @@ set and a dictionary written with connections are, and `in_`, the call that
 `hgl/core/slices.hgl` has `slice`, which `x[a:b:c]` calls, and
 `hgl/native/slices.hgl` the natives it is written with.
 `hgl/core/filters.hgl` has `ok_value`, `err_value` and `not_null`, as HGL.
+`hgl/core/windows.hgl` has the candidates of `convert` that make a window.
 `hgl/core/calendar.hgl` has the calendar and rolling-rule operators and, as
-HGL, the candidates that move a date by a tenor.
+HGL, the candidates that move a date by a tenor, `end_of_month` and `day_of_week`.
 Providers implement only those native declarations. `replay` and `record`,
 which an eval's run is wired with, are HGL in `hgl/core/core.hgl`. [Core conformance tests](https://github.com/hhenson/hgl_core/blob/main/tests/core_conformance/README.md) cover
 scalar wrappers, identity arithmetic, list operations and tenors.
@@ -110,10 +112,3 @@ Run `hgl check --open-calls hgl` to list operator calls a program could
 redirect (CORE-11). The compiler reports findings in JSON. The gate runs
 `python3 -B scripts/check_open_calls.py hgl` and fails on any `open` or
 `undecided` call.
-
-Run `python3 -B scripts/check_case_names.py HEAD...` (or `--pulls` for every
-fetched `refs/pull/N/head`) before a batch opens and at Ready of a case pull
-request. It needs only git. It fails when two heads, or a head and what has
-landed on `origin/main` since its merge base, add one top-level name to one
-module under `tests/`, which the compiler rejects as `name.duplicate` once both
-land. Run `python3 -B scripts/test_check_case_names.py` for its tests.

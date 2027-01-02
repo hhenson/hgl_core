@@ -34,3 +34,51 @@ test join_positional_strings {
     assert join{separator: ", "}("a", "b") == "a, b"
     assert join{separator: ""}("日", "b") == "日b"
 }
+
+fn joined_fixed(parts: list<str, 2>) -> str => join(parts)
+fn joined_unsized(parts: list<str>) -> str => join(parts)
+
+/**
+The first string makes the fixed list valid. Joining waits for the second.
+
+Rules:
+    OPS-11, FN-11, FN-12
+
+Status:
+    agreed
+*/
+test a_fixed_join_waits_for_every_string {
+    assert eval joined_fixed(parts: [
+        delta<list<str, 2>>(updated: {0: "a"}),
+        delta<list<str, 2>>(updated: {1: "b"}),
+    ]) == [_, "a b"]
+}
+
+/**
+Changing just the second string joins it with the first again.
+
+Rules:
+    OPS-11, FN-11, FN-12
+
+Status:
+    agreed
+*/
+test an_unsized_join_reads_the_whole_list {
+    assert eval joined_unsized(parts: [["a", "b"], delta<list<str>>(updated: {1: "c"})]) ==
+        ["a b", "a c"]
+}
+
+/**
+The unsized list is valid, but reading its missing middle string fails.
+
+Rules:
+    OPS-11, FN-11, FN-12
+
+Status:
+    agreed
+*/
+test an_unsized_join_fails_on_a_gap {
+    assert raises("value.unset_read") {
+        eval joined_unsized(parts: [["a"], delta<list<str>>(updated: {2: "c"})])
+    }
+}

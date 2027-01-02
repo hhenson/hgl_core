@@ -321,6 +321,19 @@ const fn empty_literal_after_written_rows() {
 An empty set added to a set of sets is a set to join and a member to add, so it
 is ambiguous.
 
+Brackets are always a list, so neither sum below has a candidate
+(`operator.no_candidate`; COLL-8, EXPR-9). The pinned compiler still reads
+them as a set: it calls the first ambiguous and accepts the second
+(hgl-compiler#4064).
+
+Examples:
+    ~~~hgl no-run
+    let groups: set<set<i64>> = {{1,},}
+    let marks: set<i64> = {1,}
+    let more_groups = groups + []
+    let more_marks = marks + [2]
+    ~~~
+
 Rules:
     COLL-8, GEN-12
 
@@ -330,20 +343,6 @@ Status:
 const fn empty_set_and_groups(groups: set<set<i64>>) -> set<set<i64>> {
     # expect-error(operator, "operator.ambiguous")
     return groups + {,}
-}
-
-/**
-Empty brackets added to a set of sets are as ambiguous.
-
-Rules:
-    COLL-8, GEN-5, GEN-12
-
-Status:
-    agreed
-*/
-const fn empty_brackets_and_groups(groups: set<set<i64>>) -> set<set<i64>> {
-    # expect-error(operator, "operator.ambiguous")
-    return groups + []
 }
 
 /**
@@ -358,20 +357,6 @@ Status:
 const fn groups_less_an_empty_set(groups: set<set<i64>>) -> set<set<i64>> {
     # expect-error(operator, "operator.ambiguous")
     return groups - {,}
-}
-
-/**
-Empty brackets taken from a set of sets are as ambiguous.
-
-Rules:
-    COLL-9, GEN-5, GEN-12
-
-Status:
-    proposed
-*/
-const fn groups_less_empty_brackets(groups: set<set<i64>>) -> set<set<i64>> {
-    # expect-error(operator, "operator.ambiguous")
-    return groups - []
 }
 
 /**

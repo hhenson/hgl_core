@@ -1,0 +1,129 @@
+module conformance.runtime part optional_inputs
+
+fn window_present(bid: f64, prices: rolling_window<f64, 5>?) -> bool {
+    when valid([]) { return valid(prices) }
+}
+
+fn no_prices(bid: f64) -> bool => window_present(bid)
+fn null_prices(bid: f64) -> bool => window_present(bid, prices: null)
+
+fn given_prices(bid: f64, feed: rolling_window<f64, 5>) -> bool =>
+    window_present(bid, prices: feed)
+
+/**
+The two calls leave the window out. Only a bid wakes the reader.
+
+Rules:
+    UNIT-8, TYPE-14, TIME-3
+
+Status:
+    agreed
+*/
+test null_leaves_out_an_optional_window {
+    assert eval no_prices(bid: [_, 1.0, _, 2.0]) == [_, false, _, false]
+    assert eval null_prices(bid: [_, 1.0, _, 2.0]) == [_, false, _, false]
+}
+
+/**
+The first arrival wakes the reader before the window holds five prices.
+The next bid finds the price still there.
+
+Rules:
+    UNIT-8, TYPE-11, TIME-9
+
+Status:
+    agreed
+*/
+test an_optional_window_follows_its_connection {
+    assert eval given_prices(bid: [1.0, _, 2.0], feed: [_, 3.0, _]) == [false, true, true]
+}
+
+fn levels_present(bid: f64, levels: atomic<list<i64>?>?) -> bool {
+    when valid([]) { return valid(levels) }
+}
+
+fn no_levels(bid: f64) -> bool => levels_present(bid)
+fn null_levels(bid: f64) -> bool => levels_present(bid, levels: null)
+
+/**
+Omitting the atomic input or passing null leaves the reader silent
+until the first bid. Neither bid finds a valid atomic input.
+
+Rules:
+    UNIT-8, TYPE-14, TYPE-16, TIME-3
+
+Status:
+    agreed
+*/
+test null_leaves_out_an_optional_atomic_input {
+    assert eval no_levels(bid: [_, 1.0, _, 2.0]) == [_, false, _, false]
+    assert eval null_levels(bid: [_, 1.0, _, 2.0]) == [_, false, _, false]
+}
+
+fn number_present(bid: f64, number: f64?) -> bool {
+    when valid([]) { return valid(number) }
+}
+
+fn no_number(bid: f64) -> bool => number_present(bid)
+fn null_number(bid: f64) -> bool => number_present(bid, number: null)
+
+/**
+A constant null wakes the reader at the start, before the first bid.
+An omitted input leaves the reader waiting for that bid.
+
+Rules:
+    UNIT-8, FN-3, TIME-3
+
+Status:
+    agreed
+*/
+test a_nullable_number_can_start_with_a_constant_null {
+    assert eval no_number(bid: [_, 2.0]) == [_, false]
+    assert eval null_number(bid: [_, 2.0]) == [true, true]
+}
+
+/**
+An eval leaves the window out with either spelling: a `null` written for it is
+no trace. The bid first arrives in the second cycle, and the silent first cycle
+shows that nothing else wakes the reader.
+
+Rules:
+    TST-5, UNIT-8
+
+Status:
+    agreed
+*/
+test an_omitted_window_takes_no_trace {
+    assert eval window_present(bid: [_, 1.0]) == [_, false]
+    assert eval window_present(bid: [_, 1.0], prices: null) == [_, false]
+}
+
+/**
+An eval leaves the atomic input out with either spelling, though the atomic can
+publish a null of its own. The silent first cycle shows that the `null` is not
+published at the start.
+
+Rules:
+    TST-5, UNIT-8
+
+Status:
+    agreed
+*/
+test an_omitted_atomic_input_takes_no_trace {
+    assert eval levels_present(bid: [_, 1.0]) == [_, false]
+    assert eval levels_present(bid: [_, 1.0], levels: null) == [_, false]
+}
+
+/**
+A null in the trace is a publication. It wakes the reader between the bids and
+keeps the atomic input valid through the second bid.
+
+Rules:
+    TST-5, TYPE-16, UNIT-8
+
+Status:
+    agreed
+*/
+test a_null_in_the_atomic_trace_wakes_the_reader {
+    assert eval levels_present(bid: [1.0, _, 2.0], levels: [_, null, _]) == [false, true, true]
+}

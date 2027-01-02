@@ -20,15 +20,21 @@ value (the language's TIME-5).
 | --- | --- |
 | A scalar | it has ticked, and has not been invalidated since |
 | A list, a tuple, a struct or a dictionary | any element, field or entry is valid, or it has no child and has ticked (including `tuple<>`, a struct with no field and `list<V, 0>`) |
+| The nullable of a list, a tuple, a struct or a dictionary | it holds a published null, or a value that is valid by the row above |
 | A window | a value has arrived; a window that exits have emptied stays valid |
 | A `ref` parameter | a reference is present, whatever the endpoint it designates holds |
+
+The nullable of a type with children, `Quote?`, has the children of that
+type. While it holds a published null it is valid, and no child of it is:
+`valid(quote)` is true and `valid(quote.bid)` false.
 
 `all_valid` asks whether every child of a type with children is valid, and
 whether a window holds its minimum. `modified` asks whether the endpoint
 ticked in this cycle.
 
 Type Args:
-    T: The type the endpoint carries.
+    T: The type the endpoint carries, the nullable of a list, a tuple, a
+        struct or a dictionary among them.
 
 Args:
     input: The endpoint asked about: an input of the node by its name, a
@@ -83,6 +89,20 @@ Examples:
     ) == [[false, false], [true, false], [true, false], [true, true]]
     ~~~
 
+    A published null leaves a nullable struct valid and its field not.
+    Each tick is `[valid(offer), valid(offer.bid)]`.
+
+    ~~~hgl
+    struct Offer {
+        bid: i64
+    }
+    fn offer_validity(offer: Offer?) -> list<bool, 2> {
+        when modified(offer) { return [valid(offer), valid(offer.bid)] }
+    }
+    assert eval offer_validity(offer: [Offer(bid: 0), null]) ==
+        [[true, true], [true, false]]
+    ~~~
+
     A window of 3us stays valid when its one value leaves it, at 4us.
 
     ~~~hgl
@@ -108,23 +128,27 @@ Examples:
     ~~~
 
 Rules:
-    END-1, END-4, END-7, END-8, END-9, END-10, TIME-1, TIME-4, TIME-5, TIME-7, TIME-9, TIME-10
+    END-1, END-4, END-7, END-8, END-9, END-10, TIME-1, TIME-4, TIME-5, TIME-7, TIME-9, TIME-10, TYPE-9
 */
 export native const fn valid<T>(input: endpoint<T>) -> bool
 
 /**
 Whether a type with children and each of its children are valid, or a window holds its minimum.
 
-`all_valid` takes a list, a tuple, a struct, a dictionary or a window;
-another endpoint is rejected (`endpoint.argument`). For a type with children (the
-language's TIME-9) it asks `valid` of every element, field or entry, one
-level deep. A child whose type is `T?`, or a field that the language's
-TYPE-4 makes optional, is not asked. A type with children that is not
-valid is not all valid; a valid one that has no child is.
+`all_valid` takes a list, a tuple, a struct, a dictionary, the nullable of
+one of these, or a window; another endpoint is rejected
+(`endpoint.argument`), a set and the nullable of a set among them. For a
+type with children (the language's TIME-9) it asks `valid` of every
+element, field or entry, one level deep. A child whose type is `T?`, or a
+field that the language's TYPE-4 makes optional, is not asked. A type
+with children that is not valid is not all valid; a valid one that has no
+child is. The nullable of a type with children is all valid while it holds
+a published null, though no child of it is valid.
 
 | Endpoint | `all_valid` is true where |
 | --- | --- |
 | A list, a tuple, a struct or a dictionary | it is valid, and each child that is not optional is valid by its own `valid` |
+| The nullable of a list, a tuple, a struct or a dictionary | it holds a published null, or a value that is all valid by the row above |
 | A list of lists | each contained list is present and has a valid element, or is an empty list that has ticked |
 | A window of a tick count | it holds at least its minimum count of values |
 | A window of a duration | the values held span at least its minimum, from the oldest to the newest |
@@ -149,21 +173,26 @@ arrival, also once exits have emptied it.
 value (the language's TIME-5).
 
 Type Args:
-    T: The type the endpoint carries: a type with children or a window.
+    T: The type the endpoint carries: a list, a tuple, a struct, a
+        dictionary, the nullable of one of these, or a window.
 
 Args:
     input: The endpoint asked about: an input of the node by its name, a
         child of one, or `out`.
 
 Returns:
-    True where the type with children and its children are valid, or the window
-    holds its minimum, as the table gives it.
+    True where the type with children and its children are valid, its
+    nullable holds a published null, or the window holds its minimum, as
+    the table gives it.
 
 Validity:
     Nothing is required valid: a type with children that is not valid gives
     false. As a guard, `all_valid(x)` admits a read of `x` whole and of
     each of its children, but for a child read whole as a struct, a
-    tuple or a fixed list, which needs its own `all_valid`.
+    tuple or a fixed list, which needs its own `all_valid`. A nullable it
+    admits may hold a published null: a read of a child's value then fails
+    with `value.null`. A test of `x` against null, or `valid` of the child,
+    rules that out.
 
 Examples:
     A fixed list of two positions, each set by its own delta. Each tick
@@ -183,6 +212,23 @@ Examples:
         slot:    [   _,    0,    1],
         reading: [   _,    3,    8],
     ) == [[false, false], [true, false], [true, true]]
+    ~~~
+
+    A nullable struct is not all valid with its bid alone, and is with a
+    published null. The ask after the null starts a new quote, which has
+    no bid.
+
+    ~~~hgl
+    struct TwoPrices {
+        bid: i64
+        ask: i64
+    }
+    fn quote_ready(quote: TwoPrices?) -> bool {
+        when modified(quote) { return all_valid(quote) }
+    }
+    assert eval quote_ready(quote: [
+        delta<TwoPrices>(bid: 1), null, delta<TwoPrices>(ask: 4), delta<TwoPrices>(bid: 2),
+    ]) == [false, true, false, true]
     ~~~
 
     A window of at most three readings and at least two is valid from
@@ -263,7 +309,7 @@ Examples:
     ~~~
 
 Rules:
-    END-7, END-8, END-9, TIME-1, TIME-4, TIME-5, TIME-7, TIME-9, TYPE-11, FN-11
+    END-7, END-8, END-9, TIME-1, TIME-4, TIME-5, TIME-7, TIME-9, TYPE-9, TYPE-11, FN-11, ERR-12
 */
 export native const fn all_valid<T>(input: endpoint<T>) -> bool
 
@@ -297,6 +343,10 @@ wakes the node. A handler that wants only an active input's ticks writes
 Given a `ref` parameter, `modified` observes the reference, not the
 endpoint it designates: a tick of that endpoint does not make the
 parameter modified (the language's TIME-10).
+
+A node cannot ask whether its own result ticked: in a handler's condition
+or body and in `stop`, `modified` of `out` or of a place in it rejects with
+`out.tick_read`, also where the result is a `ref`.
 
 `start` gives no temporal input to `modified`: it runs before any input has a
 value (the language's TIME-5).
@@ -398,6 +448,19 @@ language's CTRL-2). It is the delta from holding nothing to the value held:
 the whole value where that can be read, otherwise the valid children, with
 nothing removed.
 
+When a branch, reference, key or index moves the reader to a valid
+endpoint, the delta takes the reader from what it held before the cycle
+to what it holds now. At a first selection or designation, or after an
+empty designation or an invalid result, it gets the initial delta above.
+At every depth, `removed` names only what the reader held and lost.
+For a field lost in a dictionary entry that stays, read `removed` in
+the entry's delta in `updated`.
+
+A child that publishes whole gives its value, even an equal one.
+Otherwise a valid child with a delta has an update if it becomes valid
+or its delta names a change. An already valid child set with the same
+members has no update. A sampled window has none either.
+
 Whenever a reader samples a valid window of either kind, the window
 counts as modified and has no delta. A value arriving in that cycle
 is in the sample once, even if it is the first value. A reader already
@@ -428,7 +491,17 @@ value that left a window with `removed_value`.
 
 A `ref` parameter, a child of one, and `out` of a `ref` result are not
 given to `delta_value`: the read rejects with `ref.read` (the language's
-FN-16).
+FN-16). Of any other result, `delta_value` of `out` or of a place in it
+rejects with `out.tick_read` in a handler's condition or body and in `stop`.
+
+A struct's delta names in `removed` the fields that lost their value, and a
+tuple's the positions. Where a struct has a field named `removed`, that
+name in the delta is the field's update, and the set of removals cannot be
+written or read by name. In a delta that a program writes, a constant name
+that is no field rejects with `member.unknown`, and a constant position
+outside the tuple with `delta.index_bounds`. One made as the program runs
+fails the write that publishes the delta, with `value.no_field` or
+`value.index_out_of_range`.
 
 `start` gives no temporal input to `delta_value`: it runs before any input has a
 value (the language's TIME-5).
@@ -511,7 +584,7 @@ Examples:
     ~~~
 
 Rules:
-    END-2, END-3, END-9, END-10, TYPE-11, TYPE-16, ERR-14, ERR-15, TIME-1, TIME-4, TIME-5, TIME-9, TIME-10, FN-16, CTRL-2
+    END-2, END-3, END-9, END-10, TYPE-11, TYPE-16, TYPE-16c, ERR-14, ERR-15, TIME-1, TIME-4, TIME-5, TIME-9, TIME-10, FN-16, CTRL-2, CTRL-13
 */
 export native const fn delta_value<T>(input: endpoint<T>) -> delta<T>
 
@@ -532,8 +605,9 @@ error. The read requires a `result<V, error>` place. A `V` or a
 For a window of a nullable `V` the value is the `V` itself, a null
 included. A window that is a child of a `ref` parameter, or of `out` of
 a `ref` result, is not given to `removed_value`: the read rejects with
-`ref.read` (the language's FN-16). The value that arrived is
-`delta_value`.
+`ref.read` (the language's FN-16). Of any other result, a window that is
+`out` or a place in it rejects with `out.tick_read` in a handler's condition
+or body and in `stop`. The value that arrived is `delta_value`.
 
 `start` gives no temporal input to `removed_value`: it runs before any input has a
 value (the language's TIME-5).
@@ -689,17 +763,39 @@ export native const fn last_modified<T>(input: endpoint<T>) -> datetime?
 /**
 Clear an endpoint: it is no longer valid or modified, and holds no value and no delta.
 
-A node clears its own output, `out`. The clearing wakes the active
-subscribers of the endpoint, and a node woken by it sees the input not
-valid under `when valid([])`; `modified` of the input is false in that
-cycle. Clearing an endpoint that is already not valid is silent.
-`start` neither reads nor writes `out` (the language's TIME-5, TIME-7).
+A node clears its own output in a `when`: `out` whole, or a child of it
+that is an endpoint of its own, as `invalidate(out.bid)` of a struct
+result. The other children keep their values, and the output stays valid
+while one of them is. The clearing wakes the active subscribers of the
+endpoint, and a node woken by it sees the input not valid under
+`when valid([])`; `modified` of the input is false in that cycle. Clearing
+an endpoint that is already not valid is silent.
+
+A place that the node may not write rejects, with the codes under `Raises:`.
+A field of an `atomic` result is no endpoint and rejects too.
+
+In one evaluation a write after the clearing that gives the cleared place,
+or a part of it, a value is an error. An assignment, or a `return` with a
+value, rejects with `out.write_after_invalidate` where every path to it in
+the same handler passes the clearing and the compiler can tell that it
+gives that place a value. Any other such write fails as the program runs,
+one by a call that takes a `var` endpoint among them, even where its target
+is clear. After `invalidate(out.bid)` a write of `out.ask` is allowed.
 
 Type Args:
     T: The type the endpoint carries.
 
 Args:
-    input: The endpoint to clear, `out`.
+    input: The endpoint to clear: `out`, or a place in it that is an endpoint.
+
+Raises:
+    - `binding.immutable`: where compiled, for an input, for a child of an
+      input, and for a part of the `out` of a `ref` result.
+    - `out.lifecycle`: where compiled, for `out` or a place in it outside a
+      `when`.
+    - `value.write_after_invalidate`: at a later write in the same
+      evaluation that gives the cleared place, or a part of it, a value,
+      where the compiler does not reject that write.
 
 Examples:
     A zero command clears the output, and a second zero is silent.
@@ -720,10 +816,36 @@ Examples:
     assert eval observe(command: [7, 0, 0, 7]) == [true, false, _, true]
     ~~~
 
+    Each quote clears a side that has no price. The other side stays valid.
+
+    ~~~hgl
+    struct Sides {
+        bid: i64
+        ask: i64
+    }
+    fn sides(bid: i64, ask: i64) -> Sides {
+        inject out
+        when {
+            if bid > 0 { out.bid = bid } else { invalidate(out.bid) }
+            if ask > 0 { out.ask = ask } else { invalidate(out.ask) }
+        }
+    }
+    fn seen(quote: Sides) -> tuple<bool, bool> {
+        when valid([]) { return (valid(quote.bid), valid(quote.ask)) }
+    }
+    fn shown(bid: i64, ask: i64) -> tuple<bool, bool> => seen(sides(bid, ask))
+    assert eval shown(bid: [7, 0], ask: [9, 9]) == [(true, true), (false, true)]
+    ~~~
+
 Rules:
-    END-4, TIME-3, TIME-5, TIME-7
+    END-4, END-7, END-8, END-11, TIME-3, TIME-5, TIME-7
 */
 export native const fn invalidate<T>(input: endpoint<T>)
+
+# The declaration above omits the `var` of END-11 (hgl_core#1007): the pinned
+# compiler refuses it with `function-kind/parameter.var` (hgl-compiler#1051).
+# Without it an input gives `phase/endpoint.argument`, which
+# scripts/compiler_exceptions.json records.
 
 /**
 Whether an input of the node is active: whether its ticks wake the node.

@@ -46,6 +46,141 @@ test in_of_a_float_list_compares_by_equality {
 }
 
 /**
+An `i64` is looked for in a list whose entries take null, one of a fixed size
+included. A null in the list is passed over, and only an `i64?` that holds null
+finds it.
+
+Rules:
+    COLL-6, EXPR-21, GEN-5
+
+Status:
+    agreed
+*/
+test in_of_a_list_whose_entries_take_null {
+    let n: i64 = 2
+    let held: i64? = 2
+    let absent: i64? = null
+    let marks: list<i64?> = [null, 2]
+    let other: list<i64?> = [null, 3]
+    let fixed: list<i64?, 2> = [null, 2]
+    let nulls: list<i64?> = [null, null]
+    let empty: list<i64?> = []
+    assert in_(n, marks)
+    assert !in_(n, other)
+    assert in_(n, fixed)
+    assert !in_(n, nulls)
+    assert !in_(n, empty)
+    assert in_(2, marks)
+    assert !in_(2, other)
+    assert in_(held, marks)
+    assert !in_(held, other)
+    assert !in_(held, empty)
+    assert in_(absent, marks)
+    assert in_(absent, nulls)
+    assert !in_(absent, empty)
+}
+
+/**
+A list whose entries take null is searched by `==`: either zero finds the
+other, and a NaN finds nothing.
+
+Rules:
+    COLL-6, EXPR-21, OPS-2, NUM-4
+
+Status:
+    agreed
+*/
+test in_of_a_nullable_float_list_compares_by_equality {
+    let nan: f64 = 0.0 /{zero: .nan} 0.0
+    let zero: f64 = 0.0
+    let values: list<f64?> = [null, nan, -0.0]
+    assert in_(zero, values)
+    assert !in_(nan, values)
+}
+
+/**
+`==` decides for a null in the list as well: where a program's `compare_` of
+two `T?` says that a null and a value are equivalent, the value finds the null,
+given as a `T` or as a `T?`.
+
+Rules:
+    COLL-6, EXPR-21, OPS-12
+
+Status:
+    agreed
+*/
+test in_of_a_nullable_list_follows_a_declared_comparison {
+    struct Ticket { id: i64 }
+    impl const fn compare_(lhs: Ticket?, rhs: Ticket?) -> CmpResult => .equivalent
+
+    let present: Ticket = Ticket(id: 1)
+    let held: Ticket? = present
+    let missing: Ticket? = null
+    let tickets: list<Ticket?> = [null]
+    assert missing == held
+    assert in_(held, tickets)
+    assert in_(present, tickets)
+}
+
+/**
+An `i64` or a bare literal selects the candidate for a `list<T>` with a
+`list<i64>`, and the one for a `list<T?>` with a `list<i64?>`.
+
+An `i64?` with a `list<i64?>` selects the candidate for a `list<T>`. An `i64`
+with an empty list written in the call, which both candidates take, selects the
+one for a `list<T?>`. The test reads the selection from an operator of its own,
+whose two candidates have the parameter types of the list candidates of `in_`
+and the same condition on a T that takes null.
+
+Rules:
+    COLL-6, GEN-5, GEN-12
+
+Status:
+    agreed
+*/
+test in_of_a_list_selects_by_the_entry_type {
+    operator selected<T, C>(entry: T, values: C) -> str
+    impl const fn selected<T>(entry: T, values: list<T>) -> str => "list<T>"
+    impl const fn selected<T>(entry: T, values: list<T?>) -> str
+        requires !takes_null(T) -> T => "list<T?>"
+    operator takes_null<T>(value: T) -> T
+    impl const fn takes_null<T>(value: T?) -> T? => value
+
+    let n: i64 = 2
+    let held: i64? = 2
+    let values: list<i64> = [1, 2]
+    let marks: list<i64?> = [null, 2]
+    assert selected(n, values) == "list<T>"
+    assert selected(2, values) == "list<T>"
+    assert selected(n, [1, 2]) == "list<T>"
+    assert selected(held, marks) == "list<T>"
+    assert selected(n, marks) == "list<T?>"
+    assert selected(2, marks) == "list<T?>"
+    assert selected(n, []) == "list<T?>"
+}
+
+/**
+A list of `i64` takes an `i64` and a bare literal, and a list written in the
+call, an empty one included, leaves the call one candidate.
+
+Rules:
+    COLL-6, EXPR-21, GEN-5
+
+Status:
+    agreed
+*/
+test in_of_a_list_whose_entries_take_no_null {
+    let n: i64 = 2
+    let values: list<i64> = [1, 2]
+    assert in_(n, values)
+    assert in_(2, values)
+    assert !in_(3, values)
+    assert in_(n, [1, 2])
+    assert !in_(n, [1, 3])
+    assert !in_(n, [])
+}
+
+/**
 `in_` of a set is true exactly where the value is a member, and false for an
 empty set.
 
@@ -148,8 +283,26 @@ fn membership_of_set(entry: str, values: set<str>) -> bool => in_(entry, values)
 
 fn membership_of_nullable(values: list<i64?>, entry: i64?) -> bool => in_(entry, values)
 
+fn membership_of_present(values: list<i64?>, entry: i64) -> bool => in_(entry, values)
+
 /**
-Lifted `in_` of a list whose entries take null does not wait for its entry: one
+Lifted `in_` of a list whose entries take null waits for an `i64`: while it is
+not valid nothing is published, though the list holds a null.
+
+Rules:
+    COLL-5, COLL-6, FN-11, LIFT-5
+
+Status:
+    agreed
+*/
+test in_lifted_waits_for_an_entry_that_takes_no_null {
+    assert eval membership_of_present(values: [[1, null], _, _], entry: [_, 1, 2]) ==
+        [_, true, false]
+    assert eval membership_of_present(values: [_, [null, 1]], entry: [1, _]) == [_, true]
+}
+
+/**
+Lifted `in_` of a list whose entries take null does not wait for an `i64?`: one
 that is not valid is looked for as a null.
 
 Rules:

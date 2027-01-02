@@ -1,8 +1,9 @@
 module core part calendar
 
 # A date moved by a tenor, on a calendar and under a rolling rule (TEN-4
-# to TEN-8), and the weekday of a date (TEN-11, TEN-12). Contract: spec/tenor-operations.md. The native parts are in
-# hgl/native/tenors.hgl.
+# to TEN-8), the last date of a month (TEN-10), and the weekday of a date
+# (TEN-11, TEN-12). Contract: spec/tenor-operations.md. The native parts are
+# in hgl/native/tenors.hgl.
 
 /**
 Whether `day` is a business day of `calendar`.
@@ -324,58 +325,53 @@ const fn on_or_before_in_month<C>(day: date, calendar: C) -> date?
     return at
 }
 
-# `value > 0` and `value < 0` of an `i64`. Each reads core's concrete
-# `compare_(i64, f64)` through `cmp_outcome_number` and compares with core's
-# concrete `eq_(i64, i64)`, so no program candidate of `gt_` or `lt_` on two
-# `i64` redirects a count of business days (GEN-5).
+# Use the concrete mixed-number comparison for the sign of a count.
 const fn above_zero(value: i64) -> bool =>
     cmp_outcome_number(compare_(value, 0.0)) == cmp_outcome_number(CmpResult.greater)
 
 const fn below_zero(value: i64) -> bool =>
     cmp_outcome_number(compare_(value, 0.0)) == cmp_outcome_number(CmpResult.less)
 
-# TEN-6: the business day `count` business days after the one on or after
-# `day`, for a count that is not negative.
-const fn business_days_on<C>(day: date, count: i64, calendar: C) -> date
+# TEN-6: the business day that many business days from the business day `from`,
+# a `step` of 1D or -1D at a time. It takes the size of `count` and not its
+# sign, and negates no count: the least `i64` has no negation.
+const fn business_days_from<C>(from: date, count: i64, step: tenor, calendar: C) -> date
     requires business_day(C, date) -> bool {
-    var at: date = on_or_after(day, calendar)
+    var at: date = from
     var left: i64 = count
     while above_zero(left) {
-        at = moved(at, 1D)
+        at = moved(at, step)
         if business_day(calendar, at) { left -= 1 }
     }
-    return at
-}
-
-# TEN-6: the business day `count` business days before the one on or
-# before `day`, for a count that is not negative.
-const fn business_days_back<C>(day: date, count: i64, calendar: C) -> date
-    requires business_day(C, date) -> bool {
-    var at: date = on_or_before(day, calendar)
-    var left: i64 = count
-    while above_zero(left) {
-        at = moved(at, -1D)
-        if business_day(calendar, at) { left -= 1 }
+    while below_zero(left) {
+        at = moved(at, step)
+        if business_day(calendar, at) { left += 1 }
     }
     return at
 }
 
 # TEN-4, TEN-6: `day + by`.
-const fn moved_on<C>(day: date, by: tenor, calendar: C) -> date {
+const fn moved_on<C>(day: date, by: tenor, calendar: C) -> date
+    requires business_day(C, date) -> bool {
     let count = business_days(by)
     if count != null {
-        if below_zero(count) { return business_days_back(day, -count, calendar) }
-        return business_days_on(day, count, calendar)
+        if below_zero(count) {
+            return business_days_from(on_or_before(day, calendar), count, -1D, calendar)
+        }
+        return business_days_from(on_or_after(day, calendar), count, 1D, calendar)
     }
     return moved(day, by)
 }
 
 # TEN-4, TEN-6: `day - by`.
-const fn moved_back<C>(day: date, by: tenor, calendar: C) -> date {
+const fn moved_back<C>(day: date, by: tenor, calendar: C) -> date
+    requires business_day(C, date) -> bool {
     let count = business_days(by)
     if count != null {
-        if below_zero(count) { return business_days_on(day, -count, calendar) }
-        return business_days_back(day, count, calendar)
+        if below_zero(count) {
+            return business_days_from(on_or_after(day, calendar), count, 1D, calendar)
+        }
+        return business_days_from(on_or_before(day, calendar), count, -1D, calendar)
     }
     return moved(day, -by)
 }
@@ -415,9 +411,7 @@ impl const fn mul_(lhs: i64, rhs: tenor) -> tenor => mul_(rhs, lhs)
 # rule needs: a calendar may have no business day the other way, and a
 # modified rule's first search ends with the month. `following`, `preceding`
 # and a modified rule's second search have no other end than the `date`
-# range, where they fail with `numeric.out_of_range`. The member is read by
-# its number, not by a `switch`, so no program candidate of `eq_` on two
-# `Rolling` redirects it (CTRL-6, GEN-5).
+# range, where they fail with `numeric.out_of_range`.
 impl const fn roll<C>(rolling_rule: Rolling, calendar: C, day: date) -> date
     requires business_day(C, date) -> bool {
     let rule = rolling_number(rolling_rule)
@@ -545,6 +539,7 @@ The day of the week on which a date falls.
 | `date` | The date itself |
 | `civil_datetime` | The date as written |
 | `datetime` | The date in UTC, which can differ from the one written with an offset |
+| `zoned_datetime` | The date in its own zone |
 
 A program gives a type of its own a candidate with `impl`.
 
@@ -576,6 +571,12 @@ Examples:
     assert day_of_week(@2026-09-06T00:30+01:00) == DayOfWeek.saturday
     ~~~
 
+    The same instant with its zone is read in that zone:
+
+    ~~~hgl
+    assert day_of_week(@2026-09-06T00:30+01:00[Europe/London]) == DayOfWeek.sunday
+    ~~~
+
     In a graph, where two dates a week apart give two ticks:
 
     ~~~hgl
@@ -596,12 +597,25 @@ Examples:
     ~~~
 
 Rules:
-    TEN-11, TEN-12, GEN-4, GEN-5, FN-6, FN-11
+    TEN-11, TEN-12, IDX-8, GEN-4, GEN-5, FN-6, FN-11
 */
 export operator day_of_week<D>(day: D) -> DayOfWeek
 
-# TEN-11: 1 January of year 1 is a Monday, and `//` and `%` round down. The
-# candidate for a `zoned_datetime` is still owed (hgl_core#744).
+# The date of a `civil_datetime`: so many whole days after 1 January of year 1.
+const fn date_of_civil(value: civil_datetime) -> date {
+    let first: civil_datetime = @0001-01-01T00:00
+    return moved(@0001-01-01, ((value - first) // 24h) * 1D)
+}
+
+# The date of a `zoned_datetime` on its own clock (IDX-8): so many months, and
+# then days, after 1 January of year 1.
+const fn date_of_zoned(value: zoned_datetime) -> date {
+    let months: tenor = ((value.year - 1) * 12 + value.month - 1) * 1M
+    let days: tenor = (value.day - 1) * 1D
+    return moved(@0001-01-01, months + days)
+}
+
+# TEN-11: 1 January of year 1 is a Monday, and `//` and `%` round down.
 impl const fn day_of_week(day: date) -> DayOfWeek =>
     DayOfWeek(((day - @0001-01-01) // 24h) % 7 + 1)
 impl const fn day_of_week(day: datetime) -> DayOfWeek =>
@@ -609,4 +623,100 @@ impl const fn day_of_week(day: datetime) -> DayOfWeek =>
 impl const fn day_of_week(day: civil_datetime) -> DayOfWeek {
     let first: civil_datetime = @0001-01-01T00:00
     return DayOfWeek(((day - first) // 24h) % 7 + 1)
+}
+# A `zoned_datetime` is read in its own zone (IDX-8).
+impl const fn day_of_week(day: zoned_datetime) -> DayOfWeek {
+    let on: date = date_of_zoned(day)
+    return day_of_week(on)
+}
+
+/**
+The last date of the month that a date falls in.
+
+| Operand | Result |
+| --- | --- |
+| `date` | The last date of its month, a weekend date included |
+| `civil_datetime` | The same time of day on the last date of its month |
+| `datetime` | The same time of day in UTC on the last date of its month in UTC |
+
+It takes no calendar and no rolling rule, so the result can be no business
+day. Where it is a `date`, `roll` with a rule of `Rolling` gives a business
+day for it. There is no candidate for a `zoned_datetime`, whose clock can
+skip or repeat the time of day on the last date. A program gives a type of
+its own a candidate with `impl`.
+
+Type Args:
+    D: The operand's type, and the result's. It is inferred.
+
+Args:
+    day: The date, or the value that holds one.
+
+Returns:
+    A value of the operand's type, on the last date of the month.
+
+Ticks:
+    In a graph the result ticks each time the operand ticks, even when
+    the result is unchanged.
+
+Validity:
+    The operand, where it is a connection, needs a value.
+
+Examples:
+    ~~~hgl
+    assert end_of_month(@2026-02-10) == @2026-02-28
+    assert end_of_month(@2024-02-29) == @2024-02-29
+    assert end_of_month(@2026-02-10T09:30) == @2026-02-28T09:30
+    ~~~
+
+    Half past midnight an hour ahead of UTC is 23:30 the day before in UTC:
+
+    ~~~hgl
+    assert end_of_month(@2026-09-06T00:30+01:00) == @2026-09-30T23:30Z
+    ~~~
+
+    In a graph, where two dates in one month give two ticks:
+
+    ~~~hgl
+    fn closes(day: date) -> date => end_of_month(day)
+
+    assert eval closes(day: [@2026-02-10, _, @2026-02-11]) ==
+        [@2026-02-28, _, @2026-02-28]
+    ~~~
+
+    For a type of the program's own:
+
+    ~~~hgl
+    struct Period {
+        last: date
+    }
+
+    impl const fn end_of_month(day: Period) -> Period => Period(last: end_of_month(day.last))
+
+    assert end_of_month(Period(last: @2026-02-10)).last == @2026-02-28
+    ~~~
+
+Rules:
+    TEN-10, TEN-11, IDX-8, GEN-4, GEN-5, FN-6, FN-11
+*/
+export operator end_of_month<D>(day: D) -> D
+
+# TEN-10: back to the first of the month, then a month on less a day. The step
+# back comes first, since 31 January and a month is in February (TEN-4).
+# `1M - 1D` is one tenor, since a month alone leaves the range in December 9999.
+impl const fn end_of_month(day: date) -> date =>
+    moved(moved(day, (1 - day.day) * 1D), 1M - 1D)
+
+# The whole days between the date and the last of its month, added to the value,
+# keep its time of day.
+impl const fn end_of_month(day: datetime) -> datetime {
+    let on: date = moved(@0001-01-01, ((day - @0001-01-01T00:00Z) // 24h) * 1D)
+    let last: date = end_of_month(on)
+    let by: duration = last - on
+    return day + by
+}
+impl const fn end_of_month(day: civil_datetime) -> civil_datetime {
+    let on: date = date_of_civil(day)
+    let last: date = end_of_month(on)
+    let by: duration = last - on
+    return day + by
 }

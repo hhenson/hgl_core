@@ -19,9 +19,11 @@ The outcome of a full comparison, `a <=> b`: less, equivalent, greater or unorde
 
 `compare_`, which `<=>` stands for, returns one; `<`, `<=`, `>`, `>=`,
 `==` and `!=` return a bool. Of core's own candidates, only a numeric
-comparison, a tenor's and that of two values typed as one abstract struct
-give `unordered`; a candidate a program declares may. An outcome has no
-implicit bool or numeric conversion. Compare it with a member,
+comparison, a tenor's, that of two zoned datetimes, those of two values
+typed as one abstract struct or as one concrete struct, and those of
+lists, tuples, sets and dictionaries give `unordered`; a candidate a
+program declares may. An outcome has no implicit bool or
+numeric conversion. Compare it with a member,
 `(a <=> b) == CmpResult.less`. An explicit `convert<i64>` gives the
 member's number.
 
@@ -78,10 +80,10 @@ export enum CmpResult {
     */
     greater,
     /**
-    The operands have no order: a number compared with a NaN, two tenors of which neither is less than or equal to the other, or two values typed as one abstract struct that hold different structs, or one struct whose first pair of fields that is not `equivalent` is unordered.
+    The operands have no order: a number compared with a NaN, two tenors of which neither is less than or equal to the other, or two zoned datetimes that are not equal; two values typed as one abstract struct that hold different structs, or one generic struct with different arguments; two values of one concrete struct, typed as it or as its parent, whose first pair of fields that is not `equivalent` is unordered; two lists of one length, or two tuples, whose first pair of positions that is not `equivalent` is unordered; or two sets, or two dictionaries, of one size that are not equal.
 
     Rules:
-        OPS-3, OPS-14, NUM-6, TEN-3
+        OPS-2, OPS-3, OPS-14, NUM-6, TEN-3
     */
     unordered,
 }
@@ -481,9 +483,7 @@ export const smallest_step: duration = 1us
 An instant before every evaluation time, at which no cycle runs: 1970-01-01T00:00:00Z.
 
 `earliest_start` is `smallest_step` after it. A wake asked of a scheduler
-at `never` is dropped, as one at any time before the evaluation time is,
-but for one asked with `on_wall_clock: true` in a run in real time,
-which is already due and comes in the next cycle.
+at `never` is dropped with a warning even with `on_wall_clock: true`.
 
 Examples:
     ~~~hgl
@@ -786,7 +786,8 @@ evaluation (SOURCE-1).
 | `0s`, in `start` | A wake at the start, the node's first evaluation |
 | Another `duration`: zero outside `start`, or one below zero | Rejected with `schedule.duration_bounds` where the compiler sees its value, a literal or a constant; otherwise the call fails with `schedule.non_positive_duration` |
 | A `datetime` after the current evaluation time | A wake then |
-| A `datetime` before the current evaluation time | Nothing: the wake is dropped, and nothing fails; but asked with `on_wall_clock: true` in a run in real time it is already due, and comes in the next cycle |
+| The current evaluation time in `start` | A wake at the start |
+| A `datetime` before the evaluation time, or at it outside `start` | The wake is dropped with a warning on either clock. The call succeeds |
 
 A scheduler keeps its wakes: `next_scheduled_time` and `is_scheduled`
 read them, and `un_schedule` and `reset` cancel them. An alarm is
@@ -813,13 +814,13 @@ Options:
       `schedule(scheduler, 5s, tag: "poll")`.
     - `on_wall_clock`: a `bool`, false when none is given. In a run in
       real time `true` times the wake on the wall clock, `clock.now`. The
-      request is then measured from the later of the evaluation time and
-      `clock.now`. A `duration` asks for a wake that long after it, and a
-      `datetime` is a time on the wall clock. A wake that is then already
-      due, at or before that time, is not dropped: it comes in the next cycle, at the later of that time and
-      the evaluation time plus `smallest_step`, and in `start` at that
-      time. In simulation it changes nothing. A scheduler takes it, and
-      an alarm does not. Written
+      base for a positive duration is the later of the evaluation time
+      and `clock.now`. A `datetime` names a wall-clock instant. The drops
+      above still apply. If the target is after the evaluation time but
+      the wall clock reaches it by cycle end, the wake comes in the next
+      cycle, at the later of the wall time then and the evaluation time
+      plus `smallest_step`. In simulation it changes nothing.
+      A scheduler takes it, and an alarm does not. Written
       `schedule(scheduler, 5s, on_wall_clock: true)`.
 
 Raises:
@@ -1350,7 +1351,7 @@ is `day - tenor`. The date is always on the left of a tenor.
 A sum of collections is a new one: neither operand changes. The list is
 always on the left of an entry, and the set of a member. An empty literal added
 to a list of lists, `rows + []`, is ambiguous (`operator.ambiguous`), since it
-is a list to join and an entry to add: give it a name with a type. So is one
+is a list to join and an entry to add: give it a name with a type. So is `{,}`
 added to a set of sets. To grow a list in place, use `append` or `extend`.
 
 Proposed (COLL-8): a list of a fixed size with another, or with an entry, gives
@@ -1365,7 +1366,8 @@ gives the part's own type, and the call takes no option. A part of type `T?` is
 null where it is null on either side, and otherwise takes the `+` of `T`.
 
 Over `i64` and `f64`, this operator declares associativity, commutativity
-and an identity of `0` and `0.0`, respectively. These are contracts
+and an identity of `0` and `-0.0`, respectively. Adding `-0.0` preserves
+either sign of zero. These are contracts
 (GEN-9, RED-7): grouping floating operations can change the last digits
 of a result. A caller that needs one grouping asks for an ordered reduction.
 
@@ -1650,7 +1652,7 @@ Rules:
 */
 export operator add_<L, R, O>(lhs: L, rhs: R) -> O
     properties<i64> { associative, commutative, identity = 0 }
-    properties<f64> { associative, commutative, identity = 0.0 }
+    properties<f64> { associative, commutative, identity = -0.0 }
 
 /**
 Subtract with binary `-`: two numbers, durations or tenors, a duration
@@ -1692,7 +1694,7 @@ A difference of two dictionaries goes by key alone, whatever value the right
 holds for one, and is a new dictionary: neither operand changes. So is a
 difference of two sets a new set, and a member the left has not takes nothing
 from it. Neither has a form with `.identity`, as a dictionary and a set have no
-unary `-`. An empty literal taken from a set of sets is ambiguous
+unary `-`. `{,}` taken from a set of sets is ambiguous
 (`operator.ambiguous`). Two lists have no `-` (`operator.no_candidate`).
 
 Proposed (COLL-9): a set less a member, `marks - 2`, is the set without it.
@@ -2229,7 +2231,13 @@ Rules:
 export operator div_<L, R, O>(lhs: L, rhs: R) -> O
 
 /**
-Divide with `//`, rounding the quotient down, toward negative infinity.
+Divide with `//`, rounding down toward negative infinity subject to
+binary64 rounding for an `f64` result.
+
+For two finite `f64` operands and a nonzero divisor, a finite result is the
+exact floor up to magnitude 2^51. Beyond that it can be a neighbouring
+integer. For example, `9007199254740994.0 // 3.0` gives `3002399751580330.0`,
+one below the exact floor (NUM-1).
 
 A zero divisor gives what the `zero` option says: with an `f64` operand
 `7.0 // 0.0` is infinity, while two `i64` or two durations raise
@@ -2281,7 +2289,7 @@ Options:
       `7 //{zero: .nan} 2`.
 
 Returns:
-    The floored quotient, of the type the table gives, or under `.error` a
+    The quotient described above, of the type the table gives, or under `.error` a
     `result` of it. An `err` given where its T is expected raises (ERR-5): a
     value function that gives a `result<U, error>` gives that error as its
     own failure; one that gives a plain value or nothing has an execution
@@ -2722,19 +2730,22 @@ export operator sqrt<T>(value: T) -> f64
 /**
 Whether two values are equal: `a == b` is `eq_(a, b)`.
 
-Core's built-in candidates compare two values of one type, and an `i64`
-with an `f64` in either order; any other pair needs a direct candidate
-of `eq_` or a value candidate of `compare_` declared by the program, and
-is otherwise rejected where it is written (`operator.no_candidate`). A
+Core's built-in candidates compare two values of one type, an `i64` with
+an `f64` in either order, and two lists of one element type that has a
+`compare_` and of different sizes; any other pair needs a value candidate
+of `compare_`, which a program can declare where at least one of the two
+types is its own, and is otherwise rejected where it is written
+(`operator.no_candidate`). Only core declares candidates of `eq_` (OPS-12). A
 number compares exactly unless a tolerance is given. A NaN is equal to
 nothing, itself included, and so a struct, a list, a tuple or a
 dictionary that holds one is not equal to itself under structural
 equality. `ne_` is the complement; `compare_` gives the full outcome,
 and a tolerance does not configure it. Of two types that have a value
-candidate of `compare_` and no more specific candidate of `eq_` of their
-own, `==` is true where that outcome is `equivalent` (OPS-12): a type or
-pair declares a value `compare_` alone to have `==`. For a struct that
-declares a value `compare_`, `==` reads that outcome and not the fields.
+candidate of `compare_`, `==` with no option is true where that outcome is
+`equivalent` (OPS-12): a type or pair declares a value `compare_` alone to
+have `==`. For a concrete struct, `==` uses the selected value `compare_`.
+Core compares fields in declaration order, inherited fields first, when
+each field type has a value `compare_`.
 
 | Operands | Equal where |
 | --- | --- |
@@ -2742,14 +2753,14 @@ declares a value `compare_`, `==` reads that outcome and not the fields.
 | Two of one type among `str`, `bool`, `bytes`, `date`, `time`, `datetime`, `civil_datetime` and `duration` | They are the same value |
 | Two `tenor` | They are of one form and their counts are equal, however each is written: `1Y` is `12M`, `1M` is not `30D`, `0B` is not `0D` |
 | Two `zoned_datetime` | Their instants and their zone names both are; with `utc: true`, their instants are |
-| Two concrete structs with no declared `eq_` or `compare_` | They are of one struct with the same generic arguments, and each field is equal as `==` of its type has it |
-| Two values typed as one abstract struct with no program-declared `eq_` or `compare_` for it | They hold one concrete struct with the same generic arguments, and core's `compare_` gives `equivalent` for them (OPS-14) |
-| Two lists, or two tuples | They are of one length and each position is equal |
+| Two concrete structs using core equality | They are of one struct with the same generic arguments and each field is equivalent by `<=>`, or equal by `==` when core uses structural equality |
+| Two values typed as one abstract struct with no program-declared `compare_` for it | They hold one concrete struct with the same generic arguments, and core's `compare_` gives `equivalent` for them (OPS-14) |
+| Two lists, or two tuples | They are of one length and each position is equal: by `<=>` where the type of each position has a value `compare_`, by `==` otherwise (OPS-14) |
 | Two dictionaries | They have the same keys and each value is equal |
 | Two sets | They have the same members |
 | Two `result<T, error>` | Their tags are equal, and then their payloads; neither is raised |
 | Two values of any other one type: an enum's, a `timezone`, a `zoned_time`, a `T?` and null | They compare as `==` compares two values of one type |
-| Any pair with a program-declared direct `eq_` or value `compare_` | As that candidate says, or where `compare_` gives `CmpResult.equivalent` (OPS-12) |
+| Any pair with a program-declared value `compare_` | It gives `CmpResult.equivalent` (OPS-12) |
 
 With a tolerance, two finite numbers are equal where
 
@@ -2762,6 +2773,29 @@ infinity and signed-zero cases above hold first. Closeness is not
 transitive: it grants no order, no dictionary-key identity and no
 permission to an optimizer.
 
+Two lists, tuples, sets, dictionaries, concrete structs, `T?` or
+`result` values take a tolerance too, and give it to each pair of numbers
+in the same place, at any depth. All else stays exact: lengths, keys, the
+members of a set, nulls, which side of a `result` is held, and every part
+that is no number. Neither does a text or a date that stands alone take a
+tolerance (`operator.no_candidate`).
+
+Two values of a type whose `compare_` is the program's take none either, and
+as a part compare by that. Core sees this where it declares no `compare_`
+itself: for a `T?` or a `result`, and for a list, a tuple or a concrete
+struct with a part that has no `compare_`. Of any other list, tuple or
+dictionary it passes over the program's `compare_` and compares part by part.
+It does not reject two sets that stand alone, and compares them, as it does
+a set that is a part, by their `==`, the program's included. Two values
+of a `result` or a `T?` type that stand alone and whose `compare_` is the
+program's are read as what they hold, where that takes a tolerance. A failure
+is then raised, and a null fails with `value.null` (ERR-12, ERR-15).
+
+Rejected for now, alone and as an element, a position, a field, a
+dictionary's value or what a `T?` or a `result` holds: a concrete struct
+whose every field has a `compare_`, a value typed as an abstract struct, and
+an `any`. As a member of a set or a key they are compared by identity.
+
 Type Args:
     L: The left operand's type.
     R: The right operand's type.
@@ -2772,11 +2806,12 @@ Args:
 
 Options:
     - `abs`: an `f64`, the absolute tolerance of a comparison of two
-      numbers. 0.0 when none is given. Written `a =={abs: 0.01} b`, or
+      numbers, or of each pair of numbers in two values that hold them.
+      0.0 when none is given. Written `a =={abs: 0.01} b`, or
       `eq_{abs: 0.01}(a, b)`.
     - `rel`: an `f64`, the tolerance relative to the larger size of the
-      two numbers. 0.0 when none is given. Written `a =={rel: 1e-9} b`,
-      or `eq_{rel: 1e-9}(a, b)`.
+      two numbers, for the same operands. 0.0 when none is given. Written
+      `a =={rel: 1e-9} b`, or `eq_{rel: 1e-9}(a, b)`.
     - `utc`: a `bool` for two `zoned_datetime` values: true compares
       their instants alone. False when none is given. Written
       `a =={utc: true} b`, or `eq_(a, b, utc: true)`.
@@ -2802,10 +2837,12 @@ Ticks:
       result included.
 
 Validity:
-    - Each connection given to it is valid before the call is admitted;
-      one that is silent gives the value it holds.
-    - A struct, a tuple or a fixed-size list is given only where it is
-      all valid as well.
+    - An operand that cannot be null needs a valid connection. One taken
+      as a nullable type reads as null while its connection is not valid
+      (the language's FN-11).
+    - A silent valid connection gives the value it holds.
+    - A struct, a tuple or a fixed-size list that is valid is given only
+      where it is all valid as well.
 
 Examples:
     ~~~hgl
@@ -2826,6 +2863,8 @@ Examples:
     assert nan != nan
     assert 1.0 != 1.005 && 1.0 =={abs: 0.01} 1.005
     assert eq_{rel: 0.01}(1.0, 1.005)
+    assert [0.333, 0.667] =={abs: 0.01} [0.33, 0.67]
+    assert [0.333, 0.667] !={abs: 0.01} [0.33]
 
     assert "bid" == "bid" && true == true && 60s == 1m
     assert @2026-09-03T09:30Z == @2026-09-03T09:30Z
@@ -2840,6 +2879,9 @@ Examples:
     let odd = Point(x: nan, y: 0.0)
     assert odd != odd
     assert [1, 2] == [1, 2] && [1, 2] != [1, 2, 3]
+    let fixed: list<i64, 2> = [1, 2]
+    let growing: list<i64> = [1, 2]
+    assert fixed == growing
     assert (1, "a") == (1, "a")
     let book: dict<str, i64> = {"a": 1, "b": 2}
     let again: dict<str, i64> = {"b": 2, "a": 1}
@@ -2876,22 +2918,23 @@ Examples:
 
 Rules:
     OPS-1, OPS-2, OPS-12, NUM-2, NUM-4, NUM-5, NUM-7, NUM-8, NUM-11, EXPR-10,
-    EXPR-14, TYPE-2, TYPE-3, TYPE-17, ERR-15, FN-6, FN-11, FN-12, OPS-14
+    EXPR-14, TYPE-2, TYPE-3, TYPE-17, ERR-12, ERR-15, FN-6, FN-11, FN-12,
+    OPS-14, OPS-18
 */
 export operator eq_<L, R>(lhs: L, rhs: R) -> bool
 
 /**
 Whether two values differ: `a != b` is `ne_(a, b)`.
 
-Core's built-in equality covers two values of one type, or an `i64` and
-an `f64` in either order. A program may declare a direct candidate of
-`ne_` for any pair, or rely on OPS-12's default `!(a == b)`, which
-applies wherever a value candidate of `eq_` exists (including one
-derived from a value `compare_`); a temporal-only `eq_` or `compare_`
-gives no default. Any pair with neither a direct `ne_` candidate nor a
-value `eq_` candidate is rejected where it is written
-(`operator.no_candidate`). Core's default is the complement of `eq_`,
-with core's own options, `abs`, `rel` and `utc` (and no other): true
+Core's built-in equality covers two values of one type, an `i64` and an
+`f64` in either order, or two lists of one element type that has a
+`compare_` and of different sizes. A program declares a value candidate of
+`compare_` to have `==` and `!=` of any other pair, at least one of whose
+types is its own, and no candidate of `ne_` (OPS-12): `a != b` is
+`!(a == b)` wherever `==` has a value candidate. A temporal-only `compare_`
+gives neither. Any pair with no value `eq_` candidate is rejected where it
+is written (`operator.no_candidate`). Core's default is the complement of
+`eq_`, with core's own options, `abs`, `rel` and `utc` (and no other): true
 exactly where `eq_` is false. So a NaN is unequal to everything, itself
 included.
 
@@ -2904,7 +2947,8 @@ Args:
     rhs: The right operand.
 
 Options:
-    - `abs`, `rel`: the tolerances of two numbers, as for `eq_`. Written
+    - `abs`, `rel`: the tolerances of two numbers, or of the numbers in two
+      values that hold them, as for `eq_`. Written
       `a !={abs: 0.01} b`, or `ne_{abs: 0.01}(a, b)`.
     - `utc`: for two `zoned_datetime` values, as for `eq_`. Written
       `a !={utc: true} b`, or `ne_(a, b, utc: true)`.
@@ -2926,8 +2970,9 @@ Ticks:
     an equal result included.
 
 Validity:
-    As for `eq_`: each connection given to it is valid before the call is
-    admitted.
+    As for `eq_`: an operand that cannot be null needs a valid
+    connection, and one taken as a nullable type reads as null while its
+    connection is not valid (the language's FN-11).
 
 Examples:
     ~~~hgl
@@ -2937,9 +2982,14 @@ Examples:
     let nan: f64 = 0.0 /{zero: .nan} 0.0
     assert nan != nan
     assert 1.0 != 1.005 && !(1.0 !={abs: 0.01} 1.005)
+    assert [1.0, 2.0] !={abs: 0.01} [1.005, 2.5]
     let london = @2026-09-03T09:30+01:00[Europe/London]
     let utc = @2026-09-03T08:30+00:00[UTC]
     assert london != utc && !(london !={utc: true} utc)
+    let fixed: list<i64, 2> = [1, 2]
+    let longer: list<i64, 3> = [1, 2, 3]
+    let growing: list<i64> = [1, 2]
+    assert fixed != longer && !(fixed != growing)
     assert eval differ(left: [1, _, 5], right: [1, 3, _]) == [false, true, true]
     ~~~
 
@@ -2950,26 +3000,30 @@ Examples:
     ~~~
 
 Rules:
-    OPS-2, OPS-12, NUM-4, NUM-5, NUM-6, NUM-11, EXPR-14, TYPE-2, FN-6, FN-11
+    OPS-2, OPS-12, OPS-14, OPS-18, NUM-4, NUM-5, NUM-6, NUM-11, EXPR-14,
+    TYPE-2, FN-6, FN-11
 */
 export operator ne_<L, R>(lhs: L, rhs: R) -> bool
 
 /**
 Whether the left operand is below the right: `a < b` is `lt_(a, b)`.
 
-Core's built-in ordering covers two values of one ordered scalar or
-`tenor` type, an `i64` with an `f64` in either order, and two values
-typed as one abstract struct (OPS-14). A program may declare a direct
-candidate of `<`, `<=`, `>` or `>=` for any pair, or declare a value
-candidate of `compare_` (same-type or mixed-type) so OPS-12's defaults
-supply all four; a temporal-only `compare_` gives no default. Any pair
-with neither a built-in candidate, a direct program candidate, nor a
-value `compare_` candidate is rejected where it is written
-(`operator.no_candidate`): core declares no order of its own for the
-zoned types, collections, or concrete structs. Under OPS-12's defaults,
-each of `<`, `<=`, `>` and `>=` gives `true` for the outcomes of `compare_`
-that `compare_`'s table shows, so a NaN, two tenors that are not
-ordered, or any other `unordered` outcome makes all four false.
+Core's built-in ordering covers two values of one ordered scalar or `tenor`
+type, an `i64` with an `f64` in either order, two values typed as one
+abstract struct, and two lists, tuples, sets, dictionaries or concrete
+structs as the table says (OPS-14). A program declares a value candidate
+of `compare_` (same-type or mixed-type), at least one of the two types
+being its own, to have `<`, `<=`,
+`>` and `>=`, and no candidate of the four themselves (OPS-12); a
+temporal-only `compare_` gives no default. A `compare_` can say that its
+type has no order. Proposed (GEN-45 and GEN-46): it says so with
+`{ordered: false}`, and the four reject with `operator.unordered`. Any pair
+with no value `compare_` candidate is rejected where it is written
+(`operator.no_candidate`). The zoned types have no order, and nor has a
+list, a tuple or a concrete struct with a part whose type has none. Under
+OPS-12's defaults, each of `<`, `<=`, `>` and `>=` gives `true` for the
+outcomes of `compare_` that `compare_`'s table shows, so a NaN, two tenors
+that are not ordered, or any other `unordered` outcome makes all four false.
 `a < b < c` is no range test: it compares the `bool` of `a < b` with `c`.
 
 | Operands | Order |
@@ -2978,8 +3032,11 @@ ordered, or any other `unordered` outcome makes all four false.
 | Two of one type among `date`, `time`, `datetime`, `civil_datetime` and `duration`, two `str`, or two `bool` | Their type's order |
 | Two `bytes` | Lexicographically by unsigned octets |
 | Two `tenor` | Count by count: one is below another of its form where no count of it is greater and one is less. Two of different forms, or where one count is less and another greater, are unordered |
-| Two values typed as one abstract struct with no program-declared `lt_` or `compare_` for it | Where core's `compare_(lhs, rhs)` is `CmpResult.less`: they hold one concrete struct with the same generic arguments, and its first field that is not `equivalent` is below (OPS-14) |
-| Any pair with a program-declared direct `lt_` or value `compare_` | As the direct candidate says, or where `compare_(lhs, rhs)` is `CmpResult.less` (OPS-12) |
+| Two values typed as one abstract struct with no program-declared `compare_` for it | Where core's `compare_(lhs, rhs)` is `CmpResult.less`: they hold one concrete struct with the same generic arguments, and its first field that is not `equivalent` is below (OPS-14) |
+| Two lists of one element type that has an order, whatever the size of each | The shorter is below the longer, whatever they hold. Of one length, the first position that is not `equivalent` decides |
+| Two tuples of one type, or two values of one concrete struct with no declared `compare_`, each part's type with an order | The first position, or field, that is not `equivalent` decides, a parent's fields first |
+| Two sets of one type, or two dictionaries of one type whose values have `==` | The one of fewer members or entries is below. Of two of one size neither is below the other: they are `equivalent` where they are equal, so `<=` and `>=` are true, and `unordered` where they are not. A subset is not looked for |
+| Any pair with a program-declared value `compare_` that does not say its type has no order | Where `compare_(lhs, rhs)` is `CmpResult.less` (OPS-12) |
 
 Type Args:
     L: The left operand's type.
@@ -2990,9 +3047,8 @@ Args:
     rhs: The right operand.
 
 Returns:
-    True where `lhs` is below `rhs`: under core's default, where
-    `compare_(lhs, rhs)` is `CmpResult.less`; a direct candidate gives its
-    own result.
+    True where `lhs` is below `rhs`: where `compare_(lhs, rhs)` is
+    `CmpResult.less`.
 
 Ticks:
     - With values, the call is evaluated directly, with no timing of its
@@ -3024,6 +3080,27 @@ Examples:
     assert eval below(left: [1, _, 5], right: [2, _, _]) == [true, _, false]
     ~~~
 
+    ~~~hgl
+    struct Point {
+        x: i64
+        y: i64
+    }
+
+    let short: list<i64, 1> = [9]
+    let long: list<i64, 2> = [1, 1]
+    let few: set<i64> = {9,}
+    let low: set<i64> = {1, 2}
+    let high: set<i64> = {2, 3}
+    let small: dict<str, i64> = {"a": 9}
+    let left: dict<str, i64> = {"a": 1, "b": 2}
+    let right: dict<str, i64> = {"a": 1, "b": 3}
+    assert short < long
+    assert Point(x: 1, y: 5) < Point(x: 2, y: 0)
+    assert (1, "b") < (1, "c")
+    assert few < low && !(low < high) && !(high < low)
+    assert small < left && !(left < right) && !(left < left)
+    ~~~
+
 Rules:
     OPS-1, OPS-2, OPS-12, OPS-14, NUM-2, NUM-5, NUM-6, TEN-3, EXPR-1, TYPE-1, TYPE-2, FN-6, FN-11
 */
@@ -3034,17 +3111,19 @@ Whether the left operand is below or equal to the right: `a <= b` is
 `le_(a, b)`.
 
 Core's built-in ordering covers two values of one ordered type (`i64`,
-`f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
-`civil_datetime`, `duration` or `tenor`), an `i64` and an `f64` in
-either order, and two values typed as one abstract struct (OPS-14),
-ordered as `lt_`'s table says; tenors and abstract structs are only
-partly ordered. A program may declare a direct candidate of `le_` for any pair,
-or a value candidate of `compare_` (same-type or mixed-type) so OPS-12's
-default applies; a temporal-only `compare_` gives no default. Any pair
-with none of these is rejected where it is written
-(`operator.no_candidate`). Core's default is true for the outcomes `less`
-and `equivalent`, so a NaN or any other `unordered` outcome makes it
-false, and `a <= b` is not `!(a > b)` where the two are unordered.
+`f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`, `civil_datetime`,
+`duration` or `tenor`), an `i64` and an `f64` in either order, two values
+typed as one abstract struct, and two lists, tuples, sets, dictionaries or
+concrete structs (OPS-14), ordered as `lt_`'s table says; tenors, abstract
+structs and these collections and structs are only partly ordered. A program
+declares a value candidate of `compare_` (same-type or mixed-type), at least
+one of the two types being its own, to have `<=`, and no candidate of `le_`
+(OPS-12); a temporal-only `compare_` gives no default. Any pair with no
+value `compare_` is rejected where it is written (`operator.no_candidate`),
+and a type with no order rejects with `operator.unordered` (proposed).
+Core's default is true for the outcomes `less` and `equivalent`, so a NaN or any other
+`unordered` outcome makes it false, and `a <= b` is not `!(a > b)` where the
+two are unordered.
 
 Type Args:
     L: The left operand's type.
@@ -3055,9 +3134,8 @@ Args:
     rhs: The right operand.
 
 Returns:
-    True where `lhs` is below or equal to `rhs`: under core's default,
-    where `compare_(lhs, rhs)` is `CmpResult.less` or
-    `CmpResult.equivalent`; a direct candidate gives its own result.
+    True where `lhs` is below or equal to `rhs`: where
+    `compare_(lhs, rhs)` is `CmpResult.less` or `CmpResult.equivalent`.
 
 Ticks:
     As for `lt_`: lifted where a graph gives it a connection, the result
@@ -3084,6 +3162,21 @@ Examples:
     assert eval at_most(left: [2, 3], right: [2, _]) == [true, false]
     ~~~
 
+    ~~~hgl
+    let short: list<i64, 1> = [9]
+    let long: list<i64, 2> = [1, 1]
+    let few: set<i64> = {9,}
+    let low: set<i64> = {1, 2}
+    let high: set<i64> = {2, 3}
+    let small: dict<str, i64> = {"a": 9}
+    let left: dict<str, i64> = {"a": 1, "b": 2}
+    let right: dict<str, i64> = {"a": 1, "b": 3}
+    assert short <= long && short <= short
+    assert (1, "b") <= (1, "b")
+    assert few <= low && low <= low && !(low <= high)
+    assert small <= left && left <= left && !(left <= right)
+    ~~~
+
 Rules:
     OPS-1, OPS-2, OPS-12, OPS-14, NUM-2, NUM-5, NUM-6, TEN-3, TYPE-1, FN-6, FN-11
 */
@@ -3093,16 +3186,18 @@ export operator le_<L, R>(lhs: L, rhs: R) -> bool
 Whether the left operand is above the right: `a > b` is `gt_(a, b)`.
 
 Core's built-in ordering covers two values of one ordered type (`i64`,
-`f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
-`civil_datetime`, `duration` or `tenor`), an `i64` and an `f64` in
-either order, and two values typed as one abstract struct (OPS-14),
-ordered as `lt_`'s table says; tenors and abstract structs are only
-partly ordered. A program may declare a direct candidate of `gt_` for any pair,
-or a value candidate of `compare_` (same-type or mixed-type) so OPS-12's
-default applies; a temporal-only `compare_` gives no default. Any pair
-with none of these is rejected where it is written
-(`operator.no_candidate`). Core's default is true for the outcome
-`greater`, so a NaN or any other `unordered` outcome makes it false.
+`f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`, `civil_datetime`,
+`duration` or `tenor`), an `i64` and an `f64` in either order, two values
+typed as one abstract struct, and two lists, tuples, sets, dictionaries or
+concrete structs (OPS-14), ordered as `lt_`'s table says; tenors, abstract
+structs and these collections and structs are only partly ordered. A program
+declares a value candidate of `compare_` (same-type or mixed-type), at least
+one of the two types being its own, to have `>`, and no candidate of `gt_`
+(OPS-12); a temporal-only `compare_` gives no default. Any pair with no
+value `compare_` is rejected where it is written (`operator.no_candidate`),
+and a type with no order rejects with `operator.unordered` (proposed).
+Core's default is true for the outcome `greater`, so a NaN or any other `unordered` outcome
+makes it false.
 
 Type Args:
     L: The left operand's type.
@@ -3113,9 +3208,8 @@ Args:
     rhs: The right operand.
 
 Returns:
-    True where `lhs` is above `rhs`: under core's default, where
-    `compare_(lhs, rhs)` is `CmpResult.greater`; a direct candidate gives
-    its own result.
+    True where `lhs` is above `rhs`: where `compare_(lhs, rhs)` is
+    `CmpResult.greater`.
 
 Ticks:
     As for `lt_`: lifted where a graph gives it a connection, the result
@@ -3141,6 +3235,21 @@ Examples:
     assert eval above(left: [3.0, 1.0], right: [2.0, _]) == [true, false]
     ~~~
 
+    ~~~hgl
+    let short: list<i64, 1> = [9]
+    let long: list<i64, 2> = [1, 1]
+    let few: set<i64> = {9,}
+    let low: set<i64> = {1, 2}
+    let high: set<i64> = {2, 3}
+    let small: dict<str, i64> = {"a": 9}
+    let left: dict<str, i64> = {"a": 1, "b": 2}
+    let right: dict<str, i64> = {"a": 1, "b": 3}
+    assert long > short
+    assert (1, "c") > (1, "b")
+    assert low > few && !(low > high) && !(high > low)
+    assert left > small && !(left > right) && !(left > left)
+    ~~~
+
 Rules:
     OPS-1, OPS-2, OPS-12, OPS-14, NUM-2, NUM-5, NUM-6, TEN-3, TYPE-1, FN-6, FN-11
 */
@@ -3151,18 +3260,19 @@ Whether the left operand is above or equal to the right: `a >= b` is
 `ge_(a, b)`.
 
 Core's built-in ordering covers two values of one ordered type (`i64`,
-`f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
-`civil_datetime`, `duration` or `tenor`), an `i64` and an `f64` in
-either order, and two values typed as one abstract struct (OPS-14),
-ordered as `lt_`'s table says; tenors and abstract structs are only
-partly ordered. A program may declare a direct candidate of `ge_` for any pair,
-or a value candidate of `compare_` (same-type or mixed-type) so OPS-12's
-default applies; a temporal-only `compare_` gives no default. Any pair
-with none of these is rejected where it is written
-(`operator.no_candidate`). Core's default is true for the outcomes
-`greater` and `equivalent`, so a NaN or any other `unordered` outcome
-makes it false, and `a >= b` is not `!(a < b)` where the two are
-unordered.
+`f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`, `civil_datetime`,
+`duration` or `tenor`), an `i64` and an `f64` in either order, two values
+typed as one abstract struct, and two lists, tuples, sets, dictionaries or
+concrete structs (OPS-14), ordered as `lt_`'s table says; tenors, abstract
+structs and these collections and structs are only partly ordered. A program
+declares a value candidate of `compare_` (same-type or mixed-type), at least
+one of the two types being its own, to have `>=`, and no candidate of `ge_`
+(OPS-12); a temporal-only `compare_` gives no default. Any pair with no
+value `compare_` is rejected where it is written (`operator.no_candidate`),
+and a type with no order rejects with `operator.unordered` (proposed).
+Core's default is true for the outcomes `greater` and `equivalent`, so a NaN or any other
+`unordered` outcome makes it false, and `a >= b` is not `!(a < b)` where the
+two are unordered.
 
 Type Args:
     L: The left operand's type.
@@ -3173,9 +3283,9 @@ Args:
     rhs: The right operand.
 
 Returns:
-    True where `lhs` is above or equal to `rhs`: under core's default,
-    where `compare_(lhs, rhs)` is `CmpResult.greater` or
-    `CmpResult.equivalent`; a direct candidate gives its own result.
+    True where `lhs` is above or equal to `rhs`: where
+    `compare_(lhs, rhs)` is `CmpResult.greater` or
+    `CmpResult.equivalent`.
 
 Ticks:
     As for `lt_`: lifted where a graph gives it a connection, the result
@@ -3201,6 +3311,21 @@ Examples:
     assert eval at_least(left: [2, 1], right: [2, _]) == [true, false]
     ~~~
 
+    ~~~hgl
+    let short: list<i64, 1> = [9]
+    let long: list<i64, 2> = [1, 1]
+    let few: set<i64> = {9,}
+    let low: set<i64> = {1, 2}
+    let high: set<i64> = {2, 3}
+    let small: dict<str, i64> = {"a": 9}
+    let left: dict<str, i64> = {"a": 1, "b": 2}
+    let right: dict<str, i64> = {"a": 1, "b": 3}
+    assert long >= short && short >= short
+    assert (1, "b") >= (1, "b")
+    assert low >= few && low >= low && !(low >= high)
+    assert left >= small && left >= left && !(left >= right)
+    ~~~
+
 Rules:
     OPS-1, OPS-2, OPS-12, OPS-14, NUM-2, NUM-5, NUM-6, TEN-3, TYPE-1, FN-6, FN-11
 */
@@ -3214,14 +3339,15 @@ Core's built-in candidates compare two values of one ordered type
 (`i64`, `f64`, `str`, `bytes`, `bool`, `date`, `time`, `datetime`,
 `civil_datetime`, `duration` or `tenor`) or an `i64` and an `f64` in
 either order, ordered as `lt_`'s table says; tenors are only partly
-ordered. A program may declare `compare_` for other types or mixed-type
-pairs; any pair with no candidate is rejected where it is written
-(`operator.no_candidate`). Of core's
-own candidates, a NaN on either side gives `unordered`, and so do two
-tenors that are not ordered and two values typed as one abstract struct
-as the next paragraph says; a candidate a program declares may give
-`unordered` too. `0.0` and `-0.0` are `equivalent`. The outcome is an
-enum, not a `bool` or a number: it is compared with a member,
+ordered. A program declares `compare_` for two types, the same or
+different, of which at least one is its own: its `Account` with an `i64`,
+and not an `i64` with a `str`. Any pair with no candidate is rejected where
+it is written (`operator.no_candidate`). Of core's own candidates, a NaN on
+either side gives `unordered`, and so do two tenors that are not ordered, and two zoned
+datetimes, two values typed as one abstract struct, two concrete structs and
+two collections as the next paragraphs say; a candidate a program declares
+may give `unordered` too. `0.0` and `-0.0` are `equivalent`. The outcome is
+an enum, not a `bool` or a number: it is compared with a member,
 `(a <=> b) == .less`, and is no condition of an `if`. A tolerance does
 not configure it.
 
@@ -3231,15 +3357,39 @@ structs, or one generic struct with different arguments, are
 `unordered`. Two that hold one concrete struct compare field by field,
 a parent's fields first, and give the first outcome that is not
 `equivalent`. Each field compares by its own `<=>`, whatever `compare_`
-or `eq_` the struct itself declares. A field whose type has no value
+the struct itself declares. A field whose type has no value
 candidate of `compare_` counts by its `==`: `equivalent` where the two
 are equal, `unordered` where not. Two values typed as one concrete
 struct do not take this candidate. A more specific candidate a program
 declares for the parent is selected in its place.
 
-Under OPS-12, declaring a value candidate of `compare_` alone gives all
-six Boolean comparisons (a temporal-only candidate gives no defaults);
-core's default candidates are true for the outcomes this table shows:
+Core compares two collections of one type too, two values of one concrete
+struct, and two lists of one element type whatever the size of each:
+
+| Operands | Need | Outcome |
+| --- | --- | --- |
+| Two lists of one element type | A value `compare_` of the element type | `less` or `greater` where `lhs` is the shorter or the longer. Of one length, the outcome of the first position that is not `equivalent`; `equivalent` where every position is, and for two empty lists |
+| Two tuples of one type | A value `compare_` of each position's type | As two lists of one length |
+| Two values of one concrete struct with no declared `compare_` | A value `compare_` of each field's type | As two lists of one length, a parent's fields first |
+| Two sets of one type | Nothing | `less` or `greater` where `lhs` has the fewer or the more members. Of one size, `equivalent` where they have the same members, and `unordered` otherwise |
+| Two dictionaries of one type | A value `eq_` of the value type | `less` or `greater` where `lhs` has the fewer or the more entries. Of one size, `equivalent` where they have the same keys and each value is `==`, and `unordered` otherwise |
+
+A list is not ordered as text is: `[2] < [1, 1]`. A NaN in a list of
+another length is not reached. A list, a tuple or a concrete struct with a
+part that has no value `compare_`, a `T?` among them, has `==` and neither
+`<=>` nor an order. One with a part whose `compare_` says that its type has
+no order has `==` and `<=>`, and no `<`.
+
+Two zoned datetimes are `equivalent` where `==` with no option is true and
+`unordered` where it is not, and have no order (OPS-2).
+
+`compare_` is the one comparison a program declares (OPS-12). A value
+candidate gives all six Boolean comparisons, of which only core declares
+candidates; a temporal-only one gives none. A candidate can say in its
+declaration that its type has no order (the language's GEN-44): the type
+then has `==` and `!=`, and `<`, `<=`, `>` and `>=` are rejected.
+Proposed (GEN-45): write `compare_{ordered: false}` in that declaration.
+The six comparisons, where available, are true for the outcomes in this table:
 
 | Expression | True for |
 | --- | --- |
@@ -3258,10 +3408,17 @@ Args:
     lhs: The left operand.
     rhs: The right operand.
 
+Options:
+    - `utc` (proposed): a `bool` for two `zoned_datetime` values, false by
+      default. With `a <=>{utc: true} b` or `compare_(a, b, utc: true)`,
+      only the instants decide equivalence.
+
 Returns:
     `CmpResult.less`, `CmpResult.equivalent` or `CmpResult.greater` as
     `lhs` is below, equal to or above `rhs`, and `CmpResult.unordered`
-    where they have no order.
+    where these two values are none of the three. A concrete struct with
+    a field type that has no order can still give `less` or `greater`
+    when an earlier field decides the outcome (OPS-14).
 
 Ticks:
     As for `lt_`: lifted where a graph gives it a connection, the result
@@ -3269,11 +3426,17 @@ Ticks:
     an equal result included.
 
 Validity:
-    As for `lt_`: each connection given to it is valid before the call is
-    admitted.
+    As for `lt_`, each connection given to an operand is valid before the
+    call is admitted. One given to `utc` (proposed) need not be: it is false
+    until it is valid.
 
 Examples:
     ~~~hgl
+    struct Point {
+        x: i64
+        y: i64
+    }
+
     fn order(left: f64, right: f64) -> CmpResult => left <=> right
 
     assert (1 <=> 2) == .less
@@ -3290,6 +3453,25 @@ Examples:
     assert (high <=> low) == .greater
     assert (1M <=> 2M1D) == .less
     assert (1M <=> 1B) == .unordered
+
+    assert ([2] <=> [1, 1]) == .less
+    let bids: list<i64> = [1, 3]
+    let asks: list<i64> = [2, 0]
+    assert (bids <=> asks) == .less
+    let odd: list<f64> = [1.0, nan]
+    assert (odd <=> odd) == .unordered
+    assert (Point(x: 1, y: 5) <=> Point(x: 2, y: 0)) == .less
+    assert ((1, "b") <=> (1, "c")) == .less
+    let one: set<i64> = {9,}
+    let first: set<i64> = {1, 2}
+    let second: set<i64> = {2, 3}
+    assert (one <=> first) == .less
+    assert (first <=> second) == .unordered
+    let left: dict<str, i64> = {"a": 1}
+    let right: dict<str, i64> = {"a": 2}
+    assert (left <=> left) == .equivalent
+    assert (left <=> right) == .unordered
+
     assert eval order(left: [1.0, 3.0], right: [2.0, _]) == [CmpResult.less, .greater]
     ~~~
 
@@ -3310,6 +3492,10 @@ Examples:
     let low = Fixed(rate: 1.0)
     let london = Timed(rank: 1, at: @2026-09-03T09:30+01:00[Europe/London])
     let utc = Timed(rank: 1, at: @2026-09-03T08:30+00:00[UTC])
+    assert (london.at <=> utc.at) == .unordered
+    assert (london.at <=>{utc: true} utc.at) == .equivalent
+    assert (london <=> utc) == .unordered
+    assert (low <=> Fixed(rate: 2.0)) == .less
     assert leg_order(low, Fixed(rate: 2.0)) == .less
     assert leg_order(low, london) == .unordered
     assert leg_order(london, london) == .equivalent
@@ -3319,7 +3505,7 @@ Examples:
 
 Rules:
     OPS-1, OPS-2, OPS-3, OPS-12, OPS-14, NUM-5, NUM-6, NUM-7, TEN-3, EXPR-11, TYPE-1, TYPE-3,
-    GEN-3, FN-6, FN-11
+    GEN-3, GEN-44, GEN-45, FN-6, FN-11
 */
 export operator compare_<L, R>(lhs: L, rhs: R) -> CmpResult
 
@@ -3334,27 +3520,33 @@ value itself and an error that escapes where it fails. A `result` takes
 its form from its place: where an `i64` is expected, `convert<i64>(text)`
 gives the value or raises its error, and where an `i64?` is, null for a
 failure. The table lists core's conversions. A program can declare
-other candidates. A call with no matching candidate rejects.
+candidates for types it owns. A call with no matching candidate rejects.
 
 | From | To |
 | --- | --- |
-| `i64` | `f64`, `bool`, `str`, `bytes`, an enum |
+| `i64` | `f64`, `bool`, `str`, `bytes`, an enum. Proposed (OPS-19): `datetime` |
 | An enum | `i64`, `str` |
 | `f64` | `i64`, `bool`, `str` |
 | `bool` | `i64`, `f64`, `str` |
-| `str` | `i64`, `f64`, `bool`, `bytes` |
+| `str` | `i64`, `f64`, `bool`, `bytes`, `date`, `datetime`, `civil_datetime`, `duration` |
 | `bytes` | `str`, `i64` |
-| `date` | `datetime` |
-| `datetime` | `date` |
+| `date` | `datetime`, `str` |
+| `datetime` | `date`, `str` |
+| `civil_datetime` | `date`, `str` |
+| `zoned_datetime` | `date`, `civil_datetime` |
+| `time`, `duration` | `str` |
 | `tenor` | `str` |
 | `requestor_id`, `request_id` | `str` |
 | `Type` | `str` |
-| A list, a set, a dictionary, a tuple, a struct | `str` |
+| A list, a set, a dictionary, a tuple | `str` |
+| A struct | `str`, which core does not declare yet (hgl-compiler#751) |
 | A list, set, dictionary or nonempty tuple delta | `str` |
+| `delta<T?>` where `delta<T>` has text as a part of a collection, or `delta<atomic<T?>>` where `T` has it (FMT-5) | `str` |
 | A nullable whose payload's type has `str` | `str` |
 | `error` | `str` |
 | A `result` whose value and error types have text | `str` |
 | `list<A>`, of a struct `A` that inherits from the abstract struct `B` | `list<B>` |
+| A connection of `A`, or of `atomic<A>` | `rolling_window<A, Max, Min>` |
 
 A conversion can fail where its value has no `T`: an `f64` that is a
 NaN, an infinity, or outside `i64` once rounded; a text that is not what
@@ -3364,6 +3556,8 @@ than 8 octets, or 8 unsigned octets holding more than an `i64` does; an
 `i64` converted to `bytes` with a `size` outside 1 to 8, a number too
 large for `size`, or one below zero without `signed`. Proposed (OPS-7):
 an integer that is no member's number fails its conversion to an enum.
+Proposed (OPS-19): an `i64` fails its conversion to a `datetime` outside
+the years 1 to 9999, or with a `unit` that is not above zero.
 
 `bytes` to `i64` reads raw octets, not decimal digits:
 `convert<i64>(convert<bytes>("42"), invalid: .fail)` is `13362`, not
@@ -3399,6 +3593,11 @@ Options:
       and never a connection. It has no default, so `convert<bytes>(258)`
       rejects with `operator.no_candidate`. Written
       `convert<bytes>{size: 4}(258)`.
+    - `unit`: proposed: a `duration` above zero, what an `i64` counts on
+      its way to a `datetime`. Configuration parameter (FN-18): written in
+      braces only and never a connection. It has no default, so
+      `convert<datetime>(count)` rejects with `operator.no_candidate`.
+      Written `convert<datetime>{unit: 1ms}(count)`.
     - `order`: a `ByteOrder`, which octet comes first for `i64` to
       `bytes` and `bytes` to `i64`: `.big` (most significant first) when
       none is given, or `.little` (least significant first).
@@ -3443,21 +3642,35 @@ Returns:
     | `bytes` to `i64` | The number its octets hold, 1 to 8 of them, the highest first unless `order: .little`, and in two's complement where `signed: true` |
     | `date` to `datetime` | The start of that date, in UTC |
     | `datetime` to `date` | The date of the instant, in UTC |
+    | `civil_datetime` or `zoned_datetime` to `date` | The date on its own clock |
+    | `zoned_datetime` to `civil_datetime` | The date and time on its own clock |
+    | `date`, `time`, `datetime`, `civil_datetime` or `duration` to `str` | Its text as `format` writes it: `2026-11-22`, `09:30:00`, `2026-11-22T09:30:00Z`, `2026-11-22T09:30:00`, `1h30m` |
+    | `str` to `date` | The date literal the text writes, without its `@`: `"2026-11-22"` |
+    | `str` to `datetime` | The instant of a date and time with an offset, `"2026-11-22T09:30Z"`, `"2026-11-22T09:30:00.25+01:00"`. Text with no offset names no instant and fails |
+    | `str` to `civil_datetime` | The date and time of text with no offset, `"2026-11-22T09:30"`. Text with an offset fails |
+    | `str` to `duration` | The duration literal the text writes, after one optional `-`: `"1h30m"`, `"-1.5s"` |
+    | `i64` to `datetime` | Proposed: the instant so many of `unit` after the start of 1970 in UTC. One outside the years 1 to 9999 fails |
     | `tenor` to `str` | Its text, in its largest units, a unit whose count is zero not written, and `-` before the units of a count below zero: `1Y6M`, `2W`, `0D`, `1M-1D` |
     | `requestor_id` or `request_id` to `str` | The implementation's text. Two ids of one type give equal text exactly when they are equal |
-    | `Type` to `str` | Its canonical diagnostic spelling: `list<i64, 2>`, `dict<str, f64>`, `i64?`, a struct by its name (TYPE-18, FMT-5) |
-    | A list, a set, a dictionary, a tuple or a struct to `str` | The value as a program writes it, a `str` among its parts in quotes: `[1, 2]`, `{1, 2}`, `{"a": 1}`, `(1, "a")`, `Point(x: 1.0, y: 2.0)` |
+    | `Type` to `str` | Its canonical diagnostic spelling: `list<i64, 2>`, `dict<str, f64>`, `i64?`, a struct by its name with its arguments (`Timed<5m>`) (TYPE-18, FMT-5) |
+    | A list, a set, a dictionary or a tuple to `str` | The value as a program writes it, a `str` among its parts in quotes: `[1, 2]`, `{1, 2}`, `{"a": 1}`, `(1, "a")` |
+    | A struct to `str` | The same, `Point(x: 1.0, y: 2.0)`. Core does not declare this conversion yet (hgl-compiler#751): the call rejects unless the program declares a candidate |
     | A list, set or dictionary delta to `str` | Its TYPE-16 constructor, omitting empty or null properties (FMT-5) |
+    | `delta<T?>` to `str` where `delta<T>` has text as a part of a collection, or `delta<atomic<T?>>` to `str` where `T` has it | Its TYPE-16 constructor, with no argument for a published null and `value` for a published value (FMT-5) |
     | A nonempty tuple's delta to `str` | Its TYPE-16 constructor, omitting an all-null `updated` and an empty `removed` (FMT-5) |
     | A nullable to `str` | The payload's text, or `null` where the value has none |
     | `error` to `str` | Its constructor, a null `code` left out |
     | A result to `str` | As a program writes it, taken whole, each side as a part is: `ok(3)`, `err(error(message: "bad"))` |
     | `list<A>` to `list<B>` | The same elements |
+    | A connection to a `rolling_window` | The window of the values it publishes, oldest first |
 
     A number's text is all of the text: nothing stands before or after
     it, a space among them. The text a number converts to converts back
     to that number, a NaN to a NaN. What `convert<bytes>` gives converts
-    back to the same number under the same `order` and `signed`.
+    back to the same number under the same `order` and `signed`. The text
+    of a date or a time is all of the text too, and what a `date`, a
+    `datetime`, a `civil_datetime` or a `duration` converts to converts
+    back to the same value.
 
 Raises:
     - `convert.invalid`: under `invalid: .fail`, or where a `result`'s
@@ -3468,12 +3681,18 @@ Ticks:
     - With only ordinary values, the call is evaluated directly.
     - In a lifted call, a connection given to `value`, `rounding` or
       `nan` is an input. `size`, `order` and `signed` are configuration
-      parameters fixed before the run and never connections. A tick of
+      parameters fixed before the run and never connections. Proposed
+      (OPS-19): so is `unit`. A tick of
       any input gives a result when the call is admitted, an equal
       result included. Under `.error` an Err is a tick of ordinary data,
       and a later success ticks in its turn.
+    - A window ticks with each value that arrives, an equal one included,
+      and one of a duration also as a value leaves it.
 
 Validity:
+    A window is valid from its first value and all valid from its minimum.
+    It keeps what it holds where `value` loses its value.
+
     A silent input supplies its retained value. An invalid `rounding`
     or `nan` input supplies its default. The value follows the selected
     parameter's lifting rules (FN-11, FN-12).
@@ -3503,6 +3722,8 @@ Examples:
     assert convert<f64>(3) == 3.0
     assert convert<bool>(7) && !convert<bool>(0)
     assert convert<str>(-3) == "-3"
+    assert convert<str>(delta<i64?>()) == "delta<i64?>()"
+    assert convert<str>(delta<atomic<list<i64>?>>(value: [1, 2])) == "delta<atomic<list<i64>?>>(value: [1, 2])"
 
     assert convert<bytes>{size: 4, invalid: .fail}(258) == convert<bytes>("\u{0}\u{0}\u{1}\u{2}")
     assert convert<bytes>{size: 4, order: .little, invalid: .fail}(258) == convert<bytes>("\u{2}\u{1}\u{0}\u{0}")
@@ -3543,6 +3764,22 @@ Examples:
 
     assert convert<datetime>(@2026-03-01) == @2026-03-01T00:00:00Z
     assert convert<date>(@2026-03-01T23:59:59Z) == @2026-03-01
+    let london = @2026-09-03T00:30+01:00[Europe/London]
+    assert convert<date>(london) == @2026-09-03
+    assert convert<civil_datetime>(london) == @2026-09-03T00:30
+    assert convert<date>(@2026-09-03T09:30) == @2026-09-03
+
+    assert convert<str>(@2026-09-03) == "2026-09-03"
+    assert convert<str>(@09:30) == "09:30:00"
+    assert convert<str>(@2026-09-03T09:30+01:00) == "2026-09-03T08:30:00Z"
+    assert convert<str>(@2026-09-03T09:30) == "2026-09-03T09:30:00"
+    assert convert<str>(90m) == "1h30m"
+    assert convert<date>("2026-09-03", invalid: .fail) == @2026-09-03
+    assert is_err(convert<date>("2026-02-29"))
+    assert convert<datetime>("2026-09-03T09:30+01:00", invalid: .fail) == @2026-09-03T08:30Z
+    assert is_err(convert<datetime>("2026-09-03T09:30"))
+    assert convert<civil_datetime>("2026-09-03T09:30", invalid: .fail) == @2026-09-03T09:30
+    assert convert<duration>("1h30m", invalid: .fail) == 90m
     assert convert<str>(18M) == "1Y6M"
     assert convert<str>(1M - 1D) == "1M-1D"
 
@@ -3579,8 +3816,15 @@ Examples:
     assert raises("convert.invalid") { convert<Stream>(2, invalid: .fail) }
     ~~~
 
+    Proposed (OPS-19): an `i64` is a count of `unit` from 1970 in UTC.
+
+    ~~~hgl
+    assert convert<datetime>{unit: 1s, invalid: .fail}(1788427800) == @2026-09-03T09:30Z
+    assert is_err(convert<datetime>{unit: 1s}(1788427800000))
+    ~~~
+
 Rules:
-    OPS-4, OPS-6, OPS-7, OPS-8, NUM-10, TEN-9, CSVC-23, FMT-5, EXPR-5, EXPR-12, ERR-11,
+    OPS-4, OPS-6, OPS-7, OPS-8, OPS-17, OPS-19, NUM-10, TEN-9, CSVC-23, FMT-5, EXPR-5, EXPR-12, ERR-11,
     ERR-15, TYPE-3, TYPE-7, FN-6, FN-11, FN-12, FN-18, GEN-4, GEN-5
 */
 export operator convert<T, V, O>(value: V) -> O
@@ -3589,11 +3833,14 @@ export operator convert<T, V, O>(value: V) -> O
 /**
 Whether both of two bools are true: the operator that `a && b` selects.
 
-The operands are bools: a number or a text has no truth value, and
-`1 && true` is rejected where it is written. Written `a && b`, in value
-and runtime contexts the left operand is evaluated first and the right
-only where the left is true, so `items != [] && items[0] > 0` reads no
-element of an empty list. Called by name, `and_(a, b)` evaluates both
+Core's candidate takes two bools and no options: a number or a text has no
+truth value, and `1 && true` is rejected where it is written. Written
+`a && b`, in value and runtime contexts the left operand is evaluated first
+and the right only where the left is true, so `items != [] && items[0] > 0`
+reads no element of an empty list. A link with a configuration,
+`a &&{option: value} b`, takes two bools too, evaluates both and joins no
+chain. Only core can declare an option for it, and declares none, so no
+such link has a candidate. Called by name, `and_(a, b)` evaluates both
 arguments, once each, in written order, as any call does: it
 short-circuits nothing. Where a graph gives it connections, both are
 inputs and both must be valid. A chain of three or more joined by `&&`
@@ -3601,8 +3848,8 @@ alone without intervening parentheses is `all_`.
 
 Args:
     lhs: The left operand.
-    rhs: The right operand: under `&&`, evaluated only where `lhs` is
-        true.
+    rhs: The right operand: under `&&` without a configuration, evaluated
+        only where `lhs` is true.
 
 Returns:
     True where both are true.
@@ -3630,17 +3877,20 @@ Examples:
     ~~~
 
 Rules:
-    OPS-5, EXPR-2, EXPR-6, EXPR-13, FN-6, FN-11
+    OPS-5, EXPR-2, EXPR-6, EXPR-13, EXPR-20, FN-6, FN-11
 */
 export operator and_(lhs: bool, rhs: bool) -> bool
 
 /**
 Whether either of two bools is true: the operator that `a || b` selects.
 
-The operands are bools, as for `and_`. Written `a || b`, in value and
-runtime contexts the left operand is evaluated first and the right only
-where the left is false, so `items == [] || items[0] > 0` reads no
-element of an empty list. Called by name, `or_(a, b)` evaluates both
+Core's candidate takes two bools and no options, as for `and_`. Written
+`a || b`, in value and runtime contexts the left operand is evaluated first
+and the right only where the left is false, so `items == [] || items[0] > 0`
+reads no element of an empty list. A link with a configuration,
+`a ||{option: value} b`, takes two bools too, evaluates both and joins no
+chain. Only core can declare an option for it, and declares none, so no
+such link has a candidate. Called by name, `or_(a, b)` evaluates both
 arguments, once each, in written order, as any call does: it
 short-circuits nothing. Where a graph gives it connections, both are
 inputs and both must be valid. A chain of three or more joined by `||`
@@ -3648,8 +3898,8 @@ alone without intervening parentheses is `any_`.
 
 Args:
     lhs: The left operand.
-    rhs: The right operand: under `||`, evaluated only where `lhs` is
-        false.
+    rhs: The right operand: under `||` without a configuration, evaluated
+        only where `lhs` is false.
 
 Returns:
     True where either is true.
@@ -3677,7 +3927,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-5, EXPR-2, EXPR-6, EXPR-13, FN-6, FN-11
+    OPS-5, EXPR-2, EXPR-6, EXPR-13, EXPR-20, FN-6, FN-11
 */
 export operator or_(lhs: bool, rhs: bool) -> bool
 
@@ -3807,21 +4057,25 @@ export operator any_(values: ...bool) -> bool
 /**
 Read an element or entry by index or key: `x[k]` is `getitem_(x, k)`.
 
-Core's read contract covers lists, ordinary tuples, and dictionaries,
-alongside candidates a program declares for its own types. Of a list, a
-dictionary or an ordinary tuple, the brackets and the written
+Core's read contract covers lists, ordinary tuples, `str`, `bytes`,
+windows and dictionaries, alongside candidates a program declares for its
+own types. For each of core's types, the brackets and the written
 `getitem_(x, k)` bind core's candidate whatever a program declares
 (GEN-19d, condition 1), of an ordinary value, of a structural connection
-and of an atomic one. An assignment into a place, `x[k] = v`, calls
-`setitem_` rather than `getitem_`. In a hook, a child of a type with
-children (the language's TIME-9) such as `parts[i]` is an endpoint and
+and of an atomic one. Elements of `str`, `bytes` and windows are read-only.
+An admitted assignment into a place, `x[k] = v`, calls `setitem_`.
+In a hook, a child of a type with children (the language's TIME-9)
+such as `parts[i]` is an endpoint and
 makes no call (GEN-19c). `get` provides fallback and `result` dictionary
 reads.
 
 | Container | Key | Result |
 | --- | --- | --- |
 | `list<V>` or `list<V, N>` | `i64` | Element at `k`, counting from the end when below zero |
-| `tuple<...Ts>` | Constant `i64` | Element at position `k` |
+| `tuple<...Ts>` | Constant `i64` | Element at position `k`, counting from the end when below zero |
+| `str` | `i64` | One Unicode scalar value as a `str`, counting from the end when below zero |
+| `bytes` | `i64` | The octet as an `i64` from 0 to 255, counting from the end when below zero |
+| `rolling_window<V, ...>` | `i64` | As of the list of the values it holds, oldest first |
 | `dict<K, V>` | `K` | Stored `V` for `k`, raising `value.missing_key` when absent |
 | User type with `getitem_` | Candidate's key type | What the selected candidate returns |
 
@@ -3839,8 +4093,8 @@ Returns:
     `null` is returned when `V` is nullable.
 
 Raises:
-    - `value.index_out_of_range`: an index outside a list, at or past its
-      size or before `-n`.
+    - `value.index_out_of_range`: an index outside a list, a `str`, a
+      `bytes` or a window, at or past its size `n` or below `-n`.
     - `value.missing_key`: an absent key in an ordinary or atomic
       dictionary read.
 
@@ -3850,14 +4104,17 @@ Ticks:
       connection through the temporal candidate, or lifts the value
       candidate where the type declares none. Core's structural
       candidate selects the child connection without creating a node for
-      an in-bounds constant `list<V, N>`, non-negative constant
-      `list<V>`, or tuple index, and follows the selected child for a
+      an in-bounds constant `list<V, N>` or tuple index, one below zero
+      such as `pair[-1]` included, or a non-negative constant `list<V>`
+      index, and follows the selected child for a
       connection index or key, or a negative constant index on a growing
       `list<V>`. Changing the index from `0` to `-2` on a list of two
       keeps the same position and gives no tick of its own. Keeping
       `-1` as the list grows selects the new last position.
-    - An atomic projection lifts the value candidate and ticks when an
-      input ticks and is admitted.
+    - An atomic projection, including an element of a `str`, a `bytes`
+      or a window, lifts the value candidate. Each admitted tick of the
+      container or index gives a tick, even for an equal element.
+      An out-of-range read fails the node in that cycle.
 
 Validity:
     - A structural child connection is not valid where the key is not
@@ -3883,6 +4140,22 @@ Examples:
     }
 
     impl const fn getitem_(container: FlagBox, key: bool) -> bool => key
+
+    fn letter(word: str, i: i64) -> str => word[i]
+    fn kept(price: f64) -> rolling_window<f64, 3, 2> {
+        when { return price }
+    }
+    fn newest(price: f64) -> f64 => kept(price)[-1]
+
+    let row = [1, 2]
+    let book: dict<str, i64> = {"a": 1}
+    assert row[-1] == 2
+    assert (1, "a")[-1] == "a"
+    assert "n\u{e9}"[-1] == "\u{e9}"
+    assert convert<bytes>("PING")[0] == 80
+    assert book["a"] == 1
+    assert eval letter(word: ["ab", "cb", _], i: [-1, _, 0]) == ["b", "b", "c"]
+    assert eval newest(price: [1.0, 2.0, 2.0]) == [_, 2.0, 2.0]
 
     let box = FlagBox(flag: true)
     assert getitem_(box, true)
@@ -4189,15 +4462,13 @@ impl const fn negated_part<T>(value: T?) -> T?
 impl const fn eq_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: f64, rhs: i64) -> bool =>
     eq_{abs: abs, rel: rel}(rhs, lhs)
 
-# NUM-13: the sign is read from core's own `compare_` of numbers, not with `<`,
-# so no program candidate of `<` or `<=` redirects it (GEN-5).
+# NUM-13: the sign is read from core's own `compare_` of numbers.
 impl const fn abs(value: i64) -> i64 {
     if below_zero(value) { return -value }
     return value
 }
 # A zero is subtracted too, so `-0.0` gives `0.0`. A NaN is unordered. The
-# literal is an `i64`: core's `compare_` of an `f64` and an `i64` is concrete,
-# and that of two `f64` is generic, which a program's candidate outranks.
+# literal is an `i64`: core's `compare_` of an `f64` and an `i64` is concrete.
 impl const fn abs(value: f64) -> f64 {
     let sign = cmp_outcome_number(compare_(value, 0))
     if sign == cmp_outcome_number(CmpResult.less)
@@ -4216,13 +4487,10 @@ impl const fn abs(value: duration) -> duration {
 impl const fn sqrt(value: i64) -> f64 => sqrt(convert<f64>(value))
 
 # OPS-12: `<=>` gives a type its order and its equality. Each Boolean
-# comparison of two types that have `<=>` reads its outcome, unless a more
-# specific candidate is declared. The same-type candidate lets a contextual
+# comparison of two types that have `<=>` reads its outcome, unless core has a
+# more specific candidate. The same-type candidate lets a contextual
 # literal (such as `.member` or `[]`) take its type from the other operand.
-# Each body reads the `CmpResult` member through core's unexported native
-# `cmp_outcome_number` and compares `i64` values with core's concrete `eq_`
-# and `or_`, so no program candidate on `CmpResult` can intercept a default
-# or make `switch` labels collide under CTRL-6.
+# Each body reads the `CmpResult` member's number and compares the integers.
 impl const fn eq_<T>(lhs: T, rhs: T) -> bool
     requires compare_(T, T) -> CmpResult =>
     cmp_outcome_number(compare_(lhs, rhs)) == cmp_outcome_number(CmpResult.equivalent)
@@ -4284,6 +4552,16 @@ impl const fn ne_{abs: f64 = 0.0, rel: f64 = 0.0}(lhs: f64, rhs: i64) -> bool =>
 impl const fn ne_(lhs: zoned_datetime, rhs: zoned_datetime, utc: bool = false) -> bool =>
     !eq_(lhs, rhs, utc: utc)
 
+# OPS-2: use the same instant and zone test as equality in both modes.
+impl const fn compare_{ordered: false}(
+    lhs: zoned_datetime,
+    rhs: zoned_datetime,
+    utc: bool = false,
+) -> CmpResult {
+    if eq_(lhs, rhs, utc: utc) { return .equivalent }
+    return .unordered
+}
+
 # OPS-9: the required option keeps these candidates out of unconfigured calls.
 # The requirements name value operations; a runtime body calls those candidates.
 # Each operand and the result binds its own type, and the three must be equal.
@@ -4294,10 +4572,10 @@ impl const fn ne_(lhs: zoned_datetime, rhs: zoned_datetime, utc: bool = false) -
 # condition (hgl-compiler#2157).
 #
 # A literal takes its type from the other operand only through one `T`, as in
-# `price +{invalid: .identity} 1` and `prices +{invalid: .identity} [1]`, where
-# `prices` may be a list or a set. So the types `literal_operand` names have a
-# candidate with one, and so has an `atomic` of one. None is a type another
-# widens to.
+# `price +{invalid: .identity} 1`, `prices +{invalid: .identity} [1]` for a list
+# and `marks +{invalid: .identity} {1,}` for a set. So the types
+# `literal_operand` names have a candidate with one, and so has an `atomic` of
+# one. None is a type another widens to.
 #
 # OPS-9 takes a tuple part by part, which these bodies do not (hgl_core#747): one
 # that is not whole would be left out, and a null part would make a null. So a
@@ -4403,8 +4681,9 @@ impl const fn negation_unless_null<T>(value: T?) -> T?
     return neg_(present)
 }
 
-# Named only in the requirements above. It holds for a `T?` alone: a T is
-# widened to its parameter, but the result is then no T.
+# nullable_operand(T) admits a plain T by widening, as used by not_null.
+# nullable_operand(T) -> T also requires the result to match, so it holds
+# only when T is nullable.
 operator nullable_operand<T>(value: T) -> T
 
 impl const fn nullable_operand<T>(value: T?) -> T? => value
@@ -4434,6 +4713,15 @@ operator same_operand<A, B>(value: A) -> B
 
 impl const fn same_operand<T>(value: T) -> T => value
 
+# Named only in the requirements below: the types that are read whole only while
+# they are all valid (TIME-1).
+operator whole_if_all_valid<T>(value: T) -> T
+
+impl const fn whole_if_all_valid<T>(value: T) -> T
+    requires T in struct => value
+impl const fn whole_if_all_valid<...Ts>(value: tuple<...Ts>) -> tuple<...Ts> => value
+impl const fn whole_if_all_valid<T, N>(value: list<T, N>) -> list<T, N> => value
+
 # A struct, a tuple or a fixed-size list is read whole only while it is all
 # valid, and a `T` can be one. A list's position read at an index worked out at
 # run time is checked there (TIME-1), and gives an `err` where it cannot be
@@ -4441,11 +4729,12 @@ impl const fn same_operand<T>(value: T) -> T => value
 # cannot be read whole is left out. OPS-9 takes a struct and a tuple part by
 # part, and these bodies do not yet (hgl_core#747).
 #
-# `valid` admits the whole read of the other candidates' types, but for a
-# nullable struct (hgl-compiler#1605). A growing list with a gap, or a
-# dictionary with a partly valid entry, still fails that read (TIME-1). The
-# hgraph target writes no list of sets, dictionaries, nullable structs or
-# results yet (hgl-compiler#1604, #2320).
+# `valid` admits the whole read of the other candidates' types. The nullable of
+# a struct, a tuple or a fixed-size list is read whole only while it is all
+# valid, as its T is (TIME-9), and has a candidate that checks that. A growing
+# list with a gap, or a dictionary with a partly valid entry, still fails the
+# read (TIME-1). The hgraph target writes no list of sets, dictionaries, nullable
+# structs or results yet (hgl-compiler#1604, #2320).
 operator sum_of_present<L, R, O>(lhs: L, rhs: R) -> O
 
 impl fn sum_of_present<L, R, O>(lhs: L, rhs: R) -> O
@@ -4464,32 +4753,89 @@ impl fn sum_of_present<T>(lhs: list<T>, rhs: list<T>) -> list<T>
     requires sum_unless_null(list<T>, list<T>) -> list<T> =>
     sum_of_valid(lhs, rhs)
 impl fn sum_of_present<T>(lhs: T?, rhs: T?) -> T?
-    requires sum_unless_null(T?, T?) -> T? =>
+    requires !whole_if_all_valid(T) -> T && sum_unless_null(T?, T?) -> T? =>
     sum_of_valid(lhs, rhs)
+impl fn sum_of_present<T>(lhs: T?, rhs: T?) -> T?
+    requires whole_if_all_valid(T) -> T && sum_unless_null(T?, T?) -> T? =>
+    sum_of_whole(last_not_null(lhs), last_not_null(rhs), 0, lhs, rhs)
 impl fn sum_of_present<T, E>(lhs: result<T, E>, rhs: result<T, E>) -> result<T, E>
     requires sum_unless_null(result<T, E>, result<T, E>) -> result<T, E> =>
     sum_of_valid(lhs, rhs)
 
+# An operand that is valid alone is the whole result (OPS-9), also where it did
+# not tick. `return lhs` would pass on what it received in the cycle (TIME-7), so
+# a `let` that writes the type reads it whole first.
 fn sum_of_valid<T>(lhs: T, rhs: T) -> T
     requires sum_unless_null(T, T) -> T {
     inject out
     when valid(lhs, rhs) { return sum_unless_null(lhs, rhs) }
-    when valid(lhs) { return lhs }
-    when valid(rhs) { return rhs }
+    when valid(lhs) {
+        let left: T = lhs
+        return left
+    }
+    when valid(rhs) {
+        let right: T = rhs
+        return right
+    }
     when valid([]) { invalidate(out) }
 }
 
-fn sum_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> O
-    requires same_operand(L) -> O && same_operand(R) -> O && sum_unless_null(O, O) -> O {
+# TADD-3's order of cases, for operands read with a check: both, the left alone,
+# the right alone, and neither, which gives an `err`. An `err` stands for an
+# operand that is not there.
+const fn sum_of_checked<T>(lhs: result<T, error>, rhs: result<T, error>) -> result<T, error>
+    requires sum_unless_null(T, T) -> T {
+    if is_err(lhs) { return rhs }
+    if is_err(rhs) { return lhs }
+    return ok(sum_unless_null(lhs.value, rhs.value))
+}
+
+# Gives an operand that was read with a check as the result's type.
+const fn checked_operand<A, B>(value: result<A, error>) -> result<B, error>
+    requires same_operand(A) -> B {
+    if is_err(value) { return err(value.error) }
+    let converted: B = same_operand(value.value)
+    return ok(converted)
+}
+
+# A nullable operand is null, or has a value that is whole, or gives an `err`: it
+# is not valid, or a part of it is not. `held` is that value as `last_not_null`
+# keeps it. It follows each part that is withdrawn, and keeps the last value
+# through a null, so the null is asked of the operand itself.
+const fn whole_operand<T>(is_null: bool, held: result<T, error>) -> result<T?, error> {
+    if is_null { return ok(null) }
+    if is_err(held) { return err(held.error) }
+    return ok(held.value)
+}
+
+# `left` and `right` hold what `last_not_null` gives of `lhs` and `rhs`. Their
+# one position is read at an index worked out at run time, so the read is
+# checked there. The pinned compiler rejects `all_valid(lhs)` for a `T?`, also
+# under `T in struct` (`endpoint.argument`). A `T?` may be omitted, so `lhs` and
+# `rhs` come last (`default.order`).
+fn sum_of_whole<T>(
+    left: list<T, 1>, right: list<T, 1>, const position: i64, lhs: T?, rhs: T?) -> T? {
     inject out
     when valid([]) {
-        let lhs: result<L, error> = left[position]
-        let rhs: result<R, error> = right[position]
-        if is_ok(lhs) && is_ok(rhs) {
-            return sum_unless_null(same_operand(lhs.value), same_operand(rhs.value))
-        }
-        if is_ok(lhs) { return same_operand(lhs.value) }
-        if is_ok(rhs) { return same_operand(rhs.value) }
+        let left_held: result<T, error> = left[position]
+        let right_held: result<T, error> = right[position]
+        let left_whole = whole_operand(valid(lhs) && lhs == null, left_held)
+        let right_whole = whole_operand(valid(rhs) && rhs == null, right_held)
+        let outcome = sum_of_checked(left_whole, right_whole)
+        if is_ok(outcome) { return outcome.value }
+        invalidate(out)
+    }
+}
+
+fn sum_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> O {
+    inject out
+    when valid([]) {
+        let left_read: result<L, error> = left[position]
+        let right_read: result<R, error> = right[position]
+        let lhs: result<O, error> = checked_operand(left_read)
+        let rhs: result<O, error> = checked_operand(right_read)
+        let outcome = sum_of_checked(lhs, rhs)
+        if is_ok(outcome) { return outcome.value }
         invalidate(out)
     }
 }
@@ -4516,34 +4862,63 @@ impl fn difference_of_present<T>(lhs: list<T>, rhs: list<T>) -> list<T>
         && negation_unless_null(list<T>) -> list<T> =>
     difference_of_valid(lhs, rhs)
 impl fn difference_of_present<T>(lhs: T?, rhs: T?) -> T?
-    requires difference_unless_null(T?, T?) -> T? && negation_unless_null(T?) -> T? =>
+    requires !whole_if_all_valid(T) -> T
+        && difference_unless_null(T?, T?) -> T? && negation_unless_null(T?) -> T? =>
     difference_of_valid(lhs, rhs)
+impl fn difference_of_present<T>(lhs: T?, rhs: T?) -> T?
+    requires whole_if_all_valid(T) -> T
+        && difference_unless_null(T?, T?) -> T? && negation_unless_null(T?) -> T? =>
+    difference_of_whole(last_not_null(lhs), last_not_null(rhs), 0, lhs, rhs)
 impl fn difference_of_present<T, E>(lhs: result<T, E>, rhs: result<T, E>) -> result<T, E>
     requires difference_unless_null(result<T, E>, result<T, E>) -> result<T, E>
         && negation_unless_null(result<T, E>) -> result<T, E> =>
     difference_of_valid(lhs, rhs)
 
+# The left alone is read whole first, as in `sum_of_valid`.
 fn difference_of_valid<T>(lhs: T, rhs: T) -> T
     requires difference_unless_null(T, T) -> T && negation_unless_null(T) -> T {
     inject out
     when valid(lhs, rhs) { return difference_unless_null(lhs, rhs) }
-    when valid(lhs) { return lhs }
+    when valid(lhs) {
+        let left: T = lhs
+        return left
+    }
     when valid(rhs) { return negation_unless_null(rhs) }
     when valid([]) { invalidate(out) }
 }
 
-fn difference_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> O
-    requires same_operand(L) -> O && same_operand(R) -> O
-        && difference_unless_null(O, O) -> O && negation_unless_null(O) -> O {
+# As `sum_of_checked`, but the right alone is negated.
+const fn difference_of_checked<T>(
+    lhs: result<T, error>, rhs: result<T, error>) -> result<T, error>
+    requires difference_unless_null(T, T) -> T && negation_unless_null(T) -> T {
+    if is_err(rhs) { return lhs }
+    if is_err(lhs) { return ok(negation_unless_null(rhs.value)) }
+    return ok(difference_unless_null(lhs.value, rhs.value))
+}
+
+fn difference_of_whole<T>(
+    left: list<T, 1>, right: list<T, 1>, const position: i64, lhs: T?, rhs: T?) -> T? {
     inject out
     when valid([]) {
-        let lhs: result<L, error> = left[position]
-        let rhs: result<R, error> = right[position]
-        if is_ok(lhs) && is_ok(rhs) {
-            return difference_unless_null(same_operand(lhs.value), same_operand(rhs.value))
-        }
-        if is_ok(lhs) { return same_operand(lhs.value) }
-        if is_ok(rhs) { return negation_unless_null(same_operand(rhs.value)) }
+        let left_held: result<T, error> = left[position]
+        let right_held: result<T, error> = right[position]
+        let left_whole = whole_operand(valid(lhs) && lhs == null, left_held)
+        let right_whole = whole_operand(valid(rhs) && rhs == null, right_held)
+        let outcome = difference_of_checked(left_whole, right_whole)
+        if is_ok(outcome) { return outcome.value }
+        invalidate(out)
+    }
+}
+
+fn difference_of_readable<L, R, O>(left: list<L, 1>, right: list<R, 1>, const position: i64) -> O {
+    inject out
+    when valid([]) {
+        let left_read: result<L, error> = left[position]
+        let right_read: result<R, error> = right[position]
+        let lhs: result<O, error> = checked_operand(left_read)
+        let rhs: result<O, error> = checked_operand(right_read)
+        let outcome = difference_of_checked(lhs, rhs)
+        if is_ok(outcome) { return outcome.value }
         invalidate(out)
     }
 }
@@ -4585,9 +4960,16 @@ Raises:
 
 Examples:
     ~~~hgl
+    fn joined_fixed(parts: list<str, 2>) -> str => join(parts)
+
     assert join{separator: ", "}(["a", "b"]) == "a, b"
     assert join("one", "two", "three") == "one two three"
     assert join{separator: "/"}() == ""
+
+    assert eval joined_fixed(parts: [
+        delta<list<str, 2>>(updated: {0: "a"}),
+        delta<list<str, 2>>(updated: {1: "b"}),
+    ]) == [_, "a b"]
     ~~~
 
 Rules:

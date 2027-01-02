@@ -1,0 +1,186 @@
+module conformance.runtime part reference_paths
+
+fn offer(action: i64, price: i64) -> ref i64 {
+    inject out
+    when modified(action) && valid(action) {
+        if action == 1 { return price }
+        if action == 2 { invalidate(out) }
+    }
+}
+
+fn choose_offer(write: i64, quote: i64) -> ref i64 {
+    inject out
+    when modified(write) && valid(write) {
+        if write == 1 { return quote }
+        if write == 2 { out = quote }
+        if write == 3 { invalidate(out) }
+    }
+}
+
+fn has_offer(pulse: i64, ref chosen: i64) -> bool {
+    when modified(pulse) && valid([]) { return valid(chosen) }
+}
+
+fn count_offers(ref chosen: i64) -> i64 {
+    state changes: i64 = 0
+    when modified(chosen) {
+        changes += 1
+        return changes
+    }
+}
+
+fn visible_price(chosen: i64) -> i64 {
+    when { return chosen }
+}
+
+fn has_choice(action: i64, price: i64, write: i64, pulse: i64) -> bool =>
+    has_offer(pulse, choose_offer(write, offer(action, price)))
+
+fn offer_changes(action: i64, price: i64, write: i64) -> i64 =>
+    count_offers(choose_offer(write, offer(action, price)))
+
+fn offer_prices(action: i64, price: i64, write: i64) -> i64 =>
+    visible_price(choose_offer(write, offer(action, price)))
+
+/**
+Returning an ordinary input gives the result a reference before its source
+writes. The result keeps a reference when that source withdraws. Only the
+clear of the result itself on the last step leaves it without one.
+
+Rules:
+    FN-16, TIME-7, TIME-10, END-10, END-11
+
+Status:
+    agreed
+*/
+test the_chosen_path_remains_a_reference_until_cleared {
+    assert eval has_choice(
+        action: [0, 1, 2, _, 1, _],
+        price:  [7, _, _, 9, _, _],
+        write:  [1, _, _, _, _, 3],
+        pulse:  [1, 2, 3, 4, 5, 6],
+    ) == [true, true, true, true, true, false]
+}
+
+/**
+The first empty designation wakes the follower. Assigning the same input
+again while it still designates nothing is quiet. A later change of target
+reaches the follower without another assignment.
+
+Rules:
+    FN-16, TIME-3, TIME-7, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test a_repeated_empty_assignment_publishes_once {
+    assert eval offer_changes(
+        action: [0, 0, 1, _, _],
+        price:  [7, _, _, 8, _],
+        write:  [2, 2, _, _, 2],
+    ) == [1, _, 2, _, _]
+}
+
+/**
+An ordinary reader gets 7 when the source first designates the price.
+It misses 8 and 9 after withdrawal and samples 9 on return. Clearing the
+choice stops the reader following later prices.
+
+Rules:
+    FN-16, TIME-10, END-4, END-10
+
+Status:
+    agreed
+*/
+test an_ordinary_reader_stops_following_the_withdrawn_price {
+    assert eval offer_prices(
+        action: [0, 1, 2, _, 1, _, _, 1],
+        price:  [7, _, 8, 9, _, 11, _, 12],
+        write:  [1, _, _, _, _, _, 3, _],
+    ) == [_, 7, _, _, 9, 11, _, _]
+}
+
+fn choose_with_check(write: i64, quote: i64, spare: i64) -> ref i64 {
+    inject out
+    when modified(write) && valid([]) {
+        out = quote
+        if !valid(out) { return spare }
+    }
+}
+
+fn checked_offer(action: i64, price: i64, write: i64, spare: i64) -> i64 =>
+    visible_price(choose_with_check(write, offer(action, price), spare))
+
+/**
+The assignment has already given the result a reference when the handler
+checks it. The spare price 99 is never selected. With no further write
+the reader follows the chosen input to 7.
+
+Rules:
+    FN-16, TIME-7, TIME-10, END-3, END-10
+
+Status:
+    agreed
+*/
+test an_empty_assignment_is_visible_in_its_handler {
+    assert eval checked_offer(
+        action: [0, 1],
+        price:  [7, _],
+        write:  [1, _],
+        spare:  [99, _],
+    ) == [_, 7]
+}
+
+fn pick_offer(take: i64, a: i64, b: i64) -> ref i64 {
+    inject out
+    when modified(take) && valid(take) {
+        if take == 1 { return a }
+        out = b
+    }
+}
+
+fn prices_after_pick(take: i64, a: i64, b: i64, price: i64) -> i64 =>
+    visible_price(pick_offer(take, offer(a, price), offer(b, price)))
+
+fn changes_after_pick(take: i64, a: i64, b: i64, price: i64) -> i64 =>
+    count_offers(pick_offer(take, offer(a, price), offer(b, price)))
+
+/**
+Both sellers first name the same price. Choosing the second keeps that
+designation. The buyer sees 8 when the first seller withdraws, misses 9
+when the second withdraws and samples 9 when the second returns.
+
+Rules:
+    FN-16, TIME-7, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test a_quiet_choice_follows_the_second_seller {
+    assert eval prices_after_pick(take: [1, 2],
+        a: [1, _, 2, 1], b: [1, _, _, 2, 1], price: [7, _, 8, 9]) ==
+        [7, _, 8, _, 9]
+    assert eval changes_after_pick(take: [1, 2],
+        a: [1, _, 2, 1], b: [1, _, _, 2, 1], price: [7, _, 8, 9]) ==
+        [1, _, _, 2, 3]
+}
+
+/**
+Both sellers start without a designation. Choosing the second while both
+are empty is quiet. The first seller's return gives the buyer no price.
+The second supplies 8 a cycle later.
+
+Rules:
+    FN-16, TIME-7, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test a_quiet_choice_between_two_empty_offers {
+    assert eval prices_after_pick(take: [1, 2],
+        a: [0, _, 1], b: [0, _, _, 1], price: [7, _, _, 8]) ==
+        [_, _, _, 8]
+    assert eval changes_after_pick(take: [1, 2],
+        a: [0, _, 1], b: [0, _, _, 1], price: [7, _, _, 8]) ==
+        [1, _, _, 2]
+}

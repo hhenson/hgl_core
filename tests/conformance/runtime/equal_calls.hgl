@@ -1,0 +1,445 @@
+module conformance.runtime part equal_calls
+
+fn configured_copy(x: i64, const tag: i64) -> i64 {
+    when { return x }
+}
+
+fn configured_list_copy(x: i64, const tag: list<f64>) -> i64 {
+    when { return x }
+}
+
+fn pick_endpoint<T>(second: bool, a: T, b: T) -> ref T {
+    when modified(second) {
+        if second { return b }
+        return a
+    }
+}
+
+fn endpoint_tick<T>(x: T) -> T {
+    when modified(x) { return x }
+}
+
+fn reused_result(second: bool, x: i64) -> i64 {
+    let a = configured_copy(x, 0)
+    return endpoint_tick(pick_endpoint(second, a, a))
+}
+
+fn same_config(second: bool, x: i64) -> i64 =>
+    endpoint_tick(pick_endpoint(second, configured_copy(x, 0), configured_copy(x, 0)))
+
+fn other_config(second: bool, x: i64) -> i64 =>
+    endpoint_tick(pick_endpoint(second, configured_copy(x, 0), configured_copy(x, 1)))
+
+fn other_source(second: bool, x: i64, y: i64) -> i64 =>
+    endpoint_tick(pick_endpoint(second, configured_copy(x, 0), configured_copy(y, 0)))
+
+/**
+The second cycle selects the other argument. Neither producer publishes.
+Using the same endpoint twice gives silence, as do two equal calls.
+Distinct inputs or configurations give a new designation and a tick of 7.
+
+Rules:
+    FN-3, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test equal_node_calls_give_the_same_designation {
+    assert eval reused_result(second: [false, true, _], x: [7, _, 8]) == [7, _, 8]
+    assert eval same_config(second: [false, true, _], x: [7, _, 8]) == [7, _, 8]
+    assert eval other_config(second: [false, true, _], x: [7, _, 8]) == [7, 7, 8]
+    assert eval other_source(second: [false, true, _], x: [7, _, 9], y: [7, _, 8]) == [7, 7, 8]
+}
+
+fn copy_first(x: i64, y: i64, const group: i64, const tag: i64 = 3) -> i64 {
+    when modified(x) { return x }
+}
+
+fn change_config(second: bool, x: i64, const group: i64, const tag: i64) -> i64 {
+    let a = copy_first(x, x, 2)
+    let b = copy_first(x, x, group, tag)
+    return endpoint_tick(pick_endpoint(second, a, b))
+}
+
+fn change_connection(second: bool, x: i64, y: i64) -> i64 {
+    let a = copy_first(x, x, 2)
+    let b = copy_first(x, y, 2)
+    return endpoint_tick(pick_endpoint(second, a, b))
+}
+
+/**
+The first pair binds the same inputs and both constants, one by default.
+Each later pair changes just one binding that the node ignores. The
+switch then ticks even though the selected value is still 7. The last
+pair uses different replays that both hold 7 at the switch.
+
+Rules:
+    FN-3, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test every_input_and_constant_counts_for_sharing {
+    assert eval change_config(second: [false, true], x: [7, _], group: 2, tag: 3) == [7, _]
+    assert eval change_config(second: [false, true], x: [7, _], group: 4, tag: 3) == [7, 7]
+    assert eval change_config(second: [false, true], x: [7, _], group: 2, tag: 4) == [7, 7]
+    assert eval change_connection(second: [false, true, _], x: [7, _, 8], y: [7, _, 9]) == [7, 7, 8]
+}
+
+fn wired_input(second: bool, x: i64, const y: i64) -> i64 {
+    let a = copy_first(x, 1, 2)
+    let b = copy_first(x, y, 2)
+    return endpoint_tick(pick_endpoint(second, a, b))
+}
+
+/**
+An ordinary value wired to a temporal parameter gives a constant
+connection. The literal 1 and a parameter bound to 1 give the same
+input. Changing only that value gives a distinct input.
+
+Rules:
+    FN-3, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test a_value_wired_as_an_input_counts_for_sharing {
+    assert eval wired_input(second: [false, true], x: [7, _], y: 4) == [7, 7]
+    assert eval wired_input(second: [false, true], x: [7, _], y: 1) == [7, _]
+}
+
+fn same_list_config(second: bool, x: i64) -> i64 =>
+    endpoint_tick(pick_endpoint(second, configured_list_copy(x, [0.0]), configured_list_copy(x, [0.0])))
+
+fn different_zero_signs(second: bool, x: i64) -> i64 =>
+    endpoint_tick(pick_endpoint(second, configured_list_copy(x, [0.0]), configured_list_copy(x, [-0.0])))
+
+/**
+A zero's sign is part of the configuration even in a list.
+Changing the sign gives a second endpoint.
+
+Rules:
+    FN-3, TIME-10, NUM-2
+
+Status:
+    agreed
+*/
+test opposite_zero_signs_keep_distinct_endpoints {
+    assert eval different_zero_signs(second: [false, true, _], x: [7, _, 8]) == [7, 7, 8]
+}
+
+/**
+Equal lists of floats give the same endpoint. On the switch the reader
+is silent, as with equal integer configurations.
+
+Rules:
+    FN-3, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test equal_float_lists_share_an_endpoint {
+    assert eval same_list_config(second: [false, true, _], x: [7, _, 8]) == [7, _, 8]
+}
+
+fn same_sum(second: bool, x: i64) -> i64 =>
+    endpoint_tick(pick_endpoint(second, x + 1, x + 1))
+
+fn different_sums(second: bool, x: i64) -> i64 =>
+    endpoint_tick(pick_endpoint(second, x + 1, x + 2))
+
+fn same_double(second: bool, x: i64) -> i64 =>
+    endpoint_tick(pick_endpoint(second, doubled_value(x), doubled_value(x)))
+
+/**
+Both additions lift the same operator candidate with the same input
+and scalar configuration. The selector stays on one endpoint.
+
+Rules:
+    FN-3, FN-6, END-10
+
+Status:
+    agreed
+*/
+test equal_lifted_operators_share_an_endpoint {
+    assert eval same_sum(second: [false, true, _], x: [7, _, 8]) == [8, _, 9]
+}
+
+/**
+Only the scalar argument changes. The second endpoint holds 9 when
+selected and publishes 10 on the next input.
+
+Rules:
+    FN-3, FN-6, END-10
+
+Status:
+    agreed
+*/
+test a_different_lifted_argument_changes_the_endpoint {
+    assert eval different_sums(second: [false, true, _], x: [7, _, 8]) == [8, 9, 10]
+}
+
+/**
+Lifting the same value function on one input twice gives a single
+endpoint. Neither call takes a second argument.
+
+Rules:
+    FN-3, FN-6, END-10
+
+Status:
+    agreed
+*/
+test equal_lifted_helpers_share_an_endpoint {
+    assert eval same_double(second: [false, true, _], x: [7, _, 8]) == [14, _, 16]
+}
+
+fn copy_in_graph(x: i64) -> i64 => endpoint_tick(x)
+
+fn through_copy_graph(second: bool, x: i64) -> i64 =>
+    endpoint_tick(pick_endpoint(second, copy_in_graph(x), copy_in_graph(x)))
+
+fn copy_in_branch(open: bool, x: i64) -> i64 {
+    if open { endpoint_tick(x) }
+}
+
+fn through_branches(second: bool, open: bool, x: i64) -> i64 =>
+    endpoint_tick(pick_endpoint(second, copy_in_branch(open, x), copy_in_branch(open, x)))
+
+fn copy_in_arm(route: i64, x: i64) -> i64 {
+    switch route {
+        case 1: return endpoint_tick(x)
+        default: return x
+    }
+}
+
+fn through_switches(second: bool, route: i64, x: i64) -> i64 =>
+    endpoint_tick(pick_endpoint(second, copy_in_arm(route, x), copy_in_arm(route, x)))
+
+/**
+Each graph call composes its body. Two equal nodes composed in the
+parent share. Two temporal conditionals have separate results even
+when both children call the same node on the same outer input.
+
+Rules:
+    FN-3, CTRL-2, END-10
+
+Status:
+    agreed
+*/
+test a_temporal_branch_has_its_own_result {
+    assert eval through_copy_graph(second: [false, true, _], x: [7, _, 8]) == [7, _, 8]
+    assert eval through_branches(second: [false, true, _], open: [true, _, _], x: [7, _, 8]) ==
+        [7, 7, 8]
+    assert eval through_switches(second: [false, true, _], route: [1, _, _], x: [7, _, 8]) ==
+        [7, 7, 8]
+}
+
+fn through_maps(second: bool, xs: dict<i64, i64>) -> dict<i64, i64> =>
+    endpoint_tick(pick_endpoint(second, map(copy_in_graph, xs), map(copy_in_graph, xs)))
+
+fn through_one_map(second: bool, xs: dict<i64, i64>) -> dict<i64, i64> {
+    let copied = map(copy_in_graph, xs)
+    return endpoint_tick(pick_endpoint(second, copied, copied))
+}
+
+/**
+Two keyed maps over the same input own separate children and result
+dictionaries. Selecting a second use of one map's result is silent.
+
+Rules:
+    FN-3, CTRL-7, END-10
+
+Status:
+    agreed
+*/
+test each_keyed_map_has_its_own_result {
+    assert eval through_one_map(second: [false, true, _], xs: [{1: 7}, _, {1: 8}]) ==
+        [{1: 7}, _, {1: 8}]
+    assert eval through_maps(second: [false, true, _], xs: [{1: 7}, _, {1: 8}]) ==
+        [{1: 7}, {1: 7}, {1: 8}]
+}
+
+fn choose_replay<T>(second: bool, x: T, y: T) -> T =>
+    endpoint_tick(pick_endpoint(second, x, y))
+
+/**
+The two calls of replay take the same timed deltas. The trailing
+placeholder adds no tuple. A different value or a different time in
+the last tuple changes the source, even before that tuple is due.
+
+Rules:
+    FN-3, CEVAL-1, CEVAL-2, TST-6, END-10
+
+Status:
+    agreed
+*/
+test the_whole_replay_list_counts_for_sharing {
+    assert eval choose_replay(second: [false, true], x: [7, _, 8], y: [7, _, 8, _]) == [7, _, 8]
+    assert eval choose_replay(second: [false, true], x: [7, _, 9], y: [7, _, 8]) == [7, 7, 8]
+    assert eval choose_replay(second: [false, true], x: [7, _, _, 8], y: [7, _, 8]) == [7, 7, 8]
+}
+
+/**
+The selector changes inputs in a quiet cycle. Replaying equal floats
+in the same slots gives one endpoint, as with integers.
+
+Rules:
+    FN-3, CEVAL-1, CEVAL-2, END-10
+
+Status:
+    agreed
+*/
+test equal_float_replays_give_one_endpoint {
+    assert eval choose_replay(second: [false, true], x: [7.0, _, 8.0], y: [7.0, _, 8.0]) ==
+        [7.0, _, 8.0]
+}
+
+/**
+Only the sign of the last zero differs. Already at the switch the
+two replay lists differ, though both inputs hold 7.0.
+
+Rules:
+    FN-3, CEVAL-1, CEVAL-2, END-10, NUM-2
+
+Status:
+    agreed
+*/
+test replay_keeps_the_sign_of_a_later_zero {
+    assert eval choose_replay(second: [false, true], x: [7.0, _, -0.0], y: [7.0, _, 0.0]) ==
+        [7.0, 7.0, 0.0]
+}
+
+fn replay_failure(x: i64) -> i64 {
+    when {
+        let failure: result<i64, error> = err(error(message: "same"))
+        return failure
+    }
+}
+
+fn first_error(x: i64) -> error => capture(replay_failure, x).error
+
+fn error_origins(a: error, b: error) -> str {
+    when {
+        if a != b { return "unequal" }
+        let left = a.context
+        let right = b.context
+        if left == null {
+            if right == null { return "neither" }
+            return "right"
+        }
+        if right == null { return "left" }
+        if left.evaluation_time != right.evaluation_time { return "different times" }
+        return "both"
+    }
+}
+
+/**
+A captured error and a constructed error with the same code and message
+compare equal. Only the former has a context. Replaying them together
+preserves both values in either order.
+
+Rules:
+    ERR-4, ERR-7, CEVAL-1, CEVAL-3, TST-5
+
+Status:
+    agreed
+*/
+test replay_preserves_an_error_context_in_either_order {
+    let saved = eval first_error(x: [1])
+    assert eval error_origins(a: saved, b: saved) == ["both"]
+    assert eval error_origins(a: saved, b: [error(message: "other")]) == ["unequal"]
+    assert eval error_origins(a: saved, b: [error(message: "same")]) == ["left"]
+    assert eval error_origins(a: [error(message: "same")], b: saved) == ["right"]
+}
+
+fn error_at_pulse(value: error, pulse: i64) -> error {
+    when modified(pulse) && valid(value) { return value }
+}
+
+fn held_error(x: i64, pulse: i64) -> error =>
+    error_at_pulse(capture(replay_failure, x).error, pulse)
+
+/**
+Both recordings publish at 2us. The errors arose at 0us and 1us.
+The two publication times agree and the errors compare equal, but
+the first failure times remain distinct.
+
+Rules:
+    ERR-4, ERR-8, CEVAL-2, CEVAL-4
+
+Status:
+    agreed
+*/
+test matching_publication_times_keep_each_failure_time {
+    let early = eval held_error(x: [1], pulse: [_, _, 1])
+    let late = eval held_error(x: [_, 1], pulse: [_, _, 1])
+    assert eval error_origins(a: early, b: late) == [_, _, "different times"]
+}
+
+fn error_has_context(value: error) -> bool {
+    when modified(value) && valid(value) { return value.context != null }
+}
+
+fn select_error(second: bool, a: error, b: error) -> bool =>
+    error_has_context(pick_endpoint(second, a, b))
+
+/**
+Switching between two uses of the same recording is silent.
+Switching to an equal error without a context selects a new endpoint.
+Neither replay publishes at the switch.
+
+Rules:
+    FN-3, ERR-4, TIME-10, CEVAL-1, END-10
+
+Status:
+    agreed
+*/
+test replay_shares_only_identical_error_records {
+    let saved = eval first_error(x: [1])
+    assert eval select_error(second: [false, true], a: saved, b: saved) == [true, _]
+    assert eval select_error(second: [false, true], a: saved, b: [error(message: "same")]) ==
+        [true, false]
+}
+
+fn tagged_source(const factors: dict<i64, f64>) -> i64 {
+    yield @2026-01-05T09:30:00Z: 7
+    yield @2026-01-05T09:30:00.000002Z: 8
+}
+
+fn choose_source(second: bool, const other: dict<i64, f64>) -> i64 =>
+    endpoint_tick(pick_endpoint(second, tagged_source({1: 0.5, 2: 0.0}), tagged_source(other)))
+
+/**
+Equal calls of a source give one stream. A dictionary with the same
+values under the same keys gives the same configuration in either
+order. The selector moves between the two publications.
+
+Rules:
+    FN-3, FN-9, SOURCE-1, SOURCE-3, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test dictionary_order_keeps_one_source {
+    let opening = @2026-01-05T09:30:00Z
+    assert eval{start: opening} choose_source([false, true, _], {1: 0.5, 2: 0.0}) == [7, _, 8]
+    assert eval{start: opening} choose_source([false, true, _], {2: 0.0, 1: 0.5}) == [7, _, 8]
+}
+
+/**
+A change to the sign of zero, the assignment of values to keys or
+one key gives two streams. The new designation ticks even though
+both sources ignore the dictionary and still hold 7.
+
+Rules:
+    FN-3, FN-9, NUM-2, SOURCE-1, SOURCE-3, TIME-10, END-10
+
+Status:
+    agreed
+*/
+test a_dictionary_difference_distinguishes_sources {
+    let opening = @2026-01-05T09:30:00Z
+    assert eval{start: opening} choose_source([false, true, _], {1: 0.5, 2: -0.0}) == [7, 7, 8]
+    assert eval{start: opening} choose_source([false, true, _], {1: 0.0, 2: 0.5}) == [7, 7, 8]
+    assert eval{start: opening} choose_source([false, true, _], {1: 0.5, 3: 0.0}) == [7, 7, 8]
+}

@@ -111,3 +111,58 @@ test a_skipped_local_time_fails_with_either_written_offset {
     assert raises("date_time.zone_resolution") { @2026-03-29T01:30+00:00[Europe/London] }
     assert raises("date_time.zone_resolution") { @2026-03-29T01:30+01:00[Europe/London] }
 }
+
+/**
+The default comparison reads both the zone name and the instant.
+
+Rules:
+    OPS-2, OPS-12
+
+Status:
+    agreed
+*/
+test zoned_comparison_follows_equality {
+    let london = @2026-09-03T09:30+01:00[Europe/London]
+    let utc = @2026-09-03T08:30+00:00[UTC]
+    assert (london <=> london) == .equivalent
+    assert (london <=> utc) == .unordered
+    assert (london <=> london + 1h) == .unordered
+    assert !(london =={utc: false} utc) && london !={utc: false} utc
+}
+
+/**
+With `utc` set, the comparison ignores only the zone name.
+
+Rules:
+    OPS-2, EXPR-10
+
+Status:
+    proposed
+*/
+test zoned_comparison_as_utc {
+    let london = @2026-09-03T09:30+01:00[Europe/London]
+    let utc = @2026-09-03T08:30+00:00[UTC]
+    assert (london <=>{utc: false} utc) == .unordered
+    assert (london <=>{utc: true} utc) == .equivalent
+    assert compare_(london, utc + 1h, utc: true) == .unordered
+    assert london =={utc: true} utc && !(london !={utc: true} utc)
+}
+
+fn zoned_order(a: zoned_datetime, b: zoned_datetime, flag: bool) -> CmpResult =>
+    compare_(a, b, utc: flag)
+
+/**
+A connection given to `utc` is false until it is valid, so the first result
+does not wait for it.
+
+Rules:
+    OPS-2, LIFT-6, FN-11
+
+Status:
+    proposed
+*/
+test a_silent_utc_connection_takes_its_default {
+    let london = @2026-09-03T09:30+01:00[Europe/London]
+    let utc = @2026-09-03T08:30+00:00[UTC]
+    assert eval zoned_order(a: [london], b: [utc], flag: [_, true]) == [.unordered, .equivalent]
+}

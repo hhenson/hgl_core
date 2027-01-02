@@ -66,3 +66,154 @@ test a_null_trace_is_not_an_omitted_input {
     assert eval seen() == []
     assert eval seen(value: [null]) == [true]
 }
+
+fn each_tick(ticks: ...signal) -> bool {
+    when valid([]) { return true }
+}
+
+fn apply<T>(f: fn(T) -> bool, x: T) -> bool => f(x)
+
+/**
+Only true cells wake the handler.
+
+Rules:
+    TST-5
+
+Status:
+    agreed
+*/
+test literal_signal_ticks {
+    assert eval on_tick(tick: [true, _, true]) == [true, _, true]
+    assert eval on_tick(tick: []) == []
+    assert eval on_tick(tick: [_, _]) == []
+}
+
+/**
+Signal ticks retain their stated times.
+
+Rules:
+    TST-5, TST-7
+
+Status:
+    agreed
+*/
+test timed_signal_ticks {
+    assert eval on_tick(tick: [0s: true, 2s: true]) == [0s: true, 2s: true]
+}
+
+/**
+A tick samples the current value even when that value did not tick.
+
+Rules:
+    TST-5
+
+Status:
+    agreed
+*/
+test signal_samples_the_held_value {
+    assert eval required_parameter(value: [1, 2, _], trigger: [_, true, true]) == [_, 2, 2]
+}
+
+/**
+Empty and silent traces both keep the handler idle.
+
+Rules:
+    TST-5, TST-6
+
+Status:
+    agreed
+*/
+test a_silent_signal_never_samples {
+    assert eval required_parameter(value: [1, 2], trigger: []) == []
+    assert eval required_parameter(value: [1, 2], trigger: [_, _]) == []
+}
+
+/**
+An explicit empty validity guard allows either signal to wake the body immediately.
+The default guard waits for both signals.
+
+Rules:
+    TST-5, FN-8, TIME-3
+
+Status:
+    agreed
+*/
+test a_trace_per_signal_pack_entry {
+    assert eval each_tick([true, _], [_, true]) == [true, true]
+    assert eval any_tick([true, _], [_, true]) == [_, true]
+    assert eval any_tick([true], [true, true]) == [true, true]
+    assert eval each_tick([], []) == []
+}
+
+/**
+Binding T to signal through a callback preserves silence and ticks.
+
+Rules:
+    TST-5, GEN-2
+
+Status:
+    agreed
+*/
+test a_callback_binds_a_signal_trace {
+    assert eval apply(on_tick, x: [true, _, true]) == [true, _, true]
+}
+
+/**
+Both spellings of an optional signal accept a true cell.
+
+Rules:
+    TST-5, UNIT-8
+
+Status:
+    agreed
+*/
+test optional_signals_accept_ticks {
+    assert eval optional_parameter(value: [7], trigger: [true]) == [true]
+    assert eval defaulted_parameter(value: [7], trigger: [true]) == [true]
+}
+
+/**
+In an eval, `null` written for an optional signal leaves it out, as giving no
+argument does. Only the value wakes the reader, and the signal never ticks. The
+value first arrives in the second cycle, and the first cycle is silent.
+
+Rules:
+    TST-5, UNIT-8
+
+Status:
+    agreed
+*/
+test a_null_leaves_out_an_optional_signal_in_an_eval {
+    assert eval optional_parameter(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval optional_parameter(value: [_, 7, _, 8], trigger: null) == [_, false, _, false]
+    assert eval defaulted_parameter(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval defaulted_parameter(value: [_, 7, _, 8], trigger: null) == [_, false, _, false]
+}
+
+fn optional_left_out(value: i64) -> bool => optional_parameter(value)
+fn optional_null(value: i64) -> bool => optional_parameter(value, null)
+fn optional_named_null(value: i64) -> bool => optional_parameter(value, trigger: null)
+fn defaulted_left_out(value: i64) -> bool => defaulted_parameter(value)
+fn defaulted_null(value: i64) -> bool => defaulted_parameter(value, null)
+fn defaulted_named_null(value: i64) -> bool => defaulted_parameter(value, trigger: null)
+
+/**
+In a graph, `null` written for an optional signal is the argument left out,
+given by position or by name. The value first arrives in the second cycle, and
+the silent first cycle shows that the `null` is no constant that ticks at the
+start.
+
+Rules:
+    UNIT-8, TYPE-14
+
+Status:
+    agreed
+*/
+test a_null_leaves_out_an_optional_signal_in_a_graph {
+    assert eval optional_left_out(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval optional_null(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval optional_named_null(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval defaulted_left_out(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval defaulted_null(value: [_, 7, _, 8]) == [_, false, _, false]
+    assert eval defaulted_named_null(value: [_, 7, _, 8]) == [_, false, _, false]
+}

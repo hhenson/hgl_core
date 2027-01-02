@@ -1,4 +1,8 @@
 {
+  "conformance.runtime::a_wall_clock_wake_at_evaluation_time_is_warned_of": {
+    "stdout": [{"holds": ["[warning] Dropped wake requested by conformance.runtime::wall_clock_wake_now", " for 1970-01-01T00:00:00.000001Z at or before the evaluation time"]}],
+    "stderr": []
+  },
   "conformance.runtime::unused_charge_is_wired_out": {
     "stdout": [],
     "stderr": []
@@ -71,6 +75,14 @@
     "stdout": ["at *2", "at 3"],
     "stderr": []
   },
+  "core_conformance::debug_print_trigger_writes_held_duration_and_null": {
+    "stdout": ["01:30 null"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_writes_duration_and_null_inputs": {
+    "stdout": ["*01:30 <not valid>", "01:30 null"],
+    "stderr": []
+  },
   "core_conformance::debug_print_trigger_without_arguments_writes_at_each_tick": {
     "stdout": ["beat", "beat"],
     "stderr": []
@@ -91,16 +103,24 @@
     "stdout": ["ungated <not valid>", "ungated 7"],
     "stderr": []
   },
+  "core_conformance::debug_print_writes_a_line_before_a_duration_is_valid": {
+    "stdout": ["1 <not valid>", "1 01:30"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_trigger_writes_a_nullable": {
+    "stdout": ["held <not valid>", "held null", "held 4"],
+    "stderr": []
+  },
+  "core_conformance::debug_print_trigger_writes_a_duration": {
+    "stdout": ["<not valid>", "01:30"],
+    "stderr": []
+  },
   "core_conformance::debug_print_sample_below_one_fails_at_start": {
     "stdout": [],
     "stderr": []
   },
-  "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_graph_lines": {
-    "stdout": ["value 2 2 2"],
-    "stderr": []
-  },
-  "core_conformance.debug_print_format_candidate::debug_print_format_candidate_does_not_affect_trigger_lines": {
-    "stdout": ["at 2 2 2", "at 3 3 3"],
+  "core_conformance.format_value_candidate_text::debug_print_uses_core_format_for_an_owned_payload": {
+    "stdout": ["changed"],
     "stderr": []
   },
   "core_conformance::writes_to_process_streams": {
@@ -153,6 +173,22 @@
   },
   "core_conformance::debug_print_distinguishes_a_written_default": {
     "stdout": ["open", "open", "build", "open", "open", "build", "open"],
+    "stderr": []
+  },
+  "core_conformance::a_lifted_sink_prints_whole_values": {
+    "stdout": ["[7, 8] on 05", "[7, 9] on 05", "[7, 9] on 06"],
+    "stderr": []
+  },
+  "core_conformance::a_lifted_sink_uses_the_callers_pattern": {
+    "stdout": ["06 Jan [7]", "06 Jan [7]"],
+    "stderr": []
+  },
+  "core_conformance::members_of_a_map_print_whole_lines": {
+    "stdout": [["1", "2"]],
+    "stderr": []
+  },
+  "core_conformance::ordered_steps_print_in_order": {
+    "stdout": ["1", "2", "3"],
     "stderr": []
   }
 }

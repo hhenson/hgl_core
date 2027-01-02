@@ -28,8 +28,10 @@ shows. Production artifacts ship none of these modules.
 
 Read this table from the top: a rejected declaration stays in
 `language/rejected/` even when its rejected source holds an `eval` or `run`.
-The compiler rejects that source before any run. The coverage gates enforce
-the full rule:
+The compiler rejects that source before any run. A call that no candidate of a
+core operator takes is such a rejection too: it stays in `language/rejected/`,
+and `tests/core_conformance/` holds no `# expect-error`. The coverage gates
+enforce the full rule:
 
 - `language/accepted/` holds neither `eval` nor `run`.
 - Under `language/rejected/`, an `eval` or `run` may stand only in a
@@ -48,8 +50,9 @@ share. These are the five in `runtime/fallible_reads.hgl`, the one in
 `whole_struct_is_held_once` and `explicit_struct_read_sees_assigned_place` in
 `runtime/struct_iteration.hgl`, and
 `generic_specializations_use_one_list_type` in `runtime/unbounded_lists.hgl`,
-and `same_place_copyout`, `same_root_nested_places` and
-`list_bool_element_mutation` in `runtime/var_places.hgl`.
+`same_place_copyout`, `same_root_nested_places` and
+`list_bool_element_mutation` in `runtime/var_places.hgl`, and `typed_value`,
+`listed_value` and `named_value` in `runtime/member_reads.hgl`.
 A coverage report lists these allowances rather than hiding them in the
 language count.
 
@@ -95,7 +98,7 @@ and leave the probe out of its subscriptions.
 | Pack or behavior | Example |
 | --- | --- |
 | Accepted generic resolution | [Generic resolution](language/accepted/generic_resolution.hgl) |
-| Generic requirements | [Categories and null stripping](language/accepted/imprints.hgl), [bindings](language/accepted/spindles.hgl), [candidate selection](language/accepted/foliation.hgl) and [declaration rejections](language/rejected/casting.hgl) |
+| Generic requirements | [Categories and null stripping](language/accepted/imprints.hgl), [bindings](language/accepted/spindles.hgl), [candidate selection](language/accepted/foliation.hgl) and [declaration rejections](language/rejected/casting.hgl), and [options a requirement names, and a `requires` that does not match its body](language/rejected/programs/requirement_options/options.hgl) |
 | Candidate specificity and declared-order binding | [List components](language/accepted/parcels.hgl), [named arguments](language/accepted/stations.hgl), [candidate admission](language/accepted/crossings.hgl), [crossed specificity](language/rejected/routes.hgl), [ref marks](language/rejected/lamps.hgl), [argument mismatch](language/rejected/shelves.hgl) and [no surviving candidate](language/rejected/badges.hgl) |
 | Operator identity and signatures | [Public names and defaults](language/accepted/labels.hgl), [generic value defaults](language/accepted/tiles.hgl), [prelude and pack candidates](language/accepted/gauge.hgl), [public requirements](language/accepted/dispatch.hgl) and [call rejections](language/rejected/dispatch.hgl) |
 | Multi-module operator identity and visibility | [Test-local identity](language/accepted/programs/bindery/register.hgl), [cross-module candidates](language/accepted/programs/slips/counter.hgl), [part-local imports](language/rejected/programs/booth/east.hgl), [a part name used twice](language/rejected/programs/shared_part/second.hgl), [a second unnamed file](language/rejected/programs/second_unnamed/second.hgl), [private operators](language/rejected/programs/press/press.hgl) and [plain function vs operator](language/rejected/programs/bell/bell.hgl) |
@@ -105,17 +108,26 @@ and leave the probe out of its subscriptions.
 | Generic references and projections | [Single-arrival ref trace](runtime/generic_references.hgl), [ref binding rejections](language/rejected/generic_references.hgl) and [projection rejections](language/rejected/projections.hgl) |
 | What a generic body is judged for where declared and in each instance (GEN-7's entries) | [Accepted instances](language/accepted/generic_instances.hgl), [rejections](language/rejected/generic_instances.hgl) and [instance traces](runtime/generic_instances.hgl) |
 | Requested and written generic results | [Place-first named arguments](language/accepted/balance.hgl), [written nullable and error projection](language/accepted/envelope.hgl), [requires-bound nullable places](language/accepted/tokens.hgl), [declared-order mismatch](language/rejected/balance.hgl), [unresolved membership](language/rejected/quota.hgl) and [written vs operator output rejections](language/rejected/gauges.hgl) |
-| Source rejections | [Collection children](language/rejected/collection_children.hgl), [references](language/rejected/references.hgl), [generic instances](language/rejected/generic_instances.hgl), [scheduled wakes](language/rejected/scheduled_wakes.hgl), [window reads](language/rejected/window_reads.hgl), [a test's value code](language/rejected/test_value_code.hgl), [delta constructors](language/rejected/delta_constructors.hgl), [run configuration and store keys](language/rejected/run_configuration.hgl), [run placement](language/rejected/run_placement.hgl), [format strings](language/rejected/formatting.hgl), [collection conversion](language/rejected/structural_conversion.hgl), [enum conversion](language/rejected/enum_conversion.hgl), [integer and bytes conversion](language/rejected/number_bytes_conversion.hgl), [type values](language/rejected/type_values.hgl), [numeric constants](language/rejected/numeric_constants.hgl), [duration remainder](language/rejected/duration_remainder.hgl), [`+` and `-` of collections](language/rejected/collection_arithmetic.hgl), [`has`, `in_` and `remove` of collections](language/rejected/collection_operations.hgl), [operators of tuples](language/rejected/tuple_arithmetic.hgl), [`abs` of a tenor](language/rejected/absolute_value.hgl), [`sqrt` of a duration](language/rejected/square_root.hgl), [the weekday of a time](language/rejected/weekdays.hgl), [comparison defaults](language/rejected/comparison_defaults.hgl), [literal forms](language/rejected/literal_forms.hgl), [lexical literals](language/rejected/lexical_literals.hgl), [text blocks](language/rejected/text_blocks.hgl), [an unclosed string](language/rejected/unclosed_string.hgl), [an unclosed text block](language/rejected/unclosed_text_block.hgl), [an unclosed comment](language/rejected/unclosed_comment.hgl), [declaration names](language/rejected/declaration_names.hgl), [field type names](language/rejected/field_type_names.hgl), [function parameters](language/rejected/function_parameters.hgl), [configuration parameters](language/rejected/configuration_parameters.hgl), [property clauses](language/rejected/property_clauses.hgl), [requirement operands](language/rejected/requirement_operands.hgl), [endpoint escapes](language/rejected/endpoint_escapes.hgl), [source layout](language/rejected/source_layout.hgl), [line-break forms](language/rejected/line_breaks_mixed.hgl) and [characters that begin no token](language/rejected/stray_characters.hgl) |
+| Source rejections | [Collection children](language/rejected/collection_children.hgl), [references](language/rejected/references.hgl), [generic instances](language/rejected/generic_instances.hgl), [scheduled wakes](language/rejected/scheduled_wakes.hgl), [window reads](language/rejected/window_reads.hgl), [a test's value code](language/rejected/test_value_code.hgl), [delta constructors](language/rejected/delta_constructors.hgl), [run configuration and store keys](language/rejected/run_configuration.hgl), [run placement](language/rejected/run_placement.hgl), [format strings](language/rejected/formatting.hgl), [collection conversion](language/rejected/structural_conversion.hgl), [enum conversion](language/rejected/enum_conversion.hgl), [integer and bytes conversion](language/rejected/number_bytes_conversion.hgl), [conversion to a datetime](language/rejected/time_conversion.hgl), [type values](language/rejected/type_values.hgl), [numeric constants](language/rejected/numeric_constants.hgl), [duration remainder](language/rejected/duration_remainder.hgl), [`+` and `-` of collections](language/rejected/collection_arithmetic.hgl), [`has`, `in_` and `remove` of collections](language/rejected/collection_operations.hgl), [operators of tuples](language/rejected/tuple_arithmetic.hgl), [`abs` of a tenor](language/rejected/absolute_value.hgl), [`sqrt` of a duration](language/rejected/square_root.hgl), [the weekday of a time](language/rejected/weekdays.hgl), [the month end of a time and of a zoned datetime](language/rejected/month_ends.hgl), [members of a date](language/rejected/date_properties.hgl), [comparison defaults](language/rejected/comparison_defaults.hgl), [literal forms](language/rejected/literal_forms.hgl), [lexical literals](language/rejected/lexical_literals.hgl), [text blocks](language/rejected/text_blocks.hgl), [an unclosed string](language/rejected/unclosed_string.hgl), [an unclosed text block](language/rejected/unclosed_text_block.hgl), [an unclosed comment](language/rejected/unclosed_comment.hgl), [declaration names](language/rejected/declaration_names.hgl), [field type names](language/rejected/field_type_names.hgl), [function parameters](language/rejected/function_parameters.hgl), [configuration parameters](language/rejected/configuration_parameters.hgl), [property clauses](language/rejected/property_clauses.hgl), [requirement operands](language/rejected/requirement_operands.hgl), [endpoint escapes](language/rejected/endpoint_escapes.hgl), [source layout](language/rejected/source_layout.hgl), [line-break forms](language/rejected/line_breaks_mixed.hgl) and [characters that begin no token](language/rejected/stray_characters.hgl) |
 | Validity, silence and invalidation | [Scalar endpoint observers](runtime/scalar_endpoints.hgl) |
-| Notifications and admission | [Input activity](runtime/input_activity.hgl) and [handler order](runtime/handler_order.hgl) |
+| Services | [Declarations](language/accepted/services.hgl), [qualified names](language/accepted/programs/service_alias/), [rejections](language/rejected/services.hgl), [requests](runtime/service_requests.hgl), [subscriptions](runtime/service_windows.hgl), [channels](runtime/service_channels.hgl) and [publication](runtime/service_publish.hgl) |
+| Notifications and admission | [Input activity](runtime/input_activity.hgl), [handler order](runtime/handler_order.hgl), [header selectors and guards](runtime/header_selectors.hgl) and [unguarded reads](language/rejected/payload_guards.hgl) |
+| What a node writes to and reads of its own result (TIME-7, TIME-9) | [Traces](runtime/own_result.hgl) and [rejections](language/rejected/own_result.hgl) |
+| What of its own result a node may invalidate (END-4, END-11) | [Traces of one field](runtime/partial_invalidation.hgl) and [rejections](language/rejected/invalidation.hgl) |
+| A connection given as an abstract struct (TIME-9a) | [Traces](runtime/abstract_connections.hgl) and [rejections](language/rejected/abstract_connections.hgl) |
+| The nullable of a struct and its children | [Traces](runtime/nullable_children.hgl) |
+| The first child of a selection, and a store set before a run | [Starting reads](runtime/starting_reads.hgl) |
+| Where a capability stands | [Rejections](language/rejected/capabilities.hgl) |
 | Fan-in and logical time | [Graph cycles](runtime/graph_cycles.hgl) |
 | Node lifetime and shared state | [Run lifecycle](runtime/run_lifecycle.hgl), [run-wide store](runtime/run_store.hgl) and [store access in wiring and at child start](runtime/selected_child_store.hgl) |
 | Lifted values, fields and collection updates | [Lifted inputs](runtime/lifted_inputs.hgl) and [collection ticks](runtime/collection_ticks.hgl) |
 | Window readiness, a value leaving a window of a duration, what arrived and what left, and a window recorded and replayed | [Window ticks](runtime/window_ticks.hgl) |
 | Branch selection and failure propagation | [Conditional graphs](runtime/conditional_graphs.hgl) and [captured failures](runtime/captured_failures.hgl) |
 | Unused results and sinks | [Graph membership](runtime/unused_nodes.hgl) and [process stream checks](../core_conformance/README.md) |
-| Wakes and source suspension | [Scheduling](runtime/scheduled_wakes.hgl) and [source timing](runtime/source_timing.hgl) |
+| Wakes and source suspension | [Scheduling](runtime/scheduled_wakes.hgl), [the warning of a dropped wake](runtime/dropped_wakes.hgl) and [source timing](runtime/source_timing.hgl) |
 | What a reader of a reference observes, and what wakes a node holding one | [References](runtime/reference_ticks.hgl) |
+| Text and octet reads | [Positions and bounds](language/accepted/element_reads.hgl), [ticks and joins](runtime/element_reads.hgl) |
+| Date and clock properties | [Values](language/accepted/date_properties.hgl), [ticks](runtime/date_properties.hgl) and [rejections](language/rejected/date_properties.hgl) |
 | Type queries | [Cold node and graph metadata](runtime/type_queries.hgl) |
 
 ## Byte-exact sources
@@ -211,15 +223,15 @@ hgl test hgl tests/conformance/language --target NAME --test-path tests/conforma
 hgl test hgl tests/conformance/runtime  --target NAME --test-path tests/conformance/runtime
 ```
 
-To verify `hgl test` selection and reporting (TST-15) with `--test-path` and
-`--rejections-only` against `language/rejected/rejection_owners.hgl`, a failing
-control, and an empty selection, run:
-
-```sh
-python3 -B scripts/check_test_selection.py --hgl HGL
-```
-
-Its own unit tests are `python3 -B scripts/test_check_test_selection.py`.
+A case states the agreed code, also where the pinned compiler gives another.
+`scripts/compiler_exceptions.json` lists each such rejection with the code the
+pinned compiler gives and the issue that ends it. The release steps put the
+listed codes into a copy of `hgl/` and `tests/` and run the packs there, as
+`python3 -B scripts/compiler_exceptions.py DIR` writes it to a new directory. A
+command after `DIR` runs in the copy. Each step's last count says how many of
+its passes are known exceptions. An entry that no longer holds fails its case:
+take it off the list. A plain `hgl test` in the checkout reads no list and
+reports these cases as failed.
 
 ## Real-time tier
 
@@ -229,12 +241,18 @@ case of either pack is an integration test, and no ordinary `test` belongs to
 this tier. What a simulation can show stays in the runtime pack; the tier is
 only for a rule that speaks of the host clock, outside events or an adaptor.
 
-Run the tier only when asked for, through its path-gated integration step or
-directly:
+Run the tier only when asked for, through its path-gated integration step
+(`conformance-realtime` in `tests.toml`) or directly:
 
 ```sh
 hgl test tests/conformance/runtime/realtime --target NAME --integration-only
 ```
+
+The step also compares what each case writes with
+[`run_output.json`](runtime/realtime/run_output.json), such as the warning of a
+dropped wake, which a case cannot read. Every case of the tier is listed there.
+To do the same by hand, run `scripts/check_run_output.py` with
+`--expectations tests/conformance/runtime/realtime/run_output.json`.
 
 A case asserts only what holds on a slow host:
 

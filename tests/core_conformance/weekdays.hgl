@@ -37,6 +37,25 @@ test a_date_with_a_time_has_its_weekday {
 }
 
 /**
+A `zoned_datetime` has the weekday of its date in its own zone. The first two
+values are one instant, on a Sunday in London and a Saturday in UTC. The
+others are the leap day and the first and last dates.
+
+Rules:
+    TEN-11, IDX-8
+
+Status:
+    agreed
+*/
+test a_zoned_datetime_has_the_weekday_of_its_zone {
+    assert day_of_week(@2026-09-06T00:30+01:00[Europe/London]) == DayOfWeek.sunday
+    assert day_of_week(@2026-09-05T23:30+00:00[UTC]) == DayOfWeek.saturday
+    assert day_of_week(@2024-02-29T12:00+00:00[UTC]) == DayOfWeek.thursday
+    assert day_of_week(@0001-01-01T00:00+00:00[UTC]) == DayOfWeek.monday
+    assert day_of_week(@9999-12-31T23:59:59.999999+00:00[UTC]) == DayOfWeek.friday
+}
+
+/**
 The members of `DayOfWeek` are numbered 1 to 7 from Monday.
 
 Rules:

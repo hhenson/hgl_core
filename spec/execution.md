@@ -65,10 +65,20 @@ ends, and what it gives back.
   time is scheduled while something is due at it. A withdrawn wake does
   not schedule its time: that time is scheduled only where something else
   is due at it (CAP-4). The same entry, arguments and configuration give
-  the same cycles and the same publications, where no node reads the host
-  clock and none depends on an order that is left open, as that of two
-  nodes of one rank (the language's TIME-2), of two members of one `map`
-  (MAP-12) or of two steps of a `reduce` (RED-9).
+  the same cycles and the same publications, where neither construction
+  (CRUN-1) nor a node reads the host clock, as `{wall_time}` does (FMT-9),
+  or a storage observation that can vary between runs, and no node depends
+  on an order that is left open, as that of two nodes of one rank
+  (the language's TIME-2), of two members of one `map` (MAP-12) or of two
+  steps of a `reduce` (RED-9).
+  The storage observations are a pool's `used_bytes` and `kept_bytes`
+  (CAP-9, TIME-13) and `is_contiguous` (TYPE-24). The latter is always
+  true of empty bytes, of bytes a constant is or holds, of bytes made
+  while evaluating a constant and of the result of `contiguous`. Wiring
+  promises it of no other `bytes`. A graph that joins two nonempty `bytes`
+  from the store and chooses a node by `is_contiguous` of the join can be
+  wired differently in two runs. One that reads it of `contiguous` of the
+  join is wired alike in each.
 - **CRUN-5.** In real time a cycle runs when the host clock reaches its
   scheduled time, and at once when that time has passed. An arrival from
   outside makes a cycle due as well, at the time CSVC-1 gives.

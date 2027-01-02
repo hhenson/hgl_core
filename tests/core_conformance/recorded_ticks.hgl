@@ -26,3 +26,36 @@ test a_null_publication_has_a_tuple_in_the_recording {
         (opening + 2us, delta<i64?>(value: 7)),
         (opening + 4us, published_null)]
 }
+
+fn replay_absolute(x: i64) -> i64 => x
+
+/**
+An absolute key one second before the start fails when `eval` executes.
+
+Proposed: the code `trace.before_start` (CEVAL-2).
+
+Rules:
+    CEVAL-2, TST-7
+
+Status:
+    proposed
+*/
+test an_absolute_replay_key_before_start_fails {
+    assert raises("trace.before_start") {
+        eval{start: @2026-01-01T00:00:01Z} replay_absolute([@2026-01-01T00:00:00Z: 7])
+    }
+}
+
+/**
+An absolute key exactly at the start publishes in the first cycle.
+
+Rules:
+    CEVAL-2, TST-7
+
+Status:
+    agreed
+*/
+test an_absolute_replay_key_at_start_is_in_bounds {
+    assert eval{start: @2026-01-01T00:00:01Z} replay_absolute([@2026-01-01T00:00:01Z: 7]) ==
+        [@2026-01-01T00:00:01Z: 7]
+}

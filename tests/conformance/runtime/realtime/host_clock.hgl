@@ -9,6 +9,22 @@ fn beats(const every: duration, const stop_after: i64) -> i64 {
     }
 }
 
+# Zero fails counts_up even if the run waits before returning.
+fn check_beat(beat: i64, const every: duration) -> i64 {
+    inject clock
+    cache opening: datetime = never
+    start { opening = clock.evaluation_time }
+    when {
+        let observed = format("{wall_time:%FT%T.6}")
+        if beat == 1 && clock.evaluation_time < opening + every { return 0 }
+        if observed < format("{:%FT%T.6}", clock.evaluation_time) { return 0 }
+        return beat
+    }
+}
+
+fn timed_beats(const every: duration, const stop_after: i64) -> i64 =>
+    check_beat(beats(every: every, stop_after: stop_after), every: every)
+
 /** How many publications a trace holds. */
 const fn ticks(seen: list<tuple<datetime, i64>>) -> i64 {
     var count = 0
@@ -42,12 +58,14 @@ const fn never_early(seen: list<tuple<datetime, i64>>, every: duration) -> bool 
 }
 
 /**
-A run in real time publishes what the simulation of the same call does, in
+A run in real time publishes what the simulated source does, in
 the same order, and no publication comes sooner than it was scheduled.
 The fixture's relative-duration yields depend on SOURCE-2's proposed timing.
 
 The recorded instants alone would also come from a simulation that waits for
-nothing, so the host clock is read before and after the run. The fifth
+nothing. The first beat must be at least one interval after the root starts.
+Each beat checks the host clock against its evaluation time.
+The readings around the run also bound the start and end. The fifth
 publication is due 500ms or more after the run's start. Its instant is no
 later than the second reading, and 500ms before it is no earlier than the
 first: the host clock moved on 500ms or more. The texts are of one width, so
@@ -63,7 +81,7 @@ Status:
 integration_test a_run_publishes_what_the_simulation_does_no_sooner_than_scheduled {
     let simulated = eval{length: 2s} beats(every: 100ms, stop_after: 5)
     let before = format("{wall_time:%FT%T.6}")
-    let seen = run{length: 2s} beats(every: 100ms, stop_after: 5)
+    let seen = run{length: 2s} timed_beats(every: 100ms, stop_after: 5)
     let after = format("{wall_time:%FT%T.6}")
     assert ticks(simulated) == 5
     assert counts_up(simulated)
@@ -78,20 +96,59 @@ integration_test a_run_publishes_what_the_simulation_does_no_sooner_than_schedul
 /**
 A run in real time ends at its configuration's end, counted from the host
 clock's present time: a source that never stops is cut there.
-A fourth publication is due 400ms or more after the start, past the end.
+The first beat is due at least 100ms after the root starts. A slow host
+may reach the end before all three beats run. A fourth is due no sooner
+than 400ms, past the end.
 The fixture's relative-duration yields depend on SOURCE-2's proposed timing.
 
 Rules:
-    RUN-3, CRUN-2, SOURCE-2
+    RUN-3, CRUN-2, CRUN-5, SOURCE-2
 
 Status:
     proposed
 */
 @timeout(10s)
 integration_test a_run_stops_at_its_configurations_end {
-    let seen = run{length: 350ms} beats(every: 100ms, stop_after: 1000)
+    let seen = run{length: 350ms} timed_beats(every: 100ms, stop_after: 1000)
     assert ticks(seen) >= 1
     assert ticks(seen) <= 3
     assert counts_up(seen)
     assert never_early(seen, 100ms)
+}
+
+# The values a trace of a bool result holds, whenever each was published.
+const fn published(seen: list<tuple<datetime, bool>>) -> list<bool> {
+    var values: list<bool> = []
+    for tick in seen { append(values, tick[1]) }
+    return values
+}
+
+fn again(x: i64) -> bool {
+    inject scheduler, clock
+    when scheduled() { return true }
+    when modified(x) {
+        write(format("{:%FT%T.6}Z\n", clock.evaluation_time), flush: true)
+        schedule(scheduler, clock.evaluation_time, on_wall_clock: true)
+        return false
+    }
+}
+
+/**
+The one input asks for a wall-clock wake at the evaluation time itself.
+The handler publishes false once it has asked. The request is dropped, so no
+true follows even though the run leaves time for another cycle. The run's log
+has a warning that names the node and the time. The handler first prints the
+time it asks for, and `run_output.json` beside this file requires the warning to
+name that same time.
+
+Rules:
+    CAP-4, TIME-8, TST-17
+
+Status:
+    agreed
+*/
+@timeout(5s)
+integration_test a_wall_clock_wake_at_evaluation_time_is_dropped {
+    let seen = run{length: 500ms} again(x: [7])
+    assert published(seen) == [false]
 }

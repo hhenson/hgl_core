@@ -1,0 +1,364 @@
+module core part time_text
+
+# Dates and times and their text, and the times of different kinds (OPS-4,
+# OPS-6 to OPS-8, OPS-19). The text is read by its UTF-8 octets, so that each
+# test is one of `i64`. Two `i64` are ordered by the sign of their difference
+# (`above_zero`, `below_zero`), so no program candidate of `compare_` redirects
+# one (GEN-5). Each difference taken here fits an `i64`.
+
+# True where the octet at `at` is `code`, and false past the end.
+const fn octet_is(data: bytes, at: i64, code: i64) -> bool =>
+    below_zero(at - len(data)) && data[at] == code
+
+# True for the octet of a decimal digit.
+const fn digit_octet(octet: i64) -> bool => !(below_zero(octet - 48) || above_zero(octet - 57))
+
+# The number that the `count` digits at `begin` write, and -1 where one of
+# them is no digit or is past the end.
+const fn digits_at(data: bytes, begin: i64, count: i64) -> i64 {
+    if above_zero(begin + count - len(data)) { return -1 }
+    var number: i64 = 0
+    for at in begin..<(begin + count) {
+        if !digit_octet(data[at]) { return -1 }
+        number = number * 10 + data[at] - 48
+    }
+    return number
+}
+
+# As `digits_at` of two digits, and -1 for a number above `most` too.
+const fn two_digits_to(data: bytes, begin: i64, most: i64) -> i64 {
+    let number = digits_at(data, begin, 2)
+    if above_zero(number - most) { return -1 }
+    return number
+}
+
+# The date that the ten octets at `begin` write, `2026-11-22`, and null where
+# they write none.
+const fn date_written(data: bytes, begin: i64) -> date? {
+    let year = digits_at(data, begin, 4)
+    let month = two_digits_to(data, begin + 5, 12)
+    let day = two_digits_to(data, begin + 8, 31)
+    if !(octet_is(data, begin + 4, 45) && octet_is(data, begin + 7, 45)) { return null }
+    if below_zero(year - 1) { return null }
+    if below_zero(month - 1) || below_zero(day - 1) { return null }
+    let months: tenor = ((year - 1) * 12 + month - 1) * 1M
+    let days: tenor = (day - 1) * 1D
+    let first: date = moved(@0001-01-01, months)
+    let on: date = moved(first, days)
+    if !same_month(on, first) { return null }
+    return on
+}
+
+# The position after the clock time at `begin`, `09:30`, `09:30:00` or
+# `09:30:00.25`, and -1 where there is none (LEX-11).
+const fn clock_end(data: bytes, begin: i64) -> i64 {
+    if below_zero(two_digits_to(data, begin, 23)) { return -1 }
+    if !octet_is(data, begin + 2, 58) { return -1 }
+    if below_zero(two_digits_to(data, begin + 3, 59)) { return -1 }
+    if !octet_is(data, begin + 5, 58) { return begin + 5 }
+    if below_zero(two_digits_to(data, begin + 6, 59)) { return -1 }
+    if !octet_is(data, begin + 8, 46) { return begin + 8 }
+    var end = begin + 9
+    while below_zero(end - len(data)) && digit_octet(data[end]) { end = end + 1 }
+    if end == begin + 9 || above_zero(end - begin - 15) { return -1 }
+    return end
+}
+
+# How far after midnight the clock time from `begin` to `end` is, where `end`
+# is what `clock_end` gives.
+const fn clock_since_midnight(data: bytes, begin: i64, end: i64) -> duration {
+    var since: duration = 1h * digits_at(data, begin, 2) + 1m * digits_at(data, begin + 3, 2)
+    if above_zero(end - begin - 5) { since = since + 1s * digits_at(data, begin + 6, 2) }
+    if above_zero(end - begin - 8) {
+        let count = end - begin - 9
+        var fraction = digits_at(data, begin + 9, count)
+        for place in count..<6 { fraction = fraction * 10 }
+        since = since + 1us * fraction
+    }
+    return since
+}
+
+# The offset from UTC that the octets from `begin` to the end write, `Z`,
+# `+01` or `-05:30`, and null where they write none (LEX-19).
+const fn offset_written(data: bytes, begin: i64) -> duration? {
+    let size = len(data) - begin
+    if size == 1 && octet_is(data, begin, 90) { return 0s }
+    let hours = two_digits_to(data, begin + 1, 23)
+    if below_zero(hours) { return null }
+    var minutes: i64 = 0
+    if !(size == 3) {
+        if !(size == 6 && octet_is(data, begin + 3, 58)) { return null }
+        minutes = two_digits_to(data, begin + 4, 59)
+        if below_zero(minutes) { return null }
+    }
+    let offset: duration = 1h * hours + 1m * minutes
+    if octet_is(data, begin, 43) { return offset }
+    if octet_is(data, begin, 45) { return -offset }
+    return null
+}
+
+const fn date_in_text(data: bytes) -> date? {
+    if !(len(data) == 10) { return null }
+    return date_written(data, 0)
+}
+
+const fn civil_in_text(data: bytes) -> civil_datetime? {
+    let on = date_written(data, 0)
+    if on != null {
+        if !octet_is(data, 10, 84) { return null }
+        let end = clock_end(data, 11)
+        if end == len(data) { return on + clock_since_midnight(data, 11, end) }
+    }
+    return null
+}
+
+# An instant outside the years 1 to 9999 in UTC is none (TYPE-2, LEX-19).
+const fn instant_in_text(data: bytes) -> datetime? {
+    let on = date_written(data, 0)
+    if on != null {
+        if !octet_is(data, 10, 84) { return null }
+        let end = clock_end(data, 11)
+        if below_zero(end) { return null }
+        let offset = offset_written(data, end)
+        if offset != null {
+            let local: duration = on - @0001-01-01
+            let since: duration = local + clock_since_midnight(data, 11, end) - offset
+            let last: duration = @9999-12-31T23:59:59.999999Z - @0001-01-01T00:00Z
+            if below_zero(since // 1us) || above_zero((since - last) // 1us) { return null }
+            return @0001-01-01T00:00Z + since
+        }
+    }
+    return null
+}
+
+# The position after the digits at `begin`, a `_` between two of them admitted
+# (LEX-22), and -1 where there is no such run.
+const fn digit_run_end(data: bytes, begin: i64) -> i64 {
+    var at = begin
+    var after_digit = false
+    while below_zero(at - len(data)) {
+        if digit_octet(data[at]) {
+            after_digit = true
+        } else {
+            if !(after_digit && data[at] == 95) { return if after_digit { at } else { -1 } }
+            after_digit = false
+        }
+        at = at + 1
+    }
+    return if after_digit { at } else { -1 }
+}
+
+# The microseconds of the duration unit at `at`, and 0 where there is none.
+const fn unit_written(data: bytes, at: i64) -> i64 {
+    if octet_is(data, at, 100) { return 86400000000 }
+    if octet_is(data, at, 104) { return 3600000000 }
+    if octet_is(data, at, 109) { return if octet_is(data, at + 1, 115) { 1000 } else { 60000000 } }
+    if octet_is(data, at, 115) { return 1000000 }
+    if octet_is(data, at, 117) && octet_is(data, at + 1, 115) { return 1 }
+    return 0
+}
+
+# The microseconds of the digits from `begin` to `end` as a fraction of a unit
+# of `unit` microseconds, and -1 where they are no whole number (LEX-13). Each
+# digit's share is a whole number and a rest over `place`. No fraction of a day
+# with more than 13 digits to its last nonzero one is whole, which keeps
+# `place` and `rest` in range.
+const fn fraction_written(data: bytes, begin: i64, end: i64, unit: i64) -> i64 {
+    var last = begin
+    for at in begin..<end {
+        if !(data[at] == 48 || data[at] == 95) { last = at + 1 }
+    }
+    var whole: i64 = 0
+    var rest: i64 = 0
+    var place: i64 = 1
+    for at in begin..<last {
+        if !(data[at] == 95) {
+            if place == 10000000000000 { return -1 }
+            place = place * 10
+            let share = (data[at] - 48) * unit
+            whole = whole + share // place
+            rest = rest * 10 + share % place
+        }
+    }
+    if !(rest % place == 0) { return -1 }
+    return whole + rest // place
+}
+
+# The duration that the octets write, a literal after one optional `-`, and
+# null where they write none (LEX-13). The count is kept at or below zero,
+# since the least duration has no positive one.
+const fn duration_in_text(data: bytes) -> duration? {
+    let least: i64 = -9223372036854775807 - 1
+    let negative = octet_is(data, 0, 45)
+    var at: i64 = if negative { 1 } else { 0 }
+    if at == len(data) { return null }
+    var total: i64 = 0
+    var larger: i64 = 86400000001
+    while below_zero(at - len(data)) {
+        let whole_end = digit_run_end(data, at)
+        if below_zero(whole_end) { return null }
+        let pointed = octet_is(data, whole_end, 46)
+        let digits_end = if pointed { digit_run_end(data, whole_end + 1) } else { whole_end }
+        if below_zero(digits_end) { return null }
+        let unit = unit_written(data, digits_end)
+        if unit == 0 || !below_zero(unit - larger) { return null }
+        larger = unit
+        let next = digits_end + (if unit == 1000 || unit == 1 { 2 } else { 1 })
+
+        # What this unit may take: `total + taken` is no less than `least`.
+        let floor = least - total
+        var taken: i64 = 0
+        for place in at..<whole_end {
+            if !(data[place] == 95) {
+                let share = (data[place] - 48) * unit
+                if below_zero(taken - (floor + share + 9) // 10) { return null }
+                taken = taken * 10 - share
+            }
+        }
+        if pointed {
+            if !(next == len(data)) { return null }
+            let fraction = fraction_written(data, whole_end + 1, digits_end, unit)
+            if below_zero(fraction) { return null }
+            if above_zero(fraction) {
+                if below_zero(taken - (floor + fraction)) { return null }
+                taken = taken - fraction
+            }
+        }
+        total = total + taken
+        at = next
+    }
+    if negative { return 1us * total }
+    if total == least { return null }
+    return 1us * (-total)
+}
+
+const fn unreadable<T>(message: str) -> result<T, error> =>
+    err(error(message: message, code: "convert.invalid"))
+
+const fn date_of_text(text: str) -> result<date, error> {
+    let found = date_in_text(convert<bytes>(text))
+    if found != null { return ok(found) }
+    return unreadable<date>(_format_value("{:?} is no `date`, as \"2026-11-22\" is", text))
+}
+
+const fn civil_of_text(text: str) -> result<civil_datetime, error> {
+    let found = civil_in_text(convert<bytes>(text))
+    if found != null { return ok(found) }
+    return unreadable<civil_datetime>(
+        _format_value("{:?} is no `civil_datetime`, as \"2026-11-22T09:30:00\" is", text))
+}
+
+const fn instant_of_text(text: str) -> result<datetime, error> {
+    let data = convert<bytes>(text)
+    let found = instant_in_text(data)
+    if found != null { return ok(found) }
+    if civil_in_text(data) != null {
+        return unreadable<datetime>(
+            _format_value("{:?} has no offset from UTC, so it is a `civil_datetime` and no `datetime`", text))
+    }
+    return unreadable<datetime>(
+        _format_value("{:?} is no `datetime`, as \"2026-11-22T09:30:00Z\" is", text))
+}
+
+const fn duration_of_text(text: str) -> result<duration, error> {
+    let found = duration_in_text(convert<bytes>(text))
+    if found != null { return ok(found) }
+    return unreadable<duration>(_format_value("{:?} is no `duration`, as \"1h30m\" is", text))
+}
+
+impl const fn convert<const invalid: InvalidPolicy = .error>(value: str) -> result<date, error>
+    requires invalid == .error
+    => date_of_text(value)
+impl const fn convert<const invalid: InvalidPolicy>(value: str) -> date
+    requires invalid == .fail {
+    let found: date = date_of_text(value)
+    return found
+}
+
+impl const fn convert<const invalid: InvalidPolicy = .error>(value: str) -> result<civil_datetime, error>
+    requires invalid == .error
+    => civil_of_text(value)
+impl const fn convert<const invalid: InvalidPolicy>(value: str) -> civil_datetime
+    requires invalid == .fail {
+    let found: civil_datetime = civil_of_text(value)
+    return found
+}
+
+impl const fn convert<const invalid: InvalidPolicy = .error>(value: str) -> result<datetime, error>
+    requires invalid == .error
+    => instant_of_text(value)
+impl const fn convert<const invalid: InvalidPolicy>(value: str) -> datetime
+    requires invalid == .fail {
+    let found: datetime = instant_of_text(value)
+    return found
+}
+
+impl const fn convert<const invalid: InvalidPolicy = .error>(value: str) -> result<duration, error>
+    requires invalid == .error
+    => duration_of_text(value)
+impl const fn convert<const invalid: InvalidPolicy>(value: str) -> duration
+    requires invalid == .fail {
+    let found: duration = duration_of_text(value)
+    return found
+}
+
+# The text FMT-5 gives each of these.
+impl const fn convert(value: date) -> str => _format_value("{}", value)
+impl const fn convert(value: time) -> str => _format_value("{}", value)
+impl const fn convert(value: datetime) -> str => _format_value("{}", value)
+impl const fn convert(value: duration) -> str => _format_value("{}", value)
+
+# The text of the instant with this date and time in UTC, without its `Z`.
+impl const fn convert(value: civil_datetime) -> str {
+    let first: civil_datetime = @0001-01-01T00:00
+    let instant: datetime = @0001-01-01T00:00Z + (value - first)
+    return slice_str(_format_value("{}", instant), 1, ClosedEnds.begin, null, -1)
+}
+
+# The date as the value's own clock has it (IDX-8).
+impl const fn convert(value: civil_datetime) -> date => date_of_civil(value)
+impl const fn convert(value: zoned_datetime) -> date => date_of_zoned(value)
+impl const fn convert(value: zoned_datetime) -> civil_datetime {
+    let on: date = convert<date>(value)
+    let clock: duration = 1h * value.hour + 1m * value.minute + 1s * value.second
+    return on + (clock + 1us * value.microsecond)
+}
+
+# `value > bound` and `value < bound`, for any `value`: see `above_zero`.
+const fn above_bound(value: i64, bound: f64) -> bool =>
+    cmp_outcome_number(compare_(value, bound)) == cmp_outcome_number(CmpResult.greater)
+const fn below_bound(value: i64, bound: f64) -> bool =>
+    cmp_outcome_number(compare_(value, bound)) == cmp_outcome_number(CmpResult.less)
+
+# The instant `count` units after 1970, and null where `unit` is not above zero
+# or the instant is outside the years 1 to 9999. The two bounds are the first
+# and the last instant in microseconds. A count beyond 1e18 is outside them in
+# any unit, and the differences below then fit an `i64`.
+const fn instant_after_1970(count: i64, unit: duration) -> datetime? {
+    let size = unit // 1us
+    if !above_zero(size) { return null }
+    if above_bound(count, 1e18) || below_bound(count, -1e18) { return null }
+    let lowest = (-62135596800000000 + size - 1) // size
+    let highest = 253402300799999999 // size
+    if below_zero(count - lowest) || above_zero(count - highest) { return null }
+    return @1970-01-01T00:00Z + 1us * (count * size)
+}
+
+const fn instant_of_count(count: i64, unit: duration) -> result<datetime, error> {
+    let found = instant_after_1970(count, unit)
+    if found != null { return ok(found) }
+    if !above_zero(unit // 1us) {
+        return unreadable<datetime>(_format_value("`unit` is {}, and a unit is above zero", unit))
+    }
+    return unreadable<datetime>(
+        _format_value("{} times {} from 1970 is outside the years 1 to 9999", count, unit))
+}
+
+impl const fn convert<const invalid: InvalidPolicy = .error>{unit: duration}(value: i64) -> result<datetime, error>
+    requires invalid == .error
+    => instant_of_count(value, unit)
+impl const fn convert<const invalid: InvalidPolicy>{unit: duration}(value: i64) -> datetime
+    requires invalid == .fail {
+    let found: datetime = instant_of_count(value, unit)
+    return found
+}

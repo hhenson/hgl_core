@@ -1,17 +1,32 @@
 # Scalar operators and conversion
 
-Status: OPS-12, OPS-13, OPS-14 and OPS-16 are agreed, and OPS-15 but for its
-sentences that begin "Proposed:". `hgl/` declares OPS-15's candidates for
-tuples, and none for structs yet (hgl_core#753). It declares OPS-12's
-default candidates and OPS-14's candidate for two values typed as one abstract
-struct; it does not yet declare OPS-14's other candidates. Agreed operator
+Status: OPS-12, OPS-13, OPS-14 and OPS-16 to OPS-18 are agreed, and OPS-15 and OPS-19 but
+for their sentences that begin "Proposed:". `hgl/` does not declare the conversions that
+OPS-19's second example table lists yet (hgl_core#1046). `hgl/` declares OPS-15's candidates for
+tuples, and none for structs yet (hgl_core#753). It declares no
+`convert<str>` for a struct yet (OPS-4, OPS-6, hgl-compiler#751). It declares
+OPS-12's default candidates, OPS-14's collection and struct comparisons and
+OPS-2's comparison of zoned datetimes. The pinned compiler rejects the
+default comparison of a struct holding a list of itself (hgl_core#993).
+Of OPS-18 `hgl/` takes two values of one concrete struct only where a field has
+no `compare_`, a `T?` among them, and has no candidate for two values typed
+as one abstract struct or for an `any` (hgl-compiler#5378). It rejects these
+(`operator.no_candidate`), and a value that holds one as an element, a
+position, a field, a dictionary's value or the payload of a `T?` or a
+`result`; a set's member and a dictionary's key may be one. It sees a program's
+`compare_` for a collection only where core has none for it: for a list or a
+tuple with a part that has no `compare_`. Any other list or tuple, and a
+dictionary, it takes part by part, and two sets that stand alone it compares by
+their `==` where OPS-18 rejects them (hgl-compiler#5378).
+The language's GEN-43 to GEN-47 came with commit dd17fe1c1702 of hgl_spec.
+Agreed operator
 domains for the scalar types other than numbers, the rounding and range
 of a duration or an instant result, the comparison outcome type, the
 domains of the conversion operator, what each conversion yields, its
 options, and generic temporal identity handling. No native ABI is
 specified. Run `python3 -B scripts/check_conformance.py --map -` from the
-repository root to list each rule's cases. The sentences of OPS-2, OPS-7
-and OPS-9 that begin "Proposed:" are
+repository root to list each rule's cases. The sentences of OPS-2, OPS-7,
+OPS-9, OPS-12 and OPS-14 that begin "Proposed:" are
 proposed: OPS-2 admits, and `hgl/` declares, the comparison of two
 `civil_datetime` values; which of the two is below is proposed. `hgl/` does
 not take a struct or a tuple part by part under `.identity` yet (OPS-9,
@@ -34,7 +49,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   [tenor contract](tenor-operations.md), two collections, or one and an
   entry ([collection operations](collection-operations.md), COLL-8, COLL-9),
   the structs and tuples of OPS-15, and those a candidate a program
-  declares takes, with the comparisons OPS-12 derives from it. Every other
+  declares takes. Of the comparisons a program declares `<=>` alone, and
+  has the others from it (OPS-12). Every other
   pairing is a source rejection, `operator.no_candidate`. An operation that commutes admits
   its operands in either order; one that does not admits the order shown. A
   division of a duration takes `zero` as NUM-12 says. A `str` and an `i64`
@@ -51,60 +67,68 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   `datetime` is below a later one. A `duration` is ordered by its signed
   length, so `-5m < 0s`. Proposed: an earlier `civil_datetime` is below a
   later one. `==` and `!=` compare two values of one type, and two lists of one
-  element type that OPS-14 orders, whatever the size of each. The zoned types
+  element type that OPS-14 compares, whatever the size of each. The zoned types
   have no order. Two `zoned_datetime` values are equal when their instants
   and their zone names both are; compared as UTC, they are equal when their
   instants are (the language's TYPE-2). The option is `utc`, a `bool`
   that is false unless given, `a =={utc: true} b`, declared by the
-  candidates of `eq_` and `ne_` for two zoned datetimes. A `tenor`'s
-  order is its own (TEN-3). Numbers
-  compare as the numeric contract says, an `i64` with an `f64` included.
+  candidates of `eq_` and `ne_` for two zoned datetimes. They have a
+  `compare_` that says its type has no order (OPS-12): `equivalent` where
+  `==` with no option is true, and `unordered` where it is not. Proposed: it takes `utc`
+  too: `a <=>{utc: true} b` is `equivalent` where `a =={utc: true} b` is
+  true, and `unordered` where that is false.
+  A `tenor`'s order is its own (TEN-3). Numbers compare as the numeric
+  contract says, an `i64` with an `f64` included.
   A struct, a list, a tuple, a dictionary, and a set follow OPS-12 as
-  every type does: a candidate of `compare_` for the type, core's
-  (OPS-14) or a program's, or one of `eq_` more specific than core's for two values of one type (OPS-12), gives its
-  `==`. Where there is neither, that candidate of core's is the one
-  selected, and what it returns is structural, as follows. Two structs
+  every type does: the candidate of `compare_` for the type, core's
+  (OPS-14) or a program's, gives its `==`. Where there is none, `==` is
+  structural, as follows. Two structs
   are equal when they are of one struct with the same generic arguments
   (the language's TYPE-3), and each field is equal. Two values typed as
-  one abstract struct have core's `compare_` (OPS-14). Where that
-  candidate and OPS-12's default `==` are the ones selected, `==` is its
+  one abstract struct have core's `compare_` (OPS-14), and `==` is its
   outcome: false for two of different structs, or of one generic struct
-  with different arguments. A more specific `compare_` or `eq_` a program
+  with different arguments. A more specific `compare_` a program
   declares for the parent gives its own.
   Two lists, and two
   tuples, are equal when they are of one length and each position is
   equal; two dictionaries when they have the same keys and each value is
   equal; two sets when they have the same members. A field, a position,
   and a value is equal as `==` of its own type has it, at every depth: by
-  the candidate selected for that type, a `compare_` or a more specific
-  `eq_` where it has one, and this structural one again where it has
-  neither. NUM-5 holds inside a value wherever the comparison reaches it:
+  the `compare_` selected for that type, and by this structural `==` again
+  where it has none. NUM-5 holds inside a value wherever the comparison
+  reaches it:
   a struct, a list, a tuple, or a dictionary that holds a NaN is then not
-  equal to itself. A part's own `compare_` or `eq_` may not examine the
-  NaN.
+  equal to itself. A part's own `compare_` may not examine the NaN.
+  Where a graph gives `==` or `!=` a connection, the lifted call admits
+  its operands as the language's FN-11 says. An operand that cannot be
+  null needs a valid connection. One taken as a nullable type is null
+  while its connection is not valid, so `p == null` is true once `p`
+  loses its value (LIFT-5). A struct, a tuple or a fixed-size list that
+  is valid and not all valid holds the call back (LIFT-11).
 - **OPS-3.** `CmpResult` is the enum of comparison outcomes, with the members
   `less`, `equivalent`, `greater`, and `unordered`. `<=>` returns one
   (NUM-6). Of core's own candidates, only a numeric comparison, a tenor's
-  (TEN-3), and one of OPS-14's yield `unordered`; a candidate a program
-  declares may. The
+  (TEN-3), that of two zoned datetimes (OPS-2), and one of OPS-14's yield
+  `unordered`; a candidate a program declares may. The
   other comparison forms return a bool.
 - **OPS-4.** `convert<T>(value)` converts a value to the type T. Core
   supplies the conversions of the second table below. A program can
-  declare candidates of its own (GEN-4, GEN-5). A call with no matching
-  candidate rejects. An integer literal fits an expected `f64`, but an
+  declare candidates for types it owns (hgl_spec#708, GEN-4, GEN-5). A
+  call with no matching candidate rejects. An integer literal fits an expected `f64`, but an
   `i64` binding needs conversion there (EXPR-5). Contextual typing,
   widening and reading an argument as its parameter requires are
   distinct from conversion (GEN-5d).
-- **OPS-5.** `&&`, `||`, and `!` take bools. A number or a string has no
-  truth value. Three or more operands joined by `&&` alone with no
+- **OPS-5.** Core's candidates of `&&`, `||`, and `!` take bools. A number
+  or a string has no truth value. Three or more operands joined by `&&` alone with no
   intervening parentheses call `all_`, and those joined by `||` alone
   call `any_`. Core's candidates apply `and_` or `or_` from left to right.
   In value and runtime code a symbol short-circuits, a chain as well as
   a single link. A call by name evaluates every argument in written
   order (EXPR-2, EXPR-6, EXPR-20). A link that carries a configuration
   is a call of its own: it joins no chain, and evaluates both its
-  operands (EXPR-20). Core's own candidates have no option, so such a
-  link calls a candidate of a program or a library.
+  operands (EXPR-20). Its operands are bools too (EXPR-6), so only core
+  can give a link an option (EXPR-20, hgl_spec#708). Core's Boolean
+  candidates have none.
 - **OPS-6.** Core's conversions yield what the third table below says.
   The text of a number is all of the text: nothing stands before or
   after it, a space among them. The text a number converts to converts back
@@ -124,7 +148,8 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   one below zero without `signed`. The message of a failed conversion
   between an `i64` and `bytes` says which of these it is, with what is at
   fault: the count of the octets, the `size`, or the number. Proposed: an
-  `i64` that is no member's number fails its conversion to an enum. Its
+  `i64` that is no member's number fails its conversion to an enum. Proposed:
+  an `i64` fails its conversion to a `datetime` as OPS-19 says. A conversion's
   error policy is checked wherever it can be: the conversion then returns
   `result<T, error>`, and a failure is an Err, ordinary result data
   (NUM-10). A policy under which a failure escapes instead is an option.
@@ -142,8 +167,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   parameters (FN-18): they are written in braces only, never in parentheses
   (`argument.unknown`), and never given a connection
   (`connection.as_constant`). `size` has no default, so
-  `convert<bytes>(258)` rejects with `operator.no_candidate`. A conversion
-  that cannot fail returns T.
+  `convert<bytes>(258)` rejects with `operator.no_candidate`. Proposed:
+  `unit`, of an `i64` to a `datetime`, is a configuration parameter with no
+  default too (OPS-19). A conversion that cannot fail returns T.
 - **OPS-9.** Same-type temporal addition and subtraction may select an
   `invalid: .identity`, a const generic `InvalidInputPolicy` whose member is
   `identity`. Addition requires a value `add_(T, T) -> T`;
@@ -169,8 +195,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   added whole. Without the option, a null part gives null (OPS-15). In value
   code a null whole operand is then read as an `i64` and fails with
   `value.null`. In a graph a connection of `i64?` is not read as one of `i64`
-  (the language's ERR-12), and the call rejects (`operator.no_candidate`). A `+`
-  that the program declares for `i64?` is used in both.
+  (the language's ERR-12), and the call rejects (`operator.no_candidate`). For a
+  program-owned type `Quote`, an eligible plain `+` taking two `Quote?`
+  operands can be selected in value code and in a graph.
 
   **A type with its own operator.** `a +{invalid: .identity} b` is matched to
   a declaration like any other call. If the type declares a `+` that takes the
@@ -209,9 +236,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   `+` of the part's type, or one that the program declares for that type. A
   struct `Flagged` with a `bool` field has neither for that field, so the call
   rejects (`operator.no_candidate`), even where `Flagged` declares a plain `+`.
-  The program declares a `+` for `bool`, or a `+` for `Flagged` that takes the
-  option, or uses `atomic<Flagged>`. With the second, a struct that has a field
-  of type `Flagged` is added too, and needs no plain `+` of `Flagged`.
+  The program can declare a `+` for `Flagged` that takes the option, or use
+  `atomic<Flagged>`. With a configured `+` for `Flagged`, a struct with a
+  `Flagged` field can also be added without a plain `+` for `Flagged`.
 
   The same holds for `-`. Core's asks the plain `-` and the unary `-` of the
   part's type.
@@ -253,32 +280,65 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   FN-11, FN-12). Each input needs `valid`. A fixed list waits for
   `all_valid`. A valid unsized `list<str>` with a gap is admitted, but
   reading it whole fails with `value.unset_read` (END-8, TIME-1).
-- **OPS-12.** `<=>` gives a type its order and its equality. Where
-  `compare_` has a candidate for two types, core's default candidates of
-  `eq_`, `lt_`, `le_`, `gt_`, and `ge_` for them read its outcome, as the
+- **OPS-12.** `<=>` gives a type its order and its equality, and is the one
+  comparison a program implements. Only core declares candidates of `eq_`,
+  `ne_`, `lt_`, `le_`, `gt_`, and `ge_`; one declared anywhere else is
+  rejected where it is declared (the language's GEN-43). A library or project
+  other than core declares a candidate of `compare_` only where at least one
+  of the two types is its own: its `Account` with an `i64`, and not an `i64`
+  with a `str`. All six are called,
+  by sign and by name, given as function values, and named in a `requires`
+  as any operator is.
+
+  The six follow the outcome of `compare_`. Where it has a candidate for two
+  types, core's default candidates for them read that outcome, as the
   numeric contract's table has it (NUM-6): `==` is true for `equivalent`,
   `<` for `less`, `<=` for `less` or `equivalent`, `>` for `greater`, and
   `>=` for `greater` or `equivalent`. `unordered` makes all five false.
+  `ne_` is the complement of `eq_` wherever `eq_` has a candidate:
+  `a != b` is `!(a == b)`. So a type declares `compare_` alone to have all
+  seven.
+
+  A type without an order says so at its `compare_`, in the declaration (the
+  language's GEN-44). Proposed, with the language's GEN-45: it is written
+  `impl const fn compare_{ordered: false}(lhs: Account, rhs: Account) -> CmpResult`.
+  The type then has `==`, `!=`, and `<=>`, and
+  `<`, `<=`, `>`, and `>=` have no candidate for it. This is read from the
+  declaration, never from the body: a type whose `compare_` gives
+  `unordered` for some values, or for all, has the four unless its
+  declaration says otherwise. A `requires` asks for an order with
+  `lt_(T, T) -> bool`.
+
   Each default delegates to a value candidate, as a requirement asks
   (the language's GEN-16): of `compare_` here, and of `eq_` for `ne_`.
   That is the candidate this rule means throughout. A graph has the
   defaults by lifting (FN-6), so a temporal candidate alone gives none.
-  `ne_` is the complement of `eq_` wherever `eq_` has a candidate:
-  `a != b` is `!(a == b)`. So a type declares `compare_` alone to have all
-  seven, and `eq_` alone to have `==` and `!=` with no order. A more
-  specific candidate of any of them is selected before the default (the
-  language's GEN-5), and its own contract says what it gives. None of
-  them says which members of a set, or keys of a dictionary, are one
-  (COLL-11). Core declares three kinds of `eq_` more specific than the
-  default: for numbers, which with no tolerance given is the outcome of
-  `<=>` and with one is NUM-4's closeness; for two zoned datetimes, which
-  have no `compare_` and take `utc` (OPS-2); and for two values of one type
-  that has no candidate of `compare_`, OPS-2's `==`. Core's `ne_` carries the
-  options core's `eq_` declares, `abs`, `rel`, and `utc`, and no other: a
-  candidate of `eq_` that declares an option of its own has a configured
-  `!=` only where a matching candidate of `ne_` is declared. The defaults
-  are HGL. A provider supplies `compare_` for the ordered types OPS-2
-  names and those three kinds of `eq_`, and none of the defaults.
+  No `compare_` says which members of a set, or keys of a dictionary, are
+  one (COLL-11).
+
+  Core may declare a direct candidate of any of the six beside its default,
+  such as an `==` that stops at the first field that differs. It gives in
+  every case what the outcome of `compare_` gives, but where an option says
+  otherwise: a tolerance (NUM-4), which does not configure `<=>` (NUM-7), and
+  `utc` (OPS-2). Core declares four kinds of `eq_` beside the default:
+  - For two numbers. With no tolerance it is true where `<=>` is
+    `equivalent`. With `abs` or `rel` it is NUM-4's closeness, which `<=>`
+    does not show: `1.0 =={abs: 0.01} 1.005` is true, and `1.0 <=> 1.005` is
+    `less`.
+  - For two zoned datetimes. With `utc` false it is true where `<=>`
+    is `equivalent`. With `utc: true` it compares the instants alone (OPS-2).
+  - For two values of one type that has no candidate of `compare_`: OPS-2's
+    structural `==`.
+  - For two values that hold others, where `abs` or `rel` is given (OPS-18).
+    It is no candidate of a call with neither.
+
+  Core's `ne_` carries the options core's `eq_` declares, `abs`, `rel`, and
+  `utc`, and the six have no other. Proposed: an option that a program's
+  `compare_` declares configures `<=>` alone, and the six read the outcome
+  with that option at its default. A provider supplies `compare_` for the
+  ordered types OPS-2 names and the first three kinds of `eq_` above. The
+  defaults and the `compare_` for two zoned datetimes are HGL. The latter calls
+  `eq_` for those datetimes.
 
   Accepted illustration, a fragment; conformance planned:
 
@@ -314,39 +374,56 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 - **OPS-14.** Core declares `compare_` for two lists of one element type,
   whatever the size of each (the language's TYPE-10), and for two values
   of one tuple type, of one concrete struct, of one set type, and of one
-  dictionary type, as the table of collection outcomes below says. Each
+  dictionary type, as the table of collection outcomes below says. A
+  concrete struct is compared field by field where it has no `compare_` of
+  its own. Each
   is a value candidate, and asks of the parts only the operator the
   table names, as a requirement (the language's GEN-16). So core
   declares none for a list, a tuple, or a concrete struct with a part
-  that has no value candidate of `compare_`, a `zoned_datetime` among
+  that has no value candidate of `compare_`, an enum among
   them: unless a program declares one, it has OPS-2's `==` and no order.
   Core declares one for every set, and for every dictionary whose values
-  have `==`. Core declares one too for two values typed as one abstract
-  struct (the language's TYPE-3). It asks nothing of the fields and
+  have `==`.
+
+  A missing order passes on. A list, a tuple, or a concrete struct with a
+  part whose type has a `compare_` and no order (OPS-12), a
+  `zoned_datetime` among them, has `==`, `!=`, and `<=>`, and none of `<`,
+  `<=`, `>`, and `>=`. Core's candidate says so in its declaration: its
+  order rests on `lt_` of each part, and its `compare_` does not (the
+  language's GEN-45). Proposed: a struct that holds a list of itself so has
+  an order where its other fields have one (the language's GEN-47).
+  A set and a dictionary are ordered by size first and ask no part for an
+  order: a `set<zoned_datetime>` has `<`.
+
+  Core declares one too for two values typed as one abstract
+  struct (the language's TYPE-3). It asks nothing of the fields, has an
+  order, and
   compares at run time. Two values of different concrete structs, or of
   one generic struct with different arguments, are `unordered`. Two of
   one concrete struct compare field by field as the table has that
-  struct, whatever candidate of `compare_` or `eq_` the struct itself
+  struct, whatever candidate of `compare_` the struct itself
   has; a field whose type has no value candidate of `compare_` counts by
   its `==`, as `equivalent` where the two are equal and `unordered` where
   they are not. Core gives the concrete structs no order among
   themselves. So a part whose type is an abstract struct meets the
   requirement of the list, the tuple, or the concrete struct that holds
-  it; every other part still has to meet its own. Core's candidate for
+  it, and has an order there; every other part still has to meet its own.
+  Core's candidate for
   the parent is not one for two values typed as one concrete struct: of
   core's they have that struct's `compare_`, or none. A candidate a
   program declares for the parent is selected for them as for any
   arguments (the language's TYPE-3 and GEN-5).
-  The other comparisons follow by OPS-12. Where its defaults are the
-  candidates selected, `==` is the outcome: a position and a field count
+
+  The other comparisons follow by OPS-12, and `==` is the outcome: a
+  position and a field count
   by their `<=>`, a dictionary's value by its `==`. A list is not ordered
   as text is: length decides first, a fixed size included. Two sets, and
   two dictionaries, of one size that are not equal are `unordered`; a
   subset is not looked for. A NaN the comparison reaches makes it
   `unordered` (NUM-5), and one in a longer or shorter list is not
-  reached. A candidate a program declares is selected where it is the
-  more specific, and one as specific as core's is ambiguous with it (the
-  language's GEN-5). In a graph the result is that of the lifted value
+  reached. A candidate of `compare_` a program declares is selected where it
+  is the more specific, and one as specific as core's is ambiguous with it
+  (the language's GEN-5). In a graph the result is that of the lifted value
   candidate (FN-6), in each cycle and for each tick, whatever temporal
   candidate core declares for a collection's temporal form.
 - **OPS-15.** `+`, `-`, `*`, `/`, `//` and `%` of two values of one concrete
@@ -361,10 +438,12 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   language's GEN-16). Of a part of type `T?` each requires the operator of `T`,
   since a requirement reads no `T?` as its `T` (GEN-16c). So `/` rejects for a
   struct with an `i64` field, as it gives an `f64`, and `*` rejects for one with
-  a list field (`operator.no_candidate`). The program then declares the operator
-  for that part's type, for its `T` where the part is a `T?`, or for the whole
-  type. One declared for the whole type is more specific than core's and is the
-  one selected (the language's GEN-5).
+  a list field (`operator.no_candidate`). A program can supply a candidate
+  for the part if it owns a type in the candidate's signature. For a part
+  of type `T?`, core asks for the operation on `T`. For core-only part
+  types, a program can supply a candidate for the whole struct it declares.
+  An eligible, more specific candidate for the whole type is selected
+  (the language's GEN-5).
   A part of type `T?` that is null in either operand is null in the result, and
   unary `-` of a null part is null. The operator of `T` is never given the null,
   and the program need declare none for `T?`. Proposed: one that it does declare
@@ -379,6 +458,99 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 - **OPS-16.** `contiguous(data)` gives the octets of a `bytes` in one block
   (the language's TYPE-24). The result equals `data`. Where `data` is one
   block already nothing is copied, and else the octets are, once.
+- **OPS-17.** `convert<rolling_window<V, Max, Min>>(value)` gives a window
+  (the language's TYPE-11) of what a connection publishes. `value` is a
+  connection of V or of `atomic<V>`, and V any type a window holds. The
+  sizes are tick counts or durations, and a minimum left out is the
+  maximum.
+  1. Each tick of `value` that leaves it with a whole V is one arrival, in
+     that cycle, of the whole V: an equal value arrives again, and a change
+     of one entry brings the whole dictionary. A V is whole where
+     `ok(value)` makes it a success (the language's ERR-15). A `Quote`
+     whose `ask` has no value yet is not: nothing arrives, and nothing
+     fails. With an `ask` of `f64?` it is, and arrives with a null there. A
+     `list<i64>` with a position that has no value is not whole either.
+  2. A null of a `V?` and a NaN arrive as any value does. They are held, and
+     count towards the minimum and the maximum.
+  3. V is the type published, and nothing is converted: an `i64` gives no
+     window of `f64`, an `f64?` or a `result<f64, error>` none of `f64`, and
+     a window none of another size (`operator.no_candidate`).
+     `convert<f64>(count)`, `not_null(price)` or `ok_value(outcome)` stands
+     inside the call.
+  4. The window ticks and is valid as END-9 says: valid from the first
+     arrival, all valid from the minimum, and one of a duration ticks as a
+     value leaves it too. A value function given the window waits for the
+     minimum (the language's FN-11). It is not called for a window that is
+     empty again, and keeps its last result.
+  5. Where `value` loses its value nothing arrives. The window keeps what
+     it holds, and in one of a duration each value still leaves by its age.
+  6. The window is empty where the call starts. In a branch or a mapped
+     child, the value that `value` holds at that start is the first
+     arrival, with the time of the start.
+  7. The candidates are temporal: a call in value code rejects
+     (`call.role`), and one in a hook or a value function finds none
+     (`operator.no_candidate`).
+- **OPS-18.** `==` and `!=` take the tolerances `abs` and `rel` (NUM-4, NUM-11)
+  also for two values that hold others: two lists of one element type, whatever
+  the size of each, and two values of one tuple, set, dictionary or struct
+  type, an abstract struct among them, of one `T?`, or of one `result` type. Two
+  numbers that stand in the same place of the two, at any depth, are compared as
+  NUM-4 and NUM-5 say, each pair with the same tolerances. Nothing else changes:
+  1. The shape is exact: the length of a list, the keys of a dictionary, the
+     type of a struct, which side of a `result` is held, and where a null
+     stands. A null is within no tolerance of a number.
+  2. A member of a set and a key of a dictionary are found by identity
+     (COLL-11, NUM-7), so a number there has no tolerance: `{1, 2}` and
+     `{1, 3}` differ under any.
+  3. A part that is no number and holds none, a text, a date or an enum,
+     compares by the `==` of its type. So a value with no number inside takes
+     the options and compares exactly. A text, a date or another such value
+     that stands alone takes none (`operator.no_candidate`).
+  4. A program gives its type a comparison with `compare_` alone (the
+     language's GEN-43), and a tolerance does not configure `<=>` (NUM-7). So
+     two values of a type whose `==` is a program's `compare_` take no
+     tolerance (`operator.no_candidate`), and as a part of another value they
+     compare by that `==`, which is given none. Two such values
+     of a `result` or a `T?` type that stand alone, and are no connections, are
+     then read, as any operand is that no candidate takes whole (the language's
+     ERR-12 and ERR-15): where the type they hold takes a tolerance, what they
+     hold is compared. A failure is raised, and a null fails with `value.null`.
+  5. A tolerance that NUM-4 refuses fails with `numeric.invalid_tolerance`
+     also where no two numbers are compared, as for two empty lists.
+  6. `!=` is the complement of `==` with the same options. A call with neither
+     option is OPS-12's.
+
+- **OPS-19.** Dates and times convert to and from text, and to one another.
+  1. **Written.** `convert<str>` of a `date`, a `time`, a `datetime`, a
+     `civil_datetime` or a `duration` gives the text of FMT-5.
+  2. **Read.** Text is read as the literal of the type asked for, without its
+     `@` (the language's LEX-11 to LEX-13, LEX-19), and a `duration` after one
+     optional `-`. It is all of the text. Text that is no such literal fails
+     (OPS-7), as does one whose instant is outside the years 1 to 9999 in UTC.
+     One form is read that no literal has: a `zoned_datetime`'s offset with
+     seconds that are not zero, `-04:56:02`, as its text gives one (the
+     language's TYPE-2). It is checked against the zone as any written offset
+     is. So what `convert<str>` writes reads back as the same value, for every
+     type here.
+  3. **An offset decides** where the text names no zone. A date and time with an
+     offset is then a `datetime`, one with none a `civil_datetime`. Each fails to
+     read as the other: text with no offset names no instant, and no offset is
+     assumed. A date and time with a zone name is a `zoned_datetime`, with an
+     offset or without one (the language's LEX-11), and fails to read as either.
+  4. **A zone** is given by the call and is never the machine's. A conversion
+     that needs one and is given none has no candidate. One from a `datetime`
+     with no zone reads it in UTC, and one from a `zoned_datetime` reads it on
+     its own clock (IDX-8).
+  5. **A local time in a zone** is taken as LEX-12 takes a literal with no
+     offset: the first of two, and one that the clocks skip moves on by the
+     length of the gap.
+  6. Proposed: the zone is an ordinary parameter, `zone: timezone`, and so can be
+     a connection.
+  7. Proposed: an `i64` is a count of `unit`, a `duration`, from the start of
+     1970 in UTC: `convert<datetime>{unit: 1ms}(count)`. Proposed: `unit` has no
+     default, since systems count in seconds, milliseconds and microseconds
+     alike. Proposed: the conversion fails for a `unit` that is not above zero,
+     and for an instant outside the years 1 to 9999.
 
 | Operator | Operands | Result |
 | --- | --- | --- |
@@ -400,25 +572,30 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `%` | `duration` by `duration` | `duration` |
 | `-x` | `duration` | `duration` |
 | `<`, `<=`, `>`, `>=` | Two of one ordered type (OPS-2), or two that OPS-14 orders | `bool` |
-| `<=>` | Two of one ordered type (OPS-2), or two that OPS-14 orders | `CmpResult` |
-| `==`, `!=` | Two values of one type, or two lists that OPS-14 orders | `bool` |
+| `<=>` | Two of one ordered type (OPS-2), two `zoned_datetime`, or two that OPS-14 compares | `CmpResult` |
+| `==`, `!=` | Two values of one type, or two lists that OPS-14 compares | `bool` |
 
 | `convert` from | To |
 | --- | --- |
-| `i64` | `f64`, `bool`, `str`, `bytes`, an enum |
+| `i64` | `f64`, `bool`, `str`, `bytes`, an enum. Proposed: `datetime` (OPS-19) |
 | `f64` | `i64`, `bool`, `str` |
 | `bool` | `i64`, `f64`, `str` |
-| `str` | `i64`, `f64`, `bool`, `bytes` |
+| `str` | `i64`, `f64`, `bool`, `bytes`, `date`, `datetime`, `civil_datetime`, `duration` |
 | `bytes` | `str`, `i64` |
-| `date` | `datetime` |
-| `datetime` | `date` |
+| `date` | `datetime`, `str` |
+| `datetime` | `date`, `str` |
+| `civil_datetime` | `date`, `str` |
+| `zoned_datetime` | `date`, `civil_datetime` |
+| `time`, `duration` | `str` |
 | `tenor` | `str` |
 | `Type` | `str` |
 | `requestor_id`, `request_id` | `str` |
 | An enum | `i64`, `str` |
 | A list, a set, a dictionary, a tuple, a struct | `str` |
 | `list<A>` where struct `A` inherits from abstract struct `B` | `list<B>` |
+| A connection of V or of `atomic<V>` | `rolling_window<V, Max, Min>` (OPS-17) |
 | A list, set, dictionary or nonempty tuple delta | `str` |
+| `delta<T?>` where `delta<T>` has text as a part of a collection, or `delta<atomic<T?>>` where `T` has it (FMT-5) | `str` |
 | A nullable whose payload's type has `str` | `str` |
 | `error` | `str` |
 | A `result` whose value and error types have text | `str` |
@@ -440,8 +617,14 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `bytes` to `i64` | The number its octets hold, 1 to 8 of them, the highest first unless `order: .little`, and in two's complement where `signed: true` |
 | `date` to `datetime` | The start of that date, in UTC |
 | `datetime` to `date` | The date of the instant, in UTC |
+| `civil_datetime` or `zoned_datetime` to `date` | The date on its own clock |
+| `zoned_datetime` to `civil_datetime` | The date and time on its own clock |
+| A `date`, `time`, `datetime`, `civil_datetime` or `duration` to `str` | Its text with no specifier (FMT-5): `2026-11-22`, `09:30:00`, `2026-11-22T09:30:00Z`, `2026-11-22T09:30:00`, `1h30m` |
+| `str` to `date`, `datetime`, `civil_datetime` or `duration` | The value of the literal it writes, without an `@` (OPS-19): `"2026-11-22"`; `"2026-11-22T09:30Z"`, `"2026-11-22T09:30:00.25+01:00"`; `"2026-11-22T09:30"`; `"1h30m"`, `"-1.5s"` |
+| `i64` to `datetime` | Proposed: the instant so many of `unit` after `@1970-01-01T00:00Z` (OPS-19) |
 | `tenor` to `str` | Its text, in its largest units (TEN-9) |
 | `list<A>` to `list<B>` | The same elements |
+| A connection of V or of `atomic<V>` to `rolling_window<V, Max, Min>` | The window of the values published (OPS-17) |
 | `Type` to `str` | Its canonical diagnostic spelling (TYPE-18, FMT-5) |
 | `requestor_id` or `request_id` to `str` | The implementation's text: equal ids of one type give equal text, and unequal ids unequal text ([services](services.md), CSVC-23) |
 | An enum to `str` | The member's name: `"buy"` for `Side.buy` (the language's TYPE-7) |
@@ -449,6 +632,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `i64` to an enum | The member of that number |
 | A list, a set, a dictionary, a tuple or a struct to `str` | The value as a program writes it, a `str` among its parts in quotes: `[1, 2]`, `{1, 2}`, `{"a": 1}`, `(1, "a")`, `Point(x: 1.0, y: 2.0)` ([formatting](formatting.md), FMT-5) |
 | A list, set or dictionary delta to `str` | Its TYPE-16 constructor, omitting empty or null properties (FMT-5) |
+| `delta<T?>` to `str` where `delta<T>` has text as a part of a collection, or `delta<atomic<T?>>` to `str` where `T` has it | Its TYPE-16 constructor, with no argument for a published null and `value` for a published value (FMT-5) |
 | A nonempty tuple's delta to `str` | Its TYPE-16 constructor, omitting an all-null `updated` and an empty `removed` (FMT-5) |
 | A nullable to `str` | The payload's text, or `null` where the value has none |
 | `error` to `str` | Its constructor, a null `code` left out: `error(message: "bad")`, `error(message: "bad", code: "convert.invalid")` |
@@ -459,15 +643,16 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `rounding` | `f64` to `i64` | `.truncate`, toward zero; `.floor`, toward negative infinity; `.ceiling`, toward positive infinity; `.half_even`, to the nearest, a tie to the even integer; `.half_up`, to the nearest, a tie away from zero; `.half_down`, to the nearest, a tie toward zero | `.truncate` |
 | `nan` | `f64` to `i64` | An `i64?`: the value a NaN converts to. Null leaves a NaN to `invalid` | null |
 | `size` | `i64` to `bytes` | An `i64` from 1 to 8, configuration parameter (in braces only) | None: `convert<bytes>(258)` rejects with `operator.no_candidate` |
+| `unit` | Proposed: `i64` to `datetime` | Proposed: a `duration` above zero, configuration parameter (in braces only) | Proposed: none, and `convert<datetime>(count)` rejects with `operator.no_candidate` |
 | `order` | `i64` to `bytes`, `bytes` to `i64` | `ByteOrder`, configuration parameter (in braces only): `.big`, most significant octet first; `.little`, least significant octet first | `.big` |
 | `signed` | `i64` to `bytes`, `bytes` to `i64` | A `bool`, configuration parameter (in braces only): two's complement where true | `false` |
 | `invalid` | Every conversion that can fail (OPS-7) | `.error`: the conversion returns `result<T, error>`, and a failure is an Err carrying error code `convert.invalid`. `.fail`: it returns T, and a failure is an escaping HGL error with that code | `.error` |
 
 | `a <=> b` of two (OPS-14) | Asks of the parts | Outcome |
 | --- | --- | --- |
-| Lists of one element type | `compare_` of the element type | `less` or `greater` where `a` is the shorter or the longer. Of one length, the outcome of the first position that is not `equivalent`, `unordered` included; `equivalent` where every position is, and for two empty lists |
-| Tuples of one type | `compare_` of each position's type | As two lists of one length |
-| Values of one concrete struct | `compare_` of each field's type | As two lists of one length, the fields in the order `convert<str>` writes them (FMT-5) |
+| Lists of one element type | `compare_` of the element type; for an order, `lt_` too | `less` or `greater` where `a` is the shorter or the longer. Of one length, the outcome of the first position that is not `equivalent`, `unordered` included; `equivalent` where every position is, and for two empty lists |
+| Tuples of one type | `compare_` of each position's type; for an order, `lt_` too | As two lists of one length |
+| Values of one concrete struct | `compare_` of each field's type; for an order, `lt_` too | As two lists of one length, the fields in the order `convert<str>` writes them (FMT-5) |
 | Values typed as one abstract struct | Nothing | `unordered` where the two are not of one concrete struct with the same generic arguments (the language's TYPE-3). Otherwise as two values of that concrete struct, save that a field whose type has no `compare_` is `equivalent` where it is `==` and `unordered` where it is not |
 | Sets of one type | Nothing | `less` or `greater` where `a` has the fewer or the more members. Of one size, `equivalent` where they have the same members, and `unordered` otherwise |
 | Dictionaries of one type | `eq_` of the value type | `less` or `greater` where `a` has the fewer or the more entries. Of one size, `equivalent` where they have the same keys and each value is `==`, and `unordered` otherwise |
@@ -619,7 +804,8 @@ that NaN. A `Tagged<i64>` is no `Tagged<f64>`, so the two are `unordered`
 Executable conformance is planned.
 
 Accepted illustration of the order of values that hold others (OPS-14),
-a fragment with `Point` as above; conformance planned:
+a fragment with `Point` as above. See the `collection_order` and
+`struct_order` parts of `core_conformance`:
 
 ```hgl
 test collection_order {
@@ -650,14 +836,16 @@ test collection_order {
 }
 ```
 
-Deliberate source rejection, `operator.no_candidate`: `<` of two
-`list<zoned_datetime>`, whose elements have no `compare_`; `==` of the
-two is OPS-2's.
+Deliberate source rejection: `<` of two `list<zoned_datetime>`, whose
+elements have no order. `==` and `<=>` of the two are accepted (OPS-14).
+Proposed: the code is `operator.unordered` (the language's GEN-46).
+Case `conformance.language.rejected::list_of_unordered_elements_has_no_order`.
 
 Accepted illustration of the order of two values seen through an abstract
 struct (OPS-14), a fragment. `order` is covered by
-`core_conformance::values_typed_as_one_abstract_struct_compare_by_the_struct_each_holds`;
-`pair_below` waits on the tuple candidate:
+`core_conformance::values_typed_as_one_abstract_struct_compare_by_the_struct_each_holds`,
+and `pair_below` by
+`core_conformance::a_position_compares_by_the_order_of_its_type`:
 
 ```hgl
 abstract struct Leg {}
@@ -682,15 +870,16 @@ test parent_order {
     assert order(low, Fixed(rate: 2.0)) == .less         # one struct: its fields
     assert order(low, london) == .unordered              # two structs
     assert order(london, london) == .equivalent
-    assert order(london, utc) == .unordered              # `at` has `==` alone
+    assert order(london, utc) == .unordered              # `at` has no order
     assert order(london, Timed(rank: 2, at: utc.at)) == .less  # `rank` first
     assert pair_below(low, low) && !pair_below(low, london)
 }
 ```
 
-Deliberate source rejection, `operator.no_candidate`: `london < utc`, two
-values typed as `Timed`, whose `at` has no `compare_`
-(`conformance.language.rejected::concrete_struct_with_an_unordered_field_has_no_order`).
+Deliberate source rejection: `london < utc`, two values typed as `Timed`,
+whose `at` has no order. Proposed: the code is `operator.unordered` (the
+language's GEN-46).
+Case `conformance.language.rejected::concrete_struct_with_an_unordered_field_has_no_order`.
 
 Accepted expression fragments for OPS-8, with `price` an `f64` in scope:
 
@@ -707,6 +896,48 @@ Their types are `result<i64, error>` for the first three, `i64`, and
 fails. Deliberate source rejection: `convert<i64>(price, invalid: policy)`
 with `policy` no constant, which leaves the result type unresolved.
 
+Accepted illustration, complete module (OPS-17):
+
+```hgl
+module examples.window_of_a_stream
+
+struct Quote {
+    bid: f64
+    ask: f64
+}
+
+const fn mean(prices: list<f64>) -> f64 => (prices[0] + prices[1] + prices[2]) / 3.0
+
+const fn count(prices: list<f64>) -> i64 => len(prices)
+
+fn counted(quotes: rolling_window<Quote, 3, 1>) -> i64 {
+    when { return len(quotes) }
+}
+
+fn smoothed(price: f64) -> f64 => mean(convert<rolling_window<f64, 3>>(price))
+
+fn recent(price: f64) -> i64 => count(convert<rolling_window<f64, 3us, 0s>>(price))
+
+fn quoted(bid: f64, ask: f64) -> i64 =>
+    counted(convert<rolling_window<Quote, 3, 1>>(Quote(bid: bid, ask: ask)))
+
+test window_of_a_stream {
+    assert eval smoothed(price: [1.0, 2.0, 3.0, 7.0]) == [_, _, 2.0, 4.0]
+    assert eval{length: 10us} recent(price: [1.0, 2.0]) == [1, 2, _, _, 1, _]
+    assert eval quoted(bid: [1.0, _, 2.0], ask: [_, 3.0, _]) == [_, 1, 2]
+}
+```
+
+`mean` waits for three prices. In `recent` the first price leaves at 4us,
+one smallest step after its age is 3us, and `count` is called again. The
+second leaves at 5us. The window is then empty, `count` is not called, and
+1 stays. The first `Quote` arrives at 1us, when it has both prices.
+
+A window of a duration written with no minimum, `rolling_window<f64, 5m>`,
+is all valid only in a cycle in which its oldest value is exactly 5m older
+than its newest. A minimum of `0s` asks for one value, and one of `4m` for
+values that span four minutes.
+
 An `i64` and its octets convert with configuration parameters in braces
 (OPS-4, OPS-6 to OPS-8):
 
@@ -719,6 +950,31 @@ An `i64` and its octets convert with configuration parameters in braces
 | `convert<bytes>(258)` | Rejects, `operator.no_candidate` (`size` omitted) |
 | `convert<i64>(data, order: .little)` | Rejects, `argument.unknown` (`order` in parentheses) |
 | `convert<bytes>{size: width}(count)` with `width` a connection | Rejects, `connection.as_constant` |
+
+Text and times (OPS-19), with each conversion that can fail under `invalid: .fail`:
+
+| Expression | Result |
+| --- | --- |
+| `convert<datetime>("2026-09-03T09:30+01:00")` | `@2026-09-03T08:30Z` |
+| `convert<datetime>("2026-09-03T09:30")` | Fails: no offset, so no instant |
+| `convert<civil_datetime>("2026-09-03T09:30")` | `@2026-09-03T09:30` |
+| `convert<date>("2026-02-29")`; `convert<date>("20260903")` | Fails |
+| `convert<duration>("-1.5s")` | `-1500ms` |
+| `convert<date>(@2026-09-03T00:30+01:00[Europe/London])` | `@2026-09-03` |
+| `convert<date>(@2026-09-03T00:30+01:00)` | `@2026-09-02`, in UTC |
+| `convert<datetime>{unit: 1s}(1788427800)` | Proposed: `@2026-09-03T09:30Z` |
+
+The conversions of OPS-19 that `hgl/` does not declare yet (hgl_core#1046):
+
+| From | To | Zone |
+| --- | --- | --- |
+| `str` | `time`, `zoned_datetime`, `timezone` | In the text |
+| `zoned_datetime`, `timezone` | `str` | In the text |
+| `datetime` | `zoned_datetime` | Given |
+| `datetime` | `time`; `date`, `time` and `civil_datetime` in a zone | UTC for `time` with none given |
+| `civil_datetime` | `datetime`, `zoned_datetime` | Given |
+| `civil_datetime`, `zoned_datetime` | `time` | Its own clock |
+| `zoned_datetime` | `datetime` | Its own |
 
 Accepted illustration of OPS-15 for a tuple, a fragment
 (`core_conformance.tuple_arithmetic`):
@@ -773,6 +1029,32 @@ Deliberate source rejections under OPS-15 (`operator.no_candidate`):
   (`conformance.language.rejected::tuple_quotient_of_integers`).
 - `count - count`, since two `str` have no `-`
   (`conformance.language.rejected::tuple_difference_with_text`).
-- `flags + flags` for a `tuple<i64, bool?>`, in a program that declares `+` for
-  `bool?` alone. With `+` declared for `bool` it is accepted
+- `lamps + lamps` for a `tuple<i64, Lamp?>`, in a program that declares `Lamp`
+  and supplies `+` for `Lamp?` alone. A `+` for `Lamp` satisfies the requirement
   (`conformance.language.rejected::tuple_sum_with_an_operator_of_the_nullable`).
+
+Accepted illustration of OPS-18, a fragment
+(`core_conformance.tolerance_in_values`):
+
+```hgl
+test parts_within_a_tolerance {
+    assert [0.333, 0.667] =={abs: 0.01} [0.33, 0.67]
+    assert [0.333, 0.667] !={abs: 0.01} [0.33]                # the length is exact
+    assert ("a", 0.333) =={abs: 0.01} ("a", 0.33)
+    assert ("a", 0.333) !={abs: 0.01} ("b", 0.333)            # a text is exact
+    let book: dict<str, f64> = {"a": 0.333}
+    assert book =={abs: 0.01} {"a": 0.33}
+    assert book !={abs: 0.01} {"b": 0.333}                    # a key is exact
+}
+```
+
+Deliberate source rejections under OPS-18 (`operator.no_candidate`):
+
+- `left =={abs: 0.25} right` for a `str`
+  (`conformance.language.rejected::a_text_alone_takes_no_tolerance`).
+- `a !={rel: 0.25} b` for two values of a struct with a `compare_` of its own
+  (`conformance.language.rejected::an_own_comparison_takes_no_tolerance`).
+- `a =={abs: 0.25} b` for two values of a `result` or of a `T?` type that a
+  program declares a `compare_` for, where the type held takes no tolerance
+  (`conformance.language.rejected::a_result_with_its_own_comparison_takes_no_tolerance`,
+  `conformance.language.rejected::a_nullable_with_its_own_comparison_takes_no_tolerance`).

@@ -41,10 +41,20 @@ Core owns numerical domains, public configuration, results, and errors.
   remainder by an infinity is the numerator as it is, whatever its sign.
 - **NUM-2.** An unrepresentable i64 result produces an HGL error with code
   `numeric.out_of_range`; it neither wraps nor silently promotes. Floating
-  arithmetic rounds to binary64 and
-  preserves IEEE special values, including signed zero and overflow infinity.
+  arithmetic rounds to binary64 and preserves IEEE special values,
+  including signed zero and overflow infinity. For `+`, `-`, `*` and `/`
+  with one i64 and one f64, in either order, use the exact integer and
+  the represented f64 value. Round only the result to binary64, to nearest
+  with ties to even. Thus `9007199254740993 - 9007199254740992.0` is
+  `1.0`. NUM-3 still governs division by zero.
   Mixed numeric comparison must not first round an i64 operand to f64 and
   thereby lose a distinction between the operand values.
+
+  In a hot loop, rounding the integer first would cost a conversion and
+  a binary64 operation per pair, but lose the unit in that difference.
+  Rounding once permits the same operations for exactly representable
+  integers. Unless that is known ahead of time, a fast path needs a
+  check and other inputs may need wider arithmetic or a correction.
 - **NUM-3.** The `zero` option of a division is a `ZeroPolicy`, an enum with
   members `ieee`, `nan`, `error`, and `fail`, written `.ieee`, `.nan`,
   `.error`, and `.fail` where the option is given. True division `/`, whose
@@ -63,7 +73,8 @@ Core owns numerical domains, public configuration, results, and errors.
   Tolerances must be finite and nonnegative. Configured `!=` is the complement
   under the same options. An invalid tolerance, negative or not finite, is
   an HGL error with code `numeric.invalid_tolerance`, under the ordinary
-  phase rules.
+  phase rules. Two values that hold numbers take the same options, for each
+  pair of numbers inside ([OPS-18](scalar-operators.md)).
 
 ```text
 abs(a - b) <= max(abs_tolerance,
@@ -116,10 +127,10 @@ abs(a - b) <= max(abs_tolerance,
   failure, and in a `when` the node fails. A returned Err alone
   cannot satisfy an escaping-error assertion.
 - **NUM-11.** `abs` and `rel` are configuration parameters of the numeric
-  candidates of `eq_` and `ne_` (the language's FN-18), each an `f64`. They
-  are written in the braces of either spelling, `a =={abs: 0.01} b` and
-  `eq_{abs: 0.01}(a, b)`, and a named argument in the parentheses does not
-  name one. In temporal composition they bind during graph construction,
+  candidates of `eq_` and `ne_`, and of those of OPS-18 (the language's
+  FN-18), each an `f64`. They are written in the braces of either spelling,
+  `a =={abs: 0.01} b` and `eq_{abs: 0.01}(a, b)`, and a named argument in the
+  parentheses does not name one. In temporal composition they bind during graph construction,
   and a connection given to one rejects (`connection.as_constant`); in a
   value function or runtime hook they are values for the current
   invocation. They create no temporal dependency (the language's EXPR-14).

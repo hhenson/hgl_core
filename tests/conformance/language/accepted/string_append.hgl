@@ -43,14 +43,25 @@ const fn saved_alias() -> str {
     return text
 }
 
+const fn replace_text(var text: str) -> str {
+    text = "new"
+    return "!"
+}
+
+const fn mutating_rhs() -> str {
+    var text = "old"
+    text += replace_text(text)
+    return text
+}
+
 /**
 `+=` on a `str` `var` appends in place: in a loop, in a branch, with a call
 or the text itself on the right, and after an alias was taken, which keeps
-its value. The fixture's `mutating_rhs` assertion is left out: EXPR-18 gives
-`"new!"` where the compiler gives `"old!"` (hgl_core#550).
+its value. A call on the right that assigns the same `var` runs first, and
+what it gives is appended to the text it assigned.
 
 Rules:
-    TYPE-1, EXPR-3, EXPR-18
+    TYPE-1, EXPR-3, EXPR-18, FN-15
 
 Status:
     agreed
@@ -61,6 +72,7 @@ test values {
     assert joined("x", false) == "base:xx!base:xx!**0123456789"
     assert aliases() == "abaa"
     assert saved_alias() == "aba"
+    assert mutating_rhs() == "new!"
 }
 
 const fn invoke(callback: const fn() -> str) -> str => callback()

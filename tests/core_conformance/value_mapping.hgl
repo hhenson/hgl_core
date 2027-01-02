@@ -234,6 +234,29 @@ test value_map_reads_a_missing_entry {
     assert raises("value.index_out_of_range") { map{join: .outer}(mapped_sum, members, [10]) }
 }
 
+const fn mapped_defaulted(first: i64, second: i64? = 7) -> i64 =>
+    if second == null { -first } else { first }
+const fn left_defaulted(first: list<i64>, second: list<i64>) -> list<i64> =>
+    map{join: .left}(mapped_defaulted, first, second)
+const fn left_defaulted_dictionary(
+    first: dict<str, i64>, second: dict<str, i64>) -> dict<str, i64> =>
+    map{join: .left}(mapped_defaulted, first, second)
+
+/**
+A missing entry gives null to a parameter of `T?` that has a default: the
+default is for an argument that the call leaves out.
+
+Rules:
+    MAP-11
+
+Status:
+    agreed
+*/
+test value_map_gives_null_and_no_default {
+    assert left_defaulted([1, 2], [10]) == [1, -2]
+    assert left_defaulted_dictionary({"x": 1, "y": 2}, {"y": 10}) == {"x": -1, "y": 2}
+}
+
 fn constant_outer(tick: i64) -> dict<str, i64> =>
     map{join: .outer}(mapped_sum, {"x": 1, "y": 2}, {"y": 10})
 fn one_connection(first: dict<str, i64>) -> dict<str, i64> =>

@@ -65,39 +65,44 @@ proposed. Core is defined by this charter and the contracts the
   asks for (way 4). A call is closed in one of four ways:
   1. It calls a function. A function has one body and no candidates.
   2. It calls a private operator of core. No other module names it.
-  3. It calls an exported operator, and a concrete core candidate of the
-     call's setting takes each operand as the type it is. A program's
-     equal candidate is ambiguous with it, and none outranks it (GEN-5).
+  3. It calls an exported operator whose candidate is fixed by its
+     operand types and setting. A concrete core candidate taking the
+     operands as written admits no more specific candidate (GEN-5).
+     The ownership rule (hgl_spec#708) also closes a core operator
+     call whose signature contains only core-owned types. A library
+     can implement an operator it declares or for a type it declares.
+     Applications and other modules count with their project. Tests
+     follow the same rule.
   4. It calls an exported operator that the body's `requires` states. The
      body asks for the candidate the instance selects, a program's
      included.
 
-  Brackets on a list, a dictionary or a tuple, and a dot on a struct, are
-  the language's and need none of the four ways: a read or an assignment
-  through one binds core's candidate whatever a program declares, but for
-  a read of a hook's child, which calls none (GEN-19c), and a
-  program's candidate of `getitem_` or `setitem_` for a list, a dictionary
-  or a tuple, or of `getattr_` or `setattr_` for a struct, rejects where
-  declared (GEN-19d; GEN-19, condition 6; GEN-20, condition 4). A read
-  through a `T?` or a `result` of one of those is closed in the same way,
+  Brackets on a list, a dictionary, a tuple, a `str`, a `bytes` or a
+  window, and a dot on a struct, are the language's and need none of the
+  four ways. A read or an admitted assignment binds core's candidate
+  whatever a program declares, but for a read of a hook's child, which
+  calls none (GEN-19c). A program's candidate of `getitem_` or `setitem_`
+  for one of those six types, or of `getattr_` or `setattr_` for a struct,
+  rejects where declared (GEN-19d; GEN-19, condition 6; GEN-20, condition 4).
+  A read through a `T?` or a `result` of one of those is closed in the same way,
   by brackets or `getitem_` called by name (`maybe[0]` and
   `getitem_(maybe, 0)` for a `list<i64>?`), and by a dot or `getattr_`
   written with a constant name: it reads the `T`, a candidate whose first
   parameter's type is a type parameter alone
   (`impl const fn getitem_<C>(container: C, key: i64)`) is none for it,
   and a candidate declared outside core of `getitem_` for the `T?` or
-  `result` of a list, a dictionary or a tuple, or of `getattr_` for that
+  `result` of one of the six, or of `getattr_` for that
   of a struct, an `error` or a native type, rejects where declared
   (GEN-19e, conditions 1 and 4-6). An assignment through a place that
-  holds the `T?` of one of those is closed in the same way: it is the
-  assignment into the `T`, by brackets, by a dot, or by `setitem_` or
-  `setattr_` called by name, and no program's candidate is asked
+  holds the `T?` of a list, dictionary, tuple or struct is closed in the
+  same way: it is the assignment into the `T`, by brackets, by a dot, or
+  by `setitem_` or `setattr_` called by name, and no program's candidate is asked
   (GEN-20g, condition 1). A `result` is not assigned through: the
   assignment rejects (GEN-20g, condition 5).
 
   A generic body that needs core's own result of an exported operator,
-  over types that name its parameters, has no concrete candidate to rely
-  on. It calls a private function that holds the implementation. Core's
+  over types that can include a program-owned type, can admit a program's
+  candidate. It calls a private function that holds the implementation. Core's
   candidate of the operator stays for programs and gives what the function
   gives: a candidate written in HGL is the call of the function, and a
   native candidate has beside it a private native function of its
@@ -114,5 +119,5 @@ proposed. Core is defined by this charter and the contracts the
   }
   ```
 
-  `hgl check --open-calls hgl` checks the four ways. The gate fails on
-  any `open` or `undecided` call.
+  `hgl check --open-calls hgl` reports calls the compiler classifies as
+  open or undecided. The gate fails on either finding.

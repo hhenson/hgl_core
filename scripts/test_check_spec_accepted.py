@@ -87,48 +87,40 @@ class AcceptedSpecCheckTest(unittest.TestCase):
     def test_repository_discovers_every_accepted_fragment_and_manifest_is_current(self):
         fragments = check_spec_accepted.find_fragments(REPO_ROOT)
         entries = check_spec_accepted.load_manifest(SCRIPTS / "spec_accepted_fragments.json")
-        self.assertEqual(len(fragments), 55)
+        self.assertEqual(len(fragments), 57)
         self.assertEqual(
             {fragment.key for fragment in fragments} & entries.keys(),
             set(entries),
         )
         self.assertEqual(check_spec_accepted.manifest_errors(fragments, entries), [])
-        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 10)
+        self.assertEqual(sum(entry.unsupported is not None for entry in entries.values()), 4)
         self.assertEqual(sum(entry.scope is not None for entry in entries.values()), 7)
         self.assertIn("hgl_core#185", entries["spec/indexing-and-members.md#3"].unsupported)
         self.assertEqual(
             entries["spec/indexing-and-members.md#3"].diagnostics,
             (check_spec_accepted.ExpectedDiagnostic("name.unknown", 28),),
         )
-        self.assertIn("hgl_core#198", entries["spec/scalar-operators.md#5"].unsupported)
-        self.assertEqual(
-            entries["spec/scalar-operators.md#5"].diagnostics,
-            (check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 14),),
-        )
         self.assertEqual(entries["spec/indexing-and-members.md#3"].supported_excludes, (28,))
-        self.assertEqual(entries["spec/scalar-operators.md#5"].supported_excludes, (14, 25))
+        point = entries["spec/scalar-operators.md#4"]
+        self.assertIsNone(point.unsupported)
+        self.assertEqual(point.diagnostics, ())
+        self.assertEqual(point.supported_excludes, ())
+        self.assertNotIn("spec/scalar-operators.md#5", entries)
         self.assertNotIn("spec/value-function-lifting.md#3", entries)
+        self.assertNotIn("spec/diagnostics.md#1", entries)
         self.assertIn("spec/temporal-endpoints.md#1", entries)
         for location, links in {
-            "spec/collection-operations.md#1": ("hgl-compiler#1339",),
             "spec/compound-assignment.md#1": ("hgl_core#187", "hgl-compiler#1051"),
-            "spec/diagnostics.md#1": ("hgl_core#423",),
         }.items():
             for link in links:
                 self.assertIn(link, entries[location].unsupported)
-        self.assertEqual(len(entries["spec/collection-operations.md#1"].diagnostics), 16)
         self.assertEqual(len(entries["spec/compound-assignment.md#1"].diagnostics), 9)
-        self.assertEqual(len(entries["spec/diagnostics.md#1"].diagnostics), 1)
-        self.assertEqual(len(entries["spec/scalar-operators.md#4"].diagnostics), 16)
-        self.assertIn(
-            check_spec_accepted.ExpectedDiagnostic("syntax.expected_token", 68),
-            entries["spec/collection-operations.md#1"].diagnostics,
-        )
+        # The pinned compiler reads `with key` and `in`, and core declares `difference`.
+        self.assertNotIn("spec/collection-operations.md#1", entries)
+        self.assertNotIn("spec/collection-operations.md#3", entries)
         self.assertEqual(
-            entries["spec/scalar-operators.md#4"].diagnostics.count(
-                check_spec_accepted.ExpectedDiagnostic("operator.no_candidate", 18)
-            ),
-            2,
+            entries["spec/mapping.md#4"].diagnostics,
+            (check_spec_accepted.ExpectedDiagnostic("name.unknown", 19),),
         )
 
     def test_discovery_skips_blank_lines_and_rejects_non_label_prose(self):

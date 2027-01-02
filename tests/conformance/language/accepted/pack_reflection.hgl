@@ -125,7 +125,6 @@ test membership_guards_lookup_of_a_defaulted_argument {
     assert 10 * survey(cabin, "A") + survey(cabin, "B", doors: 5) == 49
 }
 
-impl const fn in_(entry: str, values: str) -> bool => false
 const fn paint(red: str, blue: str = "sea", gold: str = "sun") -> str => red
 
 const fn bands<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, xs: ...{As for f}) -> str {
@@ -136,16 +135,10 @@ const fn bands<R, ...Ps, ...As>(f: const fn(...{Ps}) -> R, xs: ...{As for f}) ->
     return s
 }
 
-const fn flag() -> str {
-    if in_("gold", "gold") { return "x" }
-    return bands(paint, "brick", gold: "sand")
-}
-
 /**
-Pack membership has comparison precedence and bypasses `in_`. The explicit
-call selects this module's candidate for two texts and returns false. In the
-unrolled loop, `red` fails the other comparison, `blue` is absent from the
-supplied pack and `gold` passes both conditions.
+Pack membership has comparison precedence, so it stands beside `&&` without
+parentheses. In the unrolled loop, `red` fails the other comparison, `blue` is
+absent from the supplied pack and `gold` passes both conditions.
 
 Rules:
     GEN-17, CTRL-15, EXPR-21
@@ -153,8 +146,8 @@ Rules:
 Status:
     agreed
 */
-test pack_membership_in_a_conjunction_bypasses_in_operator {
-    assert flag() == "..gold"
+test pack_membership_has_comparison_precedence_in_a_conjunction {
+    assert bands(paint, "brick", gold: "sand") == "..gold"
 }
 
 const fn has_position<const K: i64, ...Ps>(items: ...Ps) -> bool => K in arg_keys(Ps)

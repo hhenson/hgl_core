@@ -1,7 +1,7 @@
 # Scalar temporal endpoint observations
 
 Status: END-1 through END-11 are agreed. `hgl/` still declares
-`invalidate` with a plain endpoint.
+`invalidate` with a plain endpoint (hgl_core#1007).
 
 ## Scope and API
 
@@ -141,15 +141,24 @@ Without the sink, an unused charge is wired out.
   holds at an exit without an arrival. A struct or tuple gives null
   for the window. A list or dictionary omits it from `updated`. Neither
   a sample nor the loss of a value by age invalidates the window.
-  A reader that a branch, a reference, a key or an index moves from one
-  valid endpoint to another has the delta from what it held before the
-  cycle to what it holds now (the language's CTRL-13, TIME-10). Each child
-  that holds a value has an update, with an equal value too. Each child
-  that the reader held and holds no more is in `removed`, for a list, a
-  tuple and a struct as for a dictionary. A set names only the members
-  gained and lost, and a list its size only where that differs. A child
-  the reader never held is not named. Conformance planned for a list, a
-  tuple and a struct.
+  A reader that a branch, a reference, a key or an index moves to a
+  valid endpoint has the delta from what it held before the cycle to
+  what it holds now (the language's CTRL-13, TIME-10). At a first
+  selection or designation, or after an empty designation or an invalid
+  result, the reader held nothing. It gets the initial delta above,
+  with nothing removed.
+
+  A child that publishes whole gives its value, an equal one too.
+  Otherwise a valid child with a delta has an update where that delta
+  names a change or the child becomes valid (TYPE-16c). A sampled
+  window has no update.
+  A set names only the members gained and lost, so an already valid
+  child set with the same members has no update. A list names its size
+  only where that differs. Each child that the reader held and holds
+  no more is in `removed`, for a list, a tuple and a struct as for a
+  dictionary. This holds at every depth. A field lost in an entry that
+  stays is in that entry's `removed`. A child the reader never held
+  cannot be removed, but can have an update.
   An endpoint that does not tick has no delta.
   An admitted `delta_value(x)` takes its form from its place (ERR-14,
   ERR-15).
@@ -172,7 +181,15 @@ Without the sink, an unused charge is wired out.
   with `out.lifecycle`. Admitted reads of `out`, its parts, `valid(out)`
   and `all_valid(out)` see what the writes so far have made.
   The evaluation's writes do not move `last_modified(out)` (END-6).
-  Conformance planned.
+  The
+  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/own_result.hgl)
+  check the three tick reads in a handler's body, and a write and a read of
+  `out` in `start`. The
+  [runtime cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/own_result.hgl)
+  check `out`, `valid(out)` and `last_modified(out)` after a write, and
+  [a dictionary's case](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/keyed_cancellation.hgl)
+  `all_valid(out)`. Conformance planned for a tick read in a handler's
+  condition, in `stop` and of a `ref` result.
 - **END-4.** Invalidation clears validity, modification, payload, and delta.
   The transition to invalid notifies active subscribers. A node awakened by
   it can observe the invalid input in `when valid([])`. An explicit
@@ -202,7 +219,16 @@ Without the sink, an unused charge is wired out.
   runs. This includes a write in a later handler, a write whose
   overlap depends on a run-time key, index or delta (including an
   index from the end of a growing list), and a write by a call taking
-  a `var` endpoint. Conformance planned.
+  a `var` endpoint. Rejection cases check
+  [a `return` of a value](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/invalidation.hgl)
+  after the invalidation, and
+  [an assignment, a write of the field or the whole, a set's delta and a `ref` result's `return`](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/own_result.hgl).
+  The
+  [runtime cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/own_result.hgl)
+  check a sibling's write, a write after an invalidation on some paths,
+  and a write in a later handler. Conformance planned for a write whose
+  overlap a run-time key, index or delta decides, and a write by a call
+  taking a `var` endpoint.
 - **END-5.** All writes of one evaluation accumulate into one final
   state. The cycle has at most one publication and one delta per
   endpoint. The delta is the net change from what the endpoint held
@@ -230,7 +256,7 @@ Without the sink, an unused charge is wired out.
   The entry's delta includes what it lost. For example, let key 1
   hold `Pair(a: 9, b: 9)`, a struct with two `i64` fields. Removing
   key 1 and then setting it with `delta<Pair>(a: 1)` gives the update
-  `1: delta<Pair>(a: 1, removed: ["b"])`. Conformance planned.
+  `1: delta<Pair>(a: 1, removed: {"b",})`. Conformance planned.
 
   Where the writes leave nothing to publish and change no validity,
   the endpoint stays unmodified, keeps its `last_modified` (END-6)
@@ -315,7 +341,7 @@ Without the sink, an unused charge is wired out.
   The [endpoint read cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/endpoint_reads.hgl)
   check the read forms and the endpoint binding. The
   [collection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/collection_ticks.hgl)
-  check both reads and a whole read, and the
+  check both reads, a whole read and a struct passed on, and the
   [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/collection_children.hgl)
   an unadmitted read at a constant index, of a field, and of a struct
   whole.
@@ -416,13 +442,15 @@ Without the sink, an unused charge is wired out.
   given that result, one that is no `ref` parameter. It observes the
   endpoint designated as if wired to it: valid where that endpoint is,
   ticking where it publishes.
-  Where the result comes to designate another
-  endpoint, the reader ticks in that cycle with the value that endpoint
-  holds, whether or not the endpoint publishes then, and with the delta
-  END-3 gives a reader that moves; where the endpoint
-  holds none, the reader is not valid, and is silent, until it publishes;
-  and the endpoint left behind no longer reaches it. A result given the
-  designation it holds gives its reader no tick: the reader goes on
+  At a first designation or a change to another endpoint, the reader
+  ticks in that cycle with the value the endpoint holds, whether or not
+  it publishes then, and with the delta END-3 gives a reader that moves.
+  At the first designation or a move from an empty designation or an
+  invalid result, the reader starts from nothing and gets the initial
+  delta with no removals. Where the endpoint holds no value, the reader
+  is invalid and silent until it publishes. The endpoint left behind
+  no longer reaches the reader. A result given the designation it
+  holds gives its reader no tick: the reader goes on
   observing the endpoint, a publication of it in that cycle included. In
   a node, a `ref` parameter is passive to what it designates: a
   publication of that endpoint does not wake the node, and `valid` of
@@ -480,6 +508,16 @@ Without the sink, an unused charge is wired out.
   follows its `ref` parameter; a follower's wake on the first write
   after expiry, the absence of price ticks after expiry and a
   follower's silence on a repeat. The
+  [selector cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/equal_calls.hgl)
+  switch between quiet results to check which calls share an endpoint
+  (FN-3). They also compare calls in
+  [branches](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/branch_alias.hgl),
+  [maps](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/mapped_calls.hgl)
+  and [captures](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/capture_calls.hgl),
+  [function arguments](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/bound_calls.hgl),
+  [pack entries and signals](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/pack_order.hgl)
+  and [lifted date operations](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/payment_dates.hgl).
+  The
   [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/references.hgl)
   cover a read of a `ref` parameter's value and of its `delta_value`, an
   assignment to a part of a `ref` result's `out`, a `signal` parameter
@@ -505,7 +543,7 @@ Without the sink, an unused charge is wired out.
   input as it is.
 
   Accepted fragment, in a node `fn gate(price: f64, open: bool) -> f64`
-  that injects `out`; conformance planned:
+  that injects `out`:
 
   ```hgl
   when valid(price, open) {
@@ -523,6 +561,16 @@ Without the sink, an unused charge is wired out.
   `invalidate(out.bid)` for a result of `atomic<Quote>`;
   `invalidate(out.bid)` for a result of `ref Quote`
   (`binding.immutable`).
+
+  Conformance: the
+  [runtime cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/runtime/partial_invalidation.hgl)
+  invalidate a field, and the
+  [rejection cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/invalidation.hgl)
+  and the
+  [hook cases](https://github.com/hhenson/hgl_core/blob/main/tests/conformance/language/rejected/endpoint_hooks.hgl)
+  check the four rejections. The pinned compiler does not take the `var`
+  mark yet (hgl_core#1007) and gives `endpoint.argument` for an input.
+  `scripts/compiler_exceptions.json` records that, apart from the cases.
 
 ## Publication and silence
 

@@ -1,0 +1,122 @@
+module conformance.runtime part duration_routes
+
+fn brief_bids(price: i64) -> rolling_window<i64, 1us, 0s> {
+    when { return price }
+}
+
+const fn pack_bids(prices: list<i64>) -> i64 {
+    var n = 0
+    for price in prices { n = 10 * n + price }
+    return n
+}
+
+const fn bid_event(arrival: result<i64, error>, departure: result<i64, error>) -> i64 {
+    var n = 0
+    if is_ok(arrival) { n = arrival.value }
+    else if arrival.error.code != "value.unset_read" { return -100 }
+    if is_ok(departure) { n += 10 * departure.value }
+    else if departure.error.code != "value.unset_read" { return -100 }
+    return n
+}
+
+fn inspect_bids(
+    final_book: rolling_window<i64, 1us, 0s>,
+    branch: rolling_window<i64, 1us, 0s>,
+    original: rolling_window<i64, 1us, 0s>,
+) -> list<i64, 4> {
+    when modified(final_book) && valid([]) {
+        # The guard hides a wake by another input, so ask for the subscriptions.
+        if is_active(branch) || is_active(original) { return [-1000, -1000, -1000, -1000] }
+        var bids = 0
+        if all_valid(final_book) { bids = pack_bids(final_book) }
+        if !valid(final_book) { bids = -100 }
+        var middle = -1
+        var direct = -1
+        if modified(branch) { middle = bid_event(delta_value(branch), removed_value(branch)) }
+        if modified(original) { direct = bid_event(delta_value(original), removed_value(original)) }
+        return [bid_event(delta_value(final_book), removed_value(final_book)), middle, direct, bids]
+    }
+}
+
+fn route_bids(price: i64, side: bool, via: bool) -> list<i64, 4> {
+    let original = brief_bids(price)
+    let branch = if side { original } else { original }
+    let final_book = if via { branch } else { original }
+    return inspect_bids(final_book, branch, original)
+}
+
+/**
+A change of side samples the bids as 7 expires.
+Only the final book can wake the reader. The other two inputs are
+passive, and a row of -1000 says that one is not. The first three columns
+describe the final book, the branch and the original window. Tens give a departure and units an arrival.
+Zero means a sample and -1 means no tick. The last column gives the
+held bids in order, zero for a valid empty window. Following the branch
+hides the departure. Bypassing it keeps the departure.
+
+Rules:
+    CTRL-2, CTRL-13, TYPE-11, TIME-3, TIME-9, ERR-14, END-5, END-9
+
+Status:
+    agreed
+*/
+test only_the_selected_branch_passes_on_a_sample_at_expiry {
+    assert eval route_bids([7, _, _, _, 1], [false, _, true], [true]) == [
+        [0, 0, 7, 7], _, [0, 0, 70, 0], _,
+        [1, 1, 1, 1], _, [10, 10, 10, 0],
+    ]
+    assert eval route_bids([7, _, _, _, 1], [false, _, true], [false]) == [
+        [0, 0, 7, 7], _, [70, 0, 70, 0], _,
+        [1, 1, 1, 1], _, [10, 10, 10, 0],
+    ]
+}
+
+/**
+A valid empty window can still wake a reader through a switch.
+Move the change of side one step later. Only a reader following the
+branch runs at 3us. Both routes keep the next arrival and its exit.
+Moving the switch before the very first bid gives no sample at all.
+
+Rules:
+    CTRL-2, CTRL-13, TYPE-11, TIME-3, TIME-9, ERR-14, END-9
+
+Status:
+    agreed
+*/
+test a_branch_can_sample_a_window_after_its_last_bid_expires {
+    assert eval route_bids([7, _, _, _, 1], [false, _, _, true], [true]) == [
+        [0, 0, 7, 7], _, [70, 70, 70, 0], [0, 0, -1, 0],
+        [1, 1, 1, 1], _, [10, 10, 10, 0],
+    ]
+    assert eval route_bids([7, _, _, _, 1], [false, _, _, true], [false]) == [
+        [0, 0, 7, 7], _, [70, 70, 70, 0], _,
+        [1, 1, 1, 1], _, [10, 10, 10, 0],
+    ]
+    assert eval route_bids([_, _, _, 7, 1], [false, _, true], [true]) == [
+        _, _, _, [7, 7, 7, 7],
+        [1, 1, 1, 71], [70, 70, 70, 1], [10, 10, 10, 0],
+    ]
+}
+
+/**
+A change of route samples the bids even when the side stays fixed.
+The route changes in each direction. All three inputs reach the same
+window. Only the final book samples 8 and 9. Both passive inputs
+report 7 leaving and 9 arriving. Everyone sees 8 leave next.
+
+Rules:
+    CTRL-2, CTRL-13, TYPE-11, TIME-3, TIME-9, ERR-14, END-9
+
+Status:
+    agreed
+*/
+test a_new_route_samples_both_held_bids_as_one_arrives_and_one_leaves {
+    assert eval route_bids([7, 8, 9, _, 1], [false], [true, _, false]) == [
+        [0, 0, 7, 7], [8, 8, 8, 78], [0, 79, 79, 89], [80, 80, 80, 9],
+        [91, 91, 91, 1], _, [10, 10, 10, 0],
+    ]
+    assert eval route_bids([7, 8, 9, _, 1], [false], [false, _, true]) == [
+        [0, 0, 7, 7], [8, 8, 8, 78], [0, 79, 79, 89], [80, 80, 80, 9],
+        [91, 91, 91, 1], _, [10, 10, 10, 0],
+    ]
+}

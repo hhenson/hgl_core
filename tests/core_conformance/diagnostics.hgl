@@ -188,6 +188,44 @@ test debug_print_trigger_writes_when_the_trigger_ticks {
     assert eval diagnostic_on_beat(price: [1, 2, 3, _], beat: [_, true, _, true]) == [1, 2, 3, _]
 }
 
+fn diagnostic_held(elapsed: duration, beat: bool, note: str?) -> duration {
+    debug_print{trigger: beat}("{:%H:%M} {note}", elapsed, note: note)
+    return elapsed
+}
+
+/**
+A trigger writes a held duration under its specifier and a held null. The
+process writes `01:30 null` in the second cycle.
+
+Rules:
+    DBG-8, DBG-9, FMT-4, FMT-8, FMT-5
+
+Status:
+    agreed
+*/
+test debug_print_trigger_writes_held_duration_and_null {
+    assert eval diagnostic_held(elapsed: [90m, _], beat: [_, true], note: [null, _]) == [90m, _]
+}
+
+fn diagnostic_elapsed(elapsed: duration, note: str?) -> duration {
+    debug_print("{*:%H:%M} {note}", elapsed, note: note)
+    return elapsed
+}
+
+/**
+Without a trigger a duration and a nullable write a line as either ticks. The
+process writes `*01:30 <not valid>` and then `01:30 null`.
+
+Rules:
+    DBG-2, DBG-5, DBG-6, DBG-9, FMT-4, FMT-5
+
+Status:
+    agreed
+*/
+test debug_print_writes_duration_and_null_inputs {
+    assert eval diagnostic_elapsed(elapsed: [90m, _], note: [_, null]) == [90m, _]
+}
+
 fn diagnostic_beat(beat: bool) -> bool {
     debug_print{trigger: beat}("beat")
     return beat
@@ -345,6 +383,70 @@ test debug_print_trigger_writes_invalid_marker_then_held_value {
         price: [_, 7, _],
         beat: [true, _, false],
     ) == ["ungated <not valid>", _, "ungated 7"]
+}
+
+fn diagnostic_duration(n: i64, d: duration) -> i64 {
+    debug_print("{} {:%H:%M}", n, d)
+    return n
+}
+
+/**
+A duration that has not published does not hold the line. The process
+writes `1 <not valid>` and then `1 01:30`.
+
+Rules:
+    DBG-2, DBG-5, DBG-9, FMT-4, FMT-7
+
+Status:
+    agreed
+*/
+test debug_print_writes_a_line_before_a_duration_is_valid {
+    assert eval diagnostic_duration(n: [1, _], d: [_, 90m]) == [1, _]
+}
+
+fn diagnostic_nullable_beat(beat: bool, x: i64?) -> bool {
+    debug_print{trigger: beat}("held {}", x)
+    return beat
+}
+
+/**
+With a trigger, a nullable input is written as it stands. The process
+writes `held <not valid>`, `held null` and `held 4`; the null's own tick
+in the second cycle writes nothing.
+
+Rules:
+    DBG-5, DBG-8, DBG-9, FMT-5, FMT-7
+
+Status:
+    agreed
+*/
+test debug_print_trigger_writes_a_nullable {
+    assert eval diagnostic_nullable_beat(
+        beat: [true, _, true, true],
+        x: [_, null, _, 4],
+    ) == [true, _, true, true]
+}
+
+fn diagnostic_duration_beat(d: duration, beat: bool) -> bool {
+    debug_print{trigger: beat}("{:%H:%M}", d)
+    return beat
+}
+
+/**
+With a trigger, a duration is written as it stands. The process writes
+`<not valid>` in the first cycle and `01:30` in the third.
+
+Rules:
+    DBG-5, DBG-8, DBG-9, FMT-4, FMT-7
+
+Status:
+    agreed
+*/
+test debug_print_trigger_writes_a_duration {
+    assert eval diagnostic_duration_beat(
+        d: [_, 90m, _],
+        beat: [true, _, true],
+    ) == [true, _, true]
 }
 
 fn diagnostic_sample_zero(value: i64) -> i64 {

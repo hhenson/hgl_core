@@ -134,8 +134,9 @@ native impl const fn mod_<const zero: ZeroPolicy>(lhs: duration, rhs: duration) 
     requires zero == .error
 
 # OPS-2, OPS-12: `==` of two values of one type that has no `<=>`: a struct,
-# a collection, an enum, a zoned type, a result or a nullable. A type that
-# has `<=>` takes core's default instead, which reads the outcome.
+# a list, a tuple or a dictionary with a part that lacks what OPS-14 asks of
+# it, an enum, a `zoned_time`, a result or a nullable. Where `<=>` exists,
+# the default reads its outcome unless a more specific `eq_` applies.
 native impl const fn eq_<T>(lhs: T, rhs: T) -> bool
     requires !compare_(T, T)
 
@@ -286,8 +287,7 @@ export native const fn contiguous(data: bytes) -> bytes
 
 # The parts core's own candidates are written with. None is exported.
 
-# OPS-3, OPS-12: a `CmpResult`'s member number, read independently of any
-# operator candidate a program may declare for `CmpResult`.
+# OPS-3, OPS-12: a `CmpResult` member's number.
 native const fn cmp_outcome_number(value: CmpResult) -> i64
 
 # OPS-6: a whole number and its octets, the parts core's candidates are written with.

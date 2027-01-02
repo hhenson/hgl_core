@@ -53,6 +53,8 @@ native impl const fn has<T>(store: set<T>, key: T) -> bool
 export operator in_<T, C>(entry: T, values: C) -> bool
 impl const fn in_<T>(entry: T, values: list<T>) -> bool    # a list<T, N> too
     requires eq_(T, T) -> bool
+impl const fn in_<T>(entry: T, values: list<T?>) -> bool   # a list<T?, N> too
+    requires !nullable_operand(T) -> T && eq_(T?, T?) -> bool
 impl const fn in_<T>(entry: T, values: set<T>) -> bool
 impl const fn in_<K, V>(entry: K, values: dict<K, V>) -> bool
 impl const fn in_<K, V>(entry: tuple<K, V>, values: dict<K, V>) -> bool
@@ -77,7 +79,7 @@ impl const fn add_<T>(lhs: list<T>, rhs: T) -> list<T>
 # COLL-8, two sets, and one with a member more. The left operand binds T, so
 # `marks + {,}` is read as its type. The third is the second for a member that
 # is a set: it is more specific than the first at `lhs`, and the first than it
-# at `rhs`, so `groups + []` and `groups + {,}` are ambiguous.
+# at `rhs`, so `groups + {,}` is ambiguous.
 impl const fn add_<T>(lhs: set<T>, rhs: set<T>) -> set<T>
 impl const fn add_<T>(lhs: set<T>, rhs: T) -> set<T>
 impl const fn add_<T, E>(lhs: set<set<T>>, rhs: E) -> set<set<T>> requires E == set<T>
@@ -117,13 +119,15 @@ impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V>
 ```
 
 `list_entry` is a private operator of core, with a candidate for a list
-alone. The bodies of `add_` and `sub_` call private functions of core or
-native functions, and no operator a program can declare a candidate of
-([foundation](foundation.md), CORE-11): a program's own `difference` or
-`remove` changes no `-`. The candidates of `in_` that compare with `==`
-require `eq_`, and so take a more specific candidate of it that a program
-declares (CORE-11, way 4). A key and a member are found with a private native
-function: a program's own `has` or `get` changes no `in_`.
+alone. `nullable_operand` is another, with a candidate for a `T?` that gives a
+`T?`. It takes a plain `T` too, widened, so it is the requirement with its
+result, `nullable_operand(T) -> T`, that holds only for a T that takes null. The
+bodies of `add_` and `sub_` call private functions of core or native functions
+for their collection operations (CORE-11). The candidates of `in_` that compare with `==`
+require `eq_`, and so follow a `compare_` that a program declares (OPS-12;
+CORE-11, way 4). A key and a member are found with a private native
+function even where a program supplies `has` or `get` for a collection
+with a type it declares.
 
 Each candidate takes its operator's parameter names (the language's
 GEN-6), so a dictionary and a set are `has`'s `store`. `len`, `has`,
@@ -162,14 +166,19 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
   included. So `has(limits, name)` publishes nothing while its key is not
   valid, whatever the dictionary holds. For a list whose entries take null,
   `in_(entry, values)` does not wait for `entry`, an `i64?` for a
-  `list<i64?>`: it is a null while it is not valid (LIFT-5). `remove` marks a
+  `list<i64?>`: it is a null while it is not valid (LIFT-5). It waits for an
+  `i64` looked for there, which is never a null (COLL-6). `remove` marks a
   `var`, so it is not lifted and is no candidate for a connection (FN-15): a
   call that gives it one rejects (`connection.as_constant`). A key leaves a
   temporal dictionary, and a member a temporal set, by its delta (TYPE-16).
 - **COLL-6.** `entry in values` calls `in_(entry, values)` (the language's
   EXPR-21). For a list it is true exactly where one of the list's entries
   compares equal to `entry` by `==`; for a set, exactly where `entry` is a
-  member. For a
+  member. A list whose entries take null is also asked for a value that
+  takes none, an `i64` in a `list<i64?>`. It is never looked for as a null,
+  and is compared with each entry by the `==` of two `i64?`, for which a null
+  and a number differ. A `compare_` that a program declares for its own `T?`
+  decides that `==` too (OPS-12). For a
   dictionary the key candidate is true exactly where the dictionary has
   `entry` as a key, whatever value it holds. The dictionary-entry
   candidate takes `entry: tuple<K, V>` and is true exactly where the
@@ -193,7 +202,7 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
   collection whole. An argument that is a struct, a tuple, a fixed list
   or a window is supplied only where it is all valid (FN-11), so a pair
   given by name as one `tuple<K, V>` connection, `make_dict_(entry)`,
-  holds the call back while it is valid and not all valid. The pair of
+  holds the call back while it is valid and not all valid. The pair of a
   lifted dictionary literal is supplied where `name` and `bid` would
   each be as arguments of their own (EXPR-33). A set is published as
   its change from the set the node holds (TIME-7), so an evaluation
@@ -211,14 +220,15 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
   (`operator.no_candidate`). Neither has a dictionary with one key-value pair.
   Where the right operand fits both as a collection and as an entry, and
   nothing ranks one first, the call is ambiguous (`operator.ambiguous`), as
-  ASG-4 says of `+=`: `rows + []` for a `list<list<i64>>`. For a
-  `set<list<i64>>`, `s + []` has a list and a set reading: the list is taken,
-  so it is the member, and is warned of (`operator.sequence_reading`, the
-  language's GEN-5). Proposed: a literal on the right is read as the left's
-  type, `prices + [2]` for a `list<f64>`. Where the left operand is a list
-  that grows and its entries are themselves lists, the literal is read as the
-  type asked of the sum, and with none asked it has the type it has alone: for
-  a `list<list<f64>>`, `let more = grid + [[2]]` rejects
+  ASG-4 says of `+=`: `rows + []` for a `list<list<i64>>`, and `groups + {,}`
+  for a `set<set<i64>>`. Brackets are always a list (the language's EXPR-9).
+  So `s + []` for a `set<list<i64>>` adds an empty list as a member, and
+  `marks + [2]` for a `set<i64>` and `groups + []` have no candidate
+  (`operator.no_candidate`). Proposed: a literal on the right is read as the
+  left's type, `prices + [2]` for a `list<f64>`. Where the left operand is a
+  list that grows and its entries are themselves lists, the literal is read as
+  the type asked of the sum, and with none asked it has the type it has alone:
+  for a `list<list<f64>>`, `let more = grid + [[2]]` rejects
   (`operator.no_candidate`) and `grid + [[2.0]]` does not. Proposed: a
   `list<T, N>` and a `list<T, M>` give a `list<T, N + M>`, a `list<T, N>` and
   an entry a `list<T, N + 1>`, and a list of a fixed size with one that grows
@@ -235,8 +245,8 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
   key. Two lists have no `-` (`operator.no_candidate`): [`map`](mapping.md)
   applies `sub_` to their entries. Proposed: a set less a member, `marks - 2`,
   is the set without it, and a member the set has not leaves it as it was.
-  Proposed: `groups - []` for a `set<set<i64>>` is ambiguous
-  (`operator.ambiguous`), as `groups + []` is.
+  Proposed: `groups - {,}` for a `set<set<i64>>` is ambiguous
+  (`operator.ambiguous`), as `groups + {,}` is.
 - **COLL-10.** The candidates of COLL-8 and COLL-9 are value candidates alone.
   In a graph a call given a connection is lifted, and each evaluation admitted
   (the language's FN-11) publishes as COLL-7 says of `make_set_` and
@@ -261,7 +271,7 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
   (TYPE-25). Let `Share` and `Bond` inherit from `Instrument` and add no
   field to its `id`. A share and a bond of one `id` are then two members of
   a `set<Instrument>` and of a `set<Instrument with key {type, .id}>`, and
-  one of a `set<Instrument with key {.id}>`. A `compare_` or an `eq_` that a
+  one of a `set<Instrument with key {.id}>`. A `compare_` that a
   program declares for them does not count (OPS-12). `has`, `in_` and
   `remove` find what is held by any value of its key: where `low` and
   `high` have one `id`, `remove(held, high)` takes `low` out of `held`. An
@@ -285,9 +295,8 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
 Accepted illustration, complete module. Its `len`, `has` and `remove` calls
 and traces are core conformance (`collection_operations`), and so are its
 rows of COLL-6, called as `in_(entry, values)` (`collection_membership`),
-and those of SET-3 (`key_sets`). `hgl/` declares every name it calls. No
-compiler parses `in` yet, so none accepts the whole module, and no execution
-is claimed:
+and those of SET-3 (`key_sets`). `hgl/` declares every name it calls; no
+execution is claimed:
 
 ```hgl
 module examples.collections
@@ -343,7 +352,7 @@ test a_row_for_each_rule {
     var days = weekend
     remove(days, "sat")
     assert days == sun
-    assert weekend == ["sat", "sun"]
+    assert weekend == {"sat", "sun"}
 
     # SET-3
     assert still_open(weekend, sun) == sat
@@ -379,11 +388,9 @@ the wrong key. In `d2`, `("a", 1)` is the key itself, so the same pair
 selects the key candidate alone (COLL-6).
 
 `has({1, 2, 3}, n)` asks a set, and `has({"a": 1}, name)` asks a
-dictionary (EXPR-9). A bracketed sequence can have several readings. If
-both the list and set readings fit `len([1, 2, 3])`, it selects the list and
-warns (`operator.sequence_reading`; GEN-5, R2).
-The `in` examples wait for
-[hgl-compiler#1339](https://github.com/hhenson/hgl-compiler/issues/1339).
+dictionary. Brackets are always a list (EXPR-9): `len([1, 2, 3])` counts a
+list's entries, and `has([1, 2, 3], n)` has no candidate
+(`operator.no_candidate`, COLL-3).
 
 Deliberate source rejections: `has(values, 1)` for a `list<i64>`, which
 has no candidate (`operator.no_candidate`, COLL-3); `in_(n, 7)`, as an `i64`
@@ -439,9 +446,9 @@ set written out with two entries that are one constant, where
 (`dict.duplicate_key`), where `make_dict_(("a", 2.0), ("a", 1.0))`
 holds 1.0 under `"a"`.
 
-Accepted illustration of COLL-11, complete module. Conformance planned: no
-compiler reads `with key` yet
-([hgl-compiler#3884](https://github.com/hhenson/hgl-compiler/issues/3884)).
+Accepted illustration of COLL-11 and RED-7, complete module. Conformance
+planned: the compiler accepts it, and no target writes a key by part yet
+([hgl-compiler#3966](https://github.com/hhenson/hgl-compiler/issues/3966)).
 
 ```hgl
 module examples.keys_by_part
@@ -466,6 +473,12 @@ test the_first_value_is_held {
     assert strikes(held + other) == [1.0]
     assert strikes(other + held) == [2.0]
     assert len(held - other) == 0
+
+    assert held + other == other + held
+    let rising: list<set<Option with key {.id}>> = [held, other]
+    let falling: list<set<Option with key {.id}>> = [other, held]
+    assert strikes(reduce{associative: true}(add_, rising)) == [1.0]
+    assert strikes(reduce{associative: true}(add_, falling)) == [2.0]
 
     assert low != high && has(held, high)
     var rest = held

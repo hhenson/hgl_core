@@ -50,6 +50,133 @@ test dictionary_keys_tick_with_membership {
         delta<set<str>>(removed: {"b", "c"})
     ]
 }
+fn pick_collection<T>(flag: bool, ref a: T, ref b: T) -> ref T {
+    when modified(flag) {
+        if flag { return b }
+        return a
+    }
+}
+
+fn keys_of_pick(flag: bool, a: dict<i64, i64>, b: dict<i64, i64>) -> set<i64> =>
+    keys(pick_collection(flag, a, b))
+
+/**
+Switching books leaves the key set quiet while the same keys are present.
+
+The switch at 1us also replaces the target's key 2 with 1. At 2us the
+book left behind changes. At 3us the selected book gains 2 and loses 1.
+
+Rules:
+    SET-1, TIME-7, TIME-10
+
+Status:
+    agreed
+*/
+test a_change_of_book_can_leave_the_keys_unchanged {
+    assert eval keys_of_pick(
+        flag: [false, true, _, _, false],
+        a: [{1: 10}, _, {2: 20}],
+        b: [{2: 90}, {1: 11}, {1: 12}, {2: 22}],
+    ) == [{1,}, _, _, delta<set<i64>>(added: {2,}, removed: {1,}), _]
+}
+
+/**
+Only the keys gained and lost enter the delta of a continuing result.
+
+Rules:
+    SET-1, TIME-10, END-5
+
+Status:
+    agreed
+*/
+test a_change_of_book_preserves_the_keys_in_common {
+    assert eval keys_of_pick(
+        flag: [false, true, false], a: [{1: 10, 2: 20}], b: [{2: 22, 3: 30}],
+    ) == [
+        {1, 2},
+        delta<set<i64>>(added: {3,}, removed: {1,}),
+        delta<set<i64>>(added: {1,}, removed: {3,}),
+    ]
+}
+
+fn member_wakes(members: set<i64>) -> bool {
+    when valid([]) { return valid(members) }
+}
+
+fn observe_book_switch(flag: bool, a: dict<i64, i64>, b: dict<i64, i64>) -> bool =>
+    member_wakes(keys(pick_collection(flag, a, b)))
+
+fn observe_set_switch(flag: bool, a: dict<i64, i64>, b: dict<i64, i64>) -> bool =>
+    member_wakes(pick_collection(flag, keys(a), keys(b)))
+
+/**
+Which reader changes its binding determines which one wakes.
+
+The books have different inputs and the same key. A single call of
+`keys` keeps its membership. A reader switching between the two calls
+of `keys` samples a different valid endpoint each time.
+
+Rules:
+    SET-1, TIME-3, TIME-10
+
+Status:
+    agreed
+*/
+test switching_books_and_switching_sets_wake_different_readers {
+    assert eval observe_book_switch(
+        flag: [false, true, false], a: [{1: 10}], b: [{1: 90}],
+    ) == [true, _, _]
+    assert eval observe_set_switch(
+        flag: [false, true, false], a: [{1: 10}], b: [{1: 90}],
+    ) == [true, true, true]
+}
+
+/**
+The first empty key set wakes its reader. A second empty book changes no key.
+
+The books have distinct traces. The second gives key 7 at 3us, just
+as the flag selects it again.
+
+Rules:
+    SET-1, TIME-7, TIME-10
+
+Status:
+    agreed
+*/
+test an_empty_key_set_is_valid_and_can_remain_quiet {
+    assert eval observe_book_switch(
+        flag: [false, true, false, true], a: [{:}], b: [{:}, _, _, {7: 9}],
+    ) == [true, _, _, true]
+    assert eval observe_set_switch(
+        flag: [false, true, false, true], a: [{:}], b: [{:}, _, _, {7: 9}],
+    ) == [true, true, true, true]
+}
+
+fn key_time(members: set<i64>, sample: bool) -> datetime? {
+    when modified(sample) && valid([]) { return last_modified(members) }
+}
+
+fn selected_key_time(flag: bool, a: dict<i64, i64>, b: dict<i64, i64>, sample: bool) -> datetime? =>
+    key_time(keys(pick_collection(flag, a, b)), sample)
+
+/**
+Switching to a book with the same keys preserves the last publication time.
+
+Rules:
+    SET-1, TIME-10, END-6
+
+Status:
+    agreed
+*/
+test the_key_set_keeps_its_time_through_a_value_change {
+    let t = earliest_start
+    assert eval selected_key_time(
+        flag: [false, true, _, _, false],
+        a: [{1: 10}],
+        b: [{1: 90}, _, {1: 11}, {2: 22}],
+        sample: [true, true, true, true, true],
+    ) == [t, t, t, t + 3us, t + 4us]
+}
 
 const fn still_open(days: set<str>, closed: set<str>) -> set<str> => difference(days, closed)
 

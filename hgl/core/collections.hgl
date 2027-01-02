@@ -156,6 +156,7 @@ Whether a collection holds a value: `in_(x, c)`, the call that `x in c` is.
 | `entry` | `values` | True where |
 | --- | --- | --- |
 | `T` | `list<T>` or `list<T, N>` | An entry of the list equals `entry` by `==` |
+| `T` | `list<T?>` or `list<T?, N>` | An entry of the list equals `entry` by the `==` of two `T?`: a null does not, unless the program's own `compare_` of two `T?` says so |
 | `T` | `set<T>` | `entry` is a member of the set |
 | `K` | `dict<K, V>` | The dictionary has `entry` as a key, whatever value it holds |
 | `tuple<K, V>` | `dict<K, V>` | The dictionary has the first item of the tuple as a key, and the value of that key equals the second item by `==` |
@@ -187,10 +188,10 @@ Ticks:
     answer, one equal to the last included.
 
 Validity:
-    Lifted, the call needs both `entry` and `values` valid, but for a list
-    whose entries take null, such as a `list<i64?>`: an `entry` looked for
-    there is a null while it is not valid, so the call does not wait for
-    it. Otherwise nothing is published while `entry` is not valid, whatever
+    Lifted, the call needs both `entry` and `values` valid, but for an
+    `entry` whose own type takes null, such as an `i64?` looked for in a
+    `list<i64?>`: it is a null while it is not valid, so the call does not
+    wait for it. An `i64` looked for there is waited for. Otherwise nothing is published while `entry` is not valid, whatever
     `values` holds. A struct, a tuple, a fixed-size list or a window that
     is valid and not `all_valid`, given or inside what is given, holds the
     call back in every case.
@@ -225,11 +226,13 @@ Examples:
     ) == [true, false, false]
     ~~~
 
-    An entry of a list whose entries take null is a null until it is valid.
+    An `i64?` is a null until it is valid, and an `i64` is waited for.
 
     ~~~hgl
     fn among(values: list<i64?>, entry: i64?) -> bool => in_(entry, values)
+    fn listed_number(values: list<i64?>, entry: i64) -> bool => in_(entry, values)
     assert eval among(values: [[1], _], entry: [_, 1]) == [false, true]
+    assert eval listed_number(values: [[1, null], _], entry: [_, 1]) == [_, true]
     ~~~
 
 Rules:
@@ -246,18 +249,22 @@ impl const fn in_<T>(entry: T, values: list<T>) -> bool
     return false
 }
 
-# COLL-11: a member is found by its key, as a dictionary finds one, and not by
-# `==`. It calls no `has`, of which a program may declare a candidate for the
-# set (CORE-11), so it looks at each member until one is found.
-impl const fn in_<T>(entry: T, values: set<T>) -> bool {
-    var sought: dict<T, bool> = {:}
-    sought[entry] = true
-    for member in values {
-        let found: result<bool, error> = _dict_get(sought, member)
-        if is_ok(found) { return true }
+# COLL-6, a list whose entries take null. `entry` is a T, so a lifted call waits
+# for it. It is compared as a `T?`: `==` given a T first would read each item as
+# a T, and a null item would fail the read (ERR-12). An `i64?` keeps the candidate
+# above: its `T?` is itself, so this one would take it too, and be selected (GEN-12).
+impl const fn in_<T>(entry: T, values: list<T?>) -> bool
+    requires !nullable_operand(T) -> T && eq_(T?, T?) -> bool {
+    let sought: T? = entry
+    for item in values {
+        if item == sought { return true }
     }
     return false
 }
+
+# COLL-11: use the set's key lookup through a closed call (CORE-11).
+impl const fn in_<T>(entry: T, values: set<T>) -> bool =>
+    _set_has(values, entry)
 
 # COLL-2: a key is there exactly where its read is a success, a null included.
 impl const fn in_<K, V>(entry: K, values: dict<K, V>) -> bool {
@@ -355,14 +362,12 @@ impl const fn add_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V> {
     return joined
 }
 
-# COLL-9, two dictionaries. `kept` has every key of `lhs`, so its read finds one.
+# COLL-9. A lookup that finds null still finds the key.
 impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V> {
-    var kept: dict<K, bool> = {:}
-    for key, value in lhs { kept[key] = true }
-    for key, value in rhs { kept[key] = false }
     var rest: dict<K, V> = {:}
     for key, value in lhs {
-        if kept[key] { rest[key] = value }
+        let found: result<V, error> = _dict_get(rhs, key)
+        if is_err(found) { rest[key] = value }
     }
     return rest
 }
@@ -370,12 +375,12 @@ impl const fn sub_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> dict<K, V> {
 # COLL-8, two sets, and a set and a member. The left operand binds T, so a
 # literal on the right is read as its type: `marks + {,}`. For a member that is
 # a set the third is selected over the second. It is more specific than the
-# first at `lhs`, and the first than it at `rhs`, so `groups + []` and
-# `groups + {,}` for a `set<set<i64>>` are ambiguous (GEN-12a).
+# first at `lhs`, and the first than it at `rhs`, so `groups + {,}` for a
+# `set<set<i64>>` is ambiguous (GEN-12a).
 impl const fn add_<T>(lhs: set<T>, rhs: set<T>) -> set<T> {
-    var held = marked(lhs)
-    for member in rhs { held[member] = true }
-    return _dict_keys(held)
+    var held = lhs
+    for member in rhs { _set_insert(held, member) }
+    return held
 }
 impl const fn add_<T>(lhs: set<T>, rhs: T) -> set<T> =>
     with_member(lhs, rhs)
@@ -384,11 +389,8 @@ impl const fn add_<T, E>(lhs: set<set<T>>, rhs: E) -> set<set<T>>
     with_member(lhs, same_operand(rhs))
 
 # COLL-9, two sets, and a set and a member. They are declared as the sums are.
-impl const fn sub_<T>(lhs: set<T>, rhs: set<T>) -> set<T> {
-    var held = marked(lhs)
-    for member in rhs { held[member] = false }
-    return still_marked(held)
-}
+impl const fn sub_<T>(lhs: set<T>, rhs: set<T>) -> set<T> =>
+    members_without(lhs, rhs)
 impl const fn sub_<T>(lhs: set<T>, rhs: T) -> set<T> =>
     without_member(lhs, rhs)
 impl const fn sub_<T, E>(lhs: set<set<T>>, rhs: E) -> set<set<T>>
@@ -396,27 +398,23 @@ impl const fn sub_<T, E>(lhs: set<set<T>>, rhs: E) -> set<set<T>>
     without_member(lhs, same_operand(rhs))
 
 const fn with_member<T>(members: set<T>, member: T) -> set<T> {
-    var held = marked(members)
-    held[member] = true
-    return _dict_keys(held)
-}
-
-const fn without_member<T>(members: set<T>, member: T) -> set<T> {
-    var held = marked(members)
-    held[member] = false
-    return still_marked(held)
-}
-
-const fn marked<T>(members: set<T>) -> dict<T, bool> {
-    var held: dict<T, bool> = {:}
-    for member in members { held[member] = true }
+    var held = members
+    _set_insert(held, member)
     return held
 }
 
-const fn still_marked<T>(held: dict<T, bool>) -> set<T> {
-    var rest: dict<T, bool> = {:}
-    for member, is_held in held {
-        if is_held { rest[member] = true }
+# A set of `member` alone finds it by its key, and not by `==` (COLL-11).
+const fn without_member<T>(members: set<T>, member: T) -> set<T> {
+    if !_set_has(members, member) { return members }
+    var dropped: set<T> = {,}
+    _set_insert(dropped, member)
+    return members_without(members, dropped)
+}
+
+const fn members_without<T>(lhs: set<T>, rhs: set<T>) -> set<T> {
+    var rest: set<T> = {,}
+    for member in lhs {
+        if !_set_has(rhs, member) { _set_insert(rest, member) }
     }
-    return _dict_keys(rest)
+    return rest
 }

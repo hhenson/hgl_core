@@ -11,8 +11,7 @@ The temporal candidates for nullable combiners over growing lists await
 hgl-compiler#3672. In a graph a lifted value candidate reads the growing
 list whole (FN-12). A gap in a list of `i64` fails the read and one in
 a list of `f64` gives NaN instead of the null RED-2 calls for.
-The other candidates declare native implementation obligations. The hgraph
-target writes no `map` over a set in a graph yet (hgl-compiler#3895). `hgl/`
+The other candidates declare native implementation obligations. `hgl/`
 declares `keys` and `difference`, and not yet `union` or `intersection`. The
 properties of `add_` and `mul_` are declared under RED-7. The fixed-size
 bodies follow RED-2 for invalid positions and nullable combiners, but that
@@ -222,7 +221,7 @@ native impl fn reduce<L, R, const associative: bool = associative(f)>(
     f: fn(L, R) -> L, items: list<R>, zero: L) -> L
     requires !associative
 
-fn reduction_is_valid<V>(value: V) -> bool {
+fn input_is_valid<V>(value: V) -> bool {
     when valid([]) { return valid(value) }
 }
 
@@ -259,7 +258,7 @@ impl fn reduce<L, R, N, const associative: bool = associative(f)>(
 
 fn reduce_ordered_nullable_member<L, R>(f: fn(L, R?) -> L, accumulated: L, member: R) -> L {
     let value = nullable_reduction_member(member, accumulated)
-    return if reduction_is_valid(accumulated) { f(accumulated, value) } else { accumulated }
+    return if input_is_valid(accumulated) { f(accumulated, value) } else { accumulated }
 }
 
 # A nullable combiner over nonnullable members receives every position.
@@ -281,7 +280,7 @@ operator nullable_reduction_member<V>(member: V, wake: signal) -> V?
 
 fn reduce_tree_nullable_pair<V>(f: fn(V?, V?) -> V?, left: V?, right: V?) -> V? {
     # The next pair waits for the preceding pair to publish, including null.
-    return if reduction_is_valid(left) { f(left, right) } else { left }
+    return if input_is_valid(left) { f(left, right) } else { left }
 }
 
 impl fn reduce<V, N, const associative: bool = associative(f)>(
@@ -301,7 +300,7 @@ impl fn reduce<V, N, const associative: bool = associative(f)>(
 # core has.
 export operator add_<L, R, O>(lhs: L, rhs: R) -> O
     properties<i64> { associative, commutative, identity = 0 }
-    properties<f64> { associative, commutative, identity = 0.0 }
+    properties<f64> { associative, commutative, identity = -0.0 }
 export operator mul_<L, R, O>(lhs: L, rhs: R) -> O
     properties<i64> { associative, commutative, identity = 1 }
     properties<f64> { associative, commutative, identity = 1.0 }
@@ -478,6 +477,12 @@ of `T?`.
   (the language's SVC-42) takes it from the key set, split beside the
   dictionary: `map(of, keys(book), book)`, with
   `of(pair: atomic<Pair>, size: i64)`.
+
+  Where a temporal candidate is selected over dictionaries, sets or growing
+  lists, an `f` that declares that parameter `const` rejects
+  (`connection.as_constant`). Over lists of a fixed size the position is
+  known where the graph is built, so `const key: i64` takes it. MAP-11 says
+  which calls take a value candidate, whose key is a value.
 - **MAP-10.** An operator that starts a child graph for each key and
   returns the children's results has one entry for each live child.
   The key enters `keys(result)` when the child starts and leaves when
@@ -492,14 +497,26 @@ of `T?`.
   observes the endpoint designated, as an ordinary reader of that result
   does (END-10). The entry holds what that endpoint holds, and publishes
   where that endpoint publishes, though the child does not run in that
-  cycle. So the result's delta has in `updated` each key whose child
-  designates an endpoint that published, and two children that designate
-  one endpoint are both in it. Where a child comes to designate another
-  endpoint that holds a value, its key is in `updated` with that value,
-  whether or not the endpoint publishes in that cycle. Where the endpoint
-  it now designates holds none, or the designation is empty, the entry is
-  not valid, and its key is in `removed` if it was valid before. A repeat
-  of the designation gives nothing.
+  cycle. END-3 says which entries have an update in the result's delta.
+  Each entry is judged by what it held itself. Two children that go on
+  designating one endpoint both have an update where that endpoint's delta
+  names a change.
+
+  Where a child comes to designate another endpoint that holds a value,
+  its entry ticks, and the result with it, whether or not the endpoint
+  publishes in that cycle. The entry's delta goes from what it held
+  before to what it holds now. A value that publishes whole, as a scalar
+  does, is in `updated`, an equal one too. Any other key is in `updated`
+  only where that delta names a change or the entry becomes valid. So
+  where `"x"` moves between two sets that both hold `{7,}`, the result
+  ticks and its delta does not name `"x"`. That holds too where the set
+  it moves to comes to hold `{7,}` in that same cycle, though a key that
+  followed that set already is in `updated`. Where the endpoint the child
+  now designates holds no value, or the designation is empty, the entry
+  is not valid. If it was valid before, its key is in `removed` where
+  another entry is valid at the end of the cycle. Where none is, the
+  dictionary is invalid and has no delta (END-4). A repeat of the
+  designation gives nothing.
 
   A whole read omits invalid entries (TIME-1). When a price clears and
   another remains, the dictionary's delta names the first key in
@@ -523,7 +540,10 @@ of `T?`.
   a value (MAP-9). A parameter of a value function is no `atomic` (the
   language's FN-1), so a set is split for a K alone. A split argument that
   lacks the key or the position gives
-  null to a parameter of `T?`. Proposed: at any other parameter the read of
+  null to a parameter of `T?`, also where that parameter has a default: the
+  default stands for an argument that the call leaves out. In a graph it
+  stands for an invalid input too (MAP-8, the language's FN-11).
+  Proposed: at any other parameter the read of
   that entry fails, and the call with it, with the code of a strict read:
   `value.missing_key` for a key, and `value.index_out_of_range` for a position.
   Proposed: no `join`, and no `keys` of a map by key, rejects a call because an
@@ -535,19 +555,27 @@ of `T?`.
   Proposed: an `f` that gives no result has no value candidate: value code
   writes a loop.
 - **MAP-12.** The members of one `map` have no order among themselves in a
-  cycle.
+  cycle, except that over lists of a fixed size the ranks of the graph
+  around them order the nodes of the calls (item 1).
 
   1. The order in which its children start, evaluate and stop in a cycle
      is the implementation's. It may change from cycle to cycle, and they
      may run at the same time. That holds over a dictionary, over a set and
      over a growing list. Over lists of a fixed size the nodes of the calls have
      the ranks of the graph around them (MAP-7).
-  2. Where two fail in one cycle, either may be the failure that is
-     reported, or that a capture around the `map` gives (the language's
-     ERR-17). The other members may have run in that cycle or not, and
-     what they completed stands.
+  2. Where two fail in one cycle and no rule orders the two failures,
+     either may be the one that is reported and, where both are failures in
+     evaluation, the one that a capture around the `map` gives (the
+     language's ERR-17). A failure in start or stop escapes every capture
+     (the language's ERR-8). Over lists of a fixed size a failure in
+     evaluation at a lower rank comes before one at a higher rank, and is
+     the one reported or captured. The other members may have run in that
+     cycle or not, and what they completed stands.
   3. Each record that a member logs (CAP-2) and each line that it prints
-     (DBG-7) is whole. The order of those of two members is not said.
+     (DBG-7) is whole. The order of those of two members is not said, but
+     for this: over lists of a fixed size, what a node of a lower rank
+     writes as it evaluates comes before what one of a higher rank does,
+     whichever positions they are of (item 1, the language's TIME-2).
   4. What members see of each other's `put` is as CAP-6 says.
 
   When the run ends a `map` with child graphs stops its members at its own
@@ -623,11 +651,15 @@ of `T?`.
   `f(zero, x)` and `f(x, zero)` are `x`. Whether the implementation
   combines it with the members is therefore not observable.
 - **RED-7.** Core declares `associative`, `commutative` and an identity for
-  `add_` and for `mul_`, over `i64` and over `f64`. Over `f64` the grouping
-  the tree form chooses can change the last digits of a result: the
-  declaration is a contract (GEN-9), and a caller that needs one grouping
-  asks for the ordered form. `+` of two lists, two sets or two dictionaries
-  (COLL-8) is associative, and of two sets commutative. It is not commutative
+  `add_` and for `mul_`, over `i64` and over `f64`. The `f64` identity for
+  `add_` is `-0.0` so that adding it preserves either sign of zero (NUM-2).
+  Over `f64` the grouping the tree form chooses can change the last digits
+  of a result. The declaration is a contract (GEN-9). A caller that needs
+  one grouping asks for the ordered form. `+` of two lists, two sets or two
+  dictionaries (COLL-8) is associative. Of two sets it is commutative by `==`,
+  which compares keys. Where the two hold different values of one key, the
+  sum holds the left's (COLL-11), so a reduction given `commutative: true`
+  may hold either. It is not commutative
   of two dictionaries, where the right side's value is kept. Core declares
   none of these laws, since a property clause names no generic type (the
   language's GEN-9a). So `reduce(add_, rows, [])` over a `list<list<i64>>`,
@@ -754,7 +786,7 @@ fn members(flags: list<bool, 2>, xs: list<i64, 2>) -> list<i64, 2> =>
 fn copies(flags: list<bool, 2>, xs: list<i64, 2>) -> list<list<i64, 2>, 2> =>
     map(take_second, flags, xs)
 
-fn total(prices: dict<str, f64>) -> f64 => reduce(add_, prices, 0.0)
+fn total(prices: dict<str, f64>) -> f64 => reduce(add_, prices, -0.0)
 
 struct Event { size: i64 }
 
@@ -786,7 +818,7 @@ child for each key either dictionary has; `spread_or_zero` takes each
 null and publishes the negated bid (MAP-2, MAP-8). `by_position` is the form
 by position, and gives a `list<f64>` (MAP-1); `three_scaled` has its
 three children from the start, and gives a `list<f64, 3>` (MAP-7). `total` is the tree form:
-`add_` declares `associative` and `commutative` for `f64`, and `0.0` is its
+`add_` declares `associative` and `commutative` for `f64`, and `-0.0` is its
 identity (RED-3, RED-4, RED-6, RED-7). `position_after` is the ordered form:
 `applied` takes an `i64` and an `Event`, so it folds the events in order
 from 0 (RED-5).
@@ -854,8 +886,11 @@ test reduced_in_value_code {
 ```
 
 Accepted illustration of MAP-2, MAP-5 and SET-2, complete module. Conformance
-planned: no compiler reads `with key` yet
-([hgl-compiler#3884](https://github.com/hhenson/hgl-compiler/issues/3884)).
+planned: no target writes a key by part yet
+([hgl-compiler#3966](https://github.com/hhenson/hgl-compiler/issues/3966)).
+Nothing declares `union` yet
+([hgl_core#238](https://github.com/hhenson/hgl_core/issues/238)), so no
+compiler accepts the whole module.
 
 ```hgl
 module examples.keys_from_two_inputs

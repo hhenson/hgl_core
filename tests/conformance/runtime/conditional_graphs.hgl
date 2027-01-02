@@ -472,7 +472,7 @@ fn list_readers(direct: list<i64>, selected: list<i64>) -> tuple<bool, bool, boo
         let a = delta_value(direct)
         let b = delta_value(selected)
         let lost: set<i64> = {1,}
-        let none: set<i64> = []
+        let none: set<i64> = {,}
         let held: dict<i64, i64> = {0: 10}
         return (a.removed == lost, b.removed == none, a.updated == held, b.updated == held)
     }

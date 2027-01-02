@@ -368,6 +368,36 @@ test keyed_map_propagates_a_child_failure {
     assert raises("numeric.division_by_zero") { eval keyed_map_divisions(items: [{"a": 0}]) }
 }
 
+const fn refuse_member(value: i64) -> result<i64, error> {
+    if value == 1 { return err(error(message: "first")) }
+    return err(error(message: "second"))
+}
+
+fn failing_member(value: i64) -> i64 {
+    when { return refuse_member(value) }
+}
+
+fn is_a_member_failure(failure: error) -> bool {
+    when { return failure.message == "first" || failure.message == "second" }
+}
+
+fn captured_members(values: dict<str, i64>) -> bool =>
+    is_a_member_failure(capture(map, failing_member, values).error)
+
+/**
+Two members of one `map` fail in one cycle. Either may be the failure that the
+capture gives, and it gives one.
+
+Rules:
+    MAP-12, ERR-17, ERR-7
+
+Status:
+    agreed
+*/
+test one_of_two_failing_members_is_captured {
+    assert eval captured_members(values: [{"a": 1, "b": 2}]) == [true]
+}
+
 fn keyed_add_offset(items: dict<str, i64>, offset: i64) -> dict<str, i64> =>
     map(add_<i64, i64, i64>, items, offset)
 
@@ -425,7 +455,7 @@ fn map_publishing_members(items: dict<i64, i64>, selected: set<i64>) -> dict<i64
 fn map_result_keys(items: dict<i64, i64>, selected: set<i64>) -> set<i64> =>
     keys(map_publishing_members(items, selected))
 
-fn map_result_wakes(book: dict<i64, i64>) -> bool {
+fn map_result_wakes<K, V>(book: dict<K, V>) -> bool {
     when valid([]) { return valid(book) }
 }
 
@@ -917,8 +947,8 @@ fn map_ref_by_value(ks: dict<str, i64>, a: f64, b: f64) -> dict<str, f64> =>
     map(mapped_ref_by_value, ks, a, b)
 
 /**
-A child that returns a reference publishes its key whenever the designated
-endpoint publishes.
+A child that returns a reference to a scalar publishes its key whenever the
+designated endpoint publishes, since a scalar publishes whole.
 
 Key `"a"` designates `a` while keys `"x"` and `"y"` both designate `b`.
 When `a` ticks only `"a"` appears in `updated`; when `b` ticks both `"x"`
@@ -944,8 +974,9 @@ test keyed_map_ticks_each_key_with_its_designated_reference {
 }
 
 /**
-A child that changes its designated reference updates or removes its key to
-match the new endpoint.
+A child that changes its designated reference between scalars updates its key,
+or removes it where the new endpoint holds no value and another entry has one.
+A scalar publishes whole, so each move to a value puts the key in `updated`.
 
 In cycle 1 key `"x"` switches to `a`, which holds `10.0`, so `"x"` is
 published even though `a` did not tick. In cycle 2 key `"a"` switches to
@@ -976,6 +1007,169 @@ test keyed_map_follows_a_child_reference_designation {
         delta<dict<str, f64>>(removed: {"a",}),
         delta<dict<str, f64>>(updated: {"a": 20.0}),
     ]
+}
+
+fn map_ref_keys_by_value(ks: dict<str, i64>, a: f64, b: f64) -> set<str> =>
+    keys(map_ref_by_value(ks, a, b))
+
+fn map_ref_wakes_by_value(ks: dict<str, i64>, a: f64, b: f64) -> bool =>
+    map_result_wakes(map_ref_by_value(ks, a, b))
+
+/**
+A map whose last valid entry moves to an endpoint with no value is invalid
+and gives no delta, so nothing names the key in `removed`.
+
+Key `"x"` is the only one. In cycle 1 it switches from `a`, which holds 7.0,
+to `b`, which holds nothing until cycle 2. The key stays in `keys`. A reader
+wakes in cycle 1 and finds the map invalid, which silence alone would not show.
+
+Rules:
+    MAP-10, END-3, END-4, END-10, CEVAL-4
+
+Status:
+    agreed
+*/
+test keyed_map_gives_no_removal_for_its_last_valid_entry {
+    assert eval map_ref_by_value(
+        ks: [{"x": 1}, delta<dict<str, i64>>(updated: {"x": 0})],
+        a: [7.0],
+        b: [_, _, 8.0],
+    ) == [{"x": 7.0}, _, delta<dict<str, f64>>(updated: {"x": 8.0})]
+    assert eval map_ref_keys_by_value(
+        ks: [{"x": 1}, delta<dict<str, i64>>(updated: {"x": 0})],
+        a: [7.0],
+        b: [_, _, 8.0],
+    ) == [{"x",}, _, _]
+    assert eval map_ref_wakes_by_value(
+        ks: [{"x": 1}, delta<dict<str, i64>>(updated: {"x": 0})],
+        a: [7.0],
+        b: [_, _, 8.0],
+    ) == [true, false, true]
+}
+
+fn pick_mapped_set(
+    choice: i64, ref a: set<i64>, ref b: set<i64>, ref c: set<i64>,
+) -> ref set<i64> {
+    when {
+        if choice == 0 { return a }
+        if choice == 1 { return b }
+        return c
+    }
+}
+
+fn mapped_set_by_value(n: i64, a: set<i64>, b: set<i64>, c: set<i64>) -> set<i64> =>
+    pick_mapped_set(n, a, b, c)
+
+fn map_set_by_value(
+    ks: dict<str, i64>, a: set<i64>, b: set<i64>, c: set<i64>,
+) -> dict<str, set<i64>> => map(mapped_set_by_value, ks, a, b, c)
+
+/**
+A key whose child moves to a quiet set with the same members is not in
+`updated`.
+
+Sets `a` and `b` both hold `{7,}` and `c` holds `{7, 8}`. In cycle 1 key
+`"x"` moves from `a` to `b` and `"y"` from `a` to `c`, so the delta names
+`"y"` alone. In cycle 2 `b` gains 9, and `"x"` has it: the entry did move,
+though cycle 1 did not name it. In cycle 3 `"x"` moves to `c`, and its delta
+goes from `{7, 9}` to `{7, 8}`. In cycle 4 `b` gains 10, when no child
+designates it, and the result is silent.
+
+Rules:
+    MAP-10, END-3, END-10, TIME-10, CTRL-13, TYPE-16, CEVAL-1
+
+Status:
+    agreed
+*/
+test keyed_map_omits_a_child_moved_to_a_set_with_the_same_members {
+    assert eval map_set_by_value(
+        ks: [
+            {"x": 0, "y": 0},
+            delta<dict<str, i64>>(updated: {"x": 1, "y": 2}),
+            _,
+            delta<dict<str, i64>>(updated: {"x": 2}),
+        ],
+        a: [{7,}],
+        b: [{7,}, _, delta<set<i64>>(added: {9,}), _, delta<set<i64>>(added: {10,})],
+        c: [{7, 8}],
+    ) == [
+        {"x": {7,}, "y": {7,}},
+        delta<dict<str, set<i64>>>(updated: {"y": delta<set<i64>>(added: {8,})}),
+        delta<dict<str, set<i64>>>(updated: {"x": delta<set<i64>>(added: {9,})}),
+        delta<dict<str, set<i64>>>(
+            updated: {"x": delta<set<i64>>(added: {8,}, removed: {9,})},
+        ),
+    ]
+}
+
+/**
+A key whose child moves to a set that changes in that cycle to the members
+the key held is not in `updated`, while a key that followed the set is.
+
+Key `"x"` follows `a`, which holds `{7,}`, and `"y"` follows `b`, which
+holds `{8,}`. In cycle 1 `b` loses 8 and gains 7, and `"x"` moves to it.
+In cycle 2 `b` gains 9, and both keys have it: `"x"` did move.
+
+Rules:
+    MAP-10, END-3, END-10, TIME-10, CTRL-13, TYPE-16
+
+Status:
+    agreed
+*/
+test keyed_map_judges_each_entry_by_what_it_held {
+    assert eval map_set_by_value(
+        ks: [{"x": 0, "y": 1}, delta<dict<str, i64>>(updated: {"x": 1})],
+        a: [{7,}],
+        b: [
+            {8,},
+            delta<set<i64>>(added: {7,}, removed: {8,}),
+            delta<set<i64>>(added: {9,}),
+        ],
+        c: [{9,}],
+    ) == [
+        {"x": {7,}, "y": {8,}},
+        delta<dict<str, set<i64>>>(
+            updated: {"y": delta<set<i64>>(added: {7,}, removed: {8,})},
+        ),
+        delta<dict<str, set<i64>>>(
+            updated: {"x": delta<set<i64>>(added: {9,}), "y": delta<set<i64>>(added: {9,})},
+        ),
+    ]
+}
+
+# Where a move between two quiet sets with the same members is all that
+# happens in a cycle, the result still ticks, with a delta that names no
+# change (MAP-10, CTRL-13, TYPE-16c, TST-16). The hgraph target gives no tick
+# there yet (hgl_core#1058), so this is not run:
+#
+#     assert eval map_set_by_value(
+#         ks: [{"x": 0}, delta<dict<str, i64>>(updated: {"x": 1})],
+#         a: [{7,}, _, delta<set<i64>>(added: {9,})],
+#         b: [{7,}],
+#         c: [{7, 8}],
+#     ) == [{"x": {7,}}, delta<dict<str, set<i64>>>()]
+#
+# The last publication of `a` keeps `a` and `b` two endpoints (CEVAL-1).
+
+/**
+A key whose child moves to a quiet scalar with an equal value is in
+`updated`, since a scalar publishes whole.
+
+Key `"x"` moves from `b` to `a`, which both hold 5.0. The later publication
+of `b` makes the two inputs two endpoints, and reaches no child.
+
+Rules:
+    MAP-10, END-3, END-10, TIME-10, CTRL-13, CEVAL-1
+
+Status:
+    agreed
+*/
+test keyed_map_names_a_child_moved_to_an_equal_scalar {
+    assert eval map_ref_by_value(
+        ks: [{"x": 0}, delta<dict<str, i64>>(updated: {"x": 1})],
+        a: [5.0],
+        b: [5.0, _, 6.0],
+    ) == [{"x": 5.0}, delta<dict<str, f64>>(updated: {"x": 5.0})]
 }
 
 fn join_label(key: i64, first: i64, second: str, third: bool) -> i64 => key
@@ -1442,10 +1636,15 @@ test fixed_tree_reduction_passes_over_a_result_its_callback_invalidates {
     ) == [_, 0]
 }
 
+# Gives the right pair whole. `return right` would pass on only what it received
+# in the cycle (TIME-7), and a part of it can have arrived earlier.
 fn agreed_pair(left: tuple<i64, i64>, right: tuple<i64, i64>) -> tuple<i64, i64> {
     inject out
     when all_valid(left) && all_valid(right) {
-        if left[0] == right[0] { return right }
+        if left[0] == right[0] {
+            let right_pair: tuple<i64, i64> = right
+            return right_pair
+        }
         invalidate(out)
     }
 }

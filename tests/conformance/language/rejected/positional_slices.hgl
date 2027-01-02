@@ -1,0 +1,73 @@
+module conformance.language.rejected part positional_slices
+
+/**
+A step that is the constant 0 rejects, of a connection too.
+
+Rules:
+    EXPR-35, GEN-21
+
+Status:
+    agreed
+*/
+fn stationary_slice(xs: list<i64, 3>) -> list<i64> {
+    # expect-error(type, "slice.step")
+    return xs[0:2:0]
+}
+
+/**
+The ends of a tuple's slice decide its type, so a parameter is none.
+
+Rules:
+    EXPR-35, GEN-19
+
+Status:
+    agreed
+*/
+const fn tuple_until(row: tuple<i64, str>, n: i64) -> tuple<i64> {
+    # expect-error(type, "tuple.index")
+    return row[:n]
+}
+
+/**
+An end of a tuple connection's slice that is a connection rejects.
+
+Rules:
+    EXPR-35, GEN-21, FN-3
+
+Status:
+    agreed
+*/
+fn tuple_connection_until(row: tuple<i64, str>, n: i64) -> tuple<i64> {
+    # expect-error(phase, "connection.as_constant")
+    return row[:n]
+}
+
+/**
+Of a tuple of two, -1 is the last position and -2 the first. -3 is outside.
+
+Rules:
+    EXPR-7
+
+Status:
+    agreed
+*/
+const fn before_the_tuple(row: tuple<i64, str>) -> i64 {
+    # expect-error(type, "tuple.index")
+    return row[-3]
+}
+
+const fn newest_entry(entries: ...i64) -> i64 => entries[-1]
+
+/**
+A pack given no entry has no last one. The call decides it, so the call rejects.
+
+Rules:
+    FN-19, GEN-7, GEN-17
+
+Status:
+    agreed
+*/
+const fn newest_of_none() -> i64 {
+    # expect-error(type, "pack.name")
+    return newest_entry()
+}

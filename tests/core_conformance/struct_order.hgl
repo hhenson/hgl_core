@@ -1,0 +1,153 @@
+module core_conformance part struct_order
+
+abstract struct PointKey {
+    key: i64
+}
+
+struct Point : PointKey {
+    x: f64
+    y: i64
+}
+
+struct Box<T> {
+    item: T
+}
+
+struct Empty {}
+
+struct DescendingRank {
+    rank: i64
+}
+
+impl const fn compare_(lhs: DescendingRank, rhs: DescendingRank) -> CmpResult =>
+    rhs.rank <=> lhs.rank
+
+/**
+Struct comparison visits inherited fields first and stops at the first
+non-equivalent field, including an unordered NaN.
+
+Rules:
+    OPS-14, GEN-10, NUM-5
+
+Status:
+    agreed
+*/
+test struct_order_visits_inherited_fields_first {
+    let nan: f64 = 0.0 /{zero: .nan} 0.0
+    let lhs = Point(key: 1, x: nan, y: 9)
+    let rhs = Point(key: 2, x: 0.0, y: 0)
+    assert lhs < rhs
+    assert (lhs <=> lhs) == .unordered
+    assert lhs != lhs
+    let early = Point(key: 2, x: 0.0, y: 9)
+    let late = Point(key: 2, x: 1.0, y: 0)
+    assert early < late
+    assert rhs < early
+    assert rhs == Point(key: 2, x: 0.0, y: 0)
+}
+
+/**
+A generic struct compares its instantiated fields, and an empty struct
+is equivalent to another value of the same type.
+
+Rules:
+    OPS-14, GEN-10
+
+Status:
+    agreed
+*/
+test generic_and_empty_structs_compare {
+    assert Box(item: "a") < Box(item: "b")
+    assert (Empty() <=> Empty()) == .equivalent
+}
+
+/**
+A struct with a list field compares that field using the list's comparison.
+
+Rules:
+    OPS-14, GEN-10
+
+Status:
+    agreed
+*/
+test struct_comparison_uses_the_list_field_order {
+    let short: list<i64> = [9]
+    let long: list<i64> = [1, 2]
+    let same_length: list<i64> = [8]
+    assert (Box(item: short) <=> Box(item: long)) == .less
+    assert (Box(item: short) <=> Box(item: same_length)) == .greater
+}
+
+/**
+A more specific comparison decides the order of a struct, including
+where lists and tuples compare it as a part.
+
+Rules:
+    OPS-14, GEN-5
+
+Status:
+    agreed
+*/
+test specific_struct_comparison_is_used_in_collections {
+    let lhs = DescendingRank(rank: 2)
+    let rhs = DescendingRank(rank: 1)
+    assert lhs < rhs
+    assert [lhs] < [rhs]
+    assert (0, lhs) < (0, rhs)
+    assert [Box(item: 1)] < [Box(item: 2)]
+    assert (0, Box(item: 1)) < (0, Box(item: 2))
+}
+
+struct UnorderedPayload {
+    code: i64
+}
+
+impl const fn compare_{ordered: false}(lhs: UnorderedPayload, rhs: UnorderedPayload) -> CmpResult =>
+    if lhs.code == rhs.code { .equivalent } else { .unordered }
+
+struct RankedPayload {
+    rank: i64
+    payload: UnorderedPayload
+}
+
+/**
+A field with a value comparison and no order preserves the enclosing
+struct's equality, inequality, and three-way comparison.
+
+Rules:
+    OPS-12, OPS-14, GEN-45
+
+Status:
+    proposed
+*/
+test struct_with_unordered_field_keeps_value_comparison {
+    let first = RankedPayload(rank: 1, payload: UnorderedPayload(code: 1))
+    let same = RankedPayload(rank: 1, payload: UnorderedPayload(code: 1))
+    let other = RankedPayload(rank: 1, payload: UnorderedPayload(code: 2))
+    let later = RankedPayload(rank: 2, payload: UnorderedPayload(code: 2))
+    assert first == same
+    assert first != other
+    assert (first <=> other) == .unordered
+    assert (first <=> later) == .less
+}
+
+/**
+A list, a tuple and a struct that hold a struct with no order keep their
+equality, inequality and three-way comparison.
+
+Rules:
+    OPS-12, OPS-14, GEN-45
+
+Status:
+    proposed
+*/
+test collections_of_structs_without_an_order_keep_value_comparison {
+    let first = RankedPayload(rank: 1, payload: UnorderedPayload(code: 1))
+    let later = RankedPayload(rank: 2, payload: UnorderedPayload(code: 2))
+    assert [first] == [first] && [first] != [later]
+    assert ([first] <=> [later]) == .less
+    assert (0, first) == (0, first) && (0, first) != (0, later)
+    assert ((0, first) <=> (0, later)) == .less
+    assert Box(item: [first]) == Box(item: [first])
+    assert (Box(item: [first]) <=> Box(item: [later])) == .less
+}

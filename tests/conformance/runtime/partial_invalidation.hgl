@@ -1,0 +1,39 @@
+module conformance.runtime part partial_invalidation
+
+struct VoidedQuote {
+    bid: i64
+    ask: i64
+}
+
+# 0 clears the bid, -1 the ask, and a larger command gives both.
+fn void_one_side(command: i64) -> VoidedQuote {
+    inject out
+    when {
+        if command == 0 { invalidate(out.bid) }
+        else if command == -1 { invalidate(out.ask) }
+        else { return VoidedQuote(bid: command, ask: command + 1) }
+    }
+}
+
+fn voided_validity(quote: VoidedQuote) -> list<bool, 3> {
+    when valid([]) { return [valid(quote), valid(quote.bid), valid(quote.ask)] }
+}
+
+fn observe_voided(command: i64) -> list<bool, 3> => voided_validity(void_one_side(command))
+
+/**
+Clearing one field leaves the other valid, and the struct with it. Clearing
+the last valid field leaves the struct not valid. Each change wakes the
+reader, and clearing a field again does not.
+
+Rules:
+    END-4, END-7, END-11, FN-15
+
+Status:
+    agreed
+*/
+test a_field_is_invalidated_alone {
+    assert eval observe_voided(
+        command: [7,                  0,                   0, -1,                    -1, 5]
+    ) ==         [[true, true, true], [true, false, true], _, [false, false, false], _,  [true, true, true]]
+}

@@ -28,24 +28,14 @@ MODULE_SUITES = {
     "conformance.runtime": "runtime",
     "conformance.runtime.realtime": "runtime_realtime",
     "core_conformance": "core_conformance",
-    "core_conformance.abs_always_less": "core_conformance",
-    "core_conformance.abs_never_less": "core_conformance",
-    "core_conformance.business_days_always_less": "core_conformance",
-    "core_conformance.business_days_never_greater": "core_conformance",
-    "core_conformance.cmp_result_always_equal": "core_conformance",
-    "core_conformance.cmp_result_constant_conversion": "core_conformance",
-    "core_conformance.cmp_result_name_conversion": "core_conformance",
-    "core_conformance.cmp_result_ordering": "core_conformance",
     "core_conformance.collection_arithmetic": "core_conformance",
+    "core_conformance.tolerance_in_values": "core_conformance",
     "core_conformance.tuple_arithmetic": "core_conformance",
-    "core_conformance.debug_print_format_candidate": "core_conformance",
     "core_conformance.dictionary_get_always_present": "core_conformance",
-    "core_conformance.format_value_candidate_delta_text": "core_conformance",
     "core_conformance.format_value_candidate_text": "core_conformance",
     "core_conformance.keys_always_empty": "core_conformance",
     "core_conformance.logging_names": "core_conformance",
-    "core_conformance.nullable_reduce_never_unequal": "core_conformance",
-    "core_conformance.rolling_always_equal": "core_conformance",
+    "core_conformance.remove_does_nothing": "core_conformance",
     "core_conformance.set_has_always_absent": "core_conformance",
     "core_conformance.store_put_does_nothing": "core_conformance",
 }
@@ -72,6 +62,7 @@ DECLARATION = re.compile(
     rf"(?m)(?:^|(?<=\{{))(?P<indent>[ \t]*)(?:export{GAP})?"
     rf"(?:(?P<named>(?:native{GAP})?(?:impl{GAP})?(?:const{GAP})?fn"
     rf"|test|integration_test|(?:abstract{GAP})?struct|enum|operator"
+    rf"|feed|subscribe|request|publish|channel|(?:native{GAP})?adaptor"
     rf"|native{GAP}type|const){GAP}(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
     r"|(?P<owner>instantiate|use)\b|(?P<errors>errors)(?=[ \t]*\{))"
 )
@@ -119,10 +110,11 @@ class Case:
     rules: tuple[str, ...]
     status: str | None
     text: str
+    path: Path | None = None
 
 
-def blank_noncode(text):
-    """Preserve offsets while blanking comments and quoted strings."""
+def blank_noncode(text, *, mark_string_ends=False):
+    """Blank comments and strings, optionally marking literal ends for span trimming."""
     result = []
     index = 0
     state = "code"
@@ -168,7 +160,7 @@ def blank_noncode(text):
                 result.append("\n" if text[index + 1] == "\n" else " ")
                 index += 2
             elif text.startswith('"""', index):
-                result.extend("   ")
+                result.extend("  0" if mark_string_ends else "   ")
                 index += 3
                 state = "code"
             else:
@@ -187,6 +179,8 @@ def blank_noncode(text):
                 result.append(" ")
                 index += 1
                 if char == '"':
+                    if mark_string_ends:
+                        result[-1] = "0"
                     state = "code"
     return "".join(result)
 
@@ -279,9 +273,10 @@ def declarations(text, clean):
                     break
         segment = clean[match.end() : region_end]
         blocks = []
-        expression = kind in {"const", "instantiate", "use", "operator"} or (
-            "native" in kind and kind.endswith("fn")
-        )
+        expression = kind in {
+            "const", "instantiate", "use", "operator",
+            "feed", "subscribe", "request", "publish", "channel", "native adaptor",
+        } or ("native" in kind and kind.endswith("fn"))
         parentheses = 0
         brackets = 0
         cursor = 0
@@ -531,7 +526,7 @@ def module_line_owner(text):
     return Declaration("module", f"module@{line}", keyword, len(text), line)
 
 
-def read_cases(root):
+def read_cases(root, *, sources=None, module_suites=MODULE_SUITES):
     cases = []
     errors = []
     program_modules = {}
@@ -549,8 +544,10 @@ def read_cases(root):
         text = path.read_text(encoding="utf-8")
         clean = blank_noncode(text)
         module = module_name(text, relative)
+        if sources is not None:
+            sources[relative] = (program_root or module, text)
         if program_root is not None:
-            if module in MODULE_SUITES:
+            if module in module_suites:
                 errors.append(
                     f"{relative}: program module {module} collides with fixed conformance module"
                 )
@@ -566,10 +563,10 @@ def read_cases(root):
                 rejected_programs.setdefault(program_root, 0)
             suite = None
         else:
-            if module not in MODULE_SUITES:
+            if module not in module_suites:
                 errors.append(f"{relative}: unknown conformance module {module}")
                 continue
-            suite = MODULE_SUITES[module]
+            suite = module_suites[module]
             expected_directory = SUITE_DIRECTORIES[suite]
             if relative.parent != expected_directory:
                 errors.append(
@@ -637,7 +634,7 @@ def read_cases(root):
                 )
             if program_kind == "rejected" and case_suite == "language_rejected":
                 rejected_programs[program_root] += 1
-            cases.append(Case(name, case_suite, declaration, rules, status, declaration_text))
+            cases.append(Case(name, case_suite, declaration, rules, status, declaration_text, relative))
             file_cases.append(cases[-1])
 
         for doc in all_docs:
@@ -939,7 +936,7 @@ def main(argv):
     parser.add_argument(
         "--check",
         action="store_true",
-        help="validate only, which is also the default; CI and the recipes pass it",
+        help="validate only, which is also the default; the recipe passes it",
     )
     parser.add_argument(
         "--map",

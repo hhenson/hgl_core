@@ -358,6 +358,126 @@ fn map_resultless_fixed_with_a_wrong_key_type(items: list<i64, 2>) {
     map(mapping_rejection_record_text_key, items)
 }
 
+const fn mapping_rejection_text_key_optional(key: str, member: i64?) -> i64 => 1
+
+fn mapping_rejection_record_text_key_optional(key: str, value: i64?) { when {} }
+
+const fn mapping_rejection_nullable_position(member: i64, key: i64?) -> i64 => member
+
+/**
+A map over a growing list injects an `i64` position.
+
+Rules:
+    MAP-6, MAP-9
+
+Status:
+    agreed
+*/
+fn map_positional_with_a_wrong_key_type(items: list<i64>) -> list<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(keyed_callback_with_text_key, items)
+}
+
+/**
+A map over a list of a fixed size injects an `i64` position.
+
+Rules:
+    MAP-6, MAP-9
+
+Status:
+    agreed
+*/
+fn map_fixed_with_a_wrong_key_type(items: list<i64, 2>) -> list<i64, 2> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(keyed_callback_with_text_key, items)
+}
+
+/**
+The same holds of a list of no positions, which starts no child.
+
+Rules:
+    MAP-6, MAP-9
+
+Status:
+    agreed
+*/
+fn map_no_positions_with_a_wrong_key_type(items: list<i64, 0>) -> list<i64, 0> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(keyed_callback_with_text_key, items)
+}
+
+/**
+The position is an `i64`, and a `key` parameter of `i64?` is not its type.
+
+Rules:
+    MAP-6, MAP-9
+
+Status:
+    agreed
+*/
+fn map_fixed_with_a_nullable_key_type(items: list<i64, 2>) -> list<i64, 2> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(mapping_rejection_nullable_position, items)
+}
+
+/**
+A parameter of `T?` leaves the type of a growing list's position as it is.
+
+Rules:
+    MAP-2, MAP-6, MAP-9
+
+Status:
+    agreed
+*/
+fn map_nullable_positional_with_a_wrong_key_type(items: list<i64>) -> list<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(mapping_rejection_text_key_optional, items)
+}
+
+/**
+A parameter of `T?` leaves the type of a fixed list's position as it is.
+
+Rules:
+    MAP-2, MAP-6, MAP-9
+
+Status:
+    agreed
+*/
+fn map_nullable_fixed_with_a_wrong_key_type(items: list<i64, 2>) -> list<i64, 2> {
+    # expect-error(operator, "operator.no_candidate")
+    return map(mapping_rejection_text_key_optional, items)
+}
+
+/**
+A resultless map over a growing list for a parameter of `T?` injects an `i64`
+position.
+
+Rules:
+    MAP-2, MAP-6, MAP-9, MAP-10
+
+Status:
+    agreed
+*/
+fn map_resultless_nullable_positional_with_a_wrong_key_type(items: list<i64>) {
+    # expect-error(operator, "operator.no_candidate")
+    map(mapping_rejection_record_text_key_optional, items)
+}
+
+/**
+A resultless map over a fixed-size list for a parameter of `T?` injects an `i64`
+position.
+
+Rules:
+    MAP-2, MAP-6, MAP-9, MAP-10
+
+Status:
+    agreed
+*/
+fn map_resultless_nullable_fixed_with_a_wrong_key_type(items: list<i64, 2>) {
+    # expect-error(operator, "operator.no_candidate")
+    map(mapping_rejection_record_text_key_optional, items)
+}
+
 /**
 The dictionary key is a connection and cannot bind a `const` parameter.
 
@@ -577,6 +697,106 @@ Status:
 const fn value_rows_without_a_zero(rows: list<list<i64>>) -> list<i64> {
     # expect-error(operator, "operator.no_candidate")
     return reduce(add_, rows)
+}
+
+# With the laws given, core's `+` unites these sets. The fixtures check, in
+# contrast to the rejections below.
+const fn value_sets_as_a_tree(groups: list<set<i64>>) -> set<i64> =>
+    reduce{associative: true}(add_, groups)
+
+const fn value_named_sets_with_both_laws(groups: dict<str, set<i64>>) -> set<i64> =>
+    reduce{associative: true, commutative: true}(add_, groups)
+
+fn sets_as_a_tree(groups: list<set<i64>>) -> set<i64> =>
+    reduce{associative: true}(add_, groups)
+
+fn named_sets_with_both_laws(groups: dict<str, set<i64>>) -> set<i64> =>
+    reduce{associative: true, commutative: true}(add_, groups)
+
+/**
+Core declares no law for `+` of two sets, so a list of sets needs a `zero`.
+
+Rules:
+    RED-7, RED-8, RED-5
+
+Status:
+    agreed
+*/
+const fn value_sets_without_a_zero(groups: list<set<i64>>) -> set<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce(add_, groups)
+}
+
+/**
+A dictionary of sets has no ordered form, so a `zero` does not stand in for the
+laws that core does not declare.
+
+Rules:
+    RED-7, RED-8, RED-4
+
+Status:
+    agreed
+*/
+const fn value_named_sets_without_laws(groups: dict<str, set<i64>>, zero: set<i64>) -> set<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce(add_, groups, zero)
+}
+
+/**
+A dictionary of sets needs `commutative` beside `associative`: core declares it
+for no `+` of two sets, though that `+` is commutative.
+
+Rules:
+    RED-7, RED-8, RED-4
+
+Status:
+    agreed
+*/
+const fn value_named_sets_without_commutative(groups: dict<str, set<i64>>) -> set<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce{associative: true}(add_, groups)
+}
+
+/**
+A dictionary of sets needs `associative` beside `commutative`.
+
+Rules:
+    RED-7, RED-8, RED-4
+
+Status:
+    agreed
+*/
+const fn value_named_sets_without_associative(groups: dict<str, set<i64>>) -> set<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce{commutative: true}(add_, groups)
+}
+
+/**
+In a graph too a list of sets needs a `zero`.
+
+Rules:
+    RED-7, RED-3, RED-5
+
+Status:
+    agreed
+*/
+fn sets_without_a_zero(groups: list<set<i64>>) -> set<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce(add_, groups)
+}
+
+/**
+In a graph too a dictionary of sets needs both laws.
+
+Rules:
+    RED-7, RED-4
+
+Status:
+    agreed
+*/
+fn named_sets_without_commutative(groups: dict<str, set<i64>>) -> set<i64> {
+    # expect-error(operator, "operator.no_candidate")
+    return reduce{associative: true}(add_, groups)
 }
 
 const fn mapping_rejection_or_zero(member: i64?) -> i64 {

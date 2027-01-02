@@ -1,0 +1,119 @@
+module core part collection_order
+
+# OPS-14: `<=>` of lists, tuples, concrete structs, sets and dictionaries.
+# Comparison through an abstract struct is native. Each body calls core
+# functions and the operator its `requires` states (CORE-11). A list, a tuple
+# and a struct have an order where each part has one (the language's GEN-45).
+
+# A `list<T, N>` too (TYPE-10): length decides first, a fixed one included.
+impl const fn compare_<T>{ordered: requires lt_(T, T) -> bool}(lhs: list<T>, rhs: list<T>) -> CmpResult
+    requires compare_(T, T) -> CmpResult {
+    let by_size = order_of_sizes(lhs, rhs)
+    if !is_equivalent(by_size) { return by_size }
+
+    var position = 0
+    for item in lhs {
+        let outcome = compare_(item, rhs[position])
+        if !is_equivalent(outcome) { return outcome }
+        position += 1
+    }
+    return .equivalent
+}
+
+impl const fn compare_<...Ts>{ordered: requires each T in types(Ts) { lt_(T, T) -> bool }}(
+    lhs: tuple<...Ts>,
+    rhs: tuple<...Ts>,
+) -> CmpResult
+    requires each T in types(Ts) { compare_(T, T) -> CmpResult } {
+    for i in arg_keys(Ts) {
+        let outcome = compare_(lhs[i], rhs[i])
+        if !is_equivalent(outcome) { return outcome }
+    }
+    return .equivalent
+}
+
+impl const fn compare_<S>{ordered: requires each T in field_types(S) { lt_(T, T) -> bool }}(
+    lhs: S,
+    rhs: S,
+) -> CmpResult
+    requires S in struct && each T in field_types(S) { compare_(T, T) -> CmpResult } {
+    for name, value in lhs {
+        let outcome = compare_(value, getattr_(rhs, name))
+        if !is_equivalent(outcome) { return outcome }
+    }
+    return .equivalent
+}
+
+# A member is found by its key, as a dictionary finds one, and not by `==`
+# (COLL-11).
+impl const fn compare_<T>(lhs: set<T>, rhs: set<T>) -> CmpResult {
+    let by_size = order_of_sizes(lhs, rhs)
+    if !is_equivalent(by_size) { return by_size }
+
+    for member in lhs {
+        if !_set_has(rhs, member) { return .unordered }
+    }
+    return .equivalent
+}
+
+impl const fn compare_<K, V>(lhs: dict<K, V>, rhs: dict<K, V>) -> CmpResult
+    requires eq_(V, V) -> bool {
+    let by_size = order_of_sizes(lhs, rhs)
+    if !is_equivalent(by_size) { return by_size }
+
+    for key, value in lhs {
+        let found: result<V, error> = _dict_get(rhs, key)
+        if is_err(found) { return .unordered }
+        if !(value == found.value) { return .unordered }
+    }
+    return .equivalent
+}
+
+const fn is_equivalent(outcome: CmpResult) -> bool =>
+    cmp_outcome_number(outcome) == cmp_outcome_number(CmpResult.equivalent)
+
+# A private count keeps a program's `len` out of comparisons (CORE-11).
+# A count stops one past its limit. The limit grows until one side ends, so the
+# work is bounded by the smaller side whichever it is. Steps of eight keep the
+# recounting of two large sides low. The step after 2^60 is the largest `i64`.
+const fn order_of_sizes<C>(lhs: C, rhs: C) -> CmpResult
+    requires entry_count(C, i64) -> i64 {
+    if entry_count(lhs, 0) == 0 { return order_of_counts(0, entry_count(rhs, 0)) }
+    var limit = 1
+    var right = entry_count(rhs, limit)
+    if right == 0 { return .greater }
+    while above_zero(right - limit) {
+        if !above_zero(entry_count(lhs, limit) - limit) { return .less }
+        limit = if above_zero(limit - 1152921504606846975) { 9223372036854775807 } else { limit * 8 }
+        right = entry_count(rhs, limit)
+    }
+    return order_of_counts(entry_count(lhs, right), right)
+}
+
+const fn order_of_counts(lhs: i64, rhs: i64) -> CmpResult {
+    if below_zero(lhs - rhs) { return .less }
+    if above_zero(lhs - rhs) { return .greater }
+    return .equivalent
+}
+
+operator entry_count<C>(values: C, limit: i64) -> i64
+impl const fn entry_count<T>(values: list<T>, limit: i64) -> i64 =>
+    list_length(values, limit)
+
+impl const fn entry_count<T>(values: set<T>, limit: i64) -> i64 {
+    var count = 0
+    for member in values {
+        if count == limit { return count + 1 }
+        count += 1
+    }
+    return count
+}
+
+impl const fn entry_count<K, V>(values: dict<K, V>, limit: i64) -> i64 {
+    var count = 0
+    for key, value in values {
+        if count == limit { return count + 1 }
+        count += 1
+    }
+    return count
+}

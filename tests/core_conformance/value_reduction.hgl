@@ -89,6 +89,29 @@ test value_tree_of_nothing_fails {
     assert raises("value.index_out_of_range") { dictionary_total_without_zero({:}) }
 }
 
+const fn zero_sum(values: list<f64>) -> f64 => reduce(add_, values, -0.0)
+
+/**
+Adding the tree identity on either side preserves the sign of each singleton
+sum, visible in its reciprocal.
+
+Rules:
+    RED-6, RED-7, RED-8, NUM-2, NUM-3
+
+Status:
+    agreed
+*/
+test addition_identity_preserves_signed_zero {
+    let identity = zero_sum([])
+    assert 1.0 / identity == 1.0 / -0.0
+    assert 1.0 / zero_sum([-0.0]) == 1.0 / -0.0
+    assert 1.0 / zero_sum([0.0]) == 1.0 / 0.0
+    assert 1.0 / add_(identity, -0.0) == 1.0 / -0.0
+    assert 1.0 / add_(-0.0, identity) == 1.0 / -0.0
+    assert 1.0 / add_(identity, 0.0) == 1.0 / 0.0
+    assert 1.0 / add_(0.0, identity) == 1.0 / 0.0
+}
+
 const fn list_digits(digits: list<i64>) -> i64 => reduce(reduced_digit, digits, 1)
 const fn fixed_digits(digits: list<i64, 3>) -> i64 => reduce(reduced_digit, digits, 1)
 const fn no_digits(digits: list<i64, 0>) -> i64 => reduce(reduced_digit, digits, 7)
@@ -182,6 +205,45 @@ test value_reduce_joins_rows {
     assert rows_added([["a", "b"], [], ["c"]]) == ["a", "b", "c"]
     assert rows_appended([["a", "b"], [], ["c"]]) == [["a", "b"], [], ["c"]]
     assert rows_added_as_tree([["a", "b"], [], ["c"]]) == ["a", "b", "c"]
+}
+
+const fn sets_united(groups: list<set<str>>, zero: set<str>) -> set<str> =>
+    reduce(add_, groups, zero)
+const fn sets_united_as_tree(groups: list<set<str>>) -> set<str> =>
+    reduce{associative: true}(add_, groups)
+const fn named_sets_united(groups: dict<str, set<str>>) -> set<str> =>
+    reduce{associative: true, commutative: true}(add_, groups)
+const fn set_of_sets_united(groups: set<set<str>>) -> set<str> =>
+    reduce{associative: true, commutative: true}(add_, groups)
+
+/**
+Core declares no law for `+` of two sets either. A list of sets is united by
+the ordered form from a `zero`, and by the tree form where the call says that
+`+` is associative. A dictionary's sets, and a set's, are united where the call
+gives both laws.
+
+The sets are of `str`, for which no test of this module declares a `+` of its
+own (TST-1).
+
+Rules:
+    RED-7, RED-8, RED-4, COLL-8
+
+Status:
+    agreed
+*/
+test value_reduce_unites_sets {
+    let first: set<str> = {"a", "b"}
+    let second: set<str> = {"b", "c"}
+    let none: set<str> = {,}
+    let all: set<str> = {"a", "b", "c"}
+    let listed: list<set<str>> = [first, none, second]
+    let named: dict<str, set<str>> = {"x": first, "y": second}
+    let grouped: set<set<str>> = {first, second}
+    assert sets_united(listed, none) == all
+    assert sets_united([], first) == first
+    assert sets_united_as_tree(listed) == all
+    assert named_sets_united(named) == all
+    assert set_of_sets_united(grouped) == all
 }
 
 const fn nullable_digits(digits: list<i64, 2>) -> i64 => reduce(reduced_nullable_digit, digits, 1)

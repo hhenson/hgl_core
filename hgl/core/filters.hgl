@@ -124,8 +124,9 @@ The first change after a null replaces all that the output held. A field, an
 entry, a position or a member that `value` does not hold then is removed.
 
 Type Args:
-    P: The type given, a `T?` or an `atomic<T?>`. It is inferred.
-    T: The type of a value that is not null. It is inferred.
+    P: The type given, a plain T, a `T?` or an `atomic<T?>`. It is inferred.
+    T: The type of the result: the type given without its null, a `Quote` for a
+        `Quote?` and an `atomic<Quote>` for an `atomic<Quote?>`. It is inferred.
 
 Args:
     value: The connection that may hold a null.
@@ -151,9 +152,15 @@ Rules:
 */
 export operator not_null<P, T>(value: P) -> T
 
+# The value candidate of nullable_operand admits ordinary types that
+# can widen to a nullable. Pass a plain connection through unchanged.
+impl fn not_null<T>(value: T) -> T
+    requires nullable_operand(T) && strip_null(T) == T => value
+
+# On entry CTRL-2 supplies the whole held delta, including the size of
+# a list resized while invalid. A published null keeps the branch live.
 impl fn not_null<T>(value: T?) -> T {
-    let held = last_not_null(value)
-    return held[0]
+    if input_is_valid(value) { last_not_null(value)[0] }
 }
 
 impl fn not_null<T>(value: atomic<T?>) -> atomic<T> {
@@ -167,12 +174,16 @@ impl fn not_null<T>(value: atomic<T?>) -> atomic<T> {
 # The value in the one position of a list. A change is written to it as the
 # change it is. The first after a null comes to a position emptied in the same
 # evaluation, so the position ends with what `value` holds and no more, and its
-# delta is the difference (TIME-7, END-5).
+# delta is the difference (TIME-7, END-5). After an invalidation there is no
+# position to empty.
 fn last_not_null<T>(value: T?) -> list<T, 1> {
     inject out
     state after_null = false
     when valid([]) {
-        if !valid(value) { invalidate(out) }
+        if !valid(value) {
+            after_null = false
+            invalidate(out)
+        }
         else if value == null { after_null = true }
         else if modified(value) {
             if after_null { out = delta<list<T, 1>>(removed: {0,}) }

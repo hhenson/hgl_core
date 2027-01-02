@@ -1,0 +1,27 @@
+module hgraph_byte_index
+
+# hgraph shares the blocks of large unit-step slices (IDX-10). Check the
+# layout at runtime, where TYPE-24 allows the join to span blocks.
+const fn inspect_cut(left: bytes, right: bytes) -> tuple<bool, bool, bool, i64, i64, i64, i64> {
+    let data = left + right
+    let cut = len(left)
+    return (data.is_contiguous, slice(data, end: cut).is_contiguous, slice(data, cut).is_contiguous,
+        data[cut - 1], data[cut], data[-cut - 1], data[-cut])
+}
+
+/**
+The two equal-sized halves each occupy one block and the whole spans
+blocks. Read the octet on each side of the cut from both ends.
+
+Rules:
+    IDX-3, IDX-9, IDX-10, TYPE-24
+
+Status:
+    agreed
+*/
+test hgraph_reads_across_a_verified_block_boundary {
+    let left = convert<bytes>("a" * 2048)
+    let right = convert<bytes>("b" * 2048)
+    assert eval inspect_cut(left: [left], right: [right]) ==
+        [(false, true, true, 97, 98, 97, 98)]
+}

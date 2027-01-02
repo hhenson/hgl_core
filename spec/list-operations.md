@@ -29,7 +29,13 @@ Both are declared in `hgl/native/lists.hgl`.
   nothing.
 - **LIST-3.** Each takes its list as a `var` parameter (the language's
   FN-15). The call assigns the place: a value taken from the place before
-  the call is as it was. A provider need not copy the list where nothing
+  the call is as it was. A place that is not there fails the call: a key
+  that a dictionary has not with `value.missing_key`, an index outside a
+  list with `value.index_out_of_range`, and a place reached through a null
+  with `value.null`. For example, `append(rows[3], 7)` fails so where
+  `rows` is a `list<list<i64>>` that holds two lists. Where it is a
+  `list<list<i64>, 2>`, the constant index rejects where compiled (IDX-3,
+  IDX-7). `extend` does the same. A provider need not copy the list where nothing
   else holds it.
 
 ## Examples
