@@ -113,10 +113,17 @@ class Case:
     path: Path | None = None
 
 
-def blank_noncode(text, *, mark_string_ends=False):
-    """Blank comments and strings, optionally marking literal ends for span trimming."""
+def blank_noncode(text, *, mark_string_ends=False, comments=None):
+    """Blank comments and strings, optionally marking literal ends for span trimming.
+
+    `comments` is a list that takes each comment of the source: its kind
+    (`doc`, `block` or `line`), its start and its end. A comment that a string
+    or another comment spells is none of them.
+    """
+    comments = [] if comments is None else comments
     result = []
     index = 0
+    opened = 0
     state = "code"
     while index < len(text):
         char = text[index]
@@ -124,10 +131,12 @@ def blank_noncode(text, *, mark_string_ends=False):
         if state == "code":
             if pair == "/*":
                 result.extend("  ")
+                opened = index
                 index += 2
                 state = "comment"
             elif char == "#":
                 result.append(" ")
+                opened = index
                 index += 1
                 state = "line_comment"
             elif text.startswith('"""', index):
@@ -146,14 +155,18 @@ def blank_noncode(text, *, mark_string_ends=False):
                 result.extend("  ")
                 index += 2
                 state = "code"
+                # `/**/` is an empty block comment (LEX-21).
+                doc = text.startswith("/**", opened) and index - opened > 4
+                comments.append(("doc" if doc else "block", opened, index))
             else:
                 result.append("\n" if char == "\n" else " ")
                 index += 1
         elif state == "line_comment":
             result.append("\n" if char == "\n" else " ")
-            index += 1
             if char == "\n":
+                comments.append(("line", opened, index))
                 state = "code"
+            index += 1
         elif state == "text_block":
             if char == "\\" and index + 1 < len(text):
                 result.append(" ")
@@ -182,7 +195,36 @@ def blank_noncode(text, *, mark_string_ends=False):
                     if mark_string_ends:
                         result[-1] = "0"
                     state = "code"
+    if state == "line_comment":
+        comments.append(("line", opened, index))
     return "".join(result)
+
+
+def doc_comments(text, comments):
+    """The start, end and content of each documentation comment of `blank_noncode`'s `comments`."""
+    return [(start, end, text[start + 3 : end - 2])
+            for kind, start, end in comments if kind == "doc"]
+
+
+def line_comments(text, comments):
+    """The start, end and content of each run of lines that hold only a `#` comment.
+
+    `comments` is the list that `blank_noncode` fills. An `expect-error`
+    annotation is in no run.
+    """
+    runs = []
+    for kind, start, end in comments:
+        line = text.rfind("\n", 0, start) + 1
+        if (kind != "line" or text[line:start].strip(" \t")
+                or text.startswith("# expect-error(", start)):
+            continue
+        end = min(end + 1, len(text))
+        content = re.sub(r"^# ?", "", text[start:end].rstrip("\r\n"))
+        if runs and runs[-1][1] == line:
+            runs[-1] = (runs[-1][0], end, f"{runs[-1][2]}\n{content}")
+        else:
+            runs.append((line, end, content))
+    return runs
 
 
 def line_at(text, offset):
@@ -338,23 +380,11 @@ def metadata(doc_text):
     return rules, status, None
 
 
-def docs(text, clean, all_declarations):
+def docs(text, clean, all_declarations, comments):
     result = []
-    matches = [(match, False) for match in re.finditer(r"/\*\*(.*?)\*/", text, re.DOTALL)]
-    matches += [
-        (match, True)
-        for match in re.finditer(
-            r"(?m)^(?:[ \t]*#(?! expect-error\()[^\n]*(?:\n|$))+", text
-        )
-    ]
-    for match, line_comment in sorted(matches, key=lambda item: item[0].start()):
-        if line_comment:
-            content = "\n".join(
-                re.sub(r"^[ \t]*# ?", "", line)
-                for line in match.group().splitlines()
-            )
-        else:
-            content = match.group(1)
+    found = [(*comment, False) for comment in doc_comments(text, comments)]
+    found += [(*comment, True) for comment in line_comments(text, comments)]
+    for start, end, content, line_comment in sorted(found):
         rules, status, error = metadata(content)
         if line_comment and not rules and status is None and error is None:
             continue
@@ -362,15 +392,15 @@ def docs(text, clean, all_declarations):
             (
                 item
                 for item in all_declarations
-                if item.start >= match.end()
-                and attachment(clean, match.end(), item.start)
+                if item.start >= end
+                and attachment(clean, end, item.start)
             ),
             None,
         )
         result.append(
             Doc(
-                match.start(),
-                match.end(),
+                start,
+                end,
                 declaration,
                 rules,
                 status,
@@ -421,8 +451,8 @@ def module_keyword(text):
     return index
 
 
-def module_name(text, path):
-    """Parse and canonicalize the file's module header per UNIT-1 and LEX-5/15/16/17/21/26."""
+def module_header(text, path):
+    """Canonicalize the module path and optional part per UNIT-1 and LEX-5/15/16/17/21/26."""
     try:
         index = module_keyword(text)
     except ValueError as error:
@@ -474,6 +504,7 @@ def module_name(text, path):
     except ValueError as error:
         raise ValueError(f"{path}: {error}") from None
 
+    part_name = None
     part = MODULE_IDENTIFIER.match(text, next_index) if breaks <= 1 else None
     if part and part.group(0) == "part":
         if next_index == index:
@@ -497,7 +528,11 @@ def module_name(text, path):
     if next_index < len(text) and breaks == 0:
         raise ValueError(f"{path}: malformed module declaration")
 
-    return ".".join(segments)
+    return ".".join(segments), part_name[0] if part_name else ""
+
+
+def module_name(text, path):
+    return module_header(text, path)[0]
 
 
 def program_for(relative):
@@ -542,7 +577,8 @@ def read_cases(root, *, sources=None, module_suites=MODULE_SUITES):
             )
             continue
         text = path.read_text(encoding="utf-8")
-        clean = blank_noncode(text)
+        comments = []
+        clean = blank_noncode(text, comments=comments)
         module = module_name(text, relative)
         if sources is not None:
             sources[relative] = (program_root or module, text)
@@ -577,7 +613,7 @@ def read_cases(root, *, sources=None, module_suites=MODULE_SUITES):
         file_owner = module_line_owner(text) if allow_rejected else None
         if file_owner:
             all_declarations.insert(0, file_owner)
-        all_docs = docs(text, clean, all_declarations)
+        all_docs = docs(text, clean, all_declarations, comments)
         by_declaration = {
             doc.declaration.start: doc
             for doc in all_docs

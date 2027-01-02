@@ -86,10 +86,10 @@ with `python3 -B scripts/test_check_conformance.py`.
 Run `python3 scripts/check_rule_heads.py` to require the specification's
 (WRITE-3) `- **ID.**` rule-head form throughout `spec/`. The check and its tests
 are kept byte for byte with `scripts/check_rule_heads.py` and
-`scripts/test_check_rule_heads.py` in hgl_spec. These copies are from commit
-`6a94caf90e89ebff173083505326878421f0db98`; their SHA-256 values are
-`754f907e0b53e54ce3bea253dd714be8ffbedb1734bc1dc5e006da14e5358478` and
-`7b54787cc0c3c4869bdefd58413bf2dfd24d8b609fa69f3e62d025e9634f594e`.
+`scripts/test_check_rule_heads.py` in the initialized hgl_spec submodule.
+Their SHA-256 values are
+`731aed1b8e5e88115a524a852777a5c92564d6b58c0a9b9694b1690cc69320df` and
+`9e65e81d4d88ade32ba3cc9536b4a51a864e167644c2c074ab8673daff04ae78`.
 Run the tests with `python3 scripts/test_check_rule_heads.py`.
 
 Run `python3 -B scripts/check_spec_accepted.py` (with `hgl` on `PATH` or
@@ -110,5 +110,5 @@ suite with `python3 -B scripts/test_check_spec_accepted.py`.
 
 Run `hgl check --open-calls hgl` to list operator calls a program could
 redirect (CORE-11). The compiler reports findings in JSON. The gate runs
-`python3 -B scripts/check_open_calls.py hgl` and fails on any `open` or
+`python3 -B scripts/check_open_calls.py toolchain/bin/hgl` and fails on any `open` or
 `undecided` call.

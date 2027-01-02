@@ -1,7 +1,5 @@
 module conformance.runtime part mixed_eval
 
-# CEVAL-2 is agreed. The set delta profile is proposed.
-
 fn relay_members(enabled: bool, members: set<i64>) -> set<i64> {
     when {
         if enabled && modified(members) {
@@ -13,13 +11,13 @@ fn relay_members(enabled: bool, members: set<i64>) -> set<i64> {
 /**
 A node forwards a set delta only when the gate is open and the set publishes.
 One addition arrives while the gate is closed. Opening the gate again produces
-no tick of its own. The fixture uses the proposed set delta profile.
+no tick of its own.
 
 Rules:
     TIME-1, TIME-3, TYPE-16, CEVAL-3, TST-9
 
 Status:
-    proposed
+    agreed
 */
 test mixed_replay {
     assert eval relay_members(

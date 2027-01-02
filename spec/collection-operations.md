@@ -8,6 +8,7 @@ candidates shown), `remove` (its operator without `var` until
 hgl-compiler#1052 and hgl_core#187; each candidate marks `var`),
 `in_`, `make_set_` and `make_dict_` with the candidates shown, and `add_`
 for lists, sets and dictionaries and `sub_` for sets and dictionaries.
+`difference`, which an example here calls, is declared too (SET-3).
 
 ## Scope and API
 
@@ -293,9 +294,9 @@ candidates of `in_`, `make_set_` and `make_dict_` are written in HGL; that of
 
 Accepted illustration, complete module. Its `len`, `has` and `remove` calls
 and traces are core conformance (`collection_operations`), and so are its
-rows of COLL-6, called as `in_(entry, values)` (`collection_membership`).
-Nothing declares `difference` yet, so no compiler accepts the whole module,
-and no execution is claimed:
+rows of COLL-6, called as `in_(entry, values)` (`collection_membership`),
+and those of SET-3 (`key_sets`). `hgl/` declares every name it calls; no
+execution is claimed:
 
 ```hgl
 module examples.collections

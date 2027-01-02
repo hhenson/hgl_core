@@ -774,6 +774,29 @@ class ConformanceCheckTest(unittest.TestCase):
         )
         self.assertEqual([item.name for item in found], ["scale"])
 
+    def found_docs(self, text):
+        comments = []
+        clean = check_conformance.blank_noncode(text, comments=comments)
+        found = check_conformance.declarations(text, clean)
+        return check_conformance.docs(text, clean, found, comments)
+
+    def test_only_a_comment_documents(self):
+        block = "/**\nRules:\n    AAA-1\n\nStatus:\n    agreed\n*/\n"
+        lines = "# Rules:\n#     AAA-1\n# Status:\n#     agreed\n"
+        named = "test named { assert true }\n"
+        for text in (
+            f'const SAMPLE: str = """\n{block}"""\n{block}{named}',
+            f'const SAMPLE: str = """\n{lines}"""\n{lines}{named}',
+            f'const SAMPLE: str = """\n{lines}# """\n{lines}{named}',
+            f"/* {block}{block}{named}",
+            f"/**/\n{block}{named}",
+        ):
+            found = self.found_docs(text)
+            self.assertEqual([(doc.declaration.name, doc.rules) for doc in found if doc.rules],
+                             [("named", ("AAA-1",))], text)
+        text = f'const SAMPLE: str = """\n{lines}"""\n\n{named}'
+        self.assertEqual(self.found_docs(text), [])
+
     def module_line_rejection(self, rules="AAA-1", annotation_gap=""):
         return (
             f"# The file is the case.\n#\n# Rules:\n#     {rules}\n#\n"

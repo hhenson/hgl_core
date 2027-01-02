@@ -290,7 +290,7 @@ Lifted `in_` of a list whose entries take null waits for an `i64`: while it is
 not valid nothing is published, though the list holds a null.
 
 Rules:
-    COLL-5, COLL-6, FN-11, LIFT-5
+    COLL-5, COLL-6, FN-11, LIFT-4
 
 Status:
     agreed
