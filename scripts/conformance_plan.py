@@ -10,9 +10,12 @@ import check_conformance as mapping
 import check_run_output as streams
 
 REJECT = "conformance-rejections"
-CPP = "conformance-cpp"
+# CONF-1: a run and a result for each pack.
+LANGUAGE = "conformance-language-cpp"
+RUNTIME = "conformance-runtime-cpp"
 CORE = "core-conformance-cpp"
-STEPS = (REJECT, CPP, CORE)
+STEPS = (REJECT, LANGUAGE, RUNTIME, CORE)
+RUNTIME_PACK = "conformance.runtime"
 HGRAPH = Path("tests/hgraph")
 # EXPR-18 to EXPR-20: an operator token calls its identity without naming it.
 # A default compound assignment is the plain operator. `-`, `in`, `[`, `.` and
@@ -53,6 +56,20 @@ BEFORE_EXPRESSION = re.compile(
     r"(?<![\w.])(?:(in|case)|return|if|else|switch|when|while|yield|assert|eval|run)\s*$")
 ASSIGNMENT = re.compile(r"(?<![=!<>])(?://|[-+*/%])?=(?!=)")
 MEMBER = re.compile(r"[\w)\]}?](?:\s*\n\s*)?\.\s*[A-Za-z_]")
+
+# CEVAL-1, CRUN-8, RUN-6: eval/run wire runtime helpers and RunConfig.
+# CAP-1: capability keywords inject their core types without naming them.
+IMPLICIT_WORDS = {
+    "eval": ("replay", "record", "RunConfig"),
+    "run": ("record", "RunConfig"),
+    "logger": ("Logger",),
+    "clock": ("Clock",),
+    "scheduler": ("Scheduler",),
+    "alarm": ("Alarm",),
+    "global_state": ("GlobalState",),
+    "run_config": ("RunConfig",),
+    "buffer_pool": ("BufferPool",),
+}
 
 
 class Site(NamedTuple):
@@ -205,6 +222,28 @@ def place_writes(code):
             yield from names
 
 
+def index_calls(code):
+    """GEN-19: `[` reads a member, or slices when its own level holds `:`."""
+    for bracket in re.finditer(r"[\w)\]}?]\[", code):
+        depth, pos, top = 1, bracket.end(), []
+        while depth and pos < len(code):
+            ch = code[pos]
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth -= 1
+            elif depth == 1:
+                top.append(ch)
+            pos += 1
+        inside = "".join(top)
+        if ":" not in inside:
+            yield "getitem_"
+        else:
+            yield "slice"
+            if re.search(r"\w::\w", inside) and not re.search(r"(?<!:):(?!:)", inside):
+                yield "getitem_"
+
+
 def sign_calls(text, generics=frozenset(), *, connections=True):
     """The identities that the signs of code may call. Where only a type would
     tell, as for `Side.buy` and `quote.bid`, the sign counts as a call. `generics`
@@ -226,8 +265,7 @@ def sign_calls(text, generics=frozenset(), *, connections=True):
     # The `in` of a loop, and that before `arg_keys`, are no membership (EXPR-21).
     if re.search(r"\bin\b(?!\s+arg_keys\b)", re.sub(r"\bfor\s+[\w\s,()]+?\s+in\b", " ", code)):
         names.add("in_")
-    if re.search(r"[\w)\]}?]\[", code):
-        names.add("getitem_")
+    names.update(index_calls(code))
     if MEMBER.search(code):
         names.add("getattr_")
     names.update(place_writes(code))
@@ -237,8 +275,9 @@ def sign_calls(text, generics=frozenset(), *, connections=True):
 
 
 def references(text, generics=frozenset(), *, connections=True):
-    """The names that code uses, with the identities its signs call."""
+    """The names that code uses, with the identities its signs and keywords call."""
     words = set(re.findall(r"\w+", mapping.blank_noncode(text)))
+    words.update(name for word in tuple(words) for name in IMPLICIT_WORDS.get(word, ()))
     return words | sign_calls(text, generics, connections=connections)
 
 
@@ -247,12 +286,13 @@ def examples(path, text, overloads):
     if "Examples:" not in text:
         return
     module = mapping.module_name(text, path)
-    declarations = mapping.declarations(text, mapping.blank_noncode(text))
-    for comment in re.finditer(r"/\*\*(.*?)\*/", text, re.S):
+    comments = []
+    declarations = mapping.declarations(text, mapping.blank_noncode(text, comments=comments))
+    for start, end, comment in mapping.doc_comments(text, comments):
         indent = None
         number = 0
         qualified = None
-        lines = iter(enumerate(comment[1].splitlines(), mapping.line_at(text, comment.start())))
+        lines = iter(enumerate(comment.splitlines(), mapping.line_at(text, start)))
         for offset, line in lines:
             if not line.strip():
                 continue
@@ -273,13 +313,15 @@ def examples(path, text, overloads):
                     continue
                 if qualified is None:
                     # Members use the enclosing type and their own name.
-                    following = text[comment.end():].lstrip()
+                    following = text[end:].lstrip()
                     member = re.match(r"(\w+)\s*[:,=]", following)
                     if member:
-                        owner = next(d for d in reversed(declarations) if d.start < comment.start())
-                        name = f"{owner.name}.{member[1]}"
+                        owner = next((d for d in reversed(declarations) if d.start < start), None)
                     else:
-                        name = next(d.name for d in declarations if d.start >= comment.end())
+                        owner = next((d for d in declarations if d.start >= end), None)
+                    if owner is None:
+                        raise ValueError(f"{path}:{offset}: example documents no declaration")
+                    name = f"{owner.name}.{member[1]}" if member else owner.name
                     qualified = f"{module}::{name}"
                     overloads[qualified] += 1
                     if overloads[qualified] > 1:
@@ -304,8 +346,11 @@ class Plan:
         cases, errors = mapping.read_cases(root, sources=sources, module_suites=module_suites)
         if errors:
             raise ValueError("\n".join(errors))
-        self.sources = {p: data for p, data in sources.items()
-                        if not p.is_relative_to(mapping.SUITE_DIRECTORIES["runtime_realtime"])}
+        # The compiler checks the real-time tier's files with the runtime pack.
+        # Their integration tests stay opt-in (TST-17), so they are no sites.
+        realtime = mapping.SUITE_DIRECTORIES["runtime_realtime"]
+        self.sources = {p: (RUNTIME_PACK if p.is_relative_to(realtime) else group, text)
+                        for p, (group, text) in sources.items()}
         for path in sorted((root / "hgl").rglob("*.hgl")):
             self.sources[path.relative_to(root)] = ("core", path.read_text(encoding="utf-8"))
 
@@ -361,8 +406,10 @@ class Plan:
         for path, (group, _) in self.sources.items():
             if group == "core" or path.is_relative_to(streams.TEST_ROOT) or path.is_relative_to(HGRAPH):
                 step = CORE
+            elif group == RUNTIME_PACK:
+                step = RUNTIME
             elif self.unit(path) in runnable:
-                step = CPP
+                step = LANGUAGE
             else:
                 step = REJECT
             self.steps[step].add(path)

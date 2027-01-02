@@ -7,14 +7,13 @@ fn read_bools(members: set<bool>) -> bool => only_true(members)
 /**
 A set input of Booleans is read whole in each cycle.
 Deltas add and remove false while true stays, then remove true. The reader
-reports whether the membership is exactly {true,}. The test uses the proposed
-set delta profile.
+reports whether the membership is exactly {true,}.
 
 Rules:
     TYPE-9, TIME-1
 
 Status:
-    proposed
+    agreed
 */
 test a_boolean_set_input {
     assert eval read_bools(members: [
@@ -37,14 +36,13 @@ fn write_bools(step: i64) -> set<bool> {
 
 /**
 Whole and delta publications of a Boolean set result are read as set values.
-The result goes from {true,} to {true, false}, {false,} and the empty set. The
-test uses the proposed set delta profile.
+The result goes from {true,} to {true, false}, {false,} and the empty set.
 
 Rules:
     TYPE-9, TIME-7
 
 Status:
-    proposed
+    agreed
 */
 test a_boolean_set_result {
     assert eval write_bools(step: [1, 2, 3, 4]) == [{true,}, {true, false}, {false,}, {,}]

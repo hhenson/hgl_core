@@ -398,7 +398,9 @@ difference silent and keeps the retained `tag`, checked independently by
 `sampled_keyed_difference_tag`. Re-entering after `b` takes the key back and
 drops it again adopts `a`'s current value.
 
-No target writes a key by part yet (hgl-compiler#3966).
+Execution awaits SET-3 codegen in hgl-compiler#1338 and updating core's
+compiler pin past key-by-part hgraph support (hgl-compiler#4573); enable
+these traces once the paired compiler can run them.
 
 Examples:
     ~~~hgl no-run

@@ -12,8 +12,8 @@ from pathlib import Path
 import check_run_output as streams
 import plan_changes
 import run_conformance
-from conformance_plan import (CORE, CPP, REJECT, STEPS, Plan, Site, compare, definitions, references,
-                              sign_calls)
+from conformance_plan import (CORE, IMPLICIT_WORDS, LANGUAGE, REJECT, RUNTIME, STEPS, Plan, Site,
+                              compare, definitions, references, sign_calls)
 from run_conformance import check_gaps, check_report
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -84,7 +84,7 @@ integration_test opt_in { assert true }
         mixed = next(s for s in p.sites if s.name.endswith("::reads_own_helper"))
         selected = p.select([("A", mixed.path, None)])
         self.assertEqual({"rejection", "executable"}, {s.kind for s in p.rows(selected)})
-        self.assertTrue(selected <= p.steps[CPP])
+        self.assertTrue(selected <= p.steps[LANGUAGE])
 
     def test_shared_parts_and_manifest(self):
         p = self.plan
@@ -102,6 +102,121 @@ integration_test opt_in { assert true }
         self.assertIn(Path("tests/conformance/runtime/unused_nodes.hgl"), selected)
         self.assertTrue(p.expand({"core"}) <= selected)
         self.assertFalse(p.expand({"conformance.language.accepted"}) & selected)
+
+    def select_edit(self, filename, old, new):
+        """Select for a core file whose text on main had `old` where it now has `new`."""
+        text = (ROOT / filename).read_text()
+        self.assertEqual(text.count(new), 1)
+        return self.plan.select([("M", filename, text.replace(new, old))])
+
+    def test_eval_uses_replay(self):
+        p = self.plan
+        selected = self.select_edit("hgl/core/core.hgl", "yield item[0]: items[0][1]", "yield item[0]: item[1]")
+        self.assertTrue(p.expand({"conformance.runtime"}) <= selected)
+        self.assertTrue(any(s.kind == "output" and s.path.is_relative_to(streams.RUNTIME_ROOT)
+                            for s in p.rows(selected)))
+        self.assertFalse(p.expand({"conformance.language.accepted"}) & selected)
+
+    def test_brackets_use_getitem(self):
+        selected = self.select_edit("hgl/native/indexing.hgl", "getitem_(container: bytes, at: i64)",
+                                    "getitem_(container: bytes, key: i64)")
+        self.assertIn(Path("tests/hgraph/byte_index.hgl"), selected)
+
+    def test_brackets_use_slice(self):
+        selected = self.select_edit("hgl/core/slices.hgl", "entries[taken[0] - index * step]",
+                                    "entries[taken[0] + index * step]")
+        self.assertIn(Path("tests/conformance/runtime/connection_slices.hgl"), selected)
+
+    def test_types_used_without_their_names(self):
+        for name, old, new, path in (
+            ("RunConfig", "start: datetime", "start: datetime?", "eval_entry.hgl"),
+            ("Scheduler", "is_scheduled: i64", "is_scheduled: bool", "scheduled_wakes.hgl"),
+        ):
+            filename = "hgl/native/capabilities.hgl"
+            text = (ROOT / filename).read_text()
+            start = text.index(f"export native type {name} {{")
+            before = text[:start] + text[start:].replace(f"    {new}\n", f"    {old}\n", 1)
+            self.assertNotEqual(before, text)
+            selected = self.plan.select([("M", filename, before)])
+            self.assertIn(Path("tests/conformance/runtime") / path, selected)
+
+    def test_private_helper_reaches_its_callers(self):
+        selected = self.select_edit("hgl/core/collections.hgl", "var joined = rhs\n    extend(joined, rhs)",
+                                    "var joined = lhs\n    extend(joined, rhs)")
+        self.assertIn(Path("tests/core_conformance/collection_arithmetic.hgl"), selected)
+
+    def test_implicit_calls_follow_the_language(self):
+        # EXPR-18 to EXPR-21, EXPR-33, GEN-19 and GEN-20; CEVAL-1, CRUN-8 and RUN-6 for a
+        # run; CAP-1 for the capabilities.
+        calls = {
+            "a + b": "add_", "a - b": "sub_", "a * b": "mul_", "a / b": "div_",
+            "a // b": "floordiv_", "a % b": "mod_", "-a": "neg_",
+            "a == b": "eq_", "a != b": "ne_", "a < b": "lt_", "a <= b": "le_",
+            "a > b": "gt_", "a >= b": "ge_", "a <=> b": "compare_", "a in b": "in_",
+            "a && b": "and_", "a || b": "or_", "!a": "not_",
+            "a && b && c": "all_", "a || b || c": "any_",
+            "{a, b}": "make_set_", "{a: b}": "make_dict_",
+            "a += b": "iadd_", "a -= b": "isub_", "a *= b": "imul_", "a /= b": "idiv_",
+            "a //= b": "ifloordiv_", "a %= b": "imod_",
+            "a[b]": "getitem_", "a[b:c:d]": "slice", "a.b": "getattr_", "a[b] = c": "setitem_", "a.b = c": "setattr_",
+            "eval a()": "replay record", "run a()": "record",
+            "eval{start: a} b()": "RunConfig", "run{length: a} b()": "RunConfig",
+            "inject logger": "Logger", "inject clock": "Clock", "inject scheduler": "Scheduler",
+            "inject alarm": "Alarm", "inject global_state": "GlobalState",
+            "inject run_config": "RunConfig", "inject buffer_pool": "BufferPool",
+        }
+        for code, names in calls.items():
+            self.assertLessEqual(set(names.split()), references(code), code)
+        known = {name for names in calls.values() for name in names.split()}
+        self.assertLessEqual(set().union(*IMPLICIT_WORDS.values()), known)
+        # A core operator named as these are is one of them. The setters and compound
+        # identities have no core declaration yet, and the other names must have one.
+        core = {name for group, text in self.plan.sources.values() if group == "core"
+                for name, _ in definitions(text)}
+        self.assertLessEqual({name for name in core if name.endswith("_")}, known)
+        self.assertLessEqual({name for name in known if not name.endswith("_")}, core)
+        self.assertFalse(references('fn f() -> str => "a[0] + b"') & {"sub_", "gt_", "getitem_", "add_"})
+
+    def test_packs_have_separate_runs(self):
+        p = self.plan
+        reader = Path("tests/conformance/language/accepted/programs/type_identity/reader.hgl")
+        trace = Path("tests/conformance/runtime/own_result.hgl")
+        owner = {path: [step for step in STEPS if path in p.steps[step]] for path in (reader, trace)}
+        self.assertEqual(owner, {reader: [LANGUAGE], trace: [RUNTIME]})
+        for step in (REJECT, LANGUAGE, RUNTIME):
+            packs = {path.parts[2] for path in p.steps[step]}
+            self.assertEqual(packs, {"runtime" if step == RUNTIME else "language"})
+            command = p.command(step, p.steps[step], "scratch")
+            self.assertEqual({Path(part).parts[2] for part in command if part.startswith("tests/")}, packs)
+
+    def test_real_time_sources_are_checked_and_not_run(self):
+        p = self.plan
+        path = Path("tests/conformance/runtime/realtime/buffer_pool.hgl")
+        for selected in (p.select(None), p.select([("M", path, None)])):
+            paths = p.steps[RUNTIME] & selected
+            command = p.command(RUNTIME, paths, "scratch")
+            self.assertIn(str(path), command[:command.index("--target")])
+            self.assertNotIn("--integration-only", command)
+            self.assertEqual(p.rows({path}), [])
+            self.assertTrue(p.rows(paths))
+
+    def test_a_string_spells_no_example(self):
+        example = "/**\nExamples:\n    ~~~hgl\n    assert true\n    ~~~\n*/\n"
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            self.add_stream_case(root)
+            path = Path("tests/conformance/language/accepted/programs/text/case.hgl")
+            (root / path).parent.mkdir(parents=True)
+            head = f"module sample.text\n{example}const value: i64 = 1\n"
+            (root / path).write_text(head + f'const SAMPLE: str = """\n{example}"""\n')
+            self.assertEqual([s.name for s in Plan(root).rows({path})], ["sample.text::value#example-1"])
+            # Nor does a block comment, and an empty one opens no documentation (LEX-21).
+            (root / path).write_text(f"module sample.text\n/* {example}/**/\n{example}const value: i64 = 1\n")
+            self.assertEqual([(s.line, s.name) for s in Plan(root).rows({path})],
+                             [(11, "sample.text::value#example-1")])
+            (root / path).write_text(head + example)
+            with self.assertRaisesRegex(ValueError, r"case\.hgl:11: example documents no declaration"):
+                Plan(root)
 
     def test_signs_and_private_helpers(self):
         p = self.plan
@@ -125,7 +240,7 @@ integration_test opt_in { assert true }
         "a && b": {"and_", "all_"}, "a || b": {"or_", "any_"}, "!a": {"not_"},
         "a += b": {"iadd_", "add_"}, "a -= b": {"isub_", "sub_"}, "a *= b": {"imul_", "mul_"},
         "a /= b": {"idiv_", "div_"}, "a //= b": {"ifloordiv_", "floordiv_"}, "a %= b": {"imod_", "mod_"},
-        "x[k]": {"getitem_"}, "x.name": {"getattr_"},
+        "x[k]": {"getitem_"}, "x[a:b:c]": {"slice"}, "x.name": {"getattr_"},
         "x[k] = v": {"getitem_", "setitem_"}, "x.name = v": {"getattr_", "setattr_"},
         "x[k] += v": {"getitem_", "setitem_", "iadd_", "add_"},
         "x.name -= v": {"getattr_", "setattr_", "isub_", "sub_"},
@@ -144,6 +259,7 @@ integration_test opt_in { assert true }
             "a /{zero: .nan} b": {"div_"}, "a +={mode: .fast} b": {"iadd_", "add_"},
             "a == {abs: b} c": {"eq_"}, "a == ({b: c})": {"eq_", "make_dict_"},
             "a<b": {"lt_"}, "1<2": {"lt_"}, '"ab"[i]': {"getitem_"},
+            "xs[:n]": {"slice"}, "xs[::-1]": {"slice", "neg_"}, "xs[a::b]": {"slice", "getitem_"},
             "return -a": {"neg_"}, "return - a": {"neg_"}, "assert - a": {"neg_"}, "f(- a)": {"neg_"},
             "a -b": {"sub_"}, "a\n    - b": {"sub_"}, "a - -b": {"sub_", "neg_"}, "x.if - a": {"getattr_", "sub_"},
             "f<(N >= 2)>()": {"ge_"}, "f<N >= 2>()": {"ge_"}, "f<(N > 2)>()": {"gt_"}, "f<(N < 2)>()": {"lt_"},
@@ -214,7 +330,6 @@ export const fn other() -> i64 => 3
             text, text.replace("=> 2", "=> 1"), {"outer": "outer()", "other": "other()"})
         self.assertIn(cases["outer"], selected)
         self.assertNotIn(cases["other"], selected)
-
     def test_historical_modules(self):
         source = 'MODULE_SUITES = {"retired": "core_conformance"}\nraise AssertionError'
         with patch.object(plan_changes, "git", return_value=source):
@@ -332,10 +447,10 @@ const fn helper() -> i64 => 1
     def test_shared_rejections_and_example(self):
         p = self.plan
         paths = p.expand({"conformance.language.rejected"})
-        for step in (CPP, REJECT):
+        for step in (LANGUAGE, REJECT):
             command = p.command(step, paths & p.steps[step], "scratch")
             self.assertTrue(set(map(str, paths)) <= set(command))
-        self.assertTrue(any(s.kind == "example" for s in p.rows(paths & p.steps[CPP])))
+        self.assertTrue(any(s.kind == "example" for s in p.rows(paths & p.steps[LANGUAGE])))
         self.assertTrue(all(s.kind == "rejection" for s in p.rows(paths & p.steps[REJECT])))
 
     def test_pack_scope(self):
@@ -369,7 +484,7 @@ const fn helper() -> i64 => 1
             for paths in ([], ["tests/conformance/runtime/unused_nodes.hgl"]):
                 path.write_text(json.dumps(paths))
                 with self.assertRaises(ValueError):
-                    run_conformance.run(argparse.Namespace(selection=path, step=CPP))
+                    run_conformance.run(argparse.Namespace(selection=path, step=RUNTIME))
 
     def test_run_output_reuses_keep(self):
         with tempfile.TemporaryDirectory() as scratch, patch.dict(os.environ, HGL_AI_BUILD_DIR=scratch), \
@@ -379,7 +494,7 @@ const fn helper() -> i64 => 1
             driver.return_value.returncode = 0
             driver.return_value.stdout = ""
             check.return_value = 0
-            for step in (CORE, CPP):
+            for step in (CORE, RUNTIME):
                 run_conformance.run(argparse.Namespace(selection=None, step=step, hgl="pin"))
                 command = driver.call_args.args[0]
                 keep, cases = check.call_args.args
