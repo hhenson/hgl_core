@@ -3,8 +3,12 @@
 import argparse
 import contextlib
 import io
+import json
 import os
+import shutil
+import signal
 import subprocess
+import sys
 import tempfile
 import tomllib
 import unittest
@@ -49,12 +53,15 @@ class CompilerExceptions(unittest.TestCase):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 compiler_exceptions.substitute(text, ENTRY)
 
-    def test_only_a_line_comment_is_an_annotation(self):
+    def test_only_a_standalone_line_comment_is_an_annotation(self):
         agreed = f"# expect-error({ENTRY['agreed']})"
         pinned = f"# expect-error({ENTRY['pinned']})"
         for other in (f'    let t = """\n    {agreed}\n    """\n',
                       f"    /*\n    {agreed}\n    */\n",
-                      f"    # as in {agreed}\n"):
+                      f"    # as in {agreed}\n",
+                      f"    f() {agreed}\n",
+                      f"    /* c */ {agreed}\n",
+                      f"    {agreed} # note\n"):
             with self.subTest(other=other):
                 start = "fn bad() {\n" + other
                 with self.assertRaises(ValueError):
@@ -63,23 +70,46 @@ class CompilerExceptions(unittest.TestCase):
                 self.assertEqual(compiler_exceptions.substitute(text, ENTRY),
                                  start + f"    {pinned}\n    f()\n}}\n")
 
+    def synthetic_repo(self, root, entries):
+        """A small checkout with its own compiler_exceptions.json for subprocess tests."""
+        scripts = root / "scripts"
+        scripts.mkdir(parents=True)
+        for name in ("compiler_exceptions.py", "check_conformance.py"):
+            shutil.copy2(ROOT / "scripts" / name, scripts / name)
+        (scripts / "compiler_exceptions.json").write_text(
+            json.dumps(entries), encoding="utf-8")
+        (root / "hgl").mkdir()
+        source = root / "tests/a.hgl"
+        source.parent.mkdir(parents=True)
+        source.write_text(CASE.format(name="bad") + CASE.format(name="bad_too"), encoding="utf-8")
+        return root
+
     def test_the_recipe_steps_count_the_known_exceptions_that_passed(self):
         recipe = tomllib.loads((ROOT / "recipes/hgl_core.toml").read_text(encoding="utf-8"))
         runs = {step["name"]: step["run"] for step in recipe["step"]}
-        entries = compiler_exceptions.load()
+        entries = [
+            {**ENTRY, "file": "tests/a.hgl", "function": "bad"},
+            {**ENTRY, "file": "tests/a.hgl", "function": "bad_too"},
+        ]
         rows = [f"passed   rejection   {e['file']}:{n} fn {e['function']}"
                 for n, e in enumerate(entries, 1)]
-        others = ["passed   rejection   a.hgl:1 fn bad", "passed   executable   m::works"]
-        outcomes = [(rows, 0)]
-        if rows:
+        others = ["passed   rejection   tests/other.hgl:1 fn ok", "passed   executable   m::works"]
+        scenarios = [
+            (entries, rows, 0, 2),
             # A listed case that fails is no pass.
-            outcomes.append(([rows[0].replace("passed", "FAILED", 1), *rows[1:]], 1))
+            (entries, [rows[0].replace("passed", "FAILED", 1), *rows[1:]], 1, 1),
+            ([], [], 0, 0),
+        ]
         for step in (REJECT, CPP):
-            for listed, code in outcomes:
-                with self.subTest(step=step, code=code), tempfile.TemporaryDirectory() as scratch:
-                    build = Path(scratch)
+            for listed_entries, listed_rows, code, known in scenarios:
+                with (self.subTest(step=step, entries=len(listed_entries), code=code),
+                      tempfile.TemporaryDirectory() as scratch):
+                    root = Path(scratch)
+                    repo = self.synthetic_repo(root / "repo", listed_entries)
+                    build = root / "build"
+                    build.mkdir()
                     (build / "hgl-sdk.txt").touch()
-                    (build / "rows").write_text("\n".join(others + listed) + "\n")
+                    (build / "rows").write_text("\n".join(others + listed_rows) + "\n")
                     hgl = build / "hgl"
                     hgl.write_text('#!/bin/sh\necho "ran in $PWD: $*"\n'
                                    f'cat "$HGL_AI_BUILD_DIR/rows"\nexit {code}\n')
@@ -87,22 +117,33 @@ class CompilerExceptions(unittest.TestCase):
                     (build / "hgl-core-compiler.env").write_text(
                         f"HGL_BIN={hgl}\nHGL_HGRAPH_SDK={build}\n")
                     done = subprocess.run(
-                        ["/bin/sh", "-c", runs[step]], cwd=ROOT, text=True,
+                        ["/bin/sh", "-c", runs[step]], cwd=repo, text=True,
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                        env={**os.environ, "HGL_AI_BUILD_DIR": scratch,
-                             "HGL_SDK_HGRAPH_DEPS": scratch})
+                        env={**os.environ, "HGL_AI_BUILD_DIR": str(build),
+                             "HGL_SDK_HGRAPH_DEPS": str(build)})
                     self.assertEqual(done.returncode, code, done.stdout)
                     self.assertRegex(done.stdout,
                                      rf"(?m)^ran in .*/{step}: test hgl tests/conformance ")
-                    known = len(entries) - code
                     self.assertEqual(
                         done.stdout.splitlines()[-1],
                         f"{step}: {known + 2} passed, of them {known} known exceptions")
+
+    def test_a_signalled_compiler_reports_the_shell_signal_status(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            repo = self.synthetic_repo(root / "repo", [])
+            done = subprocess.run(
+                [sys.executable, "-B", "scripts/compiler_exceptions.py", str(root / "tree"),
+                 sys.executable, "-c", "import os, signal; os.kill(os.getpid(), signal.SIGTERM)"],
+                cwd=repo, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.assertEqual(done.returncode, 128 + signal.SIGTERM, done.stdout)
 
     def test_every_entry_names_an_issue(self):
         for entry in compiler_exceptions.load():
             self.assertRegex(entry["issue"], r"^[a-z_-]+#\d+$")
             self.assertNotEqual(entry["agreed"], entry["pinned"])
+            text = (ROOT / entry["file"]).read_text(encoding="utf-8")
+            self.assertNotEqual(compiler_exceptions.substitute(text, entry), text)
 
     def test_a_copy_needs_a_new_directory(self):
         with tempfile.TemporaryDirectory() as scratch:
@@ -128,18 +169,27 @@ class CompilerExceptions(unittest.TestCase):
             self.assertTrue((root / "tests-copy/hgl/deep").is_dir())
 
     def test_the_compiler_is_found_by_name_and_by_path(self):
-        script = '#!/bin/sh\n[ -f tests/conformance/README.md ] && echo "ran in $PWD"\n'
+        script = f'#!/bin/sh\n[ -f {PROGRAM} ] && echo "ran in $PWD"\n'
         with tempfile.TemporaryDirectory() as scratch:
-            program = Path(scratch) / "bin/hgl"
+            root = Path(scratch)
+            repo = root / "repo"
+            self.checkout(repo)
+            rejected = repo / "tests/conformance/language/rejected/only.hgl"
+            rejected.parent.mkdir(parents=True, exist_ok=True)
+            rejected.write_text("module conformance.language.rejected\n" + DOC
+                                + CASE.format(name="bad"), encoding="utf-8")
+            program = root / "bin/hgl"
             program.parent.mkdir()
             program.write_text(script)
             program.chmod(0o755)
             path = f"{program.parent}{os.pathsep}{os.environ['PATH']}"
+            entry = {**ENTRY, "file": "tests/conformance/language/rejected/only.hgl"}
             # `hgl` is also the source directory of the checkout.
-            for cwd, name in ((ROOT, "hgl"), (Path(scratch), "bin/hgl")):
+            for cwd, name in ((repo, "hgl"), (root, "bin/hgl")):
                 with (self.subTest(name=name), contextlib.chdir(cwd),
                       patch.dict(os.environ, HGL_AI_BUILD_DIR=scratch, PATH=path),
-                      patch.object(run_conformance, "Plan", return_value=Plan(ROOT)),
+                      patch.object(compiler_exceptions, "load", return_value=[entry]),
+                      patch.object(run_conformance, "Plan", return_value=Plan(repo)),
                       patch.object(run_conformance, "check_report") as report):
                     run_conformance.run(argparse.Namespace(selection=None, step=REJECT, hgl=name))
                     self.assertRegex(report.call_args.args[1], r"^ran in .*/tree\n$")

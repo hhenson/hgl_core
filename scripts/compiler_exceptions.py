@@ -32,13 +32,14 @@ def substitute(text, entry):
         raise ValueError(f"{entry['file']}: {len(bodies)} functions `{name}`, expected one")
     agreed = f"# expect-error({entry['agreed']})"
     start, end = bodies[0].start, bodies[0].end
-    # The same text in a string or in another comment is no annotation.
-    found = [m for m in re.finditer(re.escape(agreed), text[start:end])
-             if mapping.blank_noncode(text[start:start + m.start()] + "x").endswith("x")]
+    # TST-12: only a standalone line comment in code state is an annotation.
+    pattern = re.compile(rf"(?m)^[ \t]*({re.escape(agreed)})[ \t]*\r?$")
+    found = [m for m in pattern.finditer(text, start, end)
+             if mapping.blank_noncode(text[start:m.start(1)] + "x").endswith("x")]
     if len(found) != 1:
         raise ValueError(f"{entry['file']}: `{name}` does not hold `{agreed}` once")
-    return (text[:start + found[0].start()] + f"# expect-error({entry['pinned']})"
-            + text[start + found[0].end():])
+    return (text[:found[0].start(1)] + f"# expect-error({entry['pinned']})"
+            + text[found[0].end(1):])
 
 
 def overlay(root, tree):
@@ -78,7 +79,7 @@ def main(tree, command):
             print(line, end="", flush=True)
             lines.append(line)
     print(summary(tree.name, "".join(lines)), flush=True)
-    return run.returncode
+    return 128 - run.returncode if run.returncode < 0 else run.returncode
 
 
 if __name__ == "__main__":
