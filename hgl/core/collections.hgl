@@ -389,11 +389,8 @@ impl const fn add_<T, E>(lhs: set<set<T>>, rhs: E) -> set<set<T>>
     with_member(lhs, same_operand(rhs))
 
 # COLL-9, two sets, and a set and a member. They are declared as the sums are.
-impl const fn sub_<T>(lhs: set<T>, rhs: set<T>) -> set<T> {
-    var held = marked(lhs)
-    for member in rhs { held[member] = false }
-    return still_marked(held)
-}
+impl const fn sub_<T>(lhs: set<T>, rhs: set<T>) -> set<T> =>
+    members_without(lhs, rhs)
 impl const fn sub_<T>(lhs: set<T>, rhs: T) -> set<T> =>
     without_member(lhs, rhs)
 impl const fn sub_<T, E>(lhs: set<set<T>>, rhs: E) -> set<set<T>>
@@ -406,22 +403,18 @@ const fn with_member<T>(members: set<T>, member: T) -> set<T> {
     return held
 }
 
+# A set of `member` alone finds it by its key, and not by `==` (COLL-11).
 const fn without_member<T>(members: set<T>, member: T) -> set<T> {
-    var held = marked(members)
-    held[member] = false
-    return still_marked(held)
+    if !_set_has(members, member) { return members }
+    var dropped: set<T> = {,}
+    _set_insert(dropped, member)
+    return members_without(members, dropped)
 }
 
-const fn marked<T>(members: set<T>) -> dict<T, bool> {
-    var held: dict<T, bool> = {:}
-    for member in members { held[member] = true }
-    return held
-}
-
-const fn still_marked<T>(held: dict<T, bool>) -> set<T> {
-    var rest: dict<T, bool> = {:}
-    for member, is_held in held {
-        if is_held { rest[member] = true }
+const fn members_without<T>(lhs: set<T>, rhs: set<T>) -> set<T> {
+    var rest: set<T> = {,}
+    for member in lhs {
+        if !_set_has(rhs, member) { _set_insert(rest, member) }
     }
-    return _dict_keys(rest)
+    return rest
 }

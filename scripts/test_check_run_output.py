@@ -11,6 +11,7 @@ a failing case are each reported.
 import contextlib
 import io
 import json
+import re
 import stat
 import sys
 import tempfile
@@ -96,6 +97,18 @@ class RunOutputTest(unittest.TestCase):
         ):
             with self.subTest(lines=lines):
                 result, out = self.run_check({NAME: {"stdout": lines}}, expected)
+                self.assertEqual(result, status, out)
+
+    def test_a_line_that_holds_each_text_passes(self):
+        for parts, line, status in (
+            (["node", "12:00"], "warning: node at 12:00", 0),
+            (["node", "12:00"], "warning: node", 1),
+            (["node"], "", 1),
+        ):
+            with self.subTest(parts=parts, line=line):
+                expected = {NAME: {"stdout": [], "stderr": [{"holds": parts}]}}
+                written = {NAME: {"stderr": line and line + "\n"}}
+                result, out = self.run_check(written, expected)
                 self.assertEqual(result, status, out)
 
     def test_changed_expected_line_fails(self):
@@ -229,6 +242,81 @@ class RunOutputTest(unittest.TestCase):
             with self.subTest(case=case.name):
                 test = case.name.split("::", 1)[1]
                 self.assertRegex(sources, rf"(?m)^test {test} \{{")
+
+    def test_dropped_wake_line_allows_a_specialized_node_name(self):
+        # A build with more modules can add a suffix such as [test_candidates_25_] to the name.
+        name = "conformance.runtime::a_wall_clock_wake_at_evaluation_time_is_warned_of"
+        cases = check_run_output.load_expectations(REPO_ROOT / check_run_output.EXPECTATIONS)
+        groups = next(case.stdout for case in cases if case.name == name)
+        node = "conformance.runtime::wall_clock_wake_now"
+        time = "1970-01-01T00:00:00.000001Z"
+        dropped = "[warning] Dropped wake requested by {} for {} at or before the evaluation time"
+        for text, holds in (
+            (dropped.format(node, time), True),
+            (dropped.format(node + "[test_candidates_25_]", time), True),
+            (dropped.format("conformance.runtime::other", time), False),
+            (dropped.format(node, "1970-01-01T00:00:00.000002Z"), False),
+            (f"[warning] Late wake requested by {node} for {time}", False),
+        ):
+            with self.subTest(text=text):
+                line = f"[2027-01-02 01:38:30.329] [hgraph] {text}\n".encode()
+                self.assertEqual(check_run_output.compare(groups, line)[0], holds)
+
+    def test_real_time_dropped_wake_names_the_time_asked_for(self):
+        name = "conformance.runtime.realtime::a_wall_clock_wake_at_evaluation_time_is_dropped"
+        cases = check_run_output.load_expectations(
+            REPO_ROOT / check_run_output.REALTIME_EXPECTATIONS
+        )
+        groups = next(case.stdout for case in cases if case.name == name)
+        asked = "2027-01-02T01:38:30.329123Z"
+        for logged, holds in (
+            (asked, True),
+            ("2027-01-02T01:38:30.329124Z", False),
+            ("Z", False),
+            (f"2027-01-02T01:38:30.329124Z (now {asked})", False),
+            (f"2027-01-02T01:38:30.329124Z, asked at {asked},", False),
+        ):
+            with self.subTest(logged=logged):
+                written = (
+                    f"{asked}\n[2027-01-02 01:38:30.329] [hgraph] [warning] Dropped wake "
+                    f"requested by conformance.runtime.realtime::again for {logged} "
+                    "at or before the evaluation time\n"
+                ).encode()
+                self.assertEqual(check_run_output.compare(groups, written)[0], holds)
+
+    def test_a_held_line_has_to_come_before(self):
+        for number in (0, 2, True, "1"):
+            with self.subTest(number=number):
+                with self.assertRaises(check_run_output.ExpectationError):
+                    check_run_output.stream_groups(["first", {"holds": [[{"line": number}]]}])
+
+    def test_output_equal_to_the_placeholder_still_fails(self):
+        for lines, written in (
+            (["", {"holds": [[{"line": 1}]]}], "\n<a line that holds >\n"),
+            ([{"holds": ["a", "b"]}], "<a line that holds a, b"),
+        ):
+            with self.subTest(written=written):
+                result, out = self.run_check(
+                    {NAME: {"stdout": written}}, {NAME: {"stdout": lines, "stderr": []}}
+                )
+                self.assertEqual(result, 1, out)
+        self.assertFalse(check_run_output.compare(
+            check_run_output.stream_groups(["", {"holds": [[{"line": 1}]]}]),
+            b"\n<a line that holds >\n",
+        )[0])
+
+    def test_real_time_expectations_name_every_case_of_the_tier(self):
+        cases = check_run_output.load_expectations(
+            REPO_ROOT / check_run_output.REALTIME_EXPECTATIONS
+        )
+        sources = check_run_output.test_sources(cases)
+        self.assertTrue(sources)
+        tier = sorted((REPO_ROOT / check_run_output.REALTIME_ROOT).glob("*.hgl"))
+        self.assertEqual(sources, [path.relative_to(REPO_ROOT) for path in tier])
+        declared = re.findall(
+            r"(?m)^integration_test (\w+)", "".join(p.read_text(encoding="utf-8") for p in tier)
+        )
+        self.assertCountEqual([case.name.split("::", 1)[1] for case in cases], declared)
 
 
 if __name__ == "__main__":

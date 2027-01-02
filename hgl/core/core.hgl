@@ -3541,6 +3541,7 @@ candidates for types it owns. A call with no matching candidate rejects.
 | A list, a set, a dictionary, a tuple | `str` |
 | A struct | `str`, which core does not declare yet (hgl-compiler#751) |
 | A list, set, dictionary or nonempty tuple delta | `str` |
+| `delta<T?>` where `delta<T>` has text as a part of a collection, or `delta<atomic<T?>>` where `T` has it (FMT-5) | `str` |
 | A nullable whose payload's type has `str` | `str` |
 | `error` | `str` |
 | A `result` whose value and error types have text | `str` |
@@ -3655,6 +3656,7 @@ Returns:
     | A list, a set, a dictionary or a tuple to `str` | The value as a program writes it, a `str` among its parts in quotes: `[1, 2]`, `{1, 2}`, `{"a": 1}`, `(1, "a")` |
     | A struct to `str` | The same, `Point(x: 1.0, y: 2.0)`. Core does not declare this conversion yet (hgl-compiler#751): the call rejects unless the program declares a candidate |
     | A list, set or dictionary delta to `str` | Its TYPE-16 constructor, omitting empty or null properties (FMT-5) |
+    | `delta<T?>` to `str` where `delta<T>` has text as a part of a collection, or `delta<atomic<T?>>` to `str` where `T` has it | Its TYPE-16 constructor, with no argument for a published null and `value` for a published value (FMT-5) |
     | A nonempty tuple's delta to `str` | Its TYPE-16 constructor, omitting an all-null `updated` and an empty `removed` (FMT-5) |
     | A nullable to `str` | The payload's text, or `null` where the value has none |
     | `error` to `str` | Its constructor, a null `code` left out |
@@ -3720,6 +3722,8 @@ Examples:
     assert convert<f64>(3) == 3.0
     assert convert<bool>(7) && !convert<bool>(0)
     assert convert<str>(-3) == "-3"
+    assert convert<str>(delta<i64?>()) == "delta<i64?>()"
+    assert convert<str>(delta<atomic<list<i64>?>>(value: [1, 2])) == "delta<atomic<list<i64>?>>(value: [1, 2])"
 
     assert convert<bytes>{size: 4, invalid: .fail}(258) == convert<bytes>("\u{0}\u{0}\u{1}\u{2}")
     assert convert<bytes>{size: 4, order: .little, invalid: .fail}(258) == convert<bytes>("\u{2}\u{1}\u{0}\u{0}")
@@ -3829,11 +3833,14 @@ export operator convert<T, V, O>(value: V) -> O
 /**
 Whether both of two bools are true: the operator that `a && b` selects.
 
-The operands are bools: a number or a text has no truth value, and
-`1 && true` is rejected where it is written. Written `a && b`, in value
-and runtime contexts the left operand is evaluated first and the right
-only where the left is true, so `items != [] && items[0] > 0` reads no
-element of an empty list. Called by name, `and_(a, b)` evaluates both
+Core's candidate takes two bools and no options: a number or a text has no
+truth value, and `1 && true` is rejected where it is written. Written
+`a && b`, in value and runtime contexts the left operand is evaluated first
+and the right only where the left is true, so `items != [] && items[0] > 0`
+reads no element of an empty list. A link with a configuration,
+`a &&{option: value} b`, takes two bools too, evaluates both and joins no
+chain. Only core can declare an option for it, and declares none, so no
+such link has a candidate. Called by name, `and_(a, b)` evaluates both
 arguments, once each, in written order, as any call does: it
 short-circuits nothing. Where a graph gives it connections, both are
 inputs and both must be valid. A chain of three or more joined by `&&`
@@ -3841,8 +3848,8 @@ alone without intervening parentheses is `all_`.
 
 Args:
     lhs: The left operand.
-    rhs: The right operand: under `&&`, evaluated only where `lhs` is
-        true.
+    rhs: The right operand: under `&&` without a configuration, evaluated
+        only where `lhs` is true.
 
 Returns:
     True where both are true.
@@ -3870,17 +3877,20 @@ Examples:
     ~~~
 
 Rules:
-    OPS-5, EXPR-2, EXPR-6, EXPR-13, FN-6, FN-11
+    OPS-5, EXPR-2, EXPR-6, EXPR-13, EXPR-20, FN-6, FN-11
 */
 export operator and_(lhs: bool, rhs: bool) -> bool
 
 /**
 Whether either of two bools is true: the operator that `a || b` selects.
 
-The operands are bools, as for `and_`. Written `a || b`, in value and
-runtime contexts the left operand is evaluated first and the right only
-where the left is false, so `items == [] || items[0] > 0` reads no
-element of an empty list. Called by name, `or_(a, b)` evaluates both
+Core's candidate takes two bools and no options, as for `and_`. Written
+`a || b`, in value and runtime contexts the left operand is evaluated first
+and the right only where the left is false, so `items == [] || items[0] > 0`
+reads no element of an empty list. A link with a configuration,
+`a ||{option: value} b`, takes two bools too, evaluates both and joins no
+chain. Only core can declare an option for it, and declares none, so no
+such link has a candidate. Called by name, `or_(a, b)` evaluates both
 arguments, once each, in written order, as any call does: it
 short-circuits nothing. Where a graph gives it connections, both are
 inputs and both must be valid. A chain of three or more joined by `||`
@@ -3888,8 +3898,8 @@ alone without intervening parentheses is `any_`.
 
 Args:
     lhs: The left operand.
-    rhs: The right operand: under `||`, evaluated only where `lhs` is
-        false.
+    rhs: The right operand: under `||` without a configuration, evaluated
+        only where `lhs` is false.
 
 Returns:
     True where either is true.
@@ -3917,7 +3927,7 @@ Examples:
     ~~~
 
 Rules:
-    OPS-5, EXPR-2, EXPR-6, EXPR-13, FN-6, FN-11
+    OPS-5, EXPR-2, EXPR-6, EXPR-13, EXPR-20, FN-6, FN-11
 */
 export operator or_(lhs: bool, rhs: bool) -> bool
 

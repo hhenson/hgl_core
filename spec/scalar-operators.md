@@ -126,10 +126,9 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   a single link. A call by name evaluates every argument in written
   order (EXPR-2, EXPR-6, EXPR-20). A link that carries a configuration
   is a call of its own: it joins no chain, and evaluates both its
-  operands (EXPR-20). Core's Boolean candidates have no options. A
-  configured link takes the operand types of the selected candidate
-  (GEN-5). For these core operators the implementing library or project
-  must declare a type named by the candidate (hgl_spec#708).
+  operands (EXPR-20). Its operands are bools too (EXPR-6), so only core
+  can give a link an option (EXPR-20, hgl_spec#708). Core's Boolean
+  candidates have none.
 - **OPS-6.** Core's conversions yield what the third table below says.
   The text of a number is all of the text: nothing stands before or
   after it, a space among them. The text a number converts to converts back
@@ -594,6 +593,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `list<A>` where struct `A` inherits from abstract struct `B` | `list<B>` |
 | A connection of V or of `atomic<V>` | `rolling_window<V, Max, Min>` (OPS-17) |
 | A list, set, dictionary or nonempty tuple delta | `str` |
+| `delta<T?>` where `delta<T>` has text as a part of a collection, or `delta<atomic<T?>>` where `T` has it (FMT-5) | `str` |
 | A nullable whose payload's type has `str` | `str` |
 | `error` | `str` |
 | A `result` whose value and error types have text | `str` |
@@ -630,6 +630,7 @@ owns symbol syntax, precedence, and phase checking. An instant is a
 | `i64` to an enum | The member of that number |
 | A list, a set, a dictionary, a tuple or a struct to `str` | The value as a program writes it, a `str` among its parts in quotes: `[1, 2]`, `{1, 2}`, `{"a": 1}`, `(1, "a")`, `Point(x: 1.0, y: 2.0)` ([formatting](formatting.md), FMT-5) |
 | A list, set or dictionary delta to `str` | Its TYPE-16 constructor, omitting empty or null properties (FMT-5) |
+| `delta<T?>` to `str` where `delta<T>` has text as a part of a collection, or `delta<atomic<T?>>` to `str` where `T` has it | Its TYPE-16 constructor, with no argument for a published null and `value` for a published value (FMT-5) |
 | A nonempty tuple's delta to `str` | Its TYPE-16 constructor, omitting an all-null `updated` and an empty `removed` (FMT-5) |
 | A nullable to `str` | The payload's text, or `null` where the value has none |
 | `error` to `str` | Its constructor, a null `code` left out: `error(message: "bad")`, `error(message: "bad", code: "convert.invalid")` |

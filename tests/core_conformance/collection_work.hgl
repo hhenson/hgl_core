@@ -110,3 +110,38 @@ test equal_sets {
         assert keys(left) == keys(right)
     }
 }
+
+/**
+A singleton less a growing set of other keys keeps its member.
+
+Rules:
+    COLL-9
+
+Status:
+    agreed
+*/
+test subtract_growing_set {
+    var blocked: dict<i64, i64> = {:}
+    let one: set<i64> = {99,}
+    for i in 0..<64 {
+        blocked[i] = i
+        assert len(one - keys(blocked)) == 1
+    }
+}
+
+/**
+A growing set less its latest member has one member fewer.
+
+Rules:
+    COLL-9
+
+Status:
+    proposed
+*/
+test subtract_latest_member {
+    var entries: dict<i64, i64> = {:}
+    for i in 0..<64 {
+        entries[i] = i
+        assert len(keys(entries) - i) == i
+    }
+}
