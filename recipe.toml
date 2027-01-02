@@ -1,7 +1,5 @@
 # How the unit `repository` of hgl_core, the whole repository, is built on hgl-ai v3
 # (file.builder.recipe.v1). tests.toml has the steps that run the built compiler.
-# v2 does not read this file: its recipe is recipes/hgl_core.toml. Written from that
-# recipe's active revision 808443. Until v3 replaces v2, a change there comes here too.
 #
 # Keep the compiler's paths in sync with all consumers in tests.toml. A step cannot
 # declare a dependency on a step in the other file.
@@ -108,7 +106,6 @@ paths = [
   "spec/**",
   "recipe.toml",
   "tests.toml",
-  "recipes/**",
 ]
 cargo_group = "script-tests"
 parallel_safe = true
@@ -139,9 +136,7 @@ name = "compiler"
 # scripts/. It does not run hgl.
 #   hgl.tar  hgl/, the compiler, its list of unsupported cases and test helpers
 #   sdk.tar  the hgraph SDK of the compiler's tag
-# v2 keeps the compiler by its pin under $XDG_CACHE_HOME. A v3 step cannot write there,
-# so each build compiles it, as v2's macOS builds do. It needs no `flock`, which v2's step
-# takes for that cache and macOS does not have.
+# Each build compiles the compiler in its own target and packs the binary, SDK and helpers.
 run = '''
 set -eu
 git_local() {

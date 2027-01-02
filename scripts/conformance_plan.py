@@ -38,7 +38,7 @@ def rejection_owner(case):
         code = mapping.LINE_CONTINUATION.sub(" ", mapping.blank_noncode(case.text))
         header = re.search(r"\b(module|use)\s+(\w+(?:\s*\.\s*\w+)*)(?:\s+part\s+(\w+))?", code)
         if not header:
-            raise ValueError(f"{case.path}:{decl.line}: missing {decl.kind} header")
+            return decl.kind
         path = "".join(header[2].split())
         return f"{decl.kind} {path}" + (f" part {header[3]}" if header[3] else "")
     # The driver reports the owner category, omitting export and abstract.
@@ -145,8 +145,7 @@ class Plan:
         overloads = Counter()
 
         def part(item):
-            header = re.search(r"(?m)^module core part (\w+)", item[1][1])
-            return header[1] if header else ""
+            return mapping.module_header(item[1][1], item[0])[1]
 
         for path, (_, text) in sorted(self.sources.items(), key=part):
             if path in file_owners:  # TST-18: the whole file is one rejection.
@@ -211,6 +210,11 @@ class Plan:
                 if group == "core":
                     if status == "M" and not old:
                         return set(self.sources)
+                    # Core tests reach private helpers, operators and eval wiring
+                    # without naming the changed declaration in their source.
+                    groups.update(candidate for source, (candidate, _) in self.sources.items()
+                                  if source.is_relative_to(streams.TEST_ROOT)
+                                  or source.is_relative_to(HGRAPH))
                     groups.update(self.sources[s.path][0] for s in self.sites
                                   if s.kind == "rejection")
                     # Compare overloads as a multiset, including removed names.

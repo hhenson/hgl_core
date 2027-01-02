@@ -421,8 +421,8 @@ def module_keyword(text):
     return index
 
 
-def module_name(text, path):
-    """Parse and canonicalize the file's module header per UNIT-1 and LEX-5/15/16/17/21/26."""
+def module_header(text, path):
+    """Canonicalize the module path and optional part per UNIT-1 and LEX-5/15/16/17/21/26."""
     try:
         index = module_keyword(text)
     except ValueError as error:
@@ -474,6 +474,7 @@ def module_name(text, path):
     except ValueError as error:
         raise ValueError(f"{path}: {error}") from None
 
+    part_name = None
     part = MODULE_IDENTIFIER.match(text, next_index) if breaks <= 1 else None
     if part and part.group(0) == "part":
         if next_index == index:
@@ -497,7 +498,11 @@ def module_name(text, path):
     if next_index < len(text) and breaks == 0:
         raise ValueError(f"{path}: malformed module declaration")
 
-    return ".".join(segments)
+    return ".".join(segments), part_name[0] if part_name else ""
+
+
+def module_name(text, path):
+    return module_header(text, path)[0]
 
 
 def program_for(relative):
