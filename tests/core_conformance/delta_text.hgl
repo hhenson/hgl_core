@@ -388,3 +388,125 @@ test delta_text_from_nullable_list_ticks {
         "delta<list<i64?, 2>>(updated: {1: delta<i64?>(value: 7)})",
         "delta<list<i64?, 2>>(removed: {0,})"]
 }
+
+const fn delta_required_text<T>(value: T) -> str requires convert(T) -> str =>
+    convert<str>(value)
+
+const fn nullable_change_text(change: delta<i64?>) -> str => format("{}", change)
+
+const fn atomic_change_text(change: delta<atomic<list<i64>?>>) -> str =>
+    delta_required_text(change)
+
+const fn string_change(value: str) -> delta<str?> => value
+
+/**
+A nullable delta and the delta of an atomic holding a nullable write
+their constructors directly, through a conversion requirement and in
+a format place. A published null omits the value.
+
+Rules:
+    FMT-5, GEN-5, GEN-16, TYPE-16, TYPE-18
+
+Status:
+    agreed
+*/
+test delta_nullable_constructor_text {
+    const fn nullable_text(n: i64) -> str {
+        if n == 0 { return convert<str>(delta<i64?>()) }
+        return convert<str>(delta<i64?>(value: n))
+    }
+    const fn formatted(n: i64) -> str => nullable_change_text(delta<i64?>(value: n))
+    const fn atomic_text(n: i64) -> str {
+        if n == 0 { return convert<str>(delta<atomic<list<i64>?>>()) }
+        return atomic_change_text([1, n])
+    }
+    const fn quoted(value: str) -> str => delta_required_text(string_change(value))
+
+    assert convert<str>(delta<i64?>()) == "delta<i64?>()"
+    assert convert<str>(delta<i64?>(value: 7)) == "delta<i64?>(value: 7)"
+    assert convert<str>(delta<str?>(value: "a")) == "delta<str?>(value: \"a\")"
+    assert delta_required_text(string_change("a")) == "delta<str?>(value: \"a\")"
+    assert nullable_change_text(delta<i64?>(value: 7)) == "delta<i64?>(value: 7)"
+    assert convert<str>(delta<atomic<list<i64>?>>()) == "delta<atomic<list<i64>?>>()"
+    assert convert<str>(delta<atomic<list<i64>?>>(value: [1, 2])) ==
+        "delta<atomic<list<i64>?>>(value: [1, 2])"
+    assert atomic_change_text([1, 2]) == "delta<atomic<list<i64>?>>(value: [1, 2])"
+
+    assert eval nullable_text(n: [0, 7]) == ["delta<i64?>()", "delta<i64?>(value: 7)"]
+    assert eval formatted(n: [7]) == ["delta<i64?>(value: 7)"]
+    assert eval atomic_text(n: [0, 2]) == [
+        "delta<atomic<list<i64>?>>()", "delta<atomic<list<i64>?>>(value: [1, 2])"]
+    assert eval quoted(value: ["a"]) == ["delta<str?>(value: \"a\")"]
+}
+
+const fn tuple_change_text(t: tuple<delta<i64?>?, str?>) -> str => convert<str>(t)
+
+const fn nested_change_text(n: i64) -> str {
+    if n == 0 {
+        return convert<str>(delta<list<tuple<i64?, str>>>(updated: {0: (delta<i64?>(), null)}))
+    }
+    return convert<str>(delta<list<tuple<i64?, str>>>(
+        updated: {0: (delta<i64?>(value: n), "a")}))
+}
+
+/**
+A tuple distinguishes a published null from a missing change. A list
+or dictionary delta of tuples uses the tuple delta's constructor.
+
+Rules:
+    FMT-5, TYPE-16, TYPE-18
+
+Status:
+    agreed
+*/
+test delta_nullable_tuple_text {
+    const fn dictionary_text(key: str) -> str {
+        if key == "" { return convert<str>(delta<dict<str, tuple<list<i64>?, str>>>()) }
+        return convert<str>(delta<dict<str, tuple<list<i64>?, str>>>(removed: {key,}))
+    }
+    const fn position_text(n: i64) -> str => tuple_change_text((delta<i64?>(value: n), null))
+
+    assert nested_change_text(0) ==
+        "delta<list<tuple<i64?, str>>>(updated: {0: delta<tuple<i64?, str>>(updated: (delta<i64?>(), null))})"
+    assert nested_change_text(3) ==
+        "delta<list<tuple<i64?, str>>>(updated: {0: delta<tuple<i64?, str>>(updated: (delta<i64?>(value: 3), \"a\"))})"
+    assert convert<str>(delta<dict<str, tuple<list<i64>?, str>>>()) ==
+        "delta<dict<str, tuple<list<i64>?, str>>>()"
+    assert tuple_change_text((delta<i64?>(), null)) == "(delta<i64?>(), null)"
+    assert tuple_change_text((null, null)) == "(null, null)"
+
+    assert eval nested_change_text(n: [0, 3]) == [
+        "delta<list<tuple<i64?, str>>>(updated: {0: delta<tuple<i64?, str>>(updated: (delta<i64?>(), null))})",
+        "delta<list<tuple<i64?, str>>>(updated: {0: delta<tuple<i64?, str>>(updated: (delta<i64?>(value: 3), \"a\"))})"]
+    assert eval dictionary_text(key: ["", "x"]) == [
+        "delta<dict<str, tuple<list<i64>?, str>>>()",
+        "delta<dict<str, tuple<list<i64>?, str>>>(removed: {\"x\",})"]
+    assert eval position_text(n: [7]) == ["(delta<i64?>(value: 7), null)"]
+}
+
+const fn atomic_position_change_text(n: i64) -> str {
+    if n == 0 { return convert<str>(delta<list<tuple<atomic<list<i64>?>, str>>>()) }
+    return convert<str>(delta<list<tuple<atomic<list<i64>?>, str>>>(
+        updated: {0: (delta<atomic<list<i64>?>>(value: [1, n]), "a")}))
+}
+
+/**
+A list delta of tuples with an atomic nullable position has constructor
+text, with an update and with none.
+
+Rules:
+    FMT-5, TYPE-16, TYPE-18
+
+Status:
+    agreed
+*/
+test delta_atomic_nullable_tuple_text {
+    assert convert<str>(delta<list<tuple<atomic<list<i64>?>, str>>>()) ==
+        "delta<list<tuple<atomic<list<i64>?>, str>>>()"
+    assert atomic_position_change_text(2) ==
+        "delta<list<tuple<atomic<list<i64>?>, str>>>(updated: {0: delta<tuple<atomic<list<i64>?>, str>>(updated: (delta<atomic<list<i64>?>>(value: [1, 2]), \"a\"))})"
+
+    assert eval atomic_position_change_text(n: [0, 2]) == [
+        "delta<list<tuple<atomic<list<i64>?>, str>>>()",
+        "delta<list<tuple<atomic<list<i64>?>, str>>>(updated: {0: delta<tuple<atomic<list<i64>?>, str>>(updated: (delta<atomic<list<i64>?>>(value: [1, 2]), \"a\"))})"]
+}

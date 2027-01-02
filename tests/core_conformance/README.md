@@ -19,7 +19,7 @@ source is `hgl/`.
 | `duration_remainder` | Remainder of two durations, signs, identity, least duration and `zero` policies |
 | `scalar_ordering` | Unsigned octet order, text code points, Boolean order, signed durations and OPS-12 comparison defaults |
 | `parent_order` | Field order, different structs and generic arguments, nested parents, a program's comparison for the parent, OPS-12's defaults for abstract structs, and equality by fieldwise comparison for concrete structs |
-| `collection_work` | Growing collections over 64 steps. `scripts/check_collection_work.py` counts visits and marking writes in a temporary copy of core. |
+| `collection_work` | Growing collections over 64 steps. `scripts/check_collection_work.py` counts visits and key writes in a temporary copy of core. |
 | `struct_order` | Inherited fields, generic and empty structs, list and unordered fields, and program-defined comparisons in collections |
 | `collection_order` | `<=>` and the comparisons OPS-12 derives from it for lists of any size, tuples, concrete structs, sets and dictionaries: written operands, NaN, parts with an order of their own, dictionary values that count by `==`, parts with no order, and lifted |
 | `identity_arithmetic` | Addition and subtraction under the identity policy, overflow when negating the minimum `i64`, null operands, `atomic` operands, ordinary lifting and generic candidates |
