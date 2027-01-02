@@ -1,12 +1,11 @@
 module core part delta_text
 
-# FMT-5, TYPE-16: quote string parts, use the scalar formatter for temporal scalars,
-# write a nullable delta or the delta of an atomic that holds a nullable as its
-# constructor, and call every other part's selected text conversion. This
-# operator is private.
+# FMT-5, TYPE-16: quote string parts and use each other part's selected text
+# conversion. Write a nullable delta or the delta of an atomic that holds a
+# nullable as its constructor. This operator is private.
 operator delta_text_member<T>(value: T) -> str
 impl const fn delta_text_member<T>(value: T) -> str
-    requires T in {str, date, time, datetime, duration} => collection_text_part(value)
+    requires T in {str} || convert(T) -> str => collection_text_part(value)
 const fn delta_text_nullable<T>(prefix: str, value: T?) -> str
     requires delta_text_member(T) -> str {
     if value != null {
@@ -15,10 +14,6 @@ const fn delta_text_nullable<T>(prefix: str, value: T?) -> str
     }
     return prefix + "()"
 }
-
-impl const fn delta_text_member<T>(value: T) -> str
-    requires !(T in {str, date, time, datetime, duration}) && convert(T) -> str =>
-    convert<str>(value)
 
 /**
 Write a nullable's delta as its TYPE-16 constructor.

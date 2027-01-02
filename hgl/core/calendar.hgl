@@ -709,7 +709,7 @@ impl const fn end_of_month(day: date) -> date =>
 # The whole days between the date and the last of its month, added to the value,
 # keep its time of day.
 impl const fn end_of_month(day: datetime) -> datetime {
-    let on: date = moved(@0001-01-01, ((day - @0001-01-01T00:00Z) // 24h) * 1D)
+    let on: date = convert<date>(day)
     let last: date = end_of_month(on)
     let by: duration = last - on
     return day + by
