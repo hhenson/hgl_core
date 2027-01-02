@@ -449,7 +449,9 @@ FN-16). Of any other result, `delta_value` of `out` or of a place in it
 rejects with `out.tick_read` in a handler's condition or body and in `stop`.
 
 A struct's delta names in `removed` the fields that lost their value, and a
-tuple's the positions. In a delta that a program writes, a constant name
+tuple's the positions. Where a struct has a field named `removed`, that
+name in the delta is the field's update, and the set of removals cannot be
+written or read by name. In a delta that a program writes, a constant name
 that is no field rejects with `member.unknown`, and a constant position
 outside the tuple with `delta.index_bounds`. One made as the program runs
 fails the write that publishes the delta, with `value.no_field` or
@@ -723,10 +725,8 @@ endpoint, and a node woken by it sees the input not valid under
 `when valid([])`; `modified` of the input is false in that cycle. Clearing
 an endpoint that is already not valid is silent.
 
-What the node may not write rejects: an input or a child of one, and a
-part of the `out` of a `ref` result (`binding.immutable`), and `out` or a
-place in it outside a `when` (`out.lifecycle`). A field of an `atomic`
-result is no endpoint and rejects too.
+A place that the node may not write rejects, with the codes under `Raises:`.
+A field of an `atomic` result is no endpoint and rejects too.
 
 In one evaluation a write after the clearing that gives the cleared place,
 or a part of it, a value is an error. An assignment, or a `return` with a
@@ -743,6 +743,10 @@ Args:
     input: The endpoint to clear: `out`, or a place in it that is an endpoint.
 
 Raises:
+    - `binding.immutable`: where compiled, for an input, for a child of an
+      input, and for a part of the `out` of a `ref` result.
+    - `out.lifecycle`: where compiled, for `out` or a place in it outside a
+      `when`.
     - `value.write_after_invalidate`: at a later write in the same
       evaluation that gives the cleared place, or a part of it, a value,
       where the compiler does not reject that write.

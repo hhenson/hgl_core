@@ -64,6 +64,24 @@ fn field_after_clearing_it(step: f64) -> OwnSides {
 }
 
 /**
+After `invalidate(out.bid)`, a complete value of the whole gives the field one and is rejected.
+
+Rules:
+    TIME-7, END-4, END-11
+
+Status:
+    agreed
+*/
+fn whole_after_clearing_a_field(step: f64) -> OwnSides {
+    inject out
+    when {
+        invalidate(out.bid)
+        # expect-error(phase, "out.write_after_invalidate")
+        out = OwnSides(bid: step, ask: 1.0)
+    }
+}
+
+/**
 A delta of a set gives an invalidated result a value, though it only removes.
 It would make the set valid and empty.
 
