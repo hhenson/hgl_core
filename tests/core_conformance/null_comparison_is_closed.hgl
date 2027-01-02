@@ -1,0 +1,173 @@
+module core_conformance part null_comparison_is_closed
+
+struct NullClosedBadge {
+    id: i64
+}
+
+impl const fn compare_(lhs: NullClosedBadge?, rhs: NullClosedBadge?) -> CmpResult => lhs.id <=> rhs.id
+impl const fn convert(value: NullClosedBadge) -> str => convert<str>(value.id)
+
+struct NullClosedEquivalent {
+    id: i64
+}
+
+impl const fn compare_(lhs: NullClosedEquivalent?, rhs: NullClosedEquivalent?) -> CmpResult => .equivalent
+impl const fn compare_(lhs: dict<NullClosedEquivalent, bool>?, rhs: dict<NullClosedEquivalent, bool>?) -> CmpResult =>
+    .equivalent
+impl const fn convert(value: NullClosedEquivalent) -> str => convert<str>(value.id)
+impl const fn add_(lhs: NullClosedEquivalent, rhs: NullClosedEquivalent) -> NullClosedEquivalent =>
+    NullClosedEquivalent(id: lhs.id + rhs.id)
+
+/**
+Core's nullable text conversion and tuple arithmetic ask presence, not the
+nullable type's own comparison. One comparison fails on a null read; the other
+calls every pair equivalent.
+
+Rules:
+    CORE-11, OPS-12, OPS-15, OPS-4, GEN-43
+
+Status:
+    proposed
+*/
+test nullable_text_and_tuple_parts_ignore_custom_comparison {
+    let absent: NullClosedBadge? = null
+    assert convert<str>(absent) == "null"
+
+    let zero: NullClosedEquivalent? = NullClosedEquivalent(id: 0)
+    let missing: NullClosedEquivalent? = null
+    assert convert<str>(zero) == "0"
+    assert convert<str>(missing) == "null"
+
+    let left: tuple<i64, NullClosedEquivalent?> = (1, NullClosedEquivalent(id: 0))
+    let right: tuple<i64, NullClosedEquivalent?> = (1, NullClosedEquivalent(id: 5))
+    let summed = left + right
+    assert summed[0] == 2
+    let held: NullClosedEquivalent = summed[1]
+    assert held.id == 5
+    let absent_sum = left + (1, null)
+    assert convert<str>(absent_sum[1]) == "null"
+}
+
+const fn null_closed_id(value: NullClosedEquivalent) -> i64 => value.id
+
+fn null_closed_present(value: NullClosedEquivalent?) -> i64 => null_closed_id(not_null(value))
+
+fn null_closed_atomic_id(value: atomic<NullClosedEquivalent>) -> i64 {
+    when { return value.id }
+}
+
+fn null_closed_atomic(value: atomic<NullClosedEquivalent?>) -> i64 =>
+    null_closed_atomic_id(not_null(value))
+
+/**
+`not_null` passes each present value and drops each null, whatever the nullable
+type's own comparison says, which calls a present value and null equivalent here.
+
+Rules:
+    CORE-11, OPS-12, GEN-43
+
+Status:
+    proposed
+*/
+test not_null_ignores_custom_comparison {
+    assert eval null_closed_present(
+        value: [NullClosedEquivalent(id: 3), null, NullClosedEquivalent(id: 4)],
+    ) == [3, _, 4]
+    assert eval null_closed_atomic(
+        value: [NullClosedEquivalent(id: 3), null, NullClosedEquivalent(id: 4)],
+    ) == [3, _, 4]
+}
+
+fn null_closed_sum(lhs: NullClosedEquivalent?, rhs: NullClosedEquivalent?) -> i64 =>
+    null_closed_id(not_null(lhs +{invalid: .identity} rhs))
+
+/**
+A sum under `invalid: .identity` adds two present nullable values and takes a
+null for none, whatever the nullable type's own comparison says.
+
+Rules:
+    CORE-11, OPS-9, OPS-12, GEN-43
+
+Status:
+    proposed
+*/
+test identity_sum_ignores_custom_comparison {
+    assert eval null_closed_sum(
+        lhs: [NullClosedEquivalent(id: 1), _, _],
+        rhs: [_, NullClosedEquivalent(id: 2), null],
+    ) == [1, 3, 1]
+}
+
+fn null_closed_zero(items: list<NullClosedEquivalent, 2>, zero: NullClosedEquivalent?) -> i64 =>
+    null_closed_id(reduce{associative: true}(add_, items, zero))
+
+/**
+A reduction with no valid member gives its present zero, whatever the nullable
+type's own comparison says.
+
+Rules:
+    CORE-11, OPS-12, RED-2, GEN-43
+
+Status:
+    proposed
+*/
+test live_reduce_ignores_custom_nullable_zero_comparison {
+    assert eval null_closed_zero(items: [_], zero: [NullClosedEquivalent(id: 7)]) == [7]
+}
+
+/**
+The text of the delta of an atomic that holds a nullable asks presence of the
+nullable it published, not that type's own comparison, which calls null and a
+present value equivalent here.
+
+Rules:
+    CORE-11, OPS-12, FMT-5, TYPE-16, GEN-43
+
+Status:
+    proposed
+*/
+test atomic_nullable_delta_text_ignores_custom_comparison {
+    assert convert<str>(delta<atomic<NullClosedEquivalent?>>(value: NullClosedEquivalent(id: 0))) ==
+        "delta<atomic<NullClosedEquivalent?>>(value: 0)"
+    assert convert<str>(delta<atomic<NullClosedEquivalent?>>()) == "delta<atomic<NullClosedEquivalent?>>()"
+}
+
+const fn null_closed_either(first: i64?, second: i64?) -> i64 {
+    if first != null { return first }
+    return if second == null { 0 } else { second }
+}
+
+/**
+A value map joins the keys of both dictionaries, not the result of a custom
+comparison of a nullable dictionary, which calls every pair equivalent here.
+
+Rules:
+    CORE-11, OPS-12, MAP-11, MAP-5, GEN-43
+
+Status:
+    proposed
+*/
+test value_map_ignores_custom_nullable_dictionary_comparison {
+    let first: dict<NullClosedEquivalent, i64> = {NullClosedEquivalent(id: 1): 1}
+    let second: dict<NullClosedEquivalent, i64> = {NullClosedEquivalent(id: 2): 2}
+    let mapped = map{join: .outer}(null_closed_either, first, second)
+    assert len(mapped) == 2
+    assert mapped[NullClosedEquivalent(id: 1)] == 1
+    assert mapped[NullClosedEquivalent(id: 2)] == 2
+}
+
+/**
+A value reduction returns a present zero for an empty input, not the result of
+a custom comparison of that nullable zero, which calls it null here.
+
+Rules:
+    CORE-11, OPS-12, RED-8, GEN-43
+
+Status:
+    proposed
+*/
+test value_reduce_ignores_custom_nullable_zero_comparison {
+    let empty: list<NullClosedEquivalent> = []
+    let reduced = reduce{associative: true}(add_, empty, NullClosedEquivalent(id: 7))
+    assert reduced.id == 7
+}

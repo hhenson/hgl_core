@@ -964,11 +964,16 @@ const fn list_length<T>(items: list<T>, limit: i64 = -1) -> i64 {
     return length
 }
 
-# A join's number, read under its key, so that no program's `==` or `convert` of
-# a `Join` changes a map (GEN-5).
+# A join's number. A `switch` calls no operator, so its choice is closed (CORE-11).
 const fn join_number(join: Join) -> i64 {
-    let numbers: dict<Join, i64> = {Join.inner: 0, Join.outer: 1, Join.left: 2}
-    return numbers[join]
+    switch join {
+    case Join.inner:
+        return 0
+    case Join.outer:
+        return 1
+    case Join.left:
+        return 2
+    }
 }
 
 # MAP-6: the length of the split lists so far, joined with the next one's.

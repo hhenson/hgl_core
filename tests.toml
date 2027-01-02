@@ -81,6 +81,8 @@ name = "core-conformance-cpp"
 on = ["main", "nightly", "release", "workflow-dispatch"]
 run = "scripts/conformance.sh core-conformance-cpp"
 platforms = ["linux"]
+# Eight concurrent compiles exceeded the 20 GiB cap on the full pack.
+env = { CMAKE_BUILD_PARALLEL_LEVEL = "5" }
 cargo_group = "core-conformance-cpp"
 parallel_safe = true
 memory_per_job_mib = 1280
