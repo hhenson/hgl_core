@@ -510,25 +510,30 @@ owns symbol syntax, precedence, and phase checking. An instant is a
   4. A program gives its type a comparison with `compare_` alone (the
      language's GEN-43), and a tolerance does not configure `<=>` (NUM-7). So
      two values of a type whose `==` is a program's `compare_` take no
-     tolerance (`operator.no_candidate`), and as a part of another value they
-     compare by that `==`, which is given none. Two such values
-     of a `result` or a `T?` type that stand alone, and are no connections, are
-     then read, as any operand is that no candidate takes whole (the language's
-     ERR-12 and ERR-15): where the type they hold takes a tolerance, what they
-     hold is compared. A failure is raised, and a null fails with `value.null`.
+     tolerance (`operator.no_candidate`), except two sets that stand alone,
+     and as a part of another value they compare by that `==`, which is given
+     none. Two sets that stand alone take the options all the same, and
+     compare by their `==`, the program's included, which is given none: by
+     item 2 no member has a tolerance. Two values of a `result` or a `T?` type
+     whose `==` is a program's `compare_`, standing alone and not connections,
+     are then read, as any operand is that no candidate takes whole (the
+     language's ERR-12 and ERR-15): where the type they hold takes a tolerance,
+     what they hold is compared. A failure is raised, and a null fails with
+     `value.null`.
   5. A tolerance that NUM-4 refuses fails with `numeric.invalid_tolerance`
      also where no two numbers are compared, as for two empty lists.
   6. `!=` is the complement of `==` with the same options. A call with neither
      option is OPS-12's.
   7. Under tolerances that NUM-4 takes, a failure passes on from the read in
-     item 4, and from every `==` that the comparison calls for a part (items 3
-     and 4). Each is the program's `compare_` where it gives one, and what that
-     raises is raised here. A part that is an Err or a null is not read, and so
-     is not raised for what it is: it is compared by item 1 or, where its type
-     has a `compare_` of the program's, given to that, which can itself fail.
-     The positions of a list or a tuple and the fields of a struct are compared
-     in order, and none after the first that differs, so a `compare_` past that
-     one is not called and cannot fail the comparison.
+     item 4, and from every `==` that the comparison calls, for a part (items 3
+     and 4) or for two sets that stand alone (item 4). Each is the program's
+     `compare_` where it gives one, and what that raises is raised here. A part
+     that is an Err or a null is not read, and so is not raised for what it is:
+     it is compared by item 1 or, where its type has a `compare_` of the
+     program's, given to that, which can itself fail. The positions of a list
+     or a tuple and the fields of a struct are compared in order, and none
+     after the first that differs, so a `compare_` past that one is not called
+     and cannot fail the comparison.
 
 - **OPS-19.** Dates and times convert to and from text, and to one another.
   1. **Written.** `convert<str>` of a `date`, a `time`, a `datetime`, a
